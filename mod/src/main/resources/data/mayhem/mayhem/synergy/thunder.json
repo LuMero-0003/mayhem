@@ -19,6 +19,16 @@
           "amount": 0.5
         }
       ]
+    },
+    {
+      "count": 5,
+      "effects": [
+        {
+          "type": "attribute",
+          "attribute": "mayhem:thunder_shock",
+          "amount": 2
+        }
+      ]
     }
   ]
 }

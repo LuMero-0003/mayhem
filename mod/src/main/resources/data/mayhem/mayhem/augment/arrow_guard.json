@@ -5,7 +5,7 @@
     {
       "type": "attribute",
       "attribute": "mayhem:projectile_resist",
-      "amount": 0.2
+      "amount": 0.3
     }
   ]
 }

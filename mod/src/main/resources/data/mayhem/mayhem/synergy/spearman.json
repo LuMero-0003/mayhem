@@ -1,0 +1,42 @@
+{
+  "levels": [
+    {
+      "count": 2,
+      "effects": [
+        {
+          "type": "scaled_attribute",
+          "attribute": "minecraft:movement_speed",
+          "amount": 0.1,
+          "source": "always",
+          "held": "#minecraft:spears",
+          "operation": "add_multiplied_total"
+        }
+      ]
+    },
+    {
+      "count": 3,
+      "effects": [
+        {
+          "type": "scaled_attribute",
+          "attribute": "minecraft:attack_speed",
+          "amount": 0.15,
+          "source": "always",
+          "held": "#minecraft:spears",
+          "operation": "add_multiplied_total"
+        }
+      ]
+    },
+    {
+      "count": 4,
+      "effects": [
+        {
+          "type": "trigger",
+          "event": "hit",
+          "skill": "melee_bleed",
+          "power": 2,
+          "held": "#minecraft:spears"
+        }
+      ]
+    }
+  ]
+}

@@ -15,6 +15,7 @@ public abstract class ThrowablePotionItemMixin {
 	@WrapOperation(method = "use", at = @At(value = "INVOKE",
 			target = "Lnet/minecraft/world/item/ItemStack;consume(ILnet/minecraft/world/entity/LivingEntity;)V"))
 	private void mayhem$save(ItemStack stack, int amount, LivingEntity user, Operation<Void> original) {
+		Alchemy.onUse(user);
 		if (!Alchemy.save(user)) {
 			original.call(stack, amount, user);
 		}

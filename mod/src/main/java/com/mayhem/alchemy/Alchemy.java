@@ -27,7 +27,10 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.RangedAttribute;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.core.Holder;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.Potion;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.item.crafting.BrewingInput;
@@ -58,6 +61,11 @@ public final class Alchemy {
 	public static final Holder<Attribute> AMPLIFY = attribute("potion_amplify", 1);
 	public static final Holder<Attribute> SAVE = attribute("potion_save", 1);
 	public static final Holder<Attribute> CAULDRON = attribute("alchemy_cauldron", 1);
+	/** 2026-12-20: 연금술사 5 물약을 쓸 때 체력 회복, 연금술사의 가방(값초마다 무작위 물약) */
+	public static final Holder<Attribute> HEAL = attribute("potion_heal", 20);
+	public static final Holder<Attribute> BAG = attribute("potion_bag", 600);
+	private static final java.util.Map<java.util.UUID, Integer> BAG_AT = com.mayhem.ServerMemory.map();
+	private static final List<Item> BAG_ITEMS = List.of(Items.POTION, Items.SPLASH_POTION, Items.LINGERING_POTION);
 
 	/** 지금 효과를 주는 물약을 쓴 플레이어(서버 스레드 전용) */
 	private static final ThreadLocal<ServerPlayer> SOURCE = new ThreadLocal<>();
@@ -71,6 +79,11 @@ public final class Alchemy {
 	}
 
 	public static void register() {
+		net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(server -> {
+			if (server.getTickCount() % 20 == 0 && com.mayhem.game.GameState.get(server).isPlaying()) {
+				server.getPlayerList().getPlayers().forEach(Alchemy::tickBag);
+			}
+		});
 		net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, blockEntity) -> {
 			if (state.is(Blocks.WATER_CAULDRON) && level instanceof ServerLevel serverLevel) {
 				Cauldrons.get(serverLevel).remove(pos);
@@ -151,6 +164,52 @@ public final class Alchemy {
 	/** 투척·잔류 물약 범위 배율(던진 플레이어 기준) */
 	public static double radiusScale(@Nullable net.minecraft.world.entity.Entity owner) {
 		return owner instanceof ServerPlayer player ? 1 + player.getAttributeValue(RADIUS) : 1;
+	}
+
+	/** 연금술사 5: 물약을 마시거나 던질 때 */
+	public static void onUse(@Nullable LivingEntity user) {
+		if (user instanceof ServerPlayer player && player.getAttributeValue(HEAL) > 0) {
+			player.heal((float) player.getAttributeValue(HEAL));
+		}
+	}
+
+	/** 연금술사의 가방: 값초마다 무작위 물약(마시는·투척·잔류, 효과·단계 무작위) */
+	private static void tickBag(ServerPlayer player) {
+		double seconds = player.getAttributeValue(BAG);
+		int now = player.level().getServer().getTickCount();
+		if (seconds <= 0 || !player.isAlive() || player.isSpectator()) {
+			BAG_AT.remove(player.getUUID());
+			return;
+		}
+		Integer next = BAG_AT.get(player.getUUID());
+		if (next == null) {
+			BAG_AT.put(player.getUUID(), now + (int) Math.round(seconds * 20));
+			return;
+		}
+		if (now < next) {
+			return;
+		}
+		BAG_AT.put(player.getUUID(), now + (int) Math.round(seconds * 20));
+		List<Holder.Reference<Potion>> potions = BuiltInRegistries.POTION.listElements()
+				.filter(p -> !p.value().getEffects().isEmpty()).toList();
+		if (potions.isEmpty()) {
+			return;
+		}
+		Holder<Potion> potion = potions.get(player.getRandom().nextInt(potions.size()));
+		Item item = BAG_ITEMS.get(player.getRandom().nextInt(BAG_ITEMS.size()));
+		com.mayhem.augment.ItemGrants.give(player, PotionContents.createItemStack(item, potion));
+	}
+
+	/** 독 병(액티브): 독 II 잔류 물약을 던진다 */
+	public static boolean poisonFlask(com.mayhem.skill.Skill.Context c) {
+		ServerPlayer player = c.player();
+		ItemStack flask = PotionContents.createItemStack(Items.LINGERING_POTION, Potions.STRONG_POISON);
+		net.minecraft.world.entity.projectile.Projectile.spawnProjectileFromRotation(
+				net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownLingeringPotion::new, player.level(), flask, player,
+				-20F, 0.6F, 1F);
+		player.level().playSound(null, player.getX(), player.getY(), player.getZ(), net.minecraft.sounds.SoundEvents.LINGERING_POTION_THROW,
+				net.minecraft.sounds.SoundSource.PLAYERS, 0.8F, 0.8F);
+		return true;
 	}
 
 	/** 물약 절약 확률 판정 */

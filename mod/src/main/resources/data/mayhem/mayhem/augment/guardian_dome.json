@@ -9,7 +9,7 @@
     {
       "type": "active",
       "skill": "guardian_dome",
-      "cooldown": 1000
+      "cooldown": 800
     }
   ]
 }

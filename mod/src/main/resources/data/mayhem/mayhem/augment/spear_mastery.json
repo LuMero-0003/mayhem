@@ -1,0 +1,17 @@
+{
+  "tier": "iron",
+  "tags": [
+    "spearman"
+  ],
+  "icon": "minecraft:iron_spear",
+  "effects": [
+    {
+      "type": "scaled_attribute",
+      "attribute": "minecraft:attack_damage",
+      "amount": 0.15,
+      "source": "always",
+      "held": "#minecraft:spears",
+      "operation": "add_multiplied_total"
+    }
+  ]
+}

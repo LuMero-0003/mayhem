@@ -78,6 +78,11 @@
       "type": "grant_item",
       "item": "minecraft:experience_bottle",
       "count": 64
+    },
+    {
+      "type": "one_shot",
+      "action": "levels",
+      "amount": 15
     }
   ]
 }

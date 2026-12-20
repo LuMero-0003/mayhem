@@ -1,0 +1,14 @@
+{
+  "tier": "diamond",
+  "tags": [
+    "alchemist"
+  ],
+  "icon": "minecraft:bundle",
+  "effects": [
+    {
+      "type": "attribute",
+      "attribute": "mayhem:potion_bag",
+      "amount": 10
+    }
+  ]
+}

@@ -132,6 +132,9 @@ public final class Archery {
 				if (source.getDirectEntity() instanceof ThrownTrident) {
 					WaterPrison.apply(entity, (int) Math.round(owner.getAttributeValue(com.mayhem.augment.ModAttributes.POSEIDON) * 20), 0, owner);
 				}
+				if (!(source.getDirectEntity() instanceof ThrownTrident)) {
+					Storm.thunderArrow(owner, entity);
+				}
 				double seconds = owner.getAttributeValue(FREEZE);
 				if (seconds > 0) {
 					Frost.freeze(entity, (int) Math.round(seconds * 20), 0, owner);
@@ -169,10 +172,14 @@ public final class Archery {
 
 	/** 당기는 시간 배율(1 = 바닐라). 실제 당긴 tick을 이 값으로 나눠 위력을 계산한다. */
 	public static double drawScale(LivingEntity shooter, ItemStack weapon) {
-		if (!shooter.getAttributes().hasAttribute(DRAW_TIME) || !appliesTo(shooter, weapon)) {
-			return 1;
+		double scale = 1;
+		if (shooter.getAttributes().hasAttribute(DRAW_TIME) && appliesTo(shooter, weapon)) {
+			scale += shooter.getAttributeValue(DRAW_TIME) + (mounted(shooter) ? MOUNTED_DRAW : 0);
 		}
-		double scale = 1 + shooter.getAttributeValue(DRAW_TIME) + (mounted(shooter) ? MOUNTED_DRAW : 0);
+		// 엘프의 활(2026-12-20): 당기는 시간 -15%
+		if (weapon != null && weapon.is(com.mayhem.item.ModItems.ELF_BOW)) {
+			scale -= com.mayhem.item.ModItems.ELF_BOW_DRAW;
+		}
 		return Math.max(0.25, scale);
 	}
 

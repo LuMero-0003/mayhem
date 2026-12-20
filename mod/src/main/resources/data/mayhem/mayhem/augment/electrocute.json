@@ -1,0 +1,14 @@
+{
+  "tier": "gold",
+  "tags": [
+    "thunder"
+  ],
+  "icon": "minecraft:lightning_rod",
+  "effects": [
+    {
+      "type": "attribute",
+      "attribute": "mayhem:electrocute",
+      "amount": 0.15
+    }
+  ]
+}

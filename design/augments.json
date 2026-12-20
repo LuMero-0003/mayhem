@@ -327,6 +327,11 @@
           "count": 4,
           "battleRoyale": false,
           "effect": "적에게 사용한 포션의 디버프 효과가 한 단계 강해집니다. 50% 확률로 포션이 소모되지 않습니다."
+        },
+        {
+          "count": 5,
+          "battleRoyale": false,
+          "effect": "물약을 마시거나 던질 때 체력 4 회복"
         }
       ],
       "note": ""
@@ -461,6 +466,11 @@
           "count": 3,
           "battleRoyale": false,
           "effect": "천둥 증강의 피해량 +50%"
+        },
+        {
+          "count": 5,
+          "battleRoyale": false,
+          "effect": "내 번개에 맞은 적은 2초 동안 감전되어 구속 II"
         }
       ],
       "note": ""
@@ -729,17 +739,22 @@
         {
           "count": 2,
           "battleRoyale": false,
-          "effect": "엔더 진주 낙하 피해 없음, 엔더 진주 쿨다운 50% 감소"
+          "effect": "\"영원의 엔더진주\"를 얻습니다. 던져도 줄어들지 않고(재사용 30초), 던진 사람은 피해를 받지 않습니다."
         },
         {
           "count": 3,
           "battleRoyale": false,
-          "effect": "순간이동 직후 2초 동안 받는 피해 -30%"
+          "effect": "순간이동 뒤 2초 안의 첫 공격 피해 +50%"
         },
         {
           "count": 4,
           "battleRoyale": false,
-          "effect": "순간이동한 자리에 0.5초 동안 작은 중력장이 생겨 주변 적을 끌어당깁니다."
+          "effect": "순간이동한 자리에 공허 폭발: 주변 3칸 적에게 피해 4 + 실명 1초 (재사용 3초)"
+        },
+        {
+          "count": 5,
+          "battleRoyale": false,
+          "effect": "순간이동 액티브(순간이동·그림자 밟기·위상 이동·시간 되감기) 쿨다운 -30%"
         }
       ]
     },
@@ -750,7 +765,7 @@
         {
           "count": 2,
           "battleRoyale": false,
-          "effect": "출혈 중인 대상에게서 흡혈하는 양 2배"
+          "effect": "출혈 중인 대상에게서 흡혈하는 양 2배\n근접 공격이 15% 확률로 대상을 2초 동안 출혈 I"
         },
         {
           "count": 3,
@@ -803,12 +818,12 @@
         {
           "count": 2,
           "battleRoyale": false,
-          "effect": "낙하 피해 -50%"
+          "effect": "낙하 피해 -50%, 철퇴를 획득합니다."
         },
         {
           "count": 3,
           "battleRoyale": false,
-          "effect": "철퇴를 획득합니다. 철퇴 낙하 공격 범위 +50%"
+          "effect": "철퇴 낙하 공격 범위 +50%"
         },
         {
           "count": 4,
@@ -904,6 +919,27 @@
       ],
       "note": "획득 방법 메모(획득 방법 적는게 없음): 엑스칼리버, 왕관의 무게 증강 획득",
       "hidden": true
+    },
+    {
+      "id": "spearman",
+      "name": "창술사",
+      "levels": [
+        {
+          "count": 2,
+          "battleRoyale": false,
+          "effect": "창을 들고 있으면 이동 속도 +10%"
+        },
+        {
+          "count": 3,
+          "battleRoyale": false,
+          "effect": "창 공격 속도 +15%"
+        },
+        {
+          "count": 4,
+          "battleRoyale": false,
+          "effect": "창 공격이 대상을 2초 동안 출혈 I 상태로 만듭니다."
+        }
+      ]
     }
   ],
   "augments": [
@@ -1178,7 +1214,7 @@
         "blood"
       ],
       "battleRoyale": false,
-      "description": "입힌 피해의 25%만큼 회복",
+      "description": "입힌 피해의 25%만큼 회복\n근접 공격이 대상을 2초 동안 출혈 I 상태로 만듭니다.",
       "battleRoyaleExtra": ""
     },
     {
@@ -1276,13 +1312,13 @@
     {
       "id": "shockwave",
       "name": "충격파",
-      "tier": "diamond",
+      "tier": "gold",
       "synergies": [
         "warrior",
         "crusher"
       ],
       "battleRoyale": false,
-      "description": "[액티브] 전방 공중으로 도약한 뒤 땅으로 내리찍어 반경 5칸에 피해 6과 띄우기\n쿨다운 20초",
+      "description": "[액티브] 전방 공중으로 도약한 뒤 땅으로 내리찍어\n반경 5칸에 피해 6과 띄우기\n쿨다운 20초",
       "battleRoyaleExtra": ""
     },
     {
@@ -1380,7 +1416,7 @@
       "id": "enchant_hack",
       "name": "마법 해킹",
       "tier": "iron",
-      "description": "마법 부여대에서 어떤 인챈트가 부여되는지 모두 확인할 수 있습니다.",
+      "description": "마법 부여대에서 어떤 인챈트가 부여되는지\n모두 확인할 수 있습니다.\n획득 시 경험치 5레벨",
       "synergies": [
         "enchanter",
         "cheat"
@@ -1427,7 +1463,7 @@
       "id": "enchant_gift_box",
       "name": "강화 선물상자",
       "tier": "diamond",
-      "description": "휴대용 모루, 날카로움 V, 효율 V, 행운 III, 힘 V, 무한 인챈트 책 각 1개씩, 내구성 인챈트 책 3개, 경험치 병 64개를 얻습니다.",
+      "description": "휴대용 모루, 날카로움 V, 효율 V, 행운 III, 힘 V, 무한 인챈트 책 각 1개씩, 내구성 인챈트 책 3개, 경험치 병 64개를 얻습니다.\n획득 시 경험치 15레벨",
       "synergies": [
         "enchanter",
         "blacksmith"
@@ -1439,7 +1475,7 @@
       "id": "enchanting_starter_pack",
       "name": "마법 부여 특별팩",
       "tier": "gold",
-      "description": "마법부여대 한 개, 청금석 64개, 경험치 병 64개, 책장 15개를 얻습니다.",
+      "description": "마법부여대 한 개, 청금석 64개, 경험치 병 64개, 책장 15개를 얻습니다.\n획득 시 경험치 10레벨",
       "synergies": [
         "enchanter"
       ],
@@ -1450,7 +1486,7 @@
       "id": "trash_to_treasure",
       "name": "쓰레기를 보물로",
       "tier": "emerald",
-      "description": "철 티어 이하 무기, 도구, 방어구가 +50% 좋아집니다. (무기 공격력·도구 채굴 속도·방어구 방어력)",
+      "description": "철 티어 이하 무기, 도구, 방어구가 +50% 좋아집니다.\n(무기 공격력·도구 채굴 속도·방어구 방어력)\n획득 시 경험치 15레벨",
       "synergies": [
         "enchanter"
       ],
@@ -1462,7 +1498,7 @@
       "id": "xp_payback",
       "name": "경험치 페이백",
       "tier": "gold",
-      "description": "마법 부여, 모루 합성 시 소모된 경험치의 50% 만큼의 경험치 구슬이 떨어집니다.",
+      "description": "마법 부여, 모루 합성 시 소모된 경험치의 50% 만큼의 경험치 구슬이 떨어집니다.\n획득 시 경험치 10레벨",
       "synergies": [
         "enchanter"
       ],
@@ -1569,10 +1605,9 @@
       "id": "infinity_two",
       "name": "무한 II",
       "tier": "gold",
-      "description": "활 사용 시 모든 종류의 화살이 소모되지 않습니다.",
+      "description": "활을 쏠 때 모든 화살(분광·물약 화살 포함)이 소모되지 않습니다.",
       "synergies": [
-        "archer",
-        "alchemist"
+        "archer"
       ],
       "battleRoyale": false,
       "battleRoyaleExtra": ""
@@ -1650,7 +1685,7 @@
       "id": "potion_infusion",
       "name": "포션 합성",
       "tier": "diamond",
-      "description": "모루에서 무기와 방어구에 포션을 합성할 수 있게됩니다.\n합성한 포션 효과는 장비하고 있는 동안 계속 적용됩니다.\n무기에 디버프 효과 포션을 합성하면 적중 시 대상에게 포션 효과를 5초 동안 적용합니다.\n(즉시 효과는 한 번)",
+      "description": "모루에서 무기·방어구에 물약을 합성합니다(5레벨).\n장착하는 동안 이로운 효과가 유지되고, 무기에 합성한 해로운 효과는 적중한 대상에게 5초 동안 걸립니다(즉시 효과는 1번).\n획득 시 경험치 15레벨",
       "synergies": [
         "alchemist",
         "enchanter"
@@ -2004,7 +2039,7 @@
       "id": "thunder_blade",
       "name": "천둥검",
       "tier": "diamond",
-      "description": "검으로 피해를 입힐 시 5% 확률로 대상에게 낙뢰가 쳐 번개 피해를 입힙니다.\n발동 시 4초 동안 이동속도 +40%",
+      "description": "검으로 피해를 입힐 시 10% 확률로 대상에게 낙뢰가 쳐 번개 피해를 입힙니다.\n발동 시 4초 동안 이동속도 +40%",
       "synergies": [
         "swordsman",
         "thunder"
@@ -2548,7 +2583,7 @@
         "thunder"
       ],
       "battleRoyale": false,
-      "description": "[액티브] 10초 동안 주변 적에게 낙뢰가 5번 떨어집니다. (쿨다운 60초)",
+      "description": "[액티브] 10초 동안 주변 12블록 적에게 낙뢰가 8번 떨어집니다. 낙뢰는 나와 내 동물을 맞히지 않습니다. (쿨다운 60초)",
       "battleRoyaleExtra": ""
     },
     {
@@ -2559,7 +2594,7 @@
         "thunder"
       ],
       "battleRoyale": false,
-      "description": "근접 공격 3번째마다 주변 적 3명에게 연쇄 번개가 튑니다.",
+      "description": "근접 공격 3번째마다 주변 적 4명에게 연쇄 번개가 튀어 4의 피해를 입힙니다.",
       "battleRoyaleExtra": ""
     },
     {
@@ -3149,7 +3184,7 @@
       "tier": "gold",
       "synergies": [],
       "battleRoyale": false,
-      "description": "받는 투사체 피해 -20%",
+      "description": "받는 투사체 피해 -30%",
       "battleRoyaleExtra": ""
     },
     {
@@ -3225,7 +3260,7 @@
         "blood"
       ],
       "battleRoyale": false,
-      "description": "최대 체력 -6, 공격력 +4\n처치 시 체력 3 회복",
+      "description": "최대 체력 -4, 공격력 +4\n처치 시 체력 3 회복",
       "battleRoyaleExtra": ""
     },
     {
@@ -3390,7 +3425,7 @@
       "id": "lethal_wound",
       "name": "치명적인 상처",
       "tier": "iron",
-      "description": "근접 공격이 30% 확률로 대상을 3초 동안 출혈 I 상태로 만듭니다.",
+      "description": "근접 공격이 40% 확률로 대상을 3초 동안 출혈 I 상태로 만듭니다.",
       "synergies": [
         "weak_point",
         "blood"
@@ -3495,7 +3530,7 @@
         "blood"
       ],
       "battleRoyale": false,
-      "description": "[액티브] 체력 6을 소모해 주변 8칸의 적 모두에게 출혈 III를 5초 동안 부여합니다. (쿨다운 30초)",
+      "description": "[액티브] 체력 4를 소모해 주변 8칸의 적 모두에게 출혈 III를 5초 동안 부여합니다. (쿨다운 30초)",
       "battleRoyaleExtra": ""
     },
     {
@@ -3507,7 +3542,7 @@
         "race"
       ],
       "battleRoyale": false,
-      "description": "밤에 공격력 +20%, 근접 피해의 10%를 흡혈합니다.\n대신, 낮에 햇빛 아래 있으면 불탑니다.",
+      "description": "밤에 공격력 +20%, 근접 피해의 10%를 흡혈합니다.\n대신, 낮에 햇빛 아래 있으면 공격력 -15%",
       "battleRoyaleExtra": ""
     },
     {
@@ -3688,7 +3723,7 @@
         "thunder"
       ],
       "battleRoyale": false,
-      "description": "주변 16칸에 번개가 치면 5초 동안 신속 II",
+      "description": "주변 16칸에 번개가 치면 8초 동안 신속 II",
       "battleRoyaleExtra": ""
     },
     {
@@ -3699,7 +3734,7 @@
         "thunder"
       ],
       "battleRoyale": false,
-      "description": "내 번개 피해가 4칸 안의 다른 적 2명에게 50% 피해로 튑니다.",
+      "description": "내 번개 피해가 4칸 안의 다른 적 2명에게 70% 피해로 튑니다.",
       "battleRoyaleExtra": ""
     },
     {
@@ -3710,7 +3745,7 @@
         "thunder"
       ],
       "battleRoyale": false,
-      "description": "[액티브] 5초 동안 공격할 때마다 대상에게 번개가 칩니다. (쿨다운 40초)",
+      "description": "[액티브] 7초 동안 공격할 때마다 대상에게 번개가 칩니다. (쿨다운 40초)",
       "battleRoyaleExtra": ""
     },
     {
@@ -4337,7 +4372,7 @@
       "id": "guardian_orbs",
       "name": "수호 구슬",
       "tier": "gold",
-      "description": "10초마다 주위를 도는 구슬이 하나 생깁니다. (최대 3개)\n구슬 하나가 날아오는 투사체 하나를 막고 사라집니다.",
+      "description": "8초마다 주위를 도는 구슬이 하나 생깁니다. (최대 4개)\n구슬 하나가 날아오는 투사체 하나를 막고 사라집니다.",
       "synergies": [
         "mystic"
       ],
@@ -4419,7 +4454,7 @@
       "id": "blade_ward",
       "name": "칼날 방어",
       "tier": "gold",
-      "description": "[액티브] 2초 동안 앞쪽에서 날아오는 투사체를 쳐내 쏜 방향으로 되돌려 보냅니다. *검이나 단검을 들고있어야합니다. (쿨다운 20초)",
+      "description": "[액티브] 3초 동안 앞쪽에서 날아오는 투사체를 쳐내 쏜 방향으로 되돌려 보냅니다. *검이나 단검을 들고있어야합니다. (쿨다운 20초)",
       "synergies": [
         "swordsman"
       ],
@@ -4430,7 +4465,7 @@
       "id": "portable_cover",
       "name": "휴대용 엄폐물",
       "tier": "gold",
-      "description": "[액티브] 앞에 너비 3칸, 높이 2칸의 벽을 세웁니다. 벽은 6초 뒤 사라지며, 내 투사체는 벽을 통과합니다. (쿨다운 20초)",
+      "description": "[액티브] 앞에 너비 3칸, 높이 2칸의 벽을 세웁니다. 벽은 8초 뒤 사라지며, 내 투사체는 벽을 통과합니다. (쿨다운 20초)",
       "synergies": [
         "builder",
         "engineer"
@@ -4488,7 +4523,7 @@
       "id": "guardian_dome",
       "name": "신성 결계",
       "tier": "diamond",
-      "description": "[액티브] 제자리에 5초 동안 반경 4칸의 결계를 만듭니다. 밖에서 날아오는 투사체를 막고, 안에 있는 자신과 팀원이 받는 피해 -25% (쿨다운 50초)",
+      "description": "[액티브] 제자리에 5초 동안 반경 4칸의 결계를 만듭니다. 밖에서 날아오는 투사체를 막고, 안에 있는 자신과 팀원이 받는 피해 -25% (쿨다운 40초)",
       "synergies": [
         "cleric"
       ],
@@ -4570,6 +4605,213 @@
       "description": "검/단검으로 방패 적중 시 방패의 내구도를 5% 깎습니다. 치명타 시 15% 깎습니다.",
       "synergies": [
         "swordsman"
+      ],
+      "battleRoyale": false,
+      "battleRoyaleExtra": ""
+    },
+    {
+      "id": "conductor",
+      "name": "전도체",
+      "tier": "iron",
+      "description": "물속에 있거나 비를 맞는 적에게 주는 번개 피해 +50%",
+      "synergies": [
+        "thunder"
+      ],
+      "battleRoyale": false,
+      "battleRoyaleExtra": ""
+    },
+    {
+      "id": "electrocute",
+      "name": "감전",
+      "tier": "gold",
+      "description": "내 번개에 맞은 적은 3초 동안 받는 모든 피해 +15%",
+      "synergies": [
+        "thunder"
+      ],
+      "battleRoyale": false,
+      "battleRoyaleExtra": ""
+    },
+    {
+      "id": "thunder_arrow",
+      "name": "천둥 화살",
+      "tier": "diamond",
+      "description": "화살이 적을 맞히면 15% 확률로 대상에게 낙뢰가 칩니다.",
+      "synergies": [
+        "thunder",
+        "archer"
+      ],
+      "battleRoyale": false,
+      "battleRoyaleExtra": ""
+    },
+    {
+      "id": "evasive_maneuver",
+      "name": "회피 기동",
+      "tier": "iron",
+      "description": "투사체에 맞으면 1초 동안 신속 II",
+      "synergies": [],
+      "battleRoyale": false,
+      "battleRoyaleExtra": ""
+    },
+    {
+      "id": "arrow_collector",
+      "name": "화살 수집가",
+      "tier": "gold",
+      "description": "화살에 맞거나 방패로 막으면 50% 확률로 그 화살 1개를 얻습니다.",
+      "synergies": [
+        "archer"
+      ],
+      "battleRoyale": false,
+      "battleRoyaleExtra": ""
+    },
+    {
+      "id": "reflect_veil",
+      "name": "반사 장막",
+      "tier": "diamond",
+      "description": "[액티브] 3초 동안 모든 방향에서 날아오는 투사체를 쏜 방향으로 되돌려 보냅니다. (쿨다운 40초)",
+      "synergies": [],
+      "battleRoyale": false,
+      "battleRoyaleExtra": ""
+    },
+    {
+      "id": "crushing_blow",
+      "name": "강타",
+      "tier": "iron",
+      "description": "철퇴로 적을 때리면 0.5초 동안 구속 III",
+      "synergies": [
+        "crusher"
+      ],
+      "battleRoyale": false,
+      "battleRoyaleExtra": ""
+    },
+    {
+      "id": "quake_step",
+      "name": "지진 발걸음",
+      "tier": "gold",
+      "description": "3칸 이상 떨어져 착지하면 주변 3.5칸의 적을 밀쳐냅니다.",
+      "synergies": [
+        "crusher"
+      ],
+      "battleRoyale": false,
+      "battleRoyaleExtra": ""
+    },
+    {
+      "id": "brewing_kit",
+      "name": "양조 키트",
+      "tier": "iron",
+      "description": "양조기 1개, 블레이즈 가루 8개, 네더 사마귀 8개를 얻습니다.",
+      "synergies": [
+        "alchemist"
+      ],
+      "battleRoyale": false,
+      "battleRoyaleExtra": ""
+    },
+    {
+      "id": "poison_flask",
+      "name": "독 병",
+      "tier": "gold",
+      "description": "[액티브] 독 II 잔류 물약을 던집니다. (쿨다운 30초)",
+      "synergies": [
+        "alchemist"
+      ],
+      "battleRoyale": false,
+      "battleRoyaleExtra": ""
+    },
+    {
+      "id": "alchemist_bag",
+      "name": "연금술사의 가방",
+      "tier": "diamond",
+      "description": "10초마다 무작위 물약을 하나 얻습니다. (마시는 물약·투척용·잔류형, 효과와 단계 무작위)",
+      "synergies": [
+        "alchemist"
+      ],
+      "battleRoyale": false,
+      "battleRoyaleExtra": ""
+    },
+    {
+      "id": "spear_mastery",
+      "name": "창 숙련",
+      "tier": "iron",
+      "description": "창 공격 피해 +15%",
+      "synergies": [
+        "spearman"
+      ],
+      "battleRoyale": false,
+      "battleRoyaleExtra": ""
+    },
+    {
+      "id": "long_shaft",
+      "name": "긴 자루",
+      "tier": "iron",
+      "description": "창 공격 사거리 +1칸",
+      "synergies": [
+        "spearman"
+      ],
+      "battleRoyale": false,
+      "battleRoyaleExtra": ""
+    },
+    {
+      "id": "piercing_thrust",
+      "name": "꿰뚫기",
+      "tier": "gold",
+      "description": "창을 들고 있으면 공격이 방어력 3을 무시합니다.",
+      "synergies": [
+        "spearman"
+      ],
+      "battleRoyale": false,
+      "battleRoyaleExtra": ""
+    },
+    {
+      "id": "spear_charge",
+      "name": "돌격",
+      "tier": "gold",
+      "description": "달리는 동안 창 공격 피해가 점점 올라 최대 +25%",
+      "synergies": [
+        "spearman"
+      ],
+      "battleRoyale": false,
+      "battleRoyaleExtra": ""
+    },
+    {
+      "id": "cavalry_charge",
+      "name": "기병 돌격",
+      "tier": "diamond",
+      "description": "탈것을 탄 채 창으로 공격하면 피해 +50%",
+      "synergies": [
+        "spearman",
+        "tamer"
+      ],
+      "battleRoyale": false,
+      "battleRoyaleExtra": ""
+    },
+    {
+      "id": "spear_whirl",
+      "name": "회전 창술",
+      "tier": "diamond",
+      "description": "[액티브] 창을 크게 휘둘러 주변 4칸의 적 모두에게 공격력만큼 피해를 줍니다. *창을 들고 있어야 합니다. (쿨다운 15초)",
+      "synergies": [
+        "spearman"
+      ],
+      "battleRoyale": false,
+      "battleRoyaleExtra": ""
+    },
+    {
+      "id": "knight_lance",
+      "name": "기사의 창",
+      "tier": "diamond",
+      "description": "부서지지 않는 다이아몬드 창(돌진 III)을 얻습니다. 귀속",
+      "synergies": [
+        "spearman"
+      ],
+      "battleRoyale": false,
+      "battleRoyaleExtra": ""
+    },
+    {
+      "id": "elf_bow",
+      "name": "엘프의 활",
+      "tier": "diamond",
+      "description": "부서지지 않는 엘프의 활(힘 V·무한)을 얻습니다. 일반 활보다 15% 빨리 당겨집니다. 귀속",
+      "synergies": [
+        "archer"
       ],
       "battleRoyale": false,
       "battleRoyaleExtra": ""
@@ -22758,11 +23000,1042 @@
         }
       },
       "applied": true
+    },
+    {
+      "seq": 855,
+      "time": "2026-12-20T10:56:46",
+      "action": "edit",
+      "kind": "augment",
+      "id": "thunder_blade",
+      "name": "천둥검",
+      "changes": {
+        "description": {
+          "before": "검으로 피해를 입힐 시 5% 확률로 대상에게 낙뢰가 쳐 번개 피해를 입힙니다.\n발동 시 4초 동안 이동속도 +40%",
+          "after": "검으로 피해를 입힐 시 10% 확률로 대상에게 낙뢰가 쳐 번개 피해를 입힙니다.\n발동 시 4초 동안 이동속도 +40%"
+        }
+      },
+      "applied": true
+    },
+    {
+      "seq": 856,
+      "time": "2026-12-20T10:56:46",
+      "action": "edit",
+      "kind": "augment",
+      "id": "lightning_rod",
+      "name": "피뢰침",
+      "changes": {
+        "description": {
+          "before": "주변 16칸에 번개가 치면 5초 동안 신속 II",
+          "after": "주변 16칸에 번개가 치면 8초 동안 신속 II"
+        }
+      },
+      "applied": true
+    },
+    {
+      "seq": 857,
+      "time": "2026-12-20T10:56:46",
+      "action": "edit",
+      "kind": "augment",
+      "id": "chain_lightning",
+      "name": "연쇄 번개",
+      "changes": {
+        "description": {
+          "before": "내 번개 피해가 4칸 안의 다른 적 2명에게 50% 피해로 튑니다.",
+          "after": "내 번개 피해가 4칸 안의 다른 적 2명에게 70% 피해로 튑니다."
+        }
+      },
+      "applied": true
+    },
+    {
+      "seq": 858,
+      "time": "2026-12-20T10:56:46",
+      "action": "edit",
+      "kind": "augment",
+      "id": "summon_storm",
+      "name": "폭풍 소환",
+      "changes": {
+        "description": {
+          "before": "[액티브] 10초 동안 주변 적에게 낙뢰가 5번 떨어집니다. (쿨다운 60초)",
+          "after": "[액티브] 10초 동안 주변 12블록 적에게 낙뢰가 8번 떨어집니다. 낙뢰는 나와 내 동물을 맞히지 않습니다. (쿨다운 60초)"
+        }
+      },
+      "applied": true
+    },
+    {
+      "seq": 859,
+      "time": "2026-12-20T10:56:46",
+      "action": "edit",
+      "kind": "augment",
+      "id": "thunder_god",
+      "name": "뇌신",
+      "changes": {
+        "description": {
+          "before": "[액티브] 5초 동안 공격할 때마다 대상에게 번개가 칩니다. (쿨다운 40초)",
+          "after": "[액티브] 7초 동안 공격할 때마다 대상에게 번개가 칩니다. (쿨다운 40초)"
+        }
+      },
+      "applied": true
+    },
+    {
+      "seq": 860,
+      "time": "2026-12-20T10:56:46",
+      "action": "edit",
+      "kind": "augment",
+      "id": "static_charge",
+      "name": "정전기",
+      "changes": {
+        "description": {
+          "before": "근접 공격 3번째마다 주변 적 3명에게 연쇄 번개가 튑니다.",
+          "after": "근접 공격 3번째마다 주변 적 4명에게 연쇄 번개가 튀어 4의 피해를 입힙니다."
+        }
+      },
+      "applied": true
+    },
+    {
+      "seq": 861,
+      "time": "2026-12-20T10:56:46",
+      "action": "edit",
+      "kind": "augment",
+      "id": "blood_pact",
+      "name": "피의 계약",
+      "changes": {
+        "description": {
+          "before": "최대 체력 -6, 공격력 +4\n처치 시 체력 3 회복",
+          "after": "최대 체력 -4, 공격력 +4\n처치 시 체력 3 회복"
+        }
+      },
+      "applied": true
+    },
+    {
+      "seq": 862,
+      "time": "2026-12-20T10:56:46",
+      "action": "edit",
+      "kind": "augment",
+      "id": "lethal_wound",
+      "name": "치명적인 상처",
+      "changes": {
+        "description": {
+          "before": "근접 공격이 30% 확률로 대상을 3초 동안 출혈 I 상태로 만듭니다.",
+          "after": "근접 공격이 40% 확률로 대상을 3초 동안 출혈 I 상태로 만듭니다."
+        }
+      },
+      "applied": true
+    },
+    {
+      "seq": 863,
+      "time": "2026-12-20T10:56:46",
+      "action": "edit",
+      "kind": "augment",
+      "id": "vampiric_strike",
+      "name": "흡혈",
+      "changes": {
+        "description": {
+          "before": "입힌 피해의 25%만큼 회복",
+          "after": "입힌 피해의 25%만큼 회복\n근접 공격이 대상을 2초 동안 출혈 I 상태로 만듭니다."
+        }
+      },
+      "applied": true
+    },
+    {
+      "seq": 864,
+      "time": "2026-12-20T10:56:46",
+      "action": "edit",
+      "kind": "augment",
+      "id": "vampire",
+      "name": "흡혈귀",
+      "changes": {
+        "description": {
+          "before": "밤에 공격력 +20%, 근접 피해의 10%를 흡혈합니다.\n대신, 낮에 햇빛 아래 있으면 불탑니다.",
+          "after": "밤에 공격력 +20%, 근접 피해의 10%를 흡혈합니다.\n대신, 낮에 햇빛 아래 있으면 공격력 -15%"
+        }
+      },
+      "applied": true
+    },
+    {
+      "seq": 865,
+      "time": "2026-12-20T10:56:46",
+      "action": "edit",
+      "kind": "augment",
+      "id": "blood_magic",
+      "name": "혈액 마법",
+      "changes": {
+        "description": {
+          "before": "[액티브] 체력 6을 소모해 주변 8칸의 적 모두에게 출혈 III를 5초 동안 부여합니다. (쿨다운 30초)",
+          "after": "[액티브] 체력 4를 소모해 주변 8칸의 적 모두에게 출혈 III를 5초 동안 부여합니다. (쿨다운 30초)"
+        }
+      },
+      "applied": true
+    },
+    {
+      "seq": 866,
+      "time": "2026-12-20T10:56:46",
+      "action": "edit",
+      "kind": "augment",
+      "id": "arrow_guard",
+      "name": "화살막이",
+      "changes": {
+        "description": {
+          "before": "받는 투사체 피해 -20%",
+          "after": "받는 투사체 피해 -30%"
+        }
+      },
+      "applied": true
+    },
+    {
+      "seq": 867,
+      "time": "2026-12-20T10:56:46",
+      "action": "edit",
+      "kind": "augment",
+      "id": "guardian_orbs",
+      "name": "수호 구슬",
+      "changes": {
+        "description": {
+          "before": "10초마다 주위를 도는 구슬이 하나 생깁니다. (최대 3개)\n구슬 하나가 날아오는 투사체 하나를 막고 사라집니다.",
+          "after": "8초마다 주위를 도는 구슬이 하나 생깁니다. (최대 4개)\n구슬 하나가 날아오는 투사체 하나를 막고 사라집니다."
+        }
+      },
+      "applied": true
+    },
+    {
+      "seq": 868,
+      "time": "2026-12-20T10:56:46",
+      "action": "edit",
+      "kind": "augment",
+      "id": "blade_ward",
+      "name": "칼날 방어",
+      "changes": {
+        "description": {
+          "before": "[액티브] 2초 동안 앞쪽에서 날아오는 투사체를 쳐내 쏜 방향으로 되돌려 보냅니다. *검이나 단검을 들고있어야합니다. (쿨다운 20초)",
+          "after": "[액티브] 3초 동안 앞쪽에서 날아오는 투사체를 쳐내 쏜 방향으로 되돌려 보냅니다. *검이나 단검을 들고있어야합니다. (쿨다운 20초)"
+        }
+      },
+      "applied": true
+    },
+    {
+      "seq": 869,
+      "time": "2026-12-20T10:56:46",
+      "action": "edit",
+      "kind": "augment",
+      "id": "portable_cover",
+      "name": "휴대용 엄폐물",
+      "changes": {
+        "description": {
+          "before": "[액티브] 앞에 너비 3칸, 높이 2칸의 벽을 세웁니다. 벽은 6초 뒤 사라지며, 내 투사체는 벽을 통과합니다. (쿨다운 20초)",
+          "after": "[액티브] 앞에 너비 3칸, 높이 2칸의 벽을 세웁니다. 벽은 8초 뒤 사라지며, 내 투사체는 벽을 통과합니다. (쿨다운 20초)"
+        }
+      },
+      "applied": true
+    },
+    {
+      "seq": 870,
+      "time": "2026-12-20T10:56:46",
+      "action": "edit",
+      "kind": "augment",
+      "id": "guardian_dome",
+      "name": "신성 결계",
+      "changes": {
+        "description": {
+          "before": "[액티브] 제자리에 5초 동안 반경 4칸의 결계를 만듭니다. 밖에서 날아오는 투사체를 막고, 안에 있는 자신과 팀원이 받는 피해 -25% (쿨다운 50초)",
+          "after": "[액티브] 제자리에 5초 동안 반경 4칸의 결계를 만듭니다. 밖에서 날아오는 투사체를 막고, 안에 있는 자신과 팀원이 받는 피해 -25% (쿨다운 40초)"
+        }
+      },
+      "applied": true
+    },
+    {
+      "seq": 871,
+      "time": "2026-12-20T10:56:46",
+      "action": "edit",
+      "kind": "augment",
+      "id": "shockwave",
+      "name": "충격파",
+      "changes": {
+        "description": {
+          "before": "[액티브] 전방 공중으로 도약한 뒤 땅으로 내리찍어 반경 5칸에 피해 6과 띄우기\n쿨다운 20초",
+          "after": "[액티브] 전방 공중으로 도약한 뒤 땅으로 내리찍어\n반경 5칸에 피해 6과 띄우기\n쿨다운 20초"
+        },
+        "tier": {
+          "before": "diamond",
+          "after": "gold"
+        }
+      },
+      "applied": true
+    },
+    {
+      "seq": 872,
+      "time": "2026-12-20T10:56:46",
+      "action": "edit",
+      "kind": "augment",
+      "id": "infinity_two",
+      "name": "무한 II",
+      "changes": {
+        "description": {
+          "before": "활 사용 시 모든 종류의 화살이 소모되지 않습니다.",
+          "after": "활을 쏠 때 모든 화살(분광·물약 화살 포함)이 소모되지 않습니다."
+        },
+        "synergies": {
+          "before": [
+            "archer",
+            "alchemist"
+          ],
+          "after": [
+            "archer"
+          ]
+        }
+      },
+      "applied": true
+    },
+    {
+      "seq": 873,
+      "time": "2026-12-20T10:56:46",
+      "action": "edit",
+      "kind": "augment",
+      "id": "enchant_hack",
+      "name": "마법 해킹",
+      "changes": {
+        "description": {
+          "before": "마법 부여대에서 어떤 인챈트가 부여되는지 모두 확인할 수 있습니다.",
+          "after": "마법 부여대에서 어떤 인챈트가 부여되는지\n모두 확인할 수 있습니다.\n획득 시 경험치 5레벨"
+        }
+      },
+      "applied": true
+    },
+    {
+      "seq": 874,
+      "time": "2026-12-20T10:56:46",
+      "action": "edit",
+      "kind": "augment",
+      "id": "xp_payback",
+      "name": "경험치 페이백",
+      "changes": {
+        "description": {
+          "before": "마법 부여, 모루 합성 시 소모된 경험치의 50% 만큼의 경험치 구슬이 떨어집니다.",
+          "after": "마법 부여, 모루 합성 시 소모된 경험치의 50% 만큼의 경험치 구슬이 떨어집니다.\n획득 시 경험치 10레벨"
+        }
+      },
+      "applied": true
+    },
+    {
+      "seq": 875,
+      "time": "2026-12-20T10:56:46",
+      "action": "edit",
+      "kind": "augment",
+      "id": "enchanting_starter_pack",
+      "name": "마법 부여 특별팩",
+      "changes": {
+        "description": {
+          "before": "마법부여대 한 개, 청금석 64개, 경험치 병 64개, 책장 15개를 얻습니다.",
+          "after": "마법부여대 한 개, 청금석 64개, 경험치 병 64개, 책장 15개를 얻습니다.\n획득 시 경험치 10레벨"
+        }
+      },
+      "applied": true
+    },
+    {
+      "seq": 876,
+      "time": "2026-12-20T10:56:46",
+      "action": "edit",
+      "kind": "augment",
+      "id": "enchant_gift_box",
+      "name": "강화 선물상자",
+      "changes": {
+        "description": {
+          "before": "휴대용 모루, 날카로움 V, 효율 V, 행운 III, 힘 V, 무한 인챈트 책 각 1개씩, 내구성 인챈트 책 3개, 경험치 병 64개를 얻습니다.",
+          "after": "휴대용 모루, 날카로움 V, 효율 V, 행운 III, 힘 V, 무한 인챈트 책 각 1개씩, 내구성 인챈트 책 3개, 경험치 병 64개를 얻습니다.\n획득 시 경험치 15레벨"
+        }
+      },
+      "applied": true
+    },
+    {
+      "seq": 877,
+      "time": "2026-12-20T10:56:46",
+      "action": "edit",
+      "kind": "augment",
+      "id": "potion_infusion",
+      "name": "포션 합성",
+      "changes": {
+        "description": {
+          "before": "모루에서 무기와 방어구에 포션을 합성할 수 있게됩니다.\n합성한 포션 효과는 장비하고 있는 동안 계속 적용됩니다.\n무기에 디버프 효과 포션을 합성하면 적중 시 대상에게 포션 효과를 5초 동안 적용합니다.\n(즉시 효과는 한 번)",
+          "after": "모루에서 무기·방어구에 물약을 합성합니다(5레벨).\n장착하는 동안 이로운 효과가 유지되고, 무기에 합성한 해로운 효과는 적중한 대상에게 5초 동안 걸립니다(즉시 효과는 1번).\n획득 시 경험치 15레벨"
+        }
+      },
+      "applied": true
+    },
+    {
+      "seq": 878,
+      "time": "2026-12-20T10:56:46",
+      "action": "edit",
+      "kind": "augment",
+      "id": "trash_to_treasure",
+      "name": "쓰레기를 보물로",
+      "changes": {
+        "description": {
+          "before": "철 티어 이하 무기, 도구, 방어구가 +50% 좋아집니다. (무기 공격력·도구 채굴 속도·방어구 방어력)",
+          "after": "철 티어 이하 무기, 도구, 방어구가 +50% 좋아집니다.\n(무기 공격력·도구 채굴 속도·방어구 방어력)\n획득 시 경험치 15레벨"
+        }
+      },
+      "applied": true
+    },
+    {
+      "seq": 879,
+      "time": "2026-12-20T10:56:46",
+      "action": "add",
+      "kind": "augment",
+      "id": "conductor",
+      "name": "전도체",
+      "data": {
+        "id": "conductor",
+        "name": "전도체",
+        "tier": "iron",
+        "description": "물속에 있거나 비를 맞는 적에게 주는 번개 피해 +50%",
+        "synergies": [
+          "thunder"
+        ],
+        "battleRoyale": false,
+        "battleRoyaleExtra": ""
+      },
+      "applied": true
+    },
+    {
+      "seq": 880,
+      "time": "2026-12-20T10:56:46",
+      "action": "add",
+      "kind": "augment",
+      "id": "electrocute",
+      "name": "감전",
+      "data": {
+        "id": "electrocute",
+        "name": "감전",
+        "tier": "gold",
+        "description": "내 번개에 맞은 적은 3초 동안 받는 모든 피해 +15%",
+        "synergies": [
+          "thunder"
+        ],
+        "battleRoyale": false,
+        "battleRoyaleExtra": ""
+      },
+      "applied": true
+    },
+    {
+      "seq": 881,
+      "time": "2026-12-20T10:56:46",
+      "action": "add",
+      "kind": "augment",
+      "id": "thunder_arrow",
+      "name": "천둥 화살",
+      "data": {
+        "id": "thunder_arrow",
+        "name": "천둥 화살",
+        "tier": "diamond",
+        "description": "화살이 적을 맞히면 15% 확률로 대상에게 낙뢰가 칩니다.",
+        "synergies": [
+          "thunder",
+          "archer"
+        ],
+        "battleRoyale": false,
+        "battleRoyaleExtra": ""
+      },
+      "applied": true
+    },
+    {
+      "seq": 882,
+      "time": "2026-12-20T10:56:46",
+      "action": "add",
+      "kind": "augment",
+      "id": "evasive_maneuver",
+      "name": "회피 기동",
+      "data": {
+        "id": "evasive_maneuver",
+        "name": "회피 기동",
+        "tier": "iron",
+        "description": "투사체에 맞으면 1초 동안 신속 II",
+        "synergies": [],
+        "battleRoyale": false,
+        "battleRoyaleExtra": ""
+      },
+      "applied": true
+    },
+    {
+      "seq": 883,
+      "time": "2026-12-20T10:56:46",
+      "action": "add",
+      "kind": "augment",
+      "id": "arrow_collector",
+      "name": "화살 수집가",
+      "data": {
+        "id": "arrow_collector",
+        "name": "화살 수집가",
+        "tier": "gold",
+        "description": "화살에 맞거나 방패로 막으면 50% 확률로 그 화살 1개를 얻습니다.",
+        "synergies": [
+          "archer"
+        ],
+        "battleRoyale": false,
+        "battleRoyaleExtra": ""
+      },
+      "applied": true
+    },
+    {
+      "seq": 884,
+      "time": "2026-12-20T10:56:46",
+      "action": "add",
+      "kind": "augment",
+      "id": "reflect_veil",
+      "name": "반사 장막",
+      "data": {
+        "id": "reflect_veil",
+        "name": "반사 장막",
+        "tier": "diamond",
+        "description": "[액티브] 3초 동안 모든 방향에서 날아오는 투사체를 쏜 방향으로 되돌려 보냅니다. (쿨다운 40초)",
+        "synergies": [],
+        "battleRoyale": false,
+        "battleRoyaleExtra": ""
+      },
+      "applied": true
+    },
+    {
+      "seq": 885,
+      "time": "2026-12-20T10:56:46",
+      "action": "add",
+      "kind": "augment",
+      "id": "crushing_blow",
+      "name": "강타",
+      "data": {
+        "id": "crushing_blow",
+        "name": "강타",
+        "tier": "iron",
+        "description": "철퇴로 적을 때리면 0.5초 동안 구속 III",
+        "synergies": [
+          "crusher"
+        ],
+        "battleRoyale": false,
+        "battleRoyaleExtra": ""
+      },
+      "applied": true
+    },
+    {
+      "seq": 886,
+      "time": "2026-12-20T10:56:46",
+      "action": "add",
+      "kind": "augment",
+      "id": "quake_step",
+      "name": "지진 발걸음",
+      "data": {
+        "id": "quake_step",
+        "name": "지진 발걸음",
+        "tier": "gold",
+        "description": "3칸 이상 떨어져 착지하면 주변 3.5칸의 적을 밀쳐냅니다.",
+        "synergies": [
+          "crusher"
+        ],
+        "battleRoyale": false,
+        "battleRoyaleExtra": ""
+      },
+      "applied": true
+    },
+    {
+      "seq": 887,
+      "time": "2026-12-20T10:56:46",
+      "action": "add",
+      "kind": "augment",
+      "id": "brewing_kit",
+      "name": "양조 키트",
+      "data": {
+        "id": "brewing_kit",
+        "name": "양조 키트",
+        "tier": "iron",
+        "description": "양조기 1개, 블레이즈 가루 8개, 네더 사마귀 8개를 얻습니다.",
+        "synergies": [
+          "alchemist"
+        ],
+        "battleRoyale": false,
+        "battleRoyaleExtra": ""
+      },
+      "applied": true
+    },
+    {
+      "seq": 888,
+      "time": "2026-12-20T10:56:46",
+      "action": "add",
+      "kind": "augment",
+      "id": "poison_flask",
+      "name": "독 병",
+      "data": {
+        "id": "poison_flask",
+        "name": "독 병",
+        "tier": "gold",
+        "description": "[액티브] 독 II 잔류 물약을 던집니다. (쿨다운 30초)",
+        "synergies": [
+          "alchemist"
+        ],
+        "battleRoyale": false,
+        "battleRoyaleExtra": ""
+      },
+      "applied": true
+    },
+    {
+      "seq": 889,
+      "time": "2026-12-20T10:56:46",
+      "action": "add",
+      "kind": "augment",
+      "id": "alchemist_bag",
+      "name": "연금술사의 가방",
+      "data": {
+        "id": "alchemist_bag",
+        "name": "연금술사의 가방",
+        "tier": "diamond",
+        "description": "10초마다 무작위 물약을 하나 얻습니다. (마시는 물약·투척용·잔류형, 효과와 단계 무작위)",
+        "synergies": [
+          "alchemist"
+        ],
+        "battleRoyale": false,
+        "battleRoyaleExtra": ""
+      },
+      "applied": true
+    },
+    {
+      "seq": 890,
+      "time": "2026-12-20T10:56:46",
+      "action": "add",
+      "kind": "augment",
+      "id": "spear_mastery",
+      "name": "창 숙련",
+      "data": {
+        "id": "spear_mastery",
+        "name": "창 숙련",
+        "tier": "iron",
+        "description": "창 공격 피해 +15%",
+        "synergies": [
+          "spearman"
+        ],
+        "battleRoyale": false,
+        "battleRoyaleExtra": ""
+      },
+      "applied": true
+    },
+    {
+      "seq": 891,
+      "time": "2026-12-20T10:56:46",
+      "action": "add",
+      "kind": "augment",
+      "id": "long_shaft",
+      "name": "긴 자루",
+      "data": {
+        "id": "long_shaft",
+        "name": "긴 자루",
+        "tier": "iron",
+        "description": "창 공격 사거리 +1칸",
+        "synergies": [
+          "spearman"
+        ],
+        "battleRoyale": false,
+        "battleRoyaleExtra": ""
+      },
+      "applied": true
+    },
+    {
+      "seq": 892,
+      "time": "2026-12-20T10:56:46",
+      "action": "add",
+      "kind": "augment",
+      "id": "piercing_thrust",
+      "name": "꿰뚫기",
+      "data": {
+        "id": "piercing_thrust",
+        "name": "꿰뚫기",
+        "tier": "gold",
+        "description": "창을 들고 있으면 공격이 방어력 3을 무시합니다.",
+        "synergies": [
+          "spearman"
+        ],
+        "battleRoyale": false,
+        "battleRoyaleExtra": ""
+      },
+      "applied": true
+    },
+    {
+      "seq": 893,
+      "time": "2026-12-20T10:56:46",
+      "action": "add",
+      "kind": "augment",
+      "id": "spear_charge",
+      "name": "돌격",
+      "data": {
+        "id": "spear_charge",
+        "name": "돌격",
+        "tier": "gold",
+        "description": "달리는 동안 창 공격 피해가 점점 올라 최대 +25%",
+        "synergies": [
+          "spearman"
+        ],
+        "battleRoyale": false,
+        "battleRoyaleExtra": ""
+      },
+      "applied": true
+    },
+    {
+      "seq": 894,
+      "time": "2026-12-20T10:56:46",
+      "action": "add",
+      "kind": "augment",
+      "id": "cavalry_charge",
+      "name": "기병 돌격",
+      "data": {
+        "id": "cavalry_charge",
+        "name": "기병 돌격",
+        "tier": "diamond",
+        "description": "탈것을 탄 채 창으로 공격하면 피해 +50%",
+        "synergies": [
+          "spearman",
+          "tamer"
+        ],
+        "battleRoyale": false,
+        "battleRoyaleExtra": ""
+      },
+      "applied": true
+    },
+    {
+      "seq": 895,
+      "time": "2026-12-20T10:56:46",
+      "action": "add",
+      "kind": "augment",
+      "id": "spear_whirl",
+      "name": "회전 창술",
+      "data": {
+        "id": "spear_whirl",
+        "name": "회전 창술",
+        "tier": "diamond",
+        "description": "[액티브] 창을 크게 휘둘러 주변 4칸의 적 모두에게 공격력만큼 피해를 줍니다. *창을 들고 있어야 합니다. (쿨다운 15초)",
+        "synergies": [
+          "spearman"
+        ],
+        "battleRoyale": false,
+        "battleRoyaleExtra": ""
+      },
+      "applied": true
+    },
+    {
+      "seq": 896,
+      "time": "2026-12-20T10:56:46",
+      "action": "add",
+      "kind": "augment",
+      "id": "knight_lance",
+      "name": "기사의 창",
+      "data": {
+        "id": "knight_lance",
+        "name": "기사의 창",
+        "tier": "diamond",
+        "description": "부서지지 않는 다이아몬드 창(돌진 III)을 얻습니다. 귀속",
+        "synergies": [
+          "spearman"
+        ],
+        "battleRoyale": false,
+        "battleRoyaleExtra": ""
+      },
+      "applied": true
+    },
+    {
+      "seq": 897,
+      "time": "2026-12-20T10:56:46",
+      "action": "add",
+      "kind": "augment",
+      "id": "elf_bow",
+      "name": "엘프의 활",
+      "data": {
+        "id": "elf_bow",
+        "name": "엘프의 활",
+        "tier": "diamond",
+        "description": "부서지지 않는 엘프의 활(힘 V·무한)을 얻습니다. 일반 활보다 15% 빨리 당겨집니다. 귀속",
+        "synergies": [
+          "archer"
+        ],
+        "battleRoyale": false,
+        "battleRoyaleExtra": ""
+      },
+      "applied": true
+    },
+    {
+      "seq": 898,
+      "time": "2026-12-20T10:56:46",
+      "action": "edit",
+      "kind": "synergy",
+      "id": "voidwalker",
+      "name": "공허술사",
+      "changes": {
+        "levels": {
+          "before": [
+            {
+              "count": 2,
+              "battleRoyale": false,
+              "effect": "엔더 진주 낙하 피해 없음, 엔더 진주 쿨다운 50% 감소"
+            },
+            {
+              "count": 3,
+              "battleRoyale": false,
+              "effect": "순간이동 직후 2초 동안 받는 피해 -30%"
+            },
+            {
+              "count": 4,
+              "battleRoyale": false,
+              "effect": "순간이동한 자리에 0.5초 동안 작은 중력장이 생겨 주변 적을 끌어당깁니다."
+            }
+          ],
+          "after": [
+            {
+              "count": 2,
+              "battleRoyale": false,
+              "effect": "\"영원의 엔더진주\"를 얻습니다. 던져도 줄어들지 않고(재사용 30초), 던진 사람은 피해를 받지 않습니다."
+            },
+            {
+              "count": 3,
+              "battleRoyale": false,
+              "effect": "순간이동 뒤 2초 안의 첫 공격 피해 +50%"
+            },
+            {
+              "count": 4,
+              "battleRoyale": false,
+              "effect": "순간이동한 자리에 공허 폭발: 주변 3칸 적에게 피해 4 + 실명 1초 (재사용 3초)"
+            },
+            {
+              "count": 5,
+              "battleRoyale": false,
+              "effect": "순간이동 액티브(순간이동·그림자 밟기·위상 이동·시간 되감기) 쿨다운 -30%"
+            }
+          ]
+        }
+      },
+      "applied": true
+    },
+    {
+      "seq": 899,
+      "time": "2026-12-20T10:56:46",
+      "action": "edit",
+      "kind": "synergy",
+      "id": "crusher",
+      "name": "분쇄자",
+      "changes": {
+        "levels": {
+          "before": [
+            {
+              "count": 2,
+              "battleRoyale": false,
+              "effect": "낙하 피해 -50%"
+            },
+            {
+              "count": 3,
+              "battleRoyale": false,
+              "effect": "철퇴를 획득합니다. 철퇴 낙하 공격 범위 +50%"
+            },
+            {
+              "count": 4,
+              "battleRoyale": false,
+              "effect": "4칸 이상 떨어져 착지하면 주변에 작은 충격파(피해·밀치기)"
+            }
+          ],
+          "after": [
+            {
+              "count": 2,
+              "battleRoyale": false,
+              "effect": "낙하 피해 -50%, 철퇴를 획득합니다."
+            },
+            {
+              "count": 3,
+              "battleRoyale": false,
+              "effect": "철퇴 낙하 공격 범위 +50%"
+            },
+            {
+              "count": 4,
+              "battleRoyale": false,
+              "effect": "4칸 이상 떨어져 착지하면 주변에 작은 충격파(피해·밀치기)"
+            }
+          ]
+        }
+      },
+      "applied": true
+    },
+    {
+      "seq": 900,
+      "time": "2026-12-20T10:56:46",
+      "action": "add",
+      "kind": "synergy",
+      "id": "spearman",
+      "name": "창술사",
+      "data": {
+        "id": "spearman",
+        "name": "창술사",
+        "levels": [
+          {
+            "count": 2,
+            "battleRoyale": false,
+            "effect": "창을 들고 있으면 이동 속도 +10%"
+          },
+          {
+            "count": 3,
+            "battleRoyale": false,
+            "effect": "창 공격 속도 +15%"
+          },
+          {
+            "count": 4,
+            "battleRoyale": false,
+            "effect": "창 공격이 대상을 2초 동안 출혈 I 상태로 만듭니다."
+          }
+        ]
+      },
+      "applied": true
+    },
+    {
+      "seq": 901,
+      "time": "2026-12-20T10:56:46",
+      "action": "edit",
+      "kind": "synergy",
+      "id": "thunder",
+      "name": "천둥",
+      "changes": {
+        "levels": {
+          "before": [
+            {
+              "count": 1,
+              "battleRoyale": false,
+              "effect": "자신이 사용한 번개 효과에 면역됩니다."
+            },
+            {
+              "count": 3,
+              "battleRoyale": false,
+              "effect": "천둥 증강의 피해량 +50%"
+            }
+          ],
+          "after": [
+            {
+              "count": 1,
+              "battleRoyale": false,
+              "effect": "자신이 사용한 번개 효과에 면역됩니다."
+            },
+            {
+              "count": 3,
+              "battleRoyale": false,
+              "effect": "천둥 증강의 피해량 +50%"
+            },
+            {
+              "count": 5,
+              "battleRoyale": false,
+              "effect": "내 번개에 맞은 적은 2초 동안 감전되어 구속 II"
+            }
+          ]
+        }
+      },
+      "applied": true
+    },
+    {
+      "seq": 902,
+      "time": "2026-12-20T10:56:46",
+      "action": "edit",
+      "kind": "synergy",
+      "id": "alchemist",
+      "name": "연금술사",
+      "changes": {
+        "levels": {
+          "before": [
+            {
+              "count": 2,
+              "battleRoyale": false,
+              "effect": "포션 효과 지속시간 +50% (적에게 사용한 디버프 포션 효과도 적용)"
+            },
+            {
+              "count": 3,
+              "battleRoyale": false,
+              "effect": "투척, 잔류형 물약 효과 범위 +50%. 자신이 사용한 포션으로는 디버프 효과가 걸리지 않음"
+            },
+            {
+              "count": 4,
+              "battleRoyale": false,
+              "effect": "적에게 사용한 포션의 디버프 효과가 한 단계 강해집니다. 50% 확률로 포션이 소모되지 않습니다."
+            }
+          ],
+          "after": [
+            {
+              "count": 2,
+              "battleRoyale": false,
+              "effect": "포션 효과 지속시간 +50% (적에게 사용한 디버프 포션 효과도 적용)"
+            },
+            {
+              "count": 3,
+              "battleRoyale": false,
+              "effect": "투척, 잔류형 물약 효과 범위 +50%. 자신이 사용한 포션으로는 디버프 효과가 걸리지 않음"
+            },
+            {
+              "count": 4,
+              "battleRoyale": false,
+              "effect": "적에게 사용한 포션의 디버프 효과가 한 단계 강해집니다. 50% 확률로 포션이 소모되지 않습니다."
+            },
+            {
+              "count": 5,
+              "battleRoyale": false,
+              "effect": "물약을 마시거나 던질 때 체력 4 회복"
+            }
+          ]
+        }
+      },
+      "applied": true
+    },
+    {
+      "seq": 903,
+      "time": "2026-12-20T10:56:46",
+      "action": "edit",
+      "kind": "synergy",
+      "id": "blood",
+      "name": "혈귀",
+      "changes": {
+        "levels": {
+          "before": [
+            {
+              "count": 2,
+              "battleRoyale": false,
+              "effect": "출혈 중인 대상에게서 흡혈하는 양 2배"
+            },
+            {
+              "count": 3,
+              "battleRoyale": false,
+              "effect": "체력 50% 이하에서 공격력 +15%"
+            },
+            {
+              "count": 4,
+              "battleRoyale": false,
+              "effect": "적을 3회 처치할 때마다 최대 체력 +0.5 (최대 +10)"
+            },
+            {
+              "count": 4,
+              "battleRoyale": true,
+              "effect": "플레이어 처치 시 최대 체력 +2 (최대 +10)"
+            }
+          ],
+          "after": [
+            {
+              "count": 2,
+              "battleRoyale": false,
+              "effect": "출혈 중인 대상에게서 흡혈하는 양 2배\n근접 공격이 15% 확률로 대상을 2초 동안 출혈 I"
+            },
+            {
+              "count": 3,
+              "battleRoyale": false,
+              "effect": "체력 50% 이하에서 공격력 +15%"
+            },
+            {
+              "count": 4,
+              "battleRoyale": false,
+              "effect": "적을 3회 처치할 때마다 최대 체력 +0.5 (최대 +10)"
+            },
+            {
+              "count": 4,
+              "battleRoyale": true,
+              "effect": "플레이어 처치 시 최대 체력 +2 (최대 +10)"
+            }
+          ]
+        }
+      },
+      "applied": true
     }
   ],
   "memo": {
     "text": "- 천둥 시너지 증강들 버프 및 신규 증강 추가하기\n- 공허술사 시너지 효과 재설계하기\n- 궁수의 귀속 활 어떻게 어디에서 추가할지 정하기. 엑스칼리버 활버전? 삼지창, 철퇴처럼?\n- 창(삼지창X) 관련 시너지와 증강 추가하기.\n- 혈귀 시너지 증강들 패널티 완화하기, 적한테 출혈 거는 효과 늘리기\n- 연금술사 시너지와 증강들 리워크\n- 바닐라 경험치 필요한 증강들 바닐라 경험치 레벨로 지급하기.\n- 투사체 막는 증강들 버프 및 새 증강 추가(투사체 카운터 증강)\n- 분쇄자 시너지 리워크 및 철, 금 증강 추가하기(지금 대부분이 다이아증강이라 철퇴를 주는 3시너지까지 뽑아본적이 없음)",
     "updated": "2026-12-20T10:19:34",
-    "checkedText": ""
+    "checkedText": "- 천둥 시너지 증강들 버프 및 신규 증강 추가하기\n- 공허술사 시너지 효과 재설계하기\n- 궁수의 귀속 활 어떻게 어디에서 추가할지 정하기. 엑스칼리버 활버전? 삼지창, 철퇴처럼?\n- 창(삼지창X) 관련 시너지와 증강 추가하기.\n- 혈귀 시너지 증강들 패널티 완화하기, 적한테 출혈 거는 효과 늘리기\n- 연금술사 시너지와 증강들 리워크\n- 바닐라 경험치 필요한 증강들 바닐라 경험치 레벨로 지급하기.\n- 투사체 막는 증강들 버프 및 새 증강 추가(투사체 카운터 증강)\n- 분쇄자 시너지 리워크 및 철, 금 증강 추가하기(지금 대부분이 다이아증강이라 철퇴를 주는 3시너지까지 뽑아본적이 없음)"
   }
 }

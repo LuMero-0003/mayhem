@@ -7,17 +7,17 @@
           "type": "attribute",
           "attribute": "minecraft:fall_damage_multiplier",
           "amount": -0.5
+        },
+        {
+          "type": "grant_item",
+          "item": "minecraft:mace",
+          "count": 1
         }
       ]
     },
     {
       "count": 3,
       "effects": [
-        {
-          "type": "grant_item",
-          "item": "minecraft:mace",
-          "count": 1
-        },
         {
           "type": "attribute",
           "attribute": "mayhem:mace_radius",

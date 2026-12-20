@@ -44,6 +44,8 @@ import net.minecraft.world.phys.Vec3;
 public final class Crusher {
 	public static final double SHOCK_FALL = 4;
 	public static final double SHOCK_RADIUS = 3;
+	public static final double QUAKE_FALL = 3;
+	public static final double QUAKE_RADIUS = 3.5;
 	public static final double HEAVY_FALL = 5;
 	public static final double HERO_HEIGHT = 8;
 	public static final double HERO_RADIUS = 4;
@@ -82,6 +84,7 @@ public final class Crusher {
 	public static void register() {
 		ServerTickEvents.END_SERVER_TICK.register(server -> server.getPlayerList().getPlayers().forEach(p -> tick(server, p)));
 		DamageCredit.DEALT.register(Crusher::maceSmash);
+		DamageCredit.DEALT.register(Crusher::maceSlow);
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
 			UUID id = handler.player.getUUID();
 			PEAK_FALL.remove(id);
@@ -155,6 +158,8 @@ public final class Crusher {
 		if (peak >= SHOCK_FALL && ModAttributes.value(player, ModAttributes.LANDING_SHOCK) > 0) {
 			float damage = (float) Math.min(10, 2 + peak * 0.5);
 			slam(player, SHOCK_RADIUS, damage, 0.8, AugmentDamage.of(ModAttributes.LANDING_SHOCK));
+		} else if (peak >= QUAKE_FALL && ModAttributes.value(player, ModAttributes.QUAKE_STEP) > 0) {
+			quake(player);
 		}
 	}
 
@@ -215,6 +220,31 @@ public final class Crusher {
 		level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, player.getX(), player.getY() + 0.5, player.getZ(), 1, 0, 0, 0, 0);
 		level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 1.5F, 0.8F);
 		Skills.cue(player, "shockwave", 12);
+	}
+
+	/** 지진 발걸음: 피해 없이 주변을 밀쳐낸다 */
+	private static void quake(ServerPlayer player) {
+		ServerLevel level = player.level();
+		for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(QUAKE_RADIUS, 1.5, QUAKE_RADIUS),
+				e -> Targets.canHit(player, e) && e.distanceToSqr(player) <= QUAKE_RADIUS * QUAKE_RADIUS)) {
+			Vec3 away = e.position().subtract(player.position()).multiply(1, 0, 1);
+			Vec3 dir = away.lengthSqr() < 1.0E-4 ? Vec3.ZERO : away.normalize();
+			e.push(dir.x * 0.9, 0.35, dir.z * 0.9);
+			e.needsSync = true;
+		}
+		level.sendParticles(ParticleTypes.DUST_PLUME, player.getX(), player.getY() + 0.1, player.getZ(), 24, QUAKE_RADIUS * 0.4, 0.05,
+				QUAKE_RADIUS * 0.4, 0);
+		level.playSound(null, player.getX(), player.getY(), player.getZ(), ModSounds.SKILL_LANDING, SoundSource.PLAYERS, 0.7F, 1.2F);
+	}
+
+	/** 강타: 철퇴 근접 적중 시 구속 III */
+	private static void maceSlow(DamageCredit.Hit hit) {
+		double seconds = ModAttributes.value(hit.attacker(), ModAttributes.MACE_SLOW);
+		if (seconds > 0 && hit.kind() == DamageCredit.Kind.NORMAL && hit.attacker().getMainHandItem().is(Items.MACE)
+				&& hit.target().isAlive()) {
+			hit.target().addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.SLOWNESS,
+					(int) Math.round(seconds * 20), 2), hit.attacker());
+		}
 	}
 
 	/** 분쇄자 3: 철퇴 강타 범위 확대(바닐라 넉백 반경 밖~확대 반경 사이 대상을 밀쳐냄) */

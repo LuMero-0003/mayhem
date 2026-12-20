@@ -1,0 +1,14 @@
+{
+  "tier": "gold",
+  "tags": [
+    "alchemist"
+  ],
+  "icon": "minecraft:lingering_potion",
+  "effects": [
+    {
+      "type": "active",
+      "skill": "poison_flask",
+      "cooldown": 600
+    }
+  ]
+}

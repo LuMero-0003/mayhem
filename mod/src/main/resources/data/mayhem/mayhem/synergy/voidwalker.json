@@ -4,14 +4,21 @@
       "count": 2,
       "effects": [
         {
-          "type": "attribute",
-          "attribute": "mayhem:pearl_safe",
-          "amount": 1
-        },
-        {
-          "type": "attribute",
-          "attribute": "mayhem:pearl_cooldown_cut",
-          "amount": 0.5
+          "type": "grant_item",
+          "item": "minecraft:ender_pearl",
+          "count": 1,
+          "components": {
+            "mayhem:bound": {},
+            "mayhem:infinite": {},
+            "minecraft:use_cooldown": {
+              "seconds": 30,
+              "cooldown_group": "mayhem:eternal_pearl"
+            },
+            "minecraft:item_name": {
+              "translate": "item.mayhem.eternal_pearl"
+            },
+            "minecraft:enchantment_glint_override": true
+          }
         }
       ]
     },
@@ -20,8 +27,8 @@
       "effects": [
         {
           "type": "attribute",
-          "attribute": "mayhem:teleport_guard",
-          "amount": 0.3
+          "attribute": "mayhem:teleport_strike",
+          "amount": 0.5
         }
       ]
     },
@@ -30,8 +37,18 @@
       "effects": [
         {
           "type": "attribute",
-          "attribute": "mayhem:teleport_well",
+          "attribute": "mayhem:void_burst",
           "amount": 1
+        }
+      ]
+    },
+    {
+      "count": 5,
+      "effects": [
+        {
+          "type": "attribute",
+          "attribute": "mayhem:teleport_cooldown_cut",
+          "amount": 0.3
         }
       ]
     }

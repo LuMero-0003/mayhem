@@ -24,18 +24,25 @@ import net.minecraft.world.phys.Vec3;
  * <ul>
  * <li>{@code lightning_rod}(피뢰침): 16칸 안에 낙뢰가 치면 신속 II 값초.</li>
  * <li>{@code chain_lightning}(연쇄 번개): 내 번개가 맞힌 대상에서 4칸 안 다른 대상 값만큼에게 50% 피해(대상마다 10 tick에 1번).</li>
- * <li>스킬 thunder_god(뇌신): 5초 동안 근접 적중마다 대상에게 낙뢰(10 tick 간격). 그동안 자기 낙뢰에 면역.</li>
+ * <li>2026-12-20: 감전(번개 맞은 대상이 3초 동안 모든 피해 +배율), 천둥 5단계(번개 맞은 대상 구속 II), 천둥 화살(화살 적중 낙뢰).</li>
+ * <li>스킬 thunder_god(뇌신): 7초 동안 근접 적중마다 대상에게 낙뢰(10 tick 간격). 그동안 자기 낙뢰에 면역.</li>
  * </ul>
  */
 public final class Storm {
 	public static final double ROD_RADIUS = 16;
 	public static final double CHAIN_RADIUS = 4;
-	public static final float CHAIN_RATIO = 0.5F;
-	public static final int THUNDER_GOD_TICKS = 100;
+	public static final float CHAIN_RATIO = 0.7F;
+	public static final int THUNDER_GOD_TICKS = 140;
+	public static final int SHOCK_TICKS = 60;
 	public static final int THUNDER_GOD_INTERVAL = 10;
 
 	private static final Map<UUID, Integer> CHAINED_AT = ServerMemory.map();
 	private static final Map<UUID, Integer> BOLT_AT = ServerMemory.map();
+	/** 감전: 대상 → (끝나는 tick, 배율) */
+	private record Shock(int until, float bonus) {
+	}
+
+	private static final Map<UUID, Shock> SHOCKED = ServerMemory.map();
 
 	private Storm() {
 	}
@@ -60,6 +67,14 @@ public final class Storm {
 		ServerLevel level = player.level();
 		int now = level.getServer().getTickCount();
 		if (hit.kind() == DamageCredit.Kind.LIGHTNING) {
+			double electrocute = ModAttributes.value(player, ModAttributes.ELECTROCUTE);
+			if (electrocute > 0 && target.isAlive()) {
+				SHOCKED.put(target.getUUID(), new Shock(now + SHOCK_TICKS, (float) electrocute));
+			}
+			double shock = ModAttributes.value(player, ModAttributes.THUNDER_SHOCK);
+			if (shock > 0 && target.isAlive()) {
+				target.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, (int) Math.round(shock * 20), 1), player);
+			}
 			int count = (int) ModAttributes.value(player, ModAttributes.CHAIN_LIGHTNING);
 			if (count > 0 && now >= CHAINED_AT.getOrDefault(target.getUUID(), 0)) {
 				CHAINED_AT.put(target.getUUID(), now + 10);
@@ -83,6 +98,33 @@ public final class Storm {
 				bolt.setCause(player);
 				level.addFreshEntity(bolt);
 			}
+		}
+	}
+
+	/** 감전 중인 대상이 받는 피해 배율(DamageHooks.modify) */
+	public static float shockScale(LivingEntity target) {
+		Shock shock = SHOCKED.get(target.getUUID());
+		if (shock == null) {
+			return 1;
+		}
+		if (target.level().getServer() == null || target.level().getServer().getTickCount() >= shock.until()) {
+			SHOCKED.remove(target.getUUID());
+			return 1;
+		}
+		return 1 + shock.bonus();
+	}
+
+	/** 천둥 화살: 화살이 맞으면 확률로 대상에게 낙뢰(Archery) */
+	public static void thunderArrow(ServerPlayer owner, LivingEntity target) {
+		double chance = ModAttributes.value(owner, ModAttributes.THUNDER_ARROW);
+		if (chance <= 0 || !target.isAlive() || owner.getRandom().nextDouble() >= chance) {
+			return;
+		}
+		LightningBolt bolt = net.minecraft.world.entity.EntityTypes.LIGHTNING_BOLT.create(owner.level(), EntitySpawnReason.TRIGGERED);
+		if (bolt != null) {
+			bolt.snapTo(target.getX(), target.getY(), target.getZ());
+			bolt.setCause(owner);
+			owner.level().addFreshEntity(bolt);
 		}
 	}
 

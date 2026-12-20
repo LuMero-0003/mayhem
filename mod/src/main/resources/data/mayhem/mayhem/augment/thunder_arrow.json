@@ -1,0 +1,15 @@
+{
+  "tier": "diamond",
+  "tags": [
+    "thunder",
+    "archer"
+  ],
+  "icon": "minecraft:spectral_arrow",
+  "effects": [
+    {
+      "type": "attribute",
+      "attribute": "mayhem:thunder_arrow",
+      "amount": 0.15
+    }
+  ]
+}

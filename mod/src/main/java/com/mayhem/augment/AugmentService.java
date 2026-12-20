@@ -935,6 +935,11 @@ public final class AugmentService {
 						"augment." + pick.getNamespace() + "." + pick.getPath())));
 			}
 			case "late_bloomer" -> AugmentMarks.set(player, "late_bloomer_start", data(player).level());
+			// 바닐라 경험치 레벨(2026-12-20): 마법 부여·모루를 써야 하는 증강
+			case "levels" -> {
+				player.giveExperienceLevels(shot.amount());
+				player.sendSystemMessage(Component.translatable("mayhem.augment.bonus_levels", shot.amount()));
+			}
 			default -> Mayhem.LOGGER.warn("Unknown one_shot action {}", shot.action());
 		}
 	}

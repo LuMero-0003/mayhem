@@ -1,0 +1,16 @@
+{
+  "tier": "iron",
+  "tags": [
+    "spearman"
+  ],
+  "icon": "minecraft:wooden_spear",
+  "effects": [
+    {
+      "type": "scaled_attribute",
+      "attribute": "mayhem:spear_reach",
+      "amount": 1,
+      "source": "always",
+      "held": "#minecraft:spears"
+    }
+  ]
+}

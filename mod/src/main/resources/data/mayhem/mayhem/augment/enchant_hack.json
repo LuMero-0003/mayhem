@@ -10,6 +10,11 @@
       "type": "attribute",
       "attribute": "mayhem:enchant_reveal",
       "amount": 1
+    },
+    {
+      "type": "one_shot",
+      "action": "levels",
+      "amount": 5
     }
   ]
 }

@@ -1,0 +1,18 @@
+{
+  "tier": "gold",
+  "tags": [
+    "spearman"
+  ],
+  "icon": "minecraft:copper_spear",
+  "effects": [
+    {
+      "type": "scaled_attribute",
+      "attribute": "minecraft:attack_damage",
+      "amount": 0.25,
+      "operation": "add_multiplied_total",
+      "source": "sprint",
+      "seconds": 1,
+      "held": "#minecraft:spears"
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "tier": "iron",
+  "tags": [
+    "thunder"
+  ],
+  "icon": "minecraft:copper_ingot",
+  "effects": [
+    {
+      "type": "attribute",
+      "attribute": "mayhem:conductor",
+      "amount": 0.5
+    }
+  ]
+}

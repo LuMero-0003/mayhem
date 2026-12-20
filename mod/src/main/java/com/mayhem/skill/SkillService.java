@@ -320,7 +320,7 @@ public final class SkillService {
 		if (!run(effect.skill(), new Skill.Context(player, effect.power() * scale, null, 0))) {
 			return Result.NO_EFFECT;
 		}
-		startCooldown(player, id, effect.cooldown());
+		startCooldown(player, id, effect.cooldown(), effect.skill());
 		sync(player);
 		return Result.OK;
 	}
@@ -335,22 +335,35 @@ public final class SkillService {
 		if (!run(effect.skill(), new Skill.Context(player, effect.power() * scale, null, 0, null, pos, null))) {
 			return false;
 		}
-		startCooldown(player, id, effect.cooldown());
+		startCooldown(player, id, effect.cooldown(), effect.skill());
 		sync(player);
 		return true;
 	}
 
 	/** 액티브 쿨다운: 시간술사 2·모래시계·무한의 건틀릿 {@code cooldown_reduction}만큼 줄인다(최대 {@link #MAX_COOLDOWN_CUT}). */
 	public static int cooldownTicks(ServerPlayer player, int base) {
+		return cooldownTicks(player, base, "");
+	}
+
+	/** 공허술사 5 {@code teleport_cooldown_cut}: 순간이동 스킬({@link #TELEPORT_SKILLS})은 따로 더 줄인다(2026-12-20). */
+	public static int cooldownTicks(ServerPlayer player, int base, String skill) {
 		double cut = Math.min(MAX_COOLDOWN_CUT, com.mayhem.augment.ModAttributes.value(player,
 				com.mayhem.augment.ModAttributes.COOLDOWN_REDUCTION));
-		return (int) Math.round(base * (1 - cut));
+		double ticks = base * (1 - cut);
+		if (TELEPORT_SKILLS.contains(skill)) {
+			ticks *= 1 - Math.min(0.9, com.mayhem.augment.ModAttributes.value(player,
+					com.mayhem.augment.ModAttributes.TELEPORT_COOLDOWN_CUT));
+		}
+		return (int) Math.round(ticks);
 	}
+
+	public static final java.util.Set<String> TELEPORT_SKILLS = java.util.Set.of("teleport", "shadow_step", "phase_shift",
+			"time_rewind");
 
 	public static final double MAX_COOLDOWN_CUT = 0.75;
 
 	/** 시간술사 4 {@code cooldown_reset_chance}: 확률로 쿨다운이 걸리지 않는다. */
-	private static void startCooldown(ServerPlayer player, Identifier id, int base) {
+	private static void startCooldown(ServerPlayer player, Identifier id, int base, String skill) {
 		if (base > 0 && player.getRandom().nextDouble() < com.mayhem.augment.ModAttributes.value(player,
 				com.mayhem.augment.ModAttributes.COOLDOWN_RESET_CHANCE)) {
 			player.level().sendParticles(net.minecraft.core.particles.ParticleTypes.REVERSE_PORTAL, player.getX(), player.getY() + 1,
@@ -360,7 +373,7 @@ public final class SkillService {
 			player.sendSystemMessage(net.minecraft.network.chat.Component.translatable("mayhem.chronomancer.reset"), true);
 			return;
 		}
-		cooldowns(player).put(id.toString(), now(player) + cooldownTicks(player, base));
+		cooldowns(player).put(id.toString(), now(player) + cooldownTicks(player, base, skill));
 	}
 
 	/** 시간 도둑: 보유 액티브의 남은 쿨다운을 ticks만큼 줄인다. */
@@ -411,7 +424,7 @@ public final class SkillService {
 			ActiveEffect effect) {
 		int remaining = Math.max(0, cooldowns(player).getOrDefault(id.toString(), 0) - now(player));
 		ItemStack icon = com.mayhem.augment.AugmentIcons.stack(AugmentRegistry.get(server, id).flatMap(AugmentDefinition::icon));
-		return new ActiveStatePayload.Slot(id, icon, cooldownTicks(player, effect.cooldown()), remaining);
+		return new ActiveStatePayload.Slot(id, icon, cooldownTicks(player, effect.cooldown(), effect.skill()), remaining);
 	}
 
 	public static void sync(ServerPlayer player) {

@@ -10,7 +10,7 @@
       "type": "trigger",
       "event": "hit",
       "skill": "lightning",
-      "chance": 0.05,
+      "chance": 0.1,
       "held": "#minecraft:swords"
     }
   ]

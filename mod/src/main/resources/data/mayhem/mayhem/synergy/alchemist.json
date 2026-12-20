@@ -39,6 +39,16 @@
           "amount": 0.5
         }
       ]
+    },
+    {
+      "count": 5,
+      "effects": [
+        {
+          "type": "attribute",
+          "attribute": "mayhem:potion_heal",
+          "amount": 4
+        }
+      ]
     }
   ]
 }

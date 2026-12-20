@@ -46,8 +46,17 @@ public final class NewDamageMods {
 
 	static float dealt(ServerPlayer attacker, LivingEntity target, DamageSource source, float amount) {
 		boolean melee = source.getDirectEntity() == attacker;
+		// 공허술사 3: 근접·투사체 공격만(증강 피해 제외)
+		if (melee && source.is(net.minecraft.world.damagesource.DamageTypes.PLAYER_ATTACK)
+				|| source.getDirectEntity() instanceof net.minecraft.world.entity.projectile.Projectile) {
+			amount *= com.mayhem.skill.Voidwalker.teleportStrike(attacker);
+		}
 		if (melee && attacker.getMainHandItem().is(Items.MACE)) {
 			amount *= 1 + (float) ModAttributes.value(attacker, ModAttributes.MACE_DAMAGE);
+		}
+		// 창술사 기병 돌격(2026-12-20): 탈것 위 창 공격
+		if (melee && attacker.isPassenger() && attacker.getMainHandItem().is(net.minecraft.tags.ItemTags.SPEARS)) {
+			amount *= 1 + (float) ModAttributes.value(attacker, ModAttributes.SPEAR_MOUNTED);
 		}
 		boolean thrown = source.getDirectEntity() instanceof ThrownTrident;
 		if (thrown || melee && attacker.getMainHandItem().is(Items.TRIDENT)) {

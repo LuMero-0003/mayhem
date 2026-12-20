@@ -1,0 +1,14 @@
+{
+  "tier": "gold",
+  "tags": [
+    "crusher"
+  ],
+  "icon": "minecraft:cobblestone",
+  "effects": [
+    {
+      "type": "attribute",
+      "attribute": "mayhem:quake_step",
+      "amount": 1
+    }
+  ]
+}

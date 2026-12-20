@@ -14,6 +14,11 @@
       "type": "attribute",
       "attribute": "mayhem:low_tier_boost",
       "amount": 0.5
+    },
+    {
+      "type": "one_shot",
+      "action": "levels",
+      "amount": 15
     }
   ]
 }

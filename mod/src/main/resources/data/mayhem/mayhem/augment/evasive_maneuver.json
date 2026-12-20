@@ -1,0 +1,11 @@
+{
+  "tier": "iron",
+  "icon": "minecraft:feather",
+  "effects": [
+    {
+      "type": "attribute",
+      "attribute": "mayhem:projectile_evade",
+      "amount": 1
+    }
+  ]
+}

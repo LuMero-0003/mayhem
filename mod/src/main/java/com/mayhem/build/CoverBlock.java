@@ -25,7 +25,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * 화살은 자기 칸의 충돌 모양을 엔티티 없이 물어보고 박힌 것으로 처리하므로, 엔티티가 없는 질의에는 빈 모양을 돌려준다.
  */
 public class CoverBlock extends Block {
-	public static final int TICKS = 120;
+	public static final int TICKS = 160;
 	/** 클라이언트는 세운 사람을 모르므로 이 거리 안의 사람이 쏜 투사체를 통과시킨다(예측용, 판정은 서버) */
 	private static final double CLIENT_OWNER_RANGE = 4;
 

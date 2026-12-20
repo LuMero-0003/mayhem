@@ -256,6 +256,25 @@ public final class ModAttributes {
 	// 천둥·성직자·음악가
 	public static final Holder<Attribute> LIGHTNING_ROD = server("lightning_rod", 60);
 	public static final Holder<Attribute> CHAIN_LIGHTNING = server("chain_lightning", 2);
+	/** 2026-12-20 천둥 보강: 전도체(물·비 속 대상 번개 피해 +배율), 감전(번개 맞은 대상 받는 피해 +배율 3초),
+	 * 천둥 화살(화살 적중 시 낙뢰 확률), 천둥 5단계(번개 맞은 대상 구속 II 초) */
+	public static final Holder<Attribute> CONDUCTOR = server("conductor", 5);
+	public static final Holder<Attribute> ELECTROCUTE = server("electrocute", 1);
+	public static final Holder<Attribute> THUNDER_ARROW = server("thunder_arrow", 1);
+	public static final Holder<Attribute> THUNDER_SHOCK = server("thunder_shock", 10);
+	/** 2026-12-20 투사체 방어: 회피 기동(투사체에 맞으면 신속 II 초), 화살 수집가(맞거나 막은 화살 회수 확률) */
+	public static final Holder<Attribute> PROJECTILE_EVADE = server("projectile_evade", 10);
+	public static final Holder<Attribute> ARROW_COLLECT = server("arrow_collect", 1);
+	/** 2026-12-20 분쇄자: 강타(철퇴 적중 시 구속 III 초), 지진 발걸음(3칸 이상 착지 시 주변 밀치기) */
+	public static final Holder<Attribute> MACE_SLOW = server("mace_slow", 10);
+	public static final Holder<Attribute> QUAKE_STEP = server("quake_step", 1);
+	/** 2026-12-20 공허술사 재설계: 3 순간이동 뒤 첫 공격 +배율, 4 도착 지점 공허 폭발, 5 순간이동 스킬 쿨다운 감소 */
+	public static final Holder<Attribute> TELEPORT_STRIKE = server("teleport_strike", 5);
+	public static final Holder<Attribute> VOID_BURST = server("void_burst", 1);
+	public static final Holder<Attribute> TELEPORT_COOLDOWN_CUT = server("teleport_cooldown_cut", 0.9);
+	/** 2026-12-20 창술사: 긴 자루(창 공격 사거리 +칸, 클라이언트도 계산하므로 동기화), 기병 돌격(탈것 위 창 피해 +배율) */
+	public static final Holder<Attribute> SPEAR_REACH = synced("spear_reach", 3);
+	public static final Holder<Attribute> SPEAR_MOUNTED = server("spear_mounted", 2);
 	public static final Holder<Attribute> PRAYER = server("prayer", 20);
 	public static final Holder<Attribute> MUSICIAN_ATTACK_SPEED = server("musician_attack_speed", 2);
 	public static final Holder<Attribute> REQUIEM = server("requiem", 20);

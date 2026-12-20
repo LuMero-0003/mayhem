@@ -10,6 +10,13 @@
       "event": "hit",
       "skill": "lifesteal",
       "cooldown": 10
+    },
+    {
+      "type": "trigger",
+      "event": "hit",
+      "skill": "melee_bleed",
+      "power": 2,
+      "cooldown": 10
     }
   ]
 }

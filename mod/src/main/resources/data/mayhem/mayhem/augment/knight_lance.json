@@ -1,0 +1,24 @@
+{
+  "tier": "diamond",
+  "tags": [
+    "spearman"
+  ],
+  "icon": "minecraft:diamond_spear",
+  "effects": [
+    {
+      "type": "grant_item",
+      "item": "minecraft:diamond_spear",
+      "components": {
+        "mayhem:bound": {},
+        "minecraft:unbreakable": {},
+        "minecraft:enchantments": {
+          "minecraft:lunge": 3
+        },
+        "minecraft:item_name": {
+          "translate": "item.mayhem.knight_lance"
+        },
+        "minecraft:rarity": "epic"
+      }
+    }
+  ]
+}

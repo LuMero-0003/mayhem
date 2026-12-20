@@ -1,0 +1,16 @@
+{
+  "tier": "gold",
+  "tags": [
+    "spearman"
+  ],
+  "icon": "minecraft:golden_spear",
+  "effects": [
+    {
+      "type": "scaled_attribute",
+      "attribute": "mayhem:armor_pierce",
+      "amount": 3,
+      "source": "always",
+      "held": "#minecraft:spears"
+    }
+  ]
+}

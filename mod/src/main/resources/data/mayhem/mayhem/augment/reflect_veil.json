@@ -1,0 +1,11 @@
+{
+  "tier": "diamond",
+  "icon": "minecraft:end_crystal",
+  "effects": [
+    {
+      "type": "active",
+      "skill": "reflect_veil",
+      "cooldown": 800
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "tier": "iron",
+  "tags": [
+    "crusher"
+  ],
+  "icon": "minecraft:mace",
+  "effects": [
+    {
+      "type": "attribute",
+      "attribute": "mayhem:mace_slow",
+      "amount": 0.5
+    }
+  ]
+}

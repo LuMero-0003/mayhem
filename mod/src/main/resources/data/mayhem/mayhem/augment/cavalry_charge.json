@@ -1,0 +1,15 @@
+{
+  "tier": "diamond",
+  "tags": [
+    "spearman",
+    "tamer"
+  ],
+  "icon": "minecraft:saddle",
+  "effects": [
+    {
+      "type": "attribute",
+      "attribute": "mayhem:spear_mounted",
+      "amount": 0.5
+    }
+  ]
+}

@@ -33,6 +33,9 @@ import net.minecraft.world.phys.Vec3;
  * <li>{@link #onTeleport}: 순간이동 스킬·그림자 밟기·되감기·공허 걸음·엔더 진주가 부른다. BuffTimers "teleport"(scaled source
  * teleported), {@code teleport_guard}(2초 동안 받는 피해 감소, {@link com.mayhem.combat.NewDamageMods}), {@code teleport_well}(도착 지점
  * 0.5초 미니 중력장).</li>
+ * <li>2026-12-20 재설계: 2 영원의 엔더진주(귀속·안 줄어듦 {@code mayhem:infinite}·재사용 30초 = 바닐라 use_cooldown, 던진 사람 피해 없음),
+ * 3 {@code teleport_strike}(순간이동 뒤 {@link #STRIKE_TICKS} 안 첫 공격 피해 +배율), 4 {@code void_burst}(도착 지점 공허 폭발),
+ * 5 {@code teleport_cooldown_cut}(SkillService.TELEPORT_SKILLS).</li>
  * <li>{@code void_step}: 웅크린 채 점프하면 시선 방향 4칸 순간이동(재사용 {@link #VOID_STEP_COOLDOWN}).</li>
  * <li>{@code black_hole_arrow}: 내 화살이 맞은 곳에 1초 미니 중력장(재사용 {@link #ARROW_WELL_COOLDOWN}).</li>
  * </ul>
@@ -43,6 +46,10 @@ public final class Voidwalker {
 	public static final int VOID_STEP_COOLDOWN = 160;
 	public static final int ARROW_WELL_COOLDOWN = 200;
 	public static final double WELL_RADIUS = 4;
+	public static final int STRIKE_TICKS = 40;
+	public static final double BURST_RADIUS = 3;
+	public static final float BURST_DAMAGE = 4;
+	public static final int BURST_COOLDOWN = 60;
 
 	private record MiniWell(UUID owner, ServerLevel level, Vec3 center, int end) {
 	}
@@ -55,6 +62,11 @@ public final class Voidwalker {
 	private static final Map<UUID, Integer> GROUND_AT = ServerMemory.map();
 	private static final int GROUND_GRACE = 4;
 	private static final Map<UUID, Integer> ARROW_WELL_AT = ServerMemory.map();
+	/** 날아가는 영원의 엔더진주 */
+	private static final java.util.Set<ThrownEnderpearl> ETERNAL = ServerMemory.set();
+	/** 순간이동 뒤 첫 공격을 이미 쓴 순간이동 tick */
+	private static final Map<UUID, Integer> STRIKE_USED = ServerMemory.map();
+	private static final Map<UUID, Integer> BURST_AT = ServerMemory.map();
 
 	private Voidwalker() {
 	}
@@ -63,11 +75,15 @@ public final class Voidwalker {
 		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
 			if (entity instanceof ServerPlayer player && source.is(DamageTypes.ENDER_PEARL)) {
 				onTeleport(player);
-				return ModAttributes.value(player, ModAttributes.PEARL_SAFE) <= 0;
+				return ModAttributes.value(player, ModAttributes.PEARL_SAFE) <= 0 && !eternalLanding(player);
 			}
 			return true;
 		});
 		ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
+			if (entity instanceof ThrownEnderpearl pearl && pearl.getOwner() instanceof ServerPlayer player
+					&& pearl.getItem().has(com.mayhem.item.ModItems.INFINITE)) {
+				returnEternal(player, pearl);
+			}
 			if (entity instanceof ThrownEnderpearl pearl && pearl.getOwner() instanceof ServerPlayer player
 					&& ModAttributes.value(player, ModAttributes.PEARL_COOLDOWN_CUT) > 0) {
 				// 바닐라가 use 뒤에 재사용 대기를 덮어쓰므로 tick 끝에 다시 건다
@@ -88,11 +104,30 @@ public final class Voidwalker {
 			}
 		}
 		PEARL_COOLDOWNS.clear();
+		ETERNAL.removeIf(ThrownEnderpearl::isRemoved);
 		int now = server.getTickCount();
 		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
 			voidStep(player, now);
 		}
 		WELLS.removeIf(well -> tickWell(server, well, now));
+	}
+
+	/** 영원의 엔더진주: 던지면 같은 아이템을 손(비었으면)이나 인벤토리로 돌려준다. 재사용 대기는 아이템의 use_cooldown. */
+	private static void returnEternal(ServerPlayer player, ThrownEnderpearl pearl) {
+		ETERNAL.add(pearl);
+		ItemStack back = pearl.getItem().copyWithCount(1);
+		if (player.getMainHandItem().isEmpty()) {
+			player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, back);
+		} else if (player.getOffhandItem().isEmpty()) {
+			player.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, back);
+		} else {
+			com.mayhem.augment.ItemGrants.give(player, back);
+		}
+	}
+
+	/** 진주 피해 순간: 이 플레이어의 영원의 엔더진주가 바로 옆에서 터지는 중인가 */
+	private static boolean eternalLanding(ServerPlayer player) {
+		return ETERNAL.stream().anyMatch(p -> !p.isRemoved() && p.getOwner() == player && p.distanceToSqr(player) <= 9);
 	}
 
 	/** 모든 순간이동 뒤 */
@@ -101,6 +136,47 @@ public final class Voidwalker {
 		if (ModAttributes.value(player, ModAttributes.TELEPORT_WELL) > 0) {
 			miniWell(player, player.position().add(0, 1, 0), 10);
 		}
+		if (ModAttributes.value(player, ModAttributes.VOID_BURST) > 0) {
+			voidBurst(player);
+		}
+	}
+
+	/** 공허술사 4: 도착 지점에 공허 폭발(피해 + 실명 1초, 재사용 {@link #BURST_COOLDOWN}) */
+	private static void voidBurst(ServerPlayer player) {
+		ServerLevel level = player.level();
+		int now = level.getServer().getTickCount();
+		if (now < BURST_AT.getOrDefault(player.getUUID(), 0)) {
+			return;
+		}
+		BURST_AT.put(player.getUUID(), now + BURST_COOLDOWN);
+		Vec3 center = player.position().add(0, 1, 0);
+		for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(BURST_RADIUS),
+				e -> Targets.canHit(player, e) && e.distanceToSqr(player) <= BURST_RADIUS * BURST_RADIUS)) {
+			com.mayhem.combat.AugmentDamage.dealAs("void_burst", player, e, level.damageSources().indirectMagic(player, player),
+					BURST_DAMAGE, false);
+			e.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.BLINDNESS, 20, 0), player);
+		}
+		level.sendParticles(ParticleTypes.REVERSE_PORTAL, center.x, center.y, center.z, 60, BURST_RADIUS * 0.4, 0.6, BURST_RADIUS * 0.4,
+				0.15);
+		level.sendParticles(ParticleTypes.SQUID_INK, center.x, center.y, center.z, 20, BURST_RADIUS * 0.3, 0.4, BURST_RADIUS * 0.3, 0.05);
+		level.playSound(null, center.x, center.y, center.z, ModSounds.SKILL_GRAVITY_PULL, SoundSource.PLAYERS, 1F, 0.8F);
+	}
+
+	/** 공허술사 3: 순간이동 뒤 {@link #STRIKE_TICKS} 안 첫 공격 피해 배율(쓰면 그 순간이동에서는 끝) */
+	public static float teleportStrike(ServerPlayer attacker) {
+		double bonus = ModAttributes.value(attacker, ModAttributes.TELEPORT_STRIKE);
+		int since = BuffTimers.ticksSince(attacker, "teleport");
+		if (bonus <= 0 || since > STRIKE_TICKS) {
+			return 1;
+		}
+		int teleportTick = attacker.level().getServer().getTickCount() - since;
+		Integer used = STRIKE_USED.get(attacker.getUUID());
+		if (used != null && used == teleportTick) {
+			return 1;
+		}
+		STRIKE_USED.put(attacker.getUUID(), teleportTick);
+		attacker.level().sendParticles(ParticleTypes.PORTAL, attacker.getX(), attacker.getY() + 1, attacker.getZ(), 20, 0.4, 0.6, 0.4, 0.3);
+		return 1 + (float) bonus;
 	}
 
 	/** 짧은 미니 중력장: 반경 {@link #WELL_RADIUS} 안 대상을 끌어당긴다(피해 없음). */
@@ -169,5 +245,7 @@ public final class Voidwalker {
 		VOID_STEP_AT.remove(player);
 		GROUND_AT.remove(player);
 		ARROW_WELL_AT.remove(player);
+		STRIKE_USED.remove(player);
+		BURST_AT.remove(player);
 	}
 }

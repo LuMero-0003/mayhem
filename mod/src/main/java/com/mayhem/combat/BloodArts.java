@@ -29,8 +29,9 @@ import net.minecraft.world.level.LightLayer;
  * 누적은 AugmentMarks {@code blood_growth}(체력 ×10, 게임마다 초기화).</li>
  * <li>{@code blood_scent}(혈향): 반경 안 체력 50% 이하 적을 나에게만 발광.</li>
  * <li>{@code blood_feast}(피의 만찬): 출혈 중인 적을 처치하면 값만큼 회복.</li>
- * <li>{@code sun_burn}(뱀파이어 단점): 낮에 하늘이 보이면 불이 붙는다(투구가 있으면 없음, 물·비 제외).</li>
- * <li>스킬 blood_magic(피의 마법): 체력 6을 써서 8칸 안 적에게 출혈 III 5초.</li>
+ * <li>{@code sun_burn}(뱀파이어 단점): 낮에 하늘이 보이면 공격력 -{@link #SUN_WEAKNESS}(투구가 있으면 없음, 물·비 제외).
+ * 2026-12-20: 불타는 대신 약해진다.</li>
+ * <li>스킬 blood_magic(피의 마법): 체력 4를 써서 8칸 안 적에게 출혈 III 5초.</li>
  * </ul>
  */
 public final class BloodArts {
@@ -38,7 +39,9 @@ public final class BloodArts {
 	public static final int GROWTH_CAP_TENTHS = 100;
 	private static final Identifier GROWTH_ID = Mayhem.id("blood_growth");
 	public static final double MAGIC_RADIUS = 8;
-	public static final float MAGIC_COST = 6F;
+	public static final float MAGIC_COST = 4F;
+	public static final double SUN_WEAKNESS = 0.15;
+	private static final net.minecraft.resources.Identifier SUN_MODIFIER = com.mayhem.Mayhem.id("sun_weakness");
 
 	private BloodArts() {
 	}
@@ -110,12 +113,20 @@ public final class BloodArts {
 				com.mayhem.stealth.Scout.mark(player, e, 30);
 			}
 		}
+		boolean sun = false;
 		if (ModAttributes.value(player, ModAttributes.SUN_BURN) > 0 && ModAttributes.drawback(player)) {
 			ServerLevel level = player.level();
 			boolean day = com.mayhem.augment.Conditions.When.DAY.test(player);
-			if (day && !player.isInWaterOrRain() && level.getBrightness(LightLayer.SKY, player.blockPosition().above()) >= 15
-					&& player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).isEmpty()) {
-				player.igniteForSeconds(3);
+			sun = day && !player.isInWaterOrRain() && level.getBrightness(LightLayer.SKY, player.blockPosition().above()) >= 15
+					&& player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).isEmpty();
+		}
+		var attack = player.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE);
+		if (attack != null) {
+			if (sun) {
+				attack.addOrUpdateTransientModifier(new net.minecraft.world.entity.ai.attributes.AttributeModifier(SUN_MODIFIER,
+						-SUN_WEAKNESS, net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+			} else if (attack.getModifier(SUN_MODIFIER) != null) {
+				attack.removeModifier(SUN_MODIFIER);
 			}
 		}
 	}

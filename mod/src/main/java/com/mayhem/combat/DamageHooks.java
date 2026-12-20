@@ -131,8 +131,13 @@ public final class DamageHooks {
 			ServerPlayer caster = DamageCredit.lightningCaster(target);
 			if (caster != null) {
 				amount *= 1 + (float) ModAttributes.value(caster, ModAttributes.THUNDER_DAMAGE);
+				// 전도체(2026-12-20): 물·비 속 대상
+				if (target.isInWaterOrRain()) {
+					amount *= 1 + (float) ModAttributes.value(caster, ModAttributes.CONDUCTOR);
+				}
 			}
 		}
+		amount *= Storm.shockScale(target);
 		amount = Frost.modify(target, source, amount);
 		amount = Cleric.modify(target, source, amount);
 		amount = Hunter.modify(target, source, amount);

@@ -137,6 +137,12 @@ public final class ModItems {
 			.component(net.minecraft.core.component.DataComponents.UNBREAKABLE, net.minecraft.util.Unit.INSTANCE)
 			.rarity(net.minecraft.world.item.Rarity.EPIC), Item::new);
 
+	/** 엘프의 활(2026-12-20): 부서지지 않는 활, 당기는 시간 -15%(Archery.drawScale). 모습은 textures/item/elf_bow*. */
+	public static final Item ELF_BOW = register("elf_bow", new Item.Properties().durability(384)
+			.component(net.minecraft.core.component.DataComponents.UNBREAKABLE, net.minecraft.util.Unit.INSTANCE)
+			.enchantable(1).rarity(net.minecraft.world.item.Rarity.EPIC), net.minecraft.world.item.BowItem::new);
+	public static final double ELF_BOW_DRAW = 0.15;
+
 	/** 검 또는 단검(쌍검·공중 베기·회전 베기 판정) */
 	public static boolean isBlade(net.minecraft.world.item.ItemStack stack) {
 		return stack.is(net.minecraft.tags.ItemTags.SWORDS) || stack.is(DAGGERS);

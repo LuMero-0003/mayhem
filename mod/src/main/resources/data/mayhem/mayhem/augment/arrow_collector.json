@@ -1,0 +1,14 @@
+{
+  "tier": "gold",
+  "tags": [
+    "archer"
+  ],
+  "icon": "minecraft:arrow",
+  "effects": [
+    {
+      "type": "attribute",
+      "attribute": "mayhem:arrow_collect",
+      "amount": 0.5
+    }
+  ]
+}

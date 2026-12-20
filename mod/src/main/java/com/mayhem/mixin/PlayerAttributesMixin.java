@@ -43,6 +43,7 @@ public abstract class PlayerAttributesMixin {
 				.add(com.mayhem.alchemy.Alchemy.DURATION).add(com.mayhem.alchemy.Alchemy.RADIUS)
 				.add(com.mayhem.alchemy.Alchemy.SELF_IMMUNE).add(com.mayhem.alchemy.Alchemy.AMPLIFY)
 				.add(com.mayhem.alchemy.Alchemy.SAVE).add(com.mayhem.alchemy.Alchemy.CAULDRON)
+				.add(com.mayhem.alchemy.Alchemy.HEAL).add(com.mayhem.alchemy.Alchemy.BAG)
 				.add(com.mayhem.alchemy.ImbuedGear.ATTRIBUTE)
 				.add(com.mayhem.gear.Blacksmith.DURABILITY_SAVING).add(com.mayhem.gear.Blacksmith.ANVIL_PROTECT)
 				.add(com.mayhem.gear.Blacksmith.REPAIR_DISCOUNT).add(com.mayhem.gear.Blacksmith.AUTO_REPAIR)

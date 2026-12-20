@@ -1,0 +1,14 @@
+{
+  "tier": "diamond",
+  "tags": [
+    "spearman"
+  ],
+  "icon": "minecraft:diamond_spear",
+  "effects": [
+    {
+      "type": "active",
+      "skill": "spear_whirl",
+      "cooldown": 300
+    }
+  ]
+}

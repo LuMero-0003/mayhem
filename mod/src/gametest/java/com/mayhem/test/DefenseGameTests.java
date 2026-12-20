@@ -222,7 +222,7 @@ public class DefenseGameTests {
 			SkillService.Result result = SkillService.useActive(player, 0);
 			check(helper, result == SkillService.Result.OK, id + " " + result);
 		}
-		helper.runAfterDelay(135, () -> {
+		helper.runAfterDelay(175, () -> {
 			BlockPos.betweenClosed(helper.absolutePos(new BlockPos(0, 1, 0)), helper.absolutePos(new BlockPos(7, 6, 7)))
 					.forEach(pos -> check(helper, !helper.getLevel().getBlockState(pos).is(Builder.COVER), "cover is gone"));
 			helper.succeed();

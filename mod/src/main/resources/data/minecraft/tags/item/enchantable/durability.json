@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
-    "#mayhem:daggers"
+    "#mayhem:daggers",
+    "mayhem:elf_bow"
   ]
 }

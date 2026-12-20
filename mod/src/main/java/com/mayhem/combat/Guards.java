@@ -70,7 +70,7 @@ public final class Guards {
 	public static final int PAIN_TICKS = 80;
 	private static final int PAIN_STEP = 10;
 	public static final float OVERHEAL_MAX = 6F;
-	public static final int ORB_TICKS = 200;
+	public static final int ORB_TICKS = 160;
 	public static final int PLATE_TICKS = 240;
 	public static final float PLATE_MIN_DAMAGE = 4F;
 	public static final double CHAIN_RADIUS = 16;

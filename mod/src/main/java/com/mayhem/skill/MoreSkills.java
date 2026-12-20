@@ -64,7 +64,7 @@ import net.minecraft.world.phys.Vec3;
  * <li>call_trader(상인 호출): 떠돌이 상인 소환(5분 뒤 떠남)</li>
  * <li>time_rewind(시간 역행): 5초 전 위치·체력으로(같은 차원일 때만)</li>
  * <li>bee_lord(벌의 군주): 벌 3마리 10초, 16칸 안 적 공격(배틀로얄은 적 플레이어 우선), 침을 잃지 않음</li>
- * <li>패시브 {@code mayhem:static_charge}(피해): 근접 3번째마다 대상 주변 적 3명에게 연쇄 피해</li>
+ * <li>패시브 {@code mayhem:static_charge}(피해): 근접 3번째마다 대상 주변 적 4명에게 연쇄 피해</li>
  * </ul>
  */
 public final class MoreSkills {
@@ -81,14 +81,15 @@ public final class MoreSkills {
 	public static final double SONIC_COS = Math.cos(Math.toRadians(30));
 	public static final double SMOKE_RADIUS = 6;
 	public static final double STORM_RADIUS = 12;
-	public static final int STORM_PERIOD = 40;
-	public static final int STORM_STRIKES = 5;
+	public static final int STORM_PERIOD = 25;
+	public static final int STORM_STRIKES = 8;
 	public static final int STORM_DURATION = STORM_PERIOD * STORM_STRIKES;
 	public static final double ALLY_RADIUS = 16;
 	public static final int REWIND_TICKS = 100;
 	public static final int BEE_TICKS = 200;
 	public static final double BEE_RANGE = 16;
 	public static final double STATIC_RANGE = 6;
+	public static final int STATIC_TARGETS = 4;
 
 	private record Trail(UUID owner, int endTick) {
 	}
@@ -597,7 +598,7 @@ public final class MoreSkills {
 		ServerLevel level = attacker.level();
 		List<LivingEntity> chained = level.getEntitiesOfClass(LivingEntity.class, first.getBoundingBox().inflate(STATIC_RANGE),
 				e -> e != first && Frost.enemy(attacker, e) && e.distanceToSqr(first) <= STATIC_RANGE * STATIC_RANGE).stream()
-				.sorted(Comparator.comparingDouble(e -> e.distanceToSqr(first))).limit(3).toList();
+				.sorted(Comparator.comparingDouble(e -> e.distanceToSqr(first))).limit(STATIC_TARGETS).toList();
 		Vec3 from = first.getBoundingBox().getCenter();
 		for (LivingEntity target : chained) {
 			Vec3 to = target.getBoundingBox().getCenter();

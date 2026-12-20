@@ -1,8 +1,7 @@
 {
   "tier": "gold",
   "tags": [
-    "archer",
-    "alchemist"
+    "archer"
   ],
   "icon": "mayhem:augment_icon/infinity_two",
   "effects": [

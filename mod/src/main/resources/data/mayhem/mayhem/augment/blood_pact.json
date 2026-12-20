@@ -8,7 +8,7 @@
     {
       "type": "attribute",
       "attribute": "minecraft:max_health",
-      "amount": -6
+      "amount": -4
     },
     {
       "type": "attribute",

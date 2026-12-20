@@ -26,6 +26,9 @@ public abstract class PotionContentsMixin {
 			return;
 		}
 		mayhem$previous.set(Alchemy.push(user));
+		if (stack.getItem() instanceof PotionItem) {
+			Alchemy.onUse(user);
+		}
 		if (stack.getItem() instanceof PotionItem && user instanceof ServerPlayer player && Alchemy.save(player)) {
 			Alchemy.refundDrink(player, stack);
 		}

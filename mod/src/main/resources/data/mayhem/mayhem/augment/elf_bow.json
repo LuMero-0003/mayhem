@@ -1,0 +1,20 @@
+{
+  "tier": "diamond",
+  "tags": [
+    "archer"
+  ],
+  "icon": "mayhem:elf_bow",
+  "effects": [
+    {
+      "type": "grant_item",
+      "item": "mayhem:elf_bow",
+      "components": {
+        "mayhem:bound": {},
+        "minecraft:enchantments": {
+          "minecraft:power": 5,
+          "minecraft:infinity": 1
+        }
+      }
+    }
+  ]
+}

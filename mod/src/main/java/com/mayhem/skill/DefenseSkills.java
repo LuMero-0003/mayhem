@@ -36,6 +36,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffectCategory;
+import com.mayhem.augment.ModAttributes;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -67,7 +68,10 @@ public final class DefenseSkills {
 	public static final int BARRIER_TICKS = 100;
 	public static final float BARRIER_AMOUNT = 8;
 	public static final int IRON_WILL_TICKS = 60;
-	public static final int WARD_TICKS = 40;
+	public static final int WARD_TICKS = 60;
+	/** 반사 장막(2026-12-20): 모든 방향 투사체 반사 */
+	public static final int VEIL_TICKS = 60;
+	private static final double VEIL_RANGE = 3;
 	private static final double WARD_RANGE = 4;
 	public static final int DECOY_TICKS = 120;
 	public static final int DECOY_VANISH_TICKS = 40;
@@ -105,6 +109,7 @@ public final class DefenseSkills {
 
 	private static final Map<UUID, Integer> IRON_WILL = ServerMemory.map();
 	private static final Map<UUID, Integer> WARD = ServerMemory.map();
+	private static final Map<UUID, Integer> VEIL = ServerMemory.map();
 	/** 공격·아이템 사용을 막는 시간(얼음 껍질·위상 이동) */
 	private static final Map<UUID, Integer> LOCKED = ServerMemory.map();
 	private static final Map<UUID, Integer> ICE = ServerMemory.map();
@@ -146,11 +151,17 @@ public final class DefenseSkills {
 			}
 		});
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> clear(handler.player.getUUID()));
+		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
+			if (entity instanceof ServerPlayer player) {
+				onProjectileHit(player, source, taken, blocked);
+			}
+		});
 	}
 
 	private static void clear(UUID id) {
 		IRON_WILL.remove(id);
 		WARD.remove(id);
+		VEIL.remove(id);
 		LOCKED.remove(id);
 		ICE.remove(id);
 		BRAMBLE.remove(id);
@@ -256,9 +267,47 @@ public final class DefenseSkills {
 
 	/** 엔더 진주(주인이 순간이동)·낚시찌(주인에게 묶임)·돌아가는 도끼는 쳐내지 않는다 */
 	public static boolean wards(ServerPlayer player, Projectile projectile) {
-		return !(projectile instanceof ThrownEnderpearl) && !(projectile instanceof FishingHook) && !returningAxe(projectile)
-				&& active(WARD, player) && projectile.getOwner() != player && ModItems.isBlade(player.getMainHandItem())
+		if (projectile instanceof ThrownEnderpearl || projectile instanceof FishingHook || returningAxe(projectile)
+				|| projectile.getOwner() == player) {
+			return false;
+		}
+		if (active(VEIL, player)) {
+			return true;
+		}
+		return active(WARD, player) && ModItems.isBlade(player.getMainHandItem())
 				&& inFront(player, projectile.position().subtract(projectile.getDeltaMovement()));
+	}
+
+	/** 반사 장막: 3초 × power 동안 모든 방향 투사체를 되돌린다(무기 무관) */
+	public static boolean reflectVeil(Skill.Context c) {
+		ServerPlayer player = c.player();
+		VEIL.put(player.getUUID(), now(player) + Math.round(VEIL_TICKS * c.power()));
+		Skills.sound(player, ModSounds.SKILL_BLADE_WARD, 0.8F);
+		Skills.cue(player, "teleport", 8);
+		return true;
+	}
+
+	/** 회피 기동·화살 수집가: 투사체에 맞거나 막았을 때 */
+	private static void onProjectileHit(ServerPlayer player, net.minecraft.world.damagesource.DamageSource source, float taken,
+			boolean blocked) {
+		if (!source.is(net.minecraft.tags.DamageTypeTags.IS_PROJECTILE)) {
+			return;
+		}
+		double evade = ModAttributes.value(player, ModAttributes.PROJECTILE_EVADE);
+		if (evade > 0 && taken > 0) {
+			player.addEffect(new MobEffectInstance(net.minecraft.world.effect.MobEffects.SPEED, (int) Math.round(evade * 20), 1));
+		}
+		double collect = ModAttributes.value(player, ModAttributes.ARROW_COLLECT);
+		if (collect > 0 && source.getDirectEntity() instanceof net.minecraft.world.entity.projectile.arrow.AbstractArrow arrow
+				&& !(arrow instanceof ThrownTrident) && player.getRandom().nextDouble() < collect) {
+			net.minecraft.world.item.ItemStack stack = arrow.getPickupItemStackOrigin().copyWithCount(1);
+			if (stack.isEmpty()) {
+				stack = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ARROW);
+			}
+			if (!player.getInventory().add(stack)) {
+				player.drop(stack, false, net.minecraft.util.Prediction.SERVER_ONLY);
+			}
+		}
 	}
 
 	public static ProjectileDeflection returnToSender(ServerPlayer player) {
@@ -278,7 +327,9 @@ public final class DefenseSkills {
 	}
 
 	private static void tickWard(ServerPlayer player) {
-		for (Projectile projectile : player.level().getEntitiesOfClass(Projectile.class, player.getBoundingBox().inflate(WARD_RANGE))) {
+		boolean veil = active(VEIL, player);
+		for (Projectile projectile : player.level().getEntitiesOfClass(Projectile.class,
+				player.getBoundingBox().inflate(veil ? VEIL_RANGE : WARD_RANGE))) {
 			Vec3 motion = projectile.getDeltaMovement();
 			if (motion.lengthSqr() > 0.01 && wards(player, projectile)
 					&& motion.dot(player.getEyePosition().subtract(projectile.position())) > 0) {
@@ -289,6 +340,12 @@ public final class DefenseSkills {
 				projectile.needsSync = true;
 				bladeEffect(player, projectile);
 			}
+		}
+		if (veil) {
+			if (now(player) % 2 == 0) {
+				player.level().sendParticles(ParticleTypes.END_ROD, player.getX(), player.getY() + 1, player.getZ(), 6, 0.9, 0.9, 0.9, 0);
+			}
+			return;
 		}
 		if (now(player) % 4 == 0) {
 			Vec3 at = player.getEyePosition().add(player.getLookAngle().scale(1.3));
@@ -540,7 +597,7 @@ public final class DefenseSkills {
 		REOWN.clear();
 		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
 			UUID id = player.getUUID();
-			if (active(WARD, player) && player.isAlive()) {
+			if ((active(WARD, player) || active(VEIL, player)) && player.isAlive()) {
 				tickWard(player);
 			}
 			Bramble bramble = BRAMBLE.get(id);

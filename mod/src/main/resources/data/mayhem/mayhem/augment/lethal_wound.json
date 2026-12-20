@@ -10,7 +10,7 @@
       "type": "trigger",
       "event": "hit",
       "skill": "melee_bleed",
-      "chance": 0.3,
+      "chance": 0.4,
       "power": 3
     }
   ]
