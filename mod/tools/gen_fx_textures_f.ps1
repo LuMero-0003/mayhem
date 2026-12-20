@@ -55,3 +55,23 @@ for ($x = 0; $x -lt 512; $x++) {
 	}
 }
 Save-Tex $bmp "spear_wave.png"
+# 선명한 심지(반투명 혼합용, 2026-12-20 "반투명해서 잘 안 보임"): 색은 미리 곱하지 않고 알파만 모양. 흰 심지 → 색 테두리.
+function New-SolidSpike([string]$name, [int]$w, [int]$h, $edgeRgb) {
+	$bmp = New-Tex $w $h
+	for ($x = 0; $x -lt $w; $x++) {
+		$u = $x / ($w - 1)
+		$half = if ($u -lt 0.88) { Lerp 0.30 0.5 ($u / 0.88) } else { 0.5 * (1 - ($u - 0.88) / 0.12) }
+		$along = Clamp01 (($u - 0.08) / 0.5)
+		for ($y = 0; $y -lt $h; $y++) {
+			$v = [Math]::Abs($y / ($h - 1) * 2 - 1)
+			$a = if ($half -gt 0.001) { Clamp01 ((1 - $v / $half) * 3) } else { 0 }
+			$k = if ($half -gt 0.001) { Clamp01 ($v / $half) } else { 1 }
+			$a = $a * $along
+			$bmp.SetPixel($x, $y, [System.Drawing.Color]::FromArgb([int](255 * $a), [int](Lerp 255 $edgeRgb[0] $k), [int](Lerp 255 $edgeRgb[1] $k), [int](Lerp 250 $edgeRgb[2] $k)))
+		}
+	}
+	Save-Tex $bmp $name
+}
+
+New-SolidSpike "spear_jab_solid.png" 256 32 @(255, 190, 90)
+New-SolidSpike "spear_pierce_solid.png" 512 64 @(120, 200, 255)

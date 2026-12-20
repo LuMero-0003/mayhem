@@ -24,6 +24,8 @@ final class SkillFxSpear {
 	private static final Identifier JAB = tex("spear_jab");
 	private static final Identifier PIERCE = tex("spear_pierce");
 	private static final Identifier WAVE = tex("spear_wave");
+	private static final Identifier JAB_SOLID = tex("spear_jab_solid");
+	private static final Identifier PIERCE_SOLID = tex("spear_pierce_solid");
 	private static final Identifier SHOCK_RING = tex("shock_ring");
 	private static final int FULL_BRIGHT = 0xF000F0;
 	private static final float TAU = (float) (Math.PI * 2);
@@ -48,14 +50,18 @@ final class SkillFxSpear {
 			case Spearman.FLURRY_FX -> {
 				if (s.hasMouth) {
 					Vec3 toCamera = camera.pos.subtract(s.x, s.y, s.z);
-					collector.submitCustomGeometry(poseStack, additive(JAB), (p, b) -> jabs(s, p, b, toCamera));
+					collector.submitCustomGeometry(poseStack, additive(JAB), (p, b) -> jabs(s, p, b, toCamera, false));
+					collector.submitCustomGeometry(poseStack, RenderTypes.eyes(JAB_SOLID),
+							(p, b) -> jabs(s, p, b, toCamera, true));
 					collector.submitCustomGeometry(poseStack, additive(WAVE), (p, b) -> waves(s, p, b));
 				}
 			}
 			case Spearman.PIERCE_FX -> {
 				if (s.hasMouth) {
 					Vec3 toCamera = camera.pos.subtract(s.x, s.y, s.z);
-					collector.submitCustomGeometry(poseStack, additive(PIERCE), (p, b) -> pierce(s, p, b, toCamera));
+					collector.submitCustomGeometry(poseStack, additive(PIERCE), (p, b) -> pierce(s, p, b, toCamera, false));
+					collector.submitCustomGeometry(poseStack, RenderTypes.eyes(PIERCE_SOLID),
+							(p, b) -> pierce(s, p, b, toCamera, true));
 					collector.submitCustomGeometry(poseStack, additive(SHOCK_RING), (p, b) -> pierceRings(s, p, b));
 				}
 			}
@@ -68,11 +74,12 @@ final class SkillFxSpear {
 
 	// ---------------------------------------------------------------- 연속 찌르기
 
-	private static void jabs(SkillFxRenderer.State s, PoseStack.Pose pose, VertexConsumer buffer, Vec3 toCamera) {
+	/** solid = 선명한 심지(반투명 혼합, 불투명에 가깝게), 아니면 둘레 빛(가산 혼합). */
+	private static void jabs(SkillFxRenderer.State s, PoseStack.Pose pose, VertexConsumer buffer, Vec3 toCamera, boolean solid) {
 		Basis basis = Basis.of(s.look);
 		float range = (float) Spearman.FLURRY_RANGE;
 		float half = (float) Math.toRadians(Spearman.FLURRY_HALF_ANGLE);
-		float dim = s.ownView ? 0.45F : 1F;
+		float dim = s.ownView ? 0.7F : 1F;
 		float start = s.ownView ? 1.0F : 0.4F;
 		int last = (int) Math.floor(s.time * JABS_PER_TICK);
 		int first = Math.max(0, (int) Math.floor((s.time - JAB_LIFE) * JABS_PER_TICK));
@@ -91,8 +98,13 @@ final class SkillFxSpear {
 			float extend = easeOut(Math.min(1F, age * 1.8F));
 			Vec3 head = s.mouth.add(dir.scale(start + (reach - start) * extend));
 			Vec3 tail = head.subtract(dir.scale(1.4F + 0.6F * extend));
-			float bright = 0.55F * dim * (1F - age) * (1F - age);
-			ribbon(pose, buffer, tail, head, 0.09F + 0.04F * (1F - age), toCamera, bright);
+			if (solid) {
+				float alpha = Math.min(1F, 1.6F * (1F - age)) * dim;
+				ribbon(pose, buffer, tail, head, 0.08F + 0.03F * (1F - age), toCamera, alpha, true);
+			} else {
+				float bright = 0.9F * dim * (1F - age);
+				ribbon(pose, buffer, tail, head, 0.2F + 0.06F * (1F - age), toCamera, bright, false);
+			}
 		}
 	}
 
@@ -108,7 +120,7 @@ final class SkillFxSpear {
 				continue;
 			}
 			float r = range * (0.55F + 0.45F * easeOut(t));
-			float bright = 0.6F * dim * (1F - t);
+			float bright = 0.85F * dim * (1F - t);
 			int segments = 32;
 			for (int i = 0; i < segments; i++) {
 				float f0 = i / (float) segments;
@@ -128,7 +140,7 @@ final class SkillFxSpear {
 
 	// ---------------------------------------------------------------- 마지막 찌르기
 
-	private static void pierce(SkillFxRenderer.State s, PoseStack.Pose pose, VertexConsumer buffer, Vec3 toCamera) {
+	private static void pierce(SkillFxRenderer.State s, PoseStack.Pose pose, VertexConsumer buffer, Vec3 toCamera, boolean solid) {
 		Basis basis = Basis.of(s.look);
 		float range = (float) Spearman.FINAL_RANGE;
 		float extend = easeOut(Math.min(1F, s.time / 2.5F));
@@ -137,11 +149,18 @@ final class SkillFxSpear {
 		Vec3 tail = s.mouth.add(s.look.normalize().scale(s.ownView ? 1.0 : 0.3));
 		Vec3 head = tail.add(s.look.normalize().scale((range - 0.3F) * extend));
 		float width = 0.42F * (0.6F + 0.4F * fade);
-		float bright = 0.8F * dim * fade;
+		if (solid) {
+			// 선명한 창날 심지
+			float alpha = Math.min(1F, 1.5F * fade) * (s.ownView ? 0.75F : 1F);
+			ribbon(pose, buffer, tail, head, width * 0.55F, toCamera, alpha, true);
+			flat(pose, buffer, tail, head, basis.up, width * 0.45F, alpha * 0.8F, true);
+			return;
+		}
+		float bright = 1F * dim * fade;
 		// 카메라를 향한 판 + 엇갈린 판 2장(어느 방향에서 봐도 두께가 있게)
-		ribbon(pose, buffer, tail, head, width, toCamera.subtract(head), bright);
-		flat(pose, buffer, tail, head, basis.up, width * 0.8F, bright * 0.6F);
-		flat(pose, buffer, tail, head, basis.right, width * 0.8F, bright * 0.6F);
+		ribbon(pose, buffer, tail, head, width * 1.4F, toCamera, bright, false);
+		flat(pose, buffer, tail, head, basis.up, width, bright * 0.7F, false);
+		flat(pose, buffer, tail, head, basis.right, width, bright * 0.7F, false);
 	}
 
 	private static void pierceRings(SkillFxRenderer.State s, PoseStack.Pose pose, VertexConsumer buffer) {
@@ -154,7 +173,7 @@ final class SkillFxSpear {
 			}
 			float d = 1.2F + (float) (Spearman.FINAL_RANGE - 1.2F) * easeOut(t);
 			float radius = 0.35F + 0.9F * t;
-			float bright = 0.5F * dim * (1F - t);
+			float bright = 0.8F * dim * (1F - t);
 			Vec3 center = s.mouth.add(basis.forward.scale(d));
 			int segments = 48;
 			for (int i = 0; i < segments; i++) {
@@ -194,7 +213,7 @@ final class SkillFxSpear {
 
 	/** tail → head 띠(텍스처 가로 0 = 꼬리, 1 = 창끝), 카메라를 향한다. 양면. */
 	private static void ribbon(PoseStack.Pose pose, VertexConsumer buffer, Vec3 tail, Vec3 head, float width, Vec3 toCamera,
-			float bright) {
+			float bright, boolean solid) {
 		if (bright <= 0.01F) {
 			return;
 		}
@@ -203,26 +222,28 @@ final class SkillFxSpear {
 		if (side.lengthSqr() < 1e-8) {
 			return;
 		}
-		flat(pose, buffer, tail, head, side.normalize(), width, bright);
+		flat(pose, buffer, tail, head, side.normalize(), width, bright, solid);
 	}
 
 	/** tail → head 띠, 폭 방향 side. 양면. */
-	private static void flat(PoseStack.Pose pose, VertexConsumer buffer, Vec3 tail, Vec3 head, Vec3 side, float width, float bright) {
+	/** solid면 색은 텍스처 그대로·알파 = bright(반투명 혼합), 아니면 가산 혼합. */
+	private static void flat(PoseStack.Pose pose, VertexConsumer buffer, Vec3 tail, Vec3 head, Vec3 side, float width, float bright,
+			boolean solid) {
 		if (bright <= 0.01F) {
 			return;
 		}
 		Vec3 w = side.scale(width / 2);
 		Vec3 n = head.subtract(tail).cross(side);
 		n = n.lengthSqr() < 1e-8 ? new Vec3(0, 1, 0) : n.normalize();
-		vertex(pose, buffer, tail.subtract(w), 0, 0, bright, n);
-		vertex(pose, buffer, tail.add(w), 0, 1, bright, n);
-		vertex(pose, buffer, head.add(w), 1, 1, bright, n);
-		vertex(pose, buffer, head.subtract(w), 1, 0, bright, n);
 		Vec3 back = n.scale(-1);
-		vertex(pose, buffer, head.subtract(w), 1, 0, bright, back);
-		vertex(pose, buffer, head.add(w), 1, 1, bright, back);
-		vertex(pose, buffer, tail.add(w), 0, 1, bright, back);
-		vertex(pose, buffer, tail.subtract(w), 0, 0, bright, back);
+		vertex(pose, buffer, tail.subtract(w), 0, 0, bright, n, solid);
+		vertex(pose, buffer, tail.add(w), 0, 1, bright, n, solid);
+		vertex(pose, buffer, head.add(w), 1, 1, bright, n, solid);
+		vertex(pose, buffer, head.subtract(w), 1, 0, bright, n, solid);
+		vertex(pose, buffer, head.subtract(w), 1, 0, bright, back, solid);
+		vertex(pose, buffer, head.add(w), 1, 1, bright, back, solid);
+		vertex(pose, buffer, tail.add(w), 0, 1, bright, back, solid);
+		vertex(pose, buffer, tail.subtract(w), 0, 0, bright, back, solid);
 	}
 
 	/** 사각형 양면: in0·in1이 안쪽(v 0), out이 바깥(v 1). */
@@ -254,8 +275,12 @@ final class SkillFxSpear {
 
 	/** 가산 혼합: 색·알파 모두 밝기. */
 	private static void vertex(PoseStack.Pose pose, VertexConsumer buffer, Vec3 p, float u, float v, float bright, Vec3 n) {
+		vertex(pose, buffer, p, u, v, bright, n, false);
+	}
+
+	private static void vertex(PoseStack.Pose pose, VertexConsumer buffer, Vec3 p, float u, float v, float bright, Vec3 n, boolean solid) {
 		int c = (int) (255 * Math.clamp(bright, 0F, 1F));
-		buffer.addVertex(pose, (float) p.x, (float) p.y, (float) p.z).setColor(c, c, c, c).setUv(u, v)
+		buffer.addVertex(pose, (float) p.x, (float) p.y, (float) p.z).setColor(solid ? 255 : c, solid ? 255 : c, solid ? 255 : c, c).setUv(u, v)
 				.setOverlay(OverlayTexture.NO_OVERLAY).setLight(FULL_BRIGHT).setNormal(pose, (float) n.x, (float) n.y, (float) n.z);
 	}
 }

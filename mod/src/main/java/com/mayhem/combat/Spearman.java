@@ -96,6 +96,9 @@ public final class Spearman {
 				pierce(player, flurry.power());
 			} else if (age > 0 && age % FLURRY_PERIOD == 0) {
 				jab(player, flurry.power());
+			} else if (age % (FLURRY_PERIOD / 2) == 0) {
+				// 소리는 피해 사이에도 한 번 더: 쉬지 않고 찌르는 느낌
+				jabSound(player);
 			}
 		}
 	}
@@ -114,12 +117,17 @@ public final class Spearman {
 			}
 		}
 		coneParticles(player, FLURRY_RANGE, FLURRY_HALF_ANGLE, 10);
-		level.playSound(null, player.getX(), player.getY(), player.getZ(), com.mayhem.skill.ModSounds.SKILL_SPEAR_JAB, SoundSource.PLAYERS,
-				0.9F, 0.95F + level.getRandom().nextFloat() * 0.2F);
+		jabSound(player);
 		if (hitAny) {
 			level.playSound(null, player.getX(), player.getY(), player.getZ(), com.mayhem.skill.ModSounds.SKILL_SPEAR_HIT,
 					SoundSource.PLAYERS, 0.8F, 1.1F);
 		}
+	}
+
+	private static void jabSound(ServerPlayer player) {
+		ServerLevel level = player.level();
+		level.playSound(null, player.getX(), player.getY(), player.getZ(), com.mayhem.skill.ModSounds.SKILL_SPEAR_JAB, SoundSource.PLAYERS,
+				0.9F, 0.95F + level.getRandom().nextFloat() * 0.2F);
 	}
 
 	private static void pierce(ServerPlayer player, float power) {
