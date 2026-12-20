@@ -1,6 +1,6 @@
 {
   "tier": "iron",
-  "icon": "minecraft:feather",
+  "icon": "mayhem:augment_icon/evasive_maneuver",
   "effects": [
     {
       "type": "attribute",

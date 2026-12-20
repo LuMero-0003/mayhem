@@ -967,5 +967,32 @@
       }
     ],
     "subtitle": "subtitles.mayhem.skill.karma_release"
+  },
+  "skill.spear_jab": {
+    "sounds": [
+      {
+        "name": "minecraft:item.spear.attack",
+        "type": "event"
+      }
+    ],
+    "subtitle": "subtitles.mayhem.skill.spear_jab"
+  },
+  "skill.spear_pierce": {
+    "sounds": [
+      {
+        "name": "minecraft:item.spear.lunge_3",
+        "type": "event"
+      }
+    ],
+    "subtitle": "subtitles.mayhem.skill.spear_pierce"
+  },
+  "skill.spear_hit": {
+    "sounds": [
+      {
+        "name": "minecraft:item.spear.hit",
+        "type": "event"
+      }
+    ],
+    "subtitle": "subtitles.mayhem.skill.spear_hit"
   }
 }

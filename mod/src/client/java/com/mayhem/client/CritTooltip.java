@@ -36,6 +36,10 @@ public final class CritTooltip {
 				lines.add(Math.min(2, lines.size()), Component.translatable("item.mayhem.crit_damage_bonus", DAMAGE_ICON,
 						Math.round(damage * 100)).withStyle(ChatFormatting.GOLD));
 			}
+			if (stack.is(com.mayhem.item.ModItems.ELF_BOW)) {
+				lines.add(Math.min(2, lines.size()), Component.translatable("item.mayhem.elf_bow_draw",
+						Math.round(com.mayhem.item.ModItems.ELF_BOW_DRAW * 100)).withStyle(ChatFormatting.GOLD));
+			}
 		});
 	}
 }

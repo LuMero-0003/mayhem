@@ -69,6 +69,9 @@ public final class ModSounds {
 	public static final Holder<SoundEvent> SKILL_SHIELD_CHARGE = register("skill.shield_charge");
 	public static final Holder<SoundEvent> SKILL_SHIELD_COUNTER = register("skill.shield_counter");
 	public static final Holder<SoundEvent> SKILL_CLEAVE = register("skill.cleave");
+	public static final Holder<SoundEvent> SKILL_SPEAR_JAB = register("skill.spear_jab");
+	public static final Holder<SoundEvent> SKILL_SPEAR_PIERCE = register("skill.spear_pierce");
+	public static final Holder<SoundEvent> SKILL_SPEAR_HIT = register("skill.spear_hit");
 	public static final Holder<SoundEvent> SKILL_SOUL_ABSORB = register("skill.soul_absorb");
 	public static final Holder<SoundEvent> SKILL_GRAVITY_WELL = register("skill.gravity_well");
 	public static final Holder<SoundEvent> SKILL_SANDEVISTAN_END = register("skill.sandevistan_end");

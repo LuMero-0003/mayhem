@@ -3,7 +3,7 @@
   "tags": [
     "alchemist"
   ],
-  "icon": "minecraft:lingering_potion",
+  "icon": "mayhem:augment_icon/poison_flask",
   "effects": [
     {
       "type": "active",

@@ -169,10 +169,8 @@ public final class ItemGrants {
 
 	/** 아직 이번 게임에 주지 않았으면 지급한다. 인벤토리가 가득 차면 대기열에 둔다. */
 	static void grant(ServerPlayer player, String key, GrantItemEffect effect) {
+		// 대기실·배틀로얄 종료 뒤에 고른 증강도 지급한다(2026-12-20). 새 게임은 game_id가 바뀌어 다시 준다.
 		GameState state = GameState.get(player.level().getServer());
-		if (!state.isPlaying()) {
-			return;
-		}
 		Granted granted = player.getAttachedOrElse(ATTACHMENT, Granted.EMPTY);
 		if (granted.gameId() != state.gameId()) {
 			granted = new Granted(state.gameId(), Set.of());

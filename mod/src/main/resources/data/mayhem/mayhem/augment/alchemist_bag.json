@@ -3,7 +3,7 @@
   "tags": [
     "alchemist"
   ],
-  "icon": "minecraft:bundle",
+  "icon": "mayhem:augment_icon/alchemist_bag",
   "effects": [
     {
       "type": "attribute",

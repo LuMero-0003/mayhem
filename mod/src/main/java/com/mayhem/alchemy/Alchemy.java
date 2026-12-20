@@ -80,7 +80,7 @@ public final class Alchemy {
 
 	public static void register() {
 		net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(server -> {
-			if (server.getTickCount() % 20 == 0 && com.mayhem.game.GameState.get(server).isPlaying()) {
+			if (server.getTickCount() % 20 == 0) {
 				server.getPlayerList().getPlayers().forEach(Alchemy::tickBag);
 			}
 		});

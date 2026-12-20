@@ -1,6 +1,6 @@
 {
   "tier": "diamond",
-  "icon": "minecraft:end_crystal",
+  "icon": "mayhem:augment_icon/reflect_veil",
   "effects": [
     {
       "type": "active",

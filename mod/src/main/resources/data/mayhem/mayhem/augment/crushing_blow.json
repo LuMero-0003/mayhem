@@ -3,7 +3,7 @@
   "tags": [
     "crusher"
   ],
-  "icon": "minecraft:mace",
+  "icon": "mayhem:augment_icon/crushing_blow",
   "effects": [
     {
       "type": "attribute",

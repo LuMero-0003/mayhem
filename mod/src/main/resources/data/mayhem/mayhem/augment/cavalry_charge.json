@@ -4,7 +4,7 @@
     "spearman",
     "tamer"
   ],
-  "icon": "minecraft:saddle",
+  "icon": "mayhem:augment_icon/cavalry_charge",
   "effects": [
     {
       "type": "attribute",

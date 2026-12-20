@@ -133,15 +133,14 @@ public class ExplorationGameTests {
 		ServerPlayer player = helper.makeMockServerPlayerInLevel();
 		AugmentService.clear(player);
 		AugmentService.giveAugment(player, EXPLORER, 1);
-		check(helper, compasses(player) == 0, "no grant in the lobby");
-		running(server);
-		AugmentService.applyEffects(player);
-		check(helper, compasses(player) == 1, "compass granted when running");
+		check(helper, compasses(player) == 1, "granted in the lobby too");
 		AugmentService.applyEffects(player);
 		check(helper, compasses(player) == 1, "granted only once per game");
 		running(server);
 		AugmentService.applyEffects(player);
 		check(helper, compasses(player) == 2, "granted again in a new game");
+		AugmentService.applyEffects(player);
+		check(helper, compasses(player) == 2, "once in the running game");
 		AugmentService.clear(player);
 		helper.succeed();
 	}

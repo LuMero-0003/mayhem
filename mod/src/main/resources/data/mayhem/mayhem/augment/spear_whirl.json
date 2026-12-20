@@ -3,12 +3,12 @@
   "tags": [
     "spearman"
   ],
-  "icon": "minecraft:diamond_spear",
+  "icon": "mayhem:augment_icon/spear_whirl",
   "effects": [
     {
       "type": "active",
       "skill": "spear_whirl",
-      "cooldown": 300
+      "cooldown": 600
     }
   ]
 }

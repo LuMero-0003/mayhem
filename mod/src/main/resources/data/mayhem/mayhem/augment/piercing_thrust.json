@@ -3,7 +3,7 @@
   "tags": [
     "spearman"
   ],
-  "icon": "minecraft:golden_spear",
+  "icon": "mayhem:augment_icon/piercing_thrust",
   "effects": [
     {
       "type": "scaled_attribute",

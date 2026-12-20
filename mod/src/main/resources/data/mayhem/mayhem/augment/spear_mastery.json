@@ -3,7 +3,7 @@
   "tags": [
     "spearman"
   ],
-  "icon": "minecraft:iron_spear",
+  "icon": "mayhem:augment_icon/spear_mastery",
   "effects": [
     {
       "type": "scaled_attribute",

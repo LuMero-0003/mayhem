@@ -17,8 +17,8 @@
     },
     {
       "type": "trigger",
-      "event": "kill",
-      "skill": "kill_heal"
+      "event": "hit",
+      "skill": "melee_heal"
     }
   ]
 }

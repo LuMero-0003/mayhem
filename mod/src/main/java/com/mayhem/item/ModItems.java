@@ -141,7 +141,7 @@ public final class ModItems {
 	public static final Item ELF_BOW = register("elf_bow", new Item.Properties().durability(384)
 			.component(net.minecraft.core.component.DataComponents.UNBREAKABLE, net.minecraft.util.Unit.INSTANCE)
 			.enchantable(1).rarity(net.minecraft.world.item.Rarity.EPIC), net.minecraft.world.item.BowItem::new);
-	public static final double ELF_BOW_DRAW = 0.15;
+	public static final double ELF_BOW_DRAW = 0.25;
 
 	/** 검 또는 단검(쌍검·공중 베기·회전 베기 판정) */
 	public static boolean isBlade(net.minecraft.world.item.ItemStack stack) {

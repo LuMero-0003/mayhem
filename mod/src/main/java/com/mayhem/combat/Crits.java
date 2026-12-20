@@ -98,6 +98,7 @@ public final class Crits {
 			return 0.15;
 		}
 		if (stack.is(net.minecraft.tags.ItemTags.SWORDS) || stack.is(net.minecraft.world.item.Items.BOW)
+				|| stack.is(com.mayhem.item.ModItems.ELF_BOW)
 				|| stack.is(net.minecraft.world.item.Items.CROSSBOW)) {
 			return 0.10;
 		}

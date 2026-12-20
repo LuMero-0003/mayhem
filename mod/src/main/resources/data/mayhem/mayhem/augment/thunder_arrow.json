@@ -4,7 +4,7 @@
     "thunder",
     "archer"
   ],
-  "icon": "minecraft:spectral_arrow",
+  "icon": "mayhem:augment_icon/thunder_arrow",
   "effects": [
     {
       "type": "attribute",

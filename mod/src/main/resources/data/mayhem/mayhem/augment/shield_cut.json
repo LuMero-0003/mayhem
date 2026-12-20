@@ -1,8 +1,14 @@
 {
   "tier": "gold",
-  "tags": [ "swordsman" ],
-  "icon": "minecraft:shield",
+  "tags": [
+    "swordsman"
+  ],
+  "icon": "mayhem:augment_icon/shield_cut",
   "effects": [
-    { "type": "attribute", "attribute": "mayhem:shield_cut", "amount": 0.05 }
+    {
+      "type": "attribute",
+      "attribute": "mayhem:shield_cut",
+      "amount": 0.05
+    }
   ]
 }

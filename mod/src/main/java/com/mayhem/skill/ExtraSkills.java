@@ -92,7 +92,23 @@ public final class ExtraSkills {
 		return true;
 	}
 
-	/** 피의 계약: 처치 시 체력 3 × power 회복 */
+	/** 피의 계약(2026-12-20): 근접 공격 적중 시 체력 2 × power 회복. */
+	public static boolean meleeHeal(Skill.Context c) {
+		ServerPlayer player = c.player();
+		var source = c.source();
+		if (source == null || player.getHealth() >= player.getMaxHealth()
+				|| !(source.is(net.minecraft.world.damagesource.DamageTypes.PLAYER_ATTACK)
+						|| source.is(net.minecraft.world.damagesource.DamageTypes.SPEAR)
+						|| source.is(net.minecraft.world.damagesource.DamageTypes.MACE_SMASH))) {
+			return false;
+		}
+		player.heal(2F * c.power());
+		player.level().sendParticles(ParticleTypes.DAMAGE_INDICATOR, player.getX(), player.getY() + 1.2, player.getZ(), 2, 0.3, 0.3, 0.3,
+				0.05);
+		return true;
+	}
+
+	/** 처치 시 체력 3 × power 회복 */
 	public static boolean killHeal(Skill.Context c) {
 		ServerPlayer player = c.player();
 		if (player.getHealth() >= player.getMaxHealth()) {

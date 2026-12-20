@@ -143,6 +143,7 @@ public class Mayhem implements ModInitializer {
 		com.mayhem.skill.DefenseSkills.register();
 		com.mayhem.combat.Storm.register();
 		com.mayhem.combat.Crusher.register();
+		com.mayhem.combat.Spearman.register();
 		com.mayhem.wild.Sailor.register();
 		com.mayhem.wild.Vagabond.register();
 		com.mayhem.farm.Gourmet.register();

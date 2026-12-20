@@ -3,7 +3,7 @@
   "tags": [
     "crusher"
   ],
-  "icon": "minecraft:cobblestone",
+  "icon": "mayhem:augment_icon/quake_step",
   "effects": [
     {
       "type": "attribute",

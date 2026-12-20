@@ -259,8 +259,9 @@ public final class MiscPassives {
 		GameState state = GameState.get(server);
 		boolean interest = state.isPlaying() && state.elapsedTicks() > 0 && state.elapsedTicks() / INTEREST_TICKS
 				!= (state.elapsedTicks() - 20) / INTEREST_TICKS;
-		boolean honey = state.isPlaying() && state.elapsedTicks() > 0 && state.elapsedTicks() / HONEY_TICKS
-				!= (state.elapsedTicks() - 20) / HONEY_TICKS;
+		// 대기실·배틀로얄 종료 뒤에는 진행 시간이 멈추므로 서버 tick으로 센다
+		boolean honey = state.isPlaying() ? state.elapsedTicks() > 0 && state.elapsedTicks() / HONEY_TICKS
+				!= (state.elapsedTicks() - 20) / HONEY_TICKS : server.getTickCount() % HONEY_TICKS < 20;
 		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
 			if (honey) {
 				honeySupply(player);

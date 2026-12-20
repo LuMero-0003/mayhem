@@ -3,7 +3,7 @@
   "tags": [
     "spearman"
   ],
-  "icon": "minecraft:wooden_spear",
+  "icon": "mayhem:augment_icon/long_shaft",
   "effects": [
     {
       "type": "scaled_attribute",

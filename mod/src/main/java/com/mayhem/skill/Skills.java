@@ -76,6 +76,7 @@ public final class Skills {
 			Map.entry("soul_absorb", ExtraSkills::soulAbsorb),
 			Map.entry("thrill", ExtraSkills::thrill),
 			Map.entry("kill_heal", ExtraSkills::killHeal),
+			Map.entry("melee_heal", ExtraSkills::meleeHeal),
 			Map.entry("gravity_well", ExtraSkills::gravityWell),
 			Map.entry("vine_snare", VineSnare::cast),
 			// 2026-12-16 배틀로얄 전용 방어 증강
