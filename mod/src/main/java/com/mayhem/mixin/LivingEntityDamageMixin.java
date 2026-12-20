@@ -40,6 +40,7 @@ public abstract class LivingEntityDamageMixin {
 			DamageHooks.onBlocked((LivingEntity) (Object) this, blocked);
 			com.mayhem.combat.Guards.onBlocked((LivingEntity) (Object) this, source, blocked);
 			com.mayhem.augment.SimplePassives.onShieldBlock((LivingEntity) (Object) this, source, blocked);
+			com.mayhem.combat.Swordsman.shieldCut((LivingEntity) (Object) this, source);
 		});
 	}
 }

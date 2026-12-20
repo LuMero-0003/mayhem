@@ -266,6 +266,11 @@ public final class MinimapHud implements HudElement {
 			return;
 		}
 		double outside = -level.getWorldBorder().getDistanceToBorder(player);
+		// 높이 자기장(2026-12-20): 범위를 벗어난 높이도 같은 경고
+		var br = BattleRoyaleHud.state();
+		if (br.active() && br.heightOn()) {
+			outside = Math.max(outside, Math.max(player.getY() - br.heightMax(), br.heightMin() - player.getY()));
+		}
 		if (outside <= 0) {
 			return;
 		}

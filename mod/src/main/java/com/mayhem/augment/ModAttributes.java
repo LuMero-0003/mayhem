@@ -26,6 +26,8 @@ public final class ModAttributes {
 	public static final Holder<Attribute> PICKAXE_UNBREAKABLE = server("pickaxe_unbreakable", 1);
 	// 전투
 	public static final Holder<Attribute> AIR_SWEEP = server("air_sweep", 1);
+	/** 방패 절단(2026-12-20): 검/단검 근접 공격이 방패에 막히면 방패 최대 내구도 × 값(치명타면 ×3)을 깎는다. */
+	public static final Holder<Attribute> SHIELD_CUT = server("shield_cut", 1);
 	public static final Holder<Attribute> LIGHTNING_IMMUNE = server("lightning_immune", 1);
 	public static final Holder<Attribute> RETALIATION = server("retaliation", 10);
 	public static final Holder<Attribute> AXE_THROW = server("axe_throw", 10);

@@ -11,8 +11,9 @@ import net.minecraft.world.phys.Vec3;
 /**
  * 벡스 계약의 공격(2026-12-17). 바닐라 돌진은 느린 배회를 끝까지 마친 뒤 확률로만 시작하고, 대상이 2칸 안이면 아예 하지 않아
  * 적을 앞에 두고도 공격하지 않을 때가 많았다. 대상이 있으면 바로 돌진하고, 맞히면 잠시 물러났다가 다시 돌진한다.
+ * 치트 시너지 관리자({@code BanWave})도 쓴다(2026-12-20).
  */
-final class VexAttackGoal extends Goal {
+public final class VexAttackGoal extends Goal {
 	/** 맞힌 뒤 다시 돌진하기까지 */
 	static final int RETREAT_TICKS = 20;
 
@@ -20,7 +21,7 @@ final class VexAttackGoal extends Goal {
 	private int retreat;
 	private Vec3 away = Vec3.ZERO;
 
-	VexAttackGoal(Vex vex) {
+	public VexAttackGoal(Vex vex) {
 		this.vex = vex;
 		setFlags(EnumSet.of(Goal.Flag.MOVE));
 	}

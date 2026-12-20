@@ -119,6 +119,7 @@ public class AdminScreen extends Screen {
 	private boolean useCenterDraft;
 	private boolean finalGlowDraft;
 	private boolean killTokenDraft;
+	private int heightZoneDraft;
 	private Component message = Component.empty();
 	private int messageColor = 0xFFFFFFFF;
 	private EditBox presetBox;
@@ -152,6 +153,7 @@ public class AdminScreen extends Screen {
 		useCenterDraft = state.settings().battleRoyale().options().useCenter();
 		finalGlowDraft = state.settings().battleRoyale().options().finalGlow();
 		killTokenDraft = state.settings().battleRoyale().fragments().killToken();
+		heightZoneDraft = state.settings().battleRoyale().options().heightZone();
 	}
 
 	/** 서버가 새 상태를 보냈을 때. 적용 직후라면 입력값도 서버 값으로 맞춘다. */
@@ -446,12 +448,21 @@ public class AdminScreen extends Screen {
 				b -> send(Action.BR_KIT, 0, "")).bounds(left() + 202, y + 28, 98, 20).style(MayhemButton.Style.DANGER).build();
 		clearKit.active = lobby;
 		addRenderableWidget(clearKit);
+		// 높이 자기장(2026-12-20): 끄기 → 마지막 단계만 → 항상
+		Button heightZone = MayhemButton.builder(Component.translatable("mayhem.admin.field.br.height_zone",
+				Component.translatable("mayhem.admin.br.height_zone." + heightZoneDraft)), b -> {
+			heightZoneDraft = (heightZoneDraft + 1) % 3;
+			rebuildWidgets();
+		}).bounds(left(), y + 52, 300, 20).build();
+		heightZone.setTooltip(net.minecraft.client.gui.components.Tooltip.create(
+				Component.translatable("mayhem.admin.field.br.height_zone.tooltip")));
+		addRenderableWidget(heightZone);
 		addRenderableWidget(MayhemButton.builder(Component.translatable("mayhem.admin.apply"), b -> apply())
-				.style(MayhemButton.Style.PRIMARY).bounds(left(), y + 52, 148, 20).build());
+				.style(MayhemButton.Style.PRIMARY).bounds(left(), y + 76, 148, 20).build());
 		addRenderableWidget(MayhemButton.builder(Component.translatable("mayhem.admin.revert"), b -> {
 			resetDrafts(state);
 			rebuildWidgets();
-		}).bounds(left() + 152, y + 52, 148, 20).build());
+		}).bounds(left() + 152, y + 76, 148, 20).build());
 	}
 
 	/** 내장 프리셋(@이름)은 번역된 이름으로 보인다. */
@@ -721,7 +732,7 @@ public class AdminScreen extends Screen {
 		com.mayhem.game.BrOptions base = state.settings().battleRoyale().options();
 		return new com.mayhem.game.BrOptions(num("br.respawn_delay_seconds"), randomSpawnDraft, useCenterDraft,
 				base.centerSet(), base.centerX(), base.centerZ(), num("br.team_size"), num("br.disconnect_seconds"),
-				finalGlowDraft);
+				finalGlowDraft, heightZoneDraft);
 	}
 
 	private com.mayhem.game.BrFragments brFragments() {

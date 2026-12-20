@@ -54,6 +54,27 @@ public final class Swordsman {
 	}
 
 	/** @return 휩쓸기를 했으면 true */
+	/** 치명타로 막힌 방패는 이 배수만큼 더 깎는다(5% → 15%). */
+	public static final int SHIELD_CUT_CRIT_MULTIPLIER = 3;
+
+	/** 방패 절단(2026-12-20): 검/단검 근접 공격이 방패에 막혔을 때(방패로 막은 직후 호출). */
+	public static void shieldCut(LivingEntity blocker, net.minecraft.world.damagesource.DamageSource source) {
+		if (!(source.getEntity() instanceof ServerPlayer attacker) || source.getDirectEntity() != attacker
+				|| !com.mayhem.item.ModItems.isBlade(attacker.getMainHandItem()) || !Targets.canHit(attacker, blocker)) {
+			return;
+		}
+		double ratio = ModAttributes.value(attacker, ModAttributes.SHIELD_CUT);
+		net.minecraft.world.item.ItemStack shield = blocker.getUseItem();
+		if (ratio <= 0 || !blocker.isUsingItem() || shield.isEmpty() || !shield.isDamageableItem()) {
+			return;
+		}
+		boolean crit = DamageCredit.critical(blocker, source);
+		int amount = Math.max(1, (int) Math.ceil(shield.getMaxDamage() * ratio * (crit ? SHIELD_CUT_CRIT_MULTIPLIER : 1)));
+		shield.hurtAndBreak(amount, blocker, blocker.getUsedItemHand());
+		blocker.level().playSound(null, blocker.blockPosition(), SoundEvents.SHIELD_BREAK.value(), SoundSource.PLAYERS,
+				crit ? 0.8F : 0.4F, crit ? 0.8F : 1.3F);
+	}
+
 	public static boolean airSweep(ServerPlayer player) {
 		if (ModAttributes.value(player, ModAttributes.AIR_SWEEP) <= 0 || !player.isAlive() || player.isSpectator()
 				|| !com.mayhem.item.ModItems.isBlade(player.getMainHandItem()) || player.getAttackStrengthScale(0.5F) < 0.9F) {

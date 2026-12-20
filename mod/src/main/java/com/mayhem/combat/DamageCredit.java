@@ -290,7 +290,7 @@ public final class DamageCredit {
 	}
 
 	/** 지금 계산 중인 피해가 치명타(증강 또는 바닐라 낙하)인가 */
-	static boolean critical(LivingEntity target, DamageSource source) {
+	public static boolean critical(LivingEntity target, DamageSource source) {
 		if (!(source.getEntity() instanceof ServerPlayer attacker)) {
 			return false;
 		}

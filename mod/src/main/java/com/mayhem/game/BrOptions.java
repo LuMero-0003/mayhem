@@ -13,10 +13,14 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
  * @param teamSize            팀 인원(1 = 개인전)
  * @param disconnectSeconds   진행 중 나간 생존자를 탈락시키기까지의 시간(0 = 탈락시키지 않음)
  * @param finalGlow           마지막 축소부터 생존자 발광
+ * @param heightZone          높이 자기장({@link BrHeightZone}): 0 끄기 / 1 마지막 단계만 / 2 항상(2026-12-20)
  */
 public record BrOptions(int respawnDelaySeconds, boolean randomSpawn, boolean useCenter, boolean centerSet, int centerX,
-		int centerZ, int teamSize, int disconnectSeconds, boolean finalGlow) {
-	public static final BrOptions DEFAULT = new BrOptions(10, true, false, false, 0, 0, 1, 60, true);
+		int centerZ, int teamSize, int disconnectSeconds, boolean finalGlow, int heightZone) {
+	public static final int HEIGHT_OFF = 0;
+	public static final int HEIGHT_FINAL = 1;
+	public static final int HEIGHT_ALWAYS = 2;
+	public static final BrOptions DEFAULT = new BrOptions(10, true, false, false, 0, 0, 1, 60, true, HEIGHT_FINAL);
 
 	public static final Codec<BrOptions> CODEC = RecordCodecBuilder.create(instance -> instance.group(
 			Codec.intRange(0, 60).optionalFieldOf("respawn_delay_seconds", DEFAULT.respawnDelaySeconds)
@@ -29,10 +33,18 @@ public record BrOptions(int respawnDelaySeconds, boolean randomSpawn, boolean us
 			Codec.intRange(1, 4).optionalFieldOf("team_size", DEFAULT.teamSize).forGetter(BrOptions::teamSize),
 			Codec.intRange(0, 600).optionalFieldOf("disconnect_seconds", DEFAULT.disconnectSeconds)
 					.forGetter(BrOptions::disconnectSeconds),
-			Codec.BOOL.optionalFieldOf("final_glow", DEFAULT.finalGlow).forGetter(BrOptions::finalGlow)
+			Codec.BOOL.optionalFieldOf("final_glow", DEFAULT.finalGlow).forGetter(BrOptions::finalGlow),
+			Codec.intRange(HEIGHT_OFF, HEIGHT_ALWAYS).optionalFieldOf("height_zone", DEFAULT.heightZone).forGetter(BrOptions::heightZone)
 	).apply(instance, BrOptions::new));
 
+	public BrOptions(int respawnDelaySeconds, boolean randomSpawn, boolean useCenter, boolean centerSet, int centerX, int centerZ,
+			int teamSize, int disconnectSeconds, boolean finalGlow) {
+		this(respawnDelaySeconds, randomSpawn, useCenter, centerSet, centerX, centerZ, teamSize, disconnectSeconds, finalGlow,
+				DEFAULT.heightZone);
+	}
+
 	public BrOptions withCenter(int x, int z) {
-		return new BrOptions(respawnDelaySeconds, randomSpawn, useCenter, true, x, z, teamSize, disconnectSeconds, finalGlow);
+		return new BrOptions(respawnDelaySeconds, randomSpawn, useCenter, true, x, z, teamSize, disconnectSeconds, finalGlow,
+				heightZone);
 	}
 }

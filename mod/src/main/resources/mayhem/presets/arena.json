@@ -4,7 +4,7 @@
   "battle_royale_settings": {
     "lives": 2, "border_start": 100, "border_end": 5, "phases": 2,
     "wait_seconds": 60, "shrink_seconds": 90, "peace_seconds": 180,
-    "options": { "respawn_delay_seconds": 5 }
+    "options": { "respawn_delay_seconds": 5, "height_zone": 2 }
   },
   "kit": [
     { "id": "minecraft:iron_helmet" }, { "id": "minecraft:iron_chestplate" },

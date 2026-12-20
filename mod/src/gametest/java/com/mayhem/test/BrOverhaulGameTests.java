@@ -231,6 +231,63 @@ public class BrOverhaulGameTests {
 		helper.succeed();
 	}
 
+	/** 높이 자기장(2026-12-20): 범위는 자기장 크기 비례, 모드별 켜짐, 벗어난 거리. */
+	@GameTest
+	public void heightZoneRangeAndModes(GameTestHelper helper) {
+		check(helper, com.mayhem.game.BrHeightZone.rangeFor(1000, 50, 1000) == 64, "start range 64");
+		check(helper, com.mayhem.game.BrHeightZone.rangeFor(1000, 50, 50) == 12, "end range 12");
+		check(helper, com.mayhem.game.BrHeightZone.rangeFor(1000, 50, 0.5) == 12, "overtime stays 12");
+		check(helper, com.mayhem.game.BrHeightZone.rangeFor(1000, 50, 525) == 38, "half way 38");
+		int[] bounds = {60, 100};
+		check(helper, com.mayhem.game.BrHeightZone.outside(110, bounds) == 10, "10 above");
+		check(helper, com.mayhem.game.BrHeightZone.outside(50, bounds) == -10, "10 below");
+		check(helper, com.mayhem.game.BrHeightZone.outside(80, bounds) == 0, "inside");
+		MinecraftServer server = helper.getLevel().getServer();
+		ServerPlayer a = helper.makeMockServerPlayerInLevel();
+		ServerPlayer b = helper.makeMockServerPlayerInLevel();
+		BrOptions finalOnly = new BrOptions(10, false, false, false, 0, 0, 1, 60, true, BrOptions.HEIGHT_FINAL);
+		GameState state = begin(server, settings(0).withOptions(finalOnly), List.of(a, b));
+		check(helper, com.mayhem.game.BrHeightZone.range(state, 10_000) == 0, "final only: off before the last shrink");
+		state.setBattleRoyaleRun(state.battleRoyaleRun().withShrinksStarted(2));
+		check(helper, com.mayhem.game.BrHeightZone.range(state, 9_000) == 12, "final only: on from the last shrink");
+		finish(server);
+		state = begin(server, settings(0).withOptions(new BrOptions(10, false, false, false, 0, 0, 1, 60, true,
+				BrOptions.HEIGHT_ALWAYS)), List.of(a, b));
+		check(helper, com.mayhem.game.BrHeightZone.range(state, 10_000) == 64, "always: on from the start");
+		int[] playerBounds = com.mayhem.game.BrHeightZone.bounds(a);
+		check(helper, playerBounds != null && playerBounds[1] - playerBounds[0] == 128, "player bounds around the surface");
+		finish(server);
+		state = begin(server, settings(0).withOptions(new BrOptions(10, false, false, false, 0, 0, 1, 60, true,
+				BrOptions.HEIGHT_OFF)), List.of(a, b));
+		check(helper, com.mayhem.game.BrHeightZone.range(state, 9_000) == 0, "off");
+		finish(server);
+		helper.succeed();
+	}
+
+	/** 연장전(2026-12-20): 마지막 축소 뒤 0.5칸 축소, 그다음 붕괴 피해가 계속 커진다. */
+	@GameTest
+	public void overtimeCollapses(GameTestHelper helper) {
+		MinecraftServer server = helper.getLevel().getServer();
+		ServerPlayer a = helper.makeMockServerPlayerInLevel();
+		ServerPlayer b = helper.makeMockServerPlayerInLevel();
+		GameState state = begin(server, settings(0), List.of(a, b));
+		BattleRoyaleSettings s = state.battleRoyaleSettings();
+		BattleRoyale.skipToNextShrink(server);
+		BattleRoyale.skipToNextShrink(server);
+		check(helper, state.battleRoyaleRun().shrinksStarted() == 2 && BrBorder.collapseDamage(state, s) == 0, "normal shrinks");
+		check(helper, BattleRoyale.skipToNextShrink(server) == BattleRoyale.SkipResult.OK
+				&& state.battleRoyaleRun().shrinksStarted() == 3, "overtime shrink starts");
+		check(helper, BrBorder.collapseDamage(state, s) == 0, "no collapse damage yet");
+		check(helper, BattleRoyale.skipToNextShrink(server) == BattleRoyale.SkipResult.OK
+				&& state.battleRoyaleRun().shrinksStarted() == 4, "collapse");
+		check(helper, BrBorder.collapseDamage(state, s) == BrBorder.COLLAPSE_DAMAGE, "collapse damage " + BrBorder.collapseDamage(state, s));
+		state.setElapsedTicks(state.elapsedTicks() + BrBorder.COLLAPSE_STEP_TICKS * 2L);
+		check(helper, BrBorder.collapseDamage(state, s) == BrBorder.COLLAPSE_DAMAGE * 3, "damage keeps growing");
+		check(helper, BattleRoyale.skipToNextShrink(server) == BattleRoyale.SkipResult.NO_MORE, "nothing after collapse");
+		finish(server);
+		helper.succeed();
+	}
+
 	private static BattleRoyaleSettings settings(int peaceSeconds) {
 		return new BattleRoyaleSettings(2, 10_000, 9_000, 2, 600, 60, peaceSeconds, 0.5F, 40, 10, 5, true);
 	}

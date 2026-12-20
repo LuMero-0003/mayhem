@@ -43,6 +43,30 @@ public class KillFeedGameTests {
 		helper.succeed();
 	}
 
+	/** 방패 절단: 검으로 막힌 방패의 최대 내구도 5%를 깎는다(치명타 15%). */
+	@GameTest
+	public void shieldCutWearsShield(GameTestHelper helper) {
+		net.minecraft.server.level.ServerPlayer player = helper.makeMockServerPlayerInLevel();
+		player.getAttribute(com.mayhem.augment.ModAttributes.SHIELD_CUT).setBaseValue(0.05);
+		player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(
+				net.minecraft.world.item.Items.IRON_SWORD));
+		var zombie = helper.spawn(net.minecraft.world.entity.EntityTypes.ZOMBIE,
+				new net.minecraft.core.BlockPos(2, 1, 2));
+		zombie.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, new net.minecraft.world.item.ItemStack(
+				net.minecraft.world.item.Items.SHIELD));
+		zombie.startUsingItem(net.minecraft.world.InteractionHand.OFF_HAND);
+		var shield = zombie.getOffhandItem();
+		com.mayhem.combat.Swordsman.shieldCut(zombie, player.damageSources().playerAttack(player));
+		int expected = (int) Math.ceil(shield.getMaxDamage() * 0.05);
+		check(helper, shield.getDamageValue() == expected, "5% wear " + shield.getDamageValue() + " / " + expected);
+		player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(
+				net.minecraft.world.item.Items.STICK));
+		com.mayhem.combat.Swordsman.shieldCut(zombie, player.damageSources().playerAttack(player));
+		check(helper, shield.getDamageValue() == expected, "only blades cut");
+		zombie.discard();
+		helper.succeed();
+	}
+
 	/** 인원 부족 팀 선택권: 빠진 몫의 절반(내림, 최소 1) */
 	@GameTest
 	public void shortTeamBonusTokens(GameTestHelper helper) {

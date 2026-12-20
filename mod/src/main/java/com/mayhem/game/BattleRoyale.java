@@ -215,6 +215,28 @@ public final class BattleRoyale {
 		syncAll(server);
 	}
 
+	/** 연장전(2026-12-20): 마지막 축소 뒤 대기 → 0.5칸까지 축소, 다시 대기 → 붕괴(모두 피해, 계속 커짐). */
+	private static void overtime(MinecraftServer server, GameState state, BattleRoyaleSettings settings, BattleRoyaleRun run,
+			int next) {
+		state.setBattleRoyaleRun(run.withShrinksStarted(next + 1));
+		boolean collapse = next > settings.phases();
+		if (!collapse) {
+			ServerLevel level = server.overworld();
+			level.getWorldBorder().lerpSizeBetween(settings.sizeAfter(settings.phases() - 1), BrBorder.OVERTIME_SIZE,
+					settings.shrinkSeconds() * 20L, level.getGameTime());
+		}
+		Mayhem.LOGGER.info("Battle royale {}", collapse ? "border collapse" : "overtime shrink");
+		server.getPlayerList().broadcastSystemMessage(Component.translatable(
+				collapse ? "mayhem.br.collapse" : "mayhem.br.overtime").withStyle(net.minecraft.ChatFormatting.RED), false);
+		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+			player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket(5, 50, 15));
+			player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket(Component.translatable(
+					collapse ? "mayhem.br.collapse.title" : "mayhem.br.overtime.title").withStyle(net.minecraft.ChatFormatting.RED)));
+			player.level().playSound(null, player.blockPosition(), SoundEvents.ELDER_GUARDIAN_CURSE, SoundSource.MASTER, 0.8F,
+					collapse ? 0.7F : 1F);
+		}
+	}
+
 	public enum SkipResult { OK, NOT_RUNNING, NO_MORE }
 
 	/** G4 디버그: 다음 자기장 축소가 바로 시작되게 진행 시간을 당긴다(위협도도 같이 오른다). */
@@ -225,7 +247,7 @@ public final class BattleRoyale {
 		}
 		BattleRoyaleSettings settings = state.battleRoyaleSettings();
 		int next = state.battleRoyaleRun().shrinksStarted();
-		if (next >= settings.phases()) {
+		if (next >= settings.phases() + BrBorder.OVERTIME_STAGES) {
 			return SkipResult.NO_MORE;
 		}
 		long at = settings.shrinkStartTicks(next);
@@ -253,7 +275,11 @@ public final class BattleRoyale {
 		BattleRoyaleSettings settings = state.battleRoyaleSettings();
 		BattleRoyaleRun run = state.battleRoyaleRun();
 		int next = run.shrinksStarted();
-		if (next >= settings.phases() || state.elapsedTicks() < settings.shrinkStartTicks(next)) {
+		if (next >= settings.phases() + BrBorder.OVERTIME_STAGES || state.elapsedTicks() < settings.shrinkStartTicks(next)) {
+			return;
+		}
+		if (next >= settings.phases()) {
+			overtime(server, state, settings, run, next);
 			return;
 		}
 		ServerLevel level = server.overworld();
@@ -456,7 +482,8 @@ public final class BattleRoyale {
 		int started = run.shrinksStarted();
 		long shrinkTicks = settings.shrinkSeconds() * 20L;
 		long lastStart = started > 0 ? settings.shrinkStartTicks(started - 1) : 0;
-		boolean shrinking = started > 0 && elapsed < lastStart + shrinkTicks;
+		// 붕괴(연장전 마지막 단계)는 줄어드는 시간이 없다
+		boolean shrinking = started > 0 && started <= settings.phases() + 1 && elapsed < lastStart + shrinkTicks;
 		long nextEvent;
 		int stage;
 		if (shrinking) {
@@ -464,13 +491,15 @@ public final class BattleRoyale {
 			nextEvent = lastStart + shrinkTicks;
 		} else {
 			stage = started + 1;
-			nextEvent = started < settings.phases() ? settings.shrinkStartTicks(started) : elapsed;
+			nextEvent = started < settings.phases() + BrBorder.OVERTIME_STAGES ? settings.shrinkStartTicks(started) : elapsed;
 		}
 		int seconds = (int) Math.max(0, (nextEvent - elapsed + 19) / 20);
 		int peace = (int) Math.max(0, (settings.peaceSeconds() * 20L - elapsed + 19) / 20);
+		int[] bounds = state.phase() == GamePhase.RUNNING ? BrHeightZone.bounds(player) : null;
 		return new BattleRoyaleStatePayload(true, run.livesOf(player.getStringUUID()), (int) run.aliveCount(), stage,
 				settings.phases(), shrinking, seconds, peace, (int) server.overworld().getWorldBorder().getSize(),
-				state.phase() == GamePhase.ENDED);
+				state.phase() == GamePhase.ENDED,
+				bounds != null, bounds == null ? 0 : bounds[0], bounds == null ? 0 : bounds[1]);
 	}
 
 	public static void syncAll(MinecraftServer server) {

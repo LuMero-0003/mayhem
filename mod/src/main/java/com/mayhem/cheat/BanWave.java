@@ -6,6 +6,7 @@ import com.mayhem.augment.AugmentService;
 import com.mayhem.game.GameState;
 import com.mayhem.mixin.MobAccessor;
 import com.mayhem.pet.Companion;
+import com.mayhem.pet.VexAttackGoal;
 import java.util.Map;
 import java.util.UUID;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
@@ -38,6 +39,7 @@ import net.minecraft.world.entity.monster.Vex;
  * {@link #CHANCE} 확률로 그 플레이어만 쫓는 관리자(벡스, 벽 통과)가 나온다. 처치한 플레이어는 증강 조각 {@link #REWARD}개.
  * {@link #LIFE_TICKS}가 지나거나 대상이 죽거나 나가면 사라지고, 사라진 뒤 {@link #COOLDOWN_TICKS} 동안은 굴리지 않는다.
  * 게임 진행 중에만, 상태는 메모리(저장 안 함). 수치는 모두 임시.
+ * 2026-12-20: 체력·공격력 2배({@link #HEALTH}·{@link #DAMAGE}), 바닐라 벡스 돌진 대신 {@link VexAttackGoal}(바로 돌진), 등장·퇴장 로그.
  */
 public final class BanWave {
 	public static final int ROLL_TICKS = 1200;
@@ -45,6 +47,8 @@ public final class BanWave {
 	public static final int LIFE_TICKS = 3600;
 	public static final int COOLDOWN_TICKS = 12000;
 	public static final int REWARD = 2;
+	public static final double HEALTH = 80;
+	public static final double DAMAGE = 12;
 	public static final String KIND = "admin";
 	public static final Holder<Attribute> ATTRIBUTE = Registry.registerForHolder(BuiltInRegistries.ATTRIBUTE,
 			Mayhem.id("ban_wave"), new RangedAttribute("attribute.name.mayhem.ban_wave", 0.0, 0.0, 1.0));
@@ -162,8 +166,8 @@ public final class BanWave {
 			z = player.getZ();
 		}
 		vex.snapTo(x, player.getY() + 3, z, 0, 0);
-		vex.getAttribute(Attributes.MAX_HEALTH).setBaseValue(40);
-		vex.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(6);
+		vex.getAttribute(Attributes.MAX_HEALTH).setBaseValue(HEALTH);
+		vex.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(DAMAGE);
 		vex.getAttribute(Attributes.SCALE).setBaseValue(1.5);
 		vex.getAttribute(Attributes.FOLLOW_RANGE).setBaseValue(64);
 		vex.setHealth(vex.getMaxHealth());
@@ -183,14 +187,16 @@ public final class BanWave {
 		state.spawnedAt = level.getServer().getTickCount();
 		setupTarget(vex);
 		vex.setTarget(player);
+		Mayhem.LOGGER.info("Ban wave admin spawned for {}", player.getPlainTextName());
 		player.sendSystemMessage(Component.translatable("mayhem.ban_wave.spawned").withStyle(ChatFormatting.RED), false);
 		level.playSound(null, player.blockPosition(), SoundEvents.ELDER_GUARDIAN_CURSE, SoundSource.HOSTILE, 0.6F, 1.4F);
 		return vex;
 	}
 
-	/** 바닐라 목표 선택(주변 플레이어·주인 목표 따라가기)을 지운다. 목표는 {@link #chase}가 매초 대상으로 맞춘다. */
+	/** 바닐라 목표 선택(주변 플레이어·주인 목표 따라가기)을 지운다. 목표는 {@link #chase}가 매초 대상으로 맞춘다. 공격은 바로 돌진({@link VexAttackGoal}). */
 	private static void setupTarget(Vex vex) {
 		((MobAccessor) vex).mayhem$targetSelector().removeAllGoals(goal -> true);
+		((MobAccessor) vex).mayhem$goalSelector().addGoal(1, new VexAttackGoal(vex));
 	}
 
 	private static void chase(ServerPlayer player, Vex vex) {
@@ -214,6 +220,7 @@ public final class BanWave {
 		}
 		state.admin = null;
 		state.nextRoll = server.getTickCount() + COOLDOWN_TICKS;
+		Mayhem.LOGGER.info("Ban wave admin left (target {})", target);
 	}
 
 	private static void remove(MinecraftServer server, UUID target) {

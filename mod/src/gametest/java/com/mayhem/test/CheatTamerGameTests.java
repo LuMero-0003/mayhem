@@ -77,6 +77,7 @@ public class CheatTamerGameTests {
 		}
 		check(helper, player.getAttributeValue(BanWave.ATTRIBUTE) > 0, "ban wave active");
 		Mob admin = BanWave.spawn(player);
+		check(helper, admin.getMaxHealth() == BanWave.HEALTH && BanWave.HEALTH == 80 && BanWave.DAMAGE == 12, "admin stats doubled");
 		check(helper, BanWave.admin(player) == admin, "tracked admin: " + BanWave.admin(player) + " / " + admin.isAlive());
 		// mock 플레이어는 크리에이티브라 Mob.asValidTarget이 목표를 거부한다(실제 서바이벌 플레이어는 목표가 된다)
 		check(helper, admin.getTarget() == player || player.isCreative(), "chases the cheater: " + admin.getTarget());

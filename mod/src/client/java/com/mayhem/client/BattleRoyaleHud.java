@@ -30,6 +30,20 @@ public final class BattleRoyaleHud implements HudElement {
 		return String.format("%d:%02d", seconds / 60, seconds % 60);
 	}
 
+	/** 마지막 축소 뒤(연장전) 상태 문구(2026-12-20). */
+	private static Component finalStatus(BattleRoyaleStatePayload s) {
+		int over = s.stage() - s.phases();
+		if (over == 1) {
+			return Component.translatable(s.shrinking() ? "mayhem.br.hud.overtime_shrinking" : "mayhem.br.hud.overtime_wait");
+		}
+		return Component.translatable(over == 2 ? "mayhem.br.hud.collapse_wait" : "mayhem.br.hud.collapse");
+	}
+
+	/** 연장전 남은 시간을 보일지(붕괴 뒤에는 없음) */
+	private static boolean finalTimed(BattleRoyaleStatePayload s) {
+		return s.stage() - s.phases() <= 2;
+	}
+
 	public static List<Component> lines(BattleRoyaleStatePayload s) {
 		List<Component> lines = new ArrayList<>();
 		lines.add(s.lives() > 0 ? Component.translatable("mayhem.br.hud.lives", s.lives(), s.alive())
@@ -42,12 +56,15 @@ public final class BattleRoyaleHud implements HudElement {
 			lines.add(Component.translatable("mayhem.br.hud.peace", time(s.peaceSeconds())));
 		}
 		if (s.stage() > s.phases()) {
-			lines.add(Component.translatable("mayhem.br.hud.final"));
+			lines.add(finalTimed(s) ? finalStatus(s).copy().append(" " + time(s.secondsToNext())) : finalStatus(s));
 		} else {
 			lines.add(Component.translatable(s.shrinking() ? "mayhem.br.hud.shrinking" : "mayhem.br.hud.wait", s.stage(),
 					s.phases(), time(s.secondsToNext())));
 		}
 		lines.add(Component.translatable("mayhem.br.hud.border", s.borderSize()));
+		if (s.heightOn()) {
+			lines.add(Component.translatable("mayhem.br.hud.height", s.heightMin(), s.heightMax()));
+		}
 		return lines;
 	}
 
@@ -72,7 +89,12 @@ public final class BattleRoyaleHud implements HudElement {
 		width = Math.max(width, 19 + font.width(Component.translatable("mayhem.br.hud.spectating"))
 				+ font.width(Component.translatable("mayhem.br.hud.alive", s.alive())) + 12);
 		width = Math.min(width, Math.max(120, graphics.guiWidth() / 3));
-		int height = s.ended() ? 36 : 58 + (peace ? 12 : 0);
+		boolean heightZone = !s.ended() && s.heightOn();
+		if (heightZone) {
+			width = Math.max(width, font.width(Component.translatable("mayhem.br.hud.height", s.heightMin(), s.heightMax())) + 12);
+			width = Math.min(width, Math.max(120, graphics.guiWidth() / 3));
+		}
+		int height = s.ended() ? 36 : 58 + (peace ? 12 : 0) + (heightZone ? 12 : 0);
 		int x = graphics.guiWidth() - width - 4;
 		int y = Math.max(40, graphics.guiHeight() / 2 - height / 2 - 20);
 		int accent = s.shrinking() ? 0xFFFF8A3D : MayhemUi.DANGER;
@@ -103,21 +125,25 @@ public final class BattleRoyaleHud implements HudElement {
 			graphics.fill(dotX, y + 26, dotX + 6, y + 30, color);
 			dotX += 8;
 		}
-		Component phase = s.stage() > s.phases() ? Component.translatable("mayhem.br.hud.final")
+		Component phase = s.stage() > s.phases() && !finalTimed(s) ? Component.translatable("mayhem.br.hud.final")
 				: Component.literal(time(s.secondsToNext()));
 		graphics.text(font, phase, x + width - 6 - font.width(phase), y + 24, s.shrinking() ? accent : MayhemUi.TEXT);
 		// 3행: 상태 문구 + 자기장 크기
-		Component status = s.stage() > s.phases() ? Component.translatable("mayhem.br.hud.border", s.borderSize())
+		Component status = s.stage() > s.phases() ? finalStatus(s)
 				: Component.translatable(s.shrinking() ? "mayhem.br.hud.shrinking_short" : "mayhem.br.hud.wait_short",
 						s.stage(), s.phases());
 		graphics.text(font, status, x + 6, y + 37, MayhemUi.TEXT_DIM);
 		Component size = Component.translatable("mayhem.br.hud.border", s.borderSize());
-		if (s.stage() <= s.phases()) {
-			graphics.text(font, size, x + 6, y + 47, MayhemUi.TEXT_MUTED);
-		}
+		graphics.text(font, size, x + 6, y + 47, MayhemUi.TEXT_MUTED);
+		int row = y + 59;
 		if (peace) {
-			graphics.text(font, Component.translatable("mayhem.br.hud.peace", time(s.peaceSeconds())), x + 6, y + 59,
+			graphics.text(font, Component.translatable("mayhem.br.hud.peace", time(s.peaceSeconds())), x + 6, row,
 					MayhemUi.SUCCESS);
+			row += 12;
+		}
+		if (heightZone) {
+			graphics.text(font, Component.translatable("mayhem.br.hud.height", s.heightMin(), s.heightMax()), x + 6, row,
+					MayhemUi.GOLD);
 		}
 	}
 }

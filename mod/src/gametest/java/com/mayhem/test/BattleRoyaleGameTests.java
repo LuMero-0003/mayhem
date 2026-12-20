@@ -148,7 +148,12 @@ public class BattleRoyaleGameTests {
 				&& state.battleRoyaleRun().shrinksStarted() == 1, "first shrink started immediately");
 		check(helper, BattleRoyale.skipToNextShrink(server) == BattleRoyale.SkipResult.OK
 				&& state.battleRoyaleRun().shrinksStarted() == 2, "second shrink started");
-		check(helper, BattleRoyale.skipToNextShrink(server) == BattleRoyale.SkipResult.NO_MORE, "no stage beyond phases");
+		// 2026-12-20 연장전: 0.5칸 축소 → 붕괴, 그 뒤로는 없다
+		check(helper, BattleRoyale.skipToNextShrink(server) == BattleRoyale.SkipResult.OK
+				&& state.battleRoyaleRun().shrinksStarted() == 3, "overtime shrink");
+		check(helper, BattleRoyale.skipToNextShrink(server) == BattleRoyale.SkipResult.OK
+				&& state.battleRoyaleRun().shrinksStarted() == 4, "collapse");
+		check(helper, BattleRoyale.skipToNextShrink(server) == BattleRoyale.SkipResult.NO_MORE, "no stage beyond collapse");
 		finish(server);
 		helper.succeed();
 	}
