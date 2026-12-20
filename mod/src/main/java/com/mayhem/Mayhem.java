@@ -107,6 +107,7 @@ public class Mayhem implements ModInitializer {
 		MonsterAugments.register();
 		// 통계는 종료 판정(클리어 처치 조건·배틀로얄 마지막 사망)보다 먼저 기록해야 결과에 포함된다
 		com.mayhem.game.GameResults.register();
+		com.mayhem.game.GameHistory.register();
 		com.mayhem.game.Presets.register();
 		ClearService.register();
 		BattleRoyale.register();
@@ -176,6 +177,7 @@ public class Mayhem implements ModInitializer {
 		});
 		CommandRegistrationCallback.EVENT.register(
 				(dispatcher, registryAccess, environment) -> MayhemCommand.register(dispatcher));
+		com.mayhem.command.TestBots.init();
 	}
 
 	public static Identifier id(String path) {

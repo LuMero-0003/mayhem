@@ -63,6 +63,10 @@ public class MayhemClient implements ClientModInitializer {
 				(payload, context) -> VisualCueManager.play(payload.cue(), payload.ticks()));
 		ClientPlayNetworking.registerGlobalReceiver(com.mayhem.network.GameResultPayload.TYPE,
 				(payload, context) -> ClientGameResult.receive(context.client(), payload));
+		ClientPlayNetworking.registerGlobalReceiver(com.mayhem.network.GameHistoryPayloads.History.TYPE,
+				(payload, context) -> ClientGameHistory.receive(payload));
+		ClientPlayNetworking.registerGlobalReceiver(com.mayhem.network.GameHistoryPayloads.Detail.TYPE,
+				(payload, context) -> ClientGameHistory.receive(context.client(), payload));
 		ClientPlayNetworking.registerGlobalReceiver(com.mayhem.network.MinimapPayload.TYPE,
 				(payload, context) -> MinimapHud.apply(payload));
 		ClientPlayNetworking.registerGlobalReceiver(com.mayhem.network.KillFeedPayload.TYPE,
@@ -106,6 +110,7 @@ public class MayhemClient implements ClientModInitializer {
 			ClientSkillState.reset();
 			VisualCueManager.stop();
 			ClientGameResult.reset();
+			ClientGameHistory.reset();
 			LootSenseClient.reset();
 		com.mayhem.client.fx.DamageNumbers.reset();
 			OreSenseClient.reset();

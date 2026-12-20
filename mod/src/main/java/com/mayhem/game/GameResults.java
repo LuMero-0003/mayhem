@@ -196,6 +196,7 @@ public final class GameResults {
 	public static void broadcast(MinecraftServer server, Component headline) {
 		GameResultPayload payload = build(server, headline);
 		Mayhem.LOGGER.info("Game result: {} players, {} ticks", payload.players().size(), payload.durationTicks());
+		GameHistory.add(server, payload);
 		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
 			if (ServerPlayNetworking.canSend(player, GameResultPayload.TYPE)) {
 				ServerPlayNetworking.send(player, payload);

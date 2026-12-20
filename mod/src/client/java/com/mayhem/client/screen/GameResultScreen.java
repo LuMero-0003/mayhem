@@ -30,12 +30,28 @@ public class GameResultScreen extends Screen {
 	private static final int CELL = 9;
 	private static final int SYNERGY = 0xFF8FD18F;
 	private final GameResultPayload result;
+	/** H 창 [기록]에서 연 경우 닫으면 돌아갈 화면(2026-12-20) */
+	private final @org.jspecify.annotations.Nullable Screen parent;
 	private int scroll;
 	private int contentHeight;
 
 	public GameResultScreen(GameResultPayload result) {
+		this(result, null);
+	}
+
+	public GameResultScreen(GameResultPayload result, @org.jspecify.annotations.Nullable Screen parent) {
 		super(Component.translatable("mayhem.result.title"));
 		this.result = result;
+		this.parent = parent;
+	}
+
+	@Override
+	public void onClose() {
+		if (parent != null) {
+			minecraft.gui.setScreen(parent);
+		} else {
+			super.onClose();
+		}
 	}
 
 	@Override

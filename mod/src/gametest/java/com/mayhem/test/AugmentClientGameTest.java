@@ -168,6 +168,18 @@ public class AugmentClientGameTest implements FabricClientGameTest {
 			// 화면을 열 때 보낸 요청의 응답(뽑기 뒤 상태)을 기다린다
 			context.waitFor(mc -> !ClientAugmentState.faction().groups().isEmpty()
 					&& ClientAugmentState.faction().groups().stream().allMatch(g -> !g.owned().isEmpty()));
+
+			// 7e) H 메뉴 [기록] 탭: 월드에 저장된 결과 목록, 누르면 그 판의 결과 화면, 닫으면 기록 탭으로 돌아온다
+			world.getServer().runOnServer(server -> com.mayhem.game.GameHistory.add(server,
+					com.mayhem.game.GameResults.build(server, net.minecraft.network.chat.Component.literal("history test"))));
+			context.clickScreenButton("History");
+			context.waitFor(mc -> mc.gui.screen() instanceof AugmentStatusScreen s && s.showingHistory()
+					&& !com.mayhem.client.ClientGameHistory.games().isEmpty());
+			context.runOnClient(mc -> com.mayhem.client.ClientGameHistory.requestDetail(
+					com.mayhem.client.ClientGameHistory.games().getFirst().id()));
+			context.waitForScreen(com.mayhem.client.screen.GameResultScreen.class);
+			context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE);
+			context.waitFor(mc -> mc.gui.screen() instanceof AugmentStatusScreen s && s.showingHistory());
 			context.getInput().pressKey(AugmentKeys.STATUS);
 			context.waitFor(mc -> mc.gui.screen() == null);
 

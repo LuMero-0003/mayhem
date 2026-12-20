@@ -62,5 +62,14 @@ loom {
 	runs.matching { it.name == "clientGameTest" }.configureEach {
 		programArgs "--width", "1920", "--height", "1080"
 	}
+	// 멀티 테스트(2026-12-20): 개발 클라이언트는 고정 오프라인 이름, 서버는 따로 폴더(클라이언트와 동시에 켤 때 로그·설정이 겹치지 않게)
+	runs {
+		client {
+			programArgs "--username", "DevTester"
+		}
+		server {
+			runDir "run/server"
+		}
+	}
 }
 

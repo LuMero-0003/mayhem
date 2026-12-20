@@ -38,6 +38,12 @@ public class AugmentStatusScreen extends Screen {
 	private int synergyRows;
 	/** [몬스터] 탭(몬스터 진영 현황)을 보는 중. 탭은 진영 뽑기가 의미 있는 상황에서만 보인다. */
 	private boolean monsters;
+	/** [기록] 탭(지난 게임 결과, 2026-12-20). 월드에 저장된 기록을 서버에 요청한다. */
+	private boolean history;
+	private int historyScroll;
+	private int knownHistory = -1;
+	/** 기록 줄 버튼과 그 줄의 툴팁(접지 않고 한 줄씩 그린다) */
+	private final java.util.Map<Button, List<Component>> historyTips = new java.util.HashMap<>();
 	private boolean knownFactionVisible;
 	private int monsterScroll;
 	private int monsterRows;
@@ -56,18 +62,32 @@ public class AugmentStatusScreen extends Screen {
 		knownFactionVisible = ClientAugmentState.faction().visible();
 		if (!knownFactionVisible) {
 			monsters = false;
-		} else {
-			addRenderableWidget(MayhemButton.builder(Component.translatable("mayhem.screen.status.tab.players"), b -> {
-				monsters = false;
-				rebuildWidgets();
-			}).bounds(8, 4, 56, 16).style(MayhemButton.Style.TAB).selected(!monsters).build());
+		}
+		addRenderableWidget(MayhemButton.builder(Component.translatable("mayhem.screen.status.tab.players"), b -> {
+			monsters = false;
+			history = false;
+			rebuildWidgets();
+		}).bounds(8, 4, 56, 16).style(MayhemButton.Style.TAB).selected(!monsters && !history).build());
+		int tabX = 66;
+		if (knownFactionVisible) {
 			addRenderableWidget(MayhemButton.builder(Component.translatable("mayhem.screen.status.tab.monsters"), b -> {
 				monsters = true;
+				history = false;
 				rebuildWidgets();
-			}).bounds(66, 4, 56, 16).style(MayhemButton.Style.TAB).selected(monsters).build());
+			}).bounds(tabX, 4, 56, 16).style(MayhemButton.Style.TAB).selected(monsters).build());
+			tabX += 58;
+		}
+		addRenderableWidget(MayhemButton.builder(Component.translatable("mayhem.screen.status.tab.history"), b -> {
+			monsters = false;
+			history = true;
+			com.mayhem.client.ClientGameHistory.requestList();
+			rebuildWidgets();
+		}).bounds(tabX, 4, 56, 16).style(MayhemButton.Style.TAB).selected(history).build());
+		if (history) {
+			initHistory();
 		}
 		int y = 30;
-		for (AugmentRosterPayload.Entry entry : monsters ? List.<AugmentRosterPayload.Entry>of() : players) {
+		for (AugmentRosterPayload.Entry entry : monsters || history ? List.<AugmentRosterPayload.Entry>of() : players) {
 			Button button = MayhemButton.builder(Component.literal("    " + entry.name()), b -> {
 				if (!entry.name().equals(selected)) {
 					augmentScroll = 0;
@@ -94,13 +114,29 @@ public class AugmentStatusScreen extends Screen {
 			requestRoster();
 		}
 		if (ClientAugmentState.roster().players().size() != knownPlayers
-				|| ClientAugmentState.faction().visible() != knownFactionVisible) {
+				|| ClientAugmentState.faction().visible() != knownFactionVisible
+				|| history && com.mayhem.client.ClientGameHistory.version() != knownHistory) {
 			rebuildWidgets();
 		}
 	}
 
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics) {
+		if (history) {
+			MayhemUi.panel(graphics, 8, 26, width - 16, height - 32, MayhemUi.PANEL_SOFT);
+			graphics.centeredText(font, title, width / 2, 10, MayhemUi.ACCENT);
+			if (com.mayhem.client.ClientGameHistory.games().isEmpty()) {
+				graphics.centeredText(font, Component.translatable("mayhem.screen.status.history.empty"), width / 2,
+						height / 2, MayhemUi.TEXT_MUTED);
+			}
+			super.extractRenderState(graphics);
+			historyTips.forEach((button, tip) -> {
+				if (button.isHovered()) {
+					graphics.setTooltipForNextFrame(font, tip, java.util.Optional.empty(), graphics.mouseX(), graphics.mouseY());
+				}
+			});
+			return;
+		}
 		if (monsters) {
 			MayhemUi.panel(graphics, 8, 26, width - 16, height - 32, MayhemUi.PANEL_SOFT);
 			graphics.centeredText(font, title, width / 2, 10, MayhemUi.ACCENT);
@@ -340,6 +376,15 @@ public class AugmentStatusScreen extends Screen {
 
 	@Override
 	public boolean mouseScrolled(double mx, double my, double scrollX, double scrollY) {
+		if (history) {
+			int max = Math.max(0, com.mayhem.client.ClientGameHistory.games().size() - historyRows());
+			int next = Math.max(0, Math.min(historyScroll + (scrollY > 0 ? -1 : 1), max));
+			if (next != historyScroll) {
+				historyScroll = next;
+				rebuildWidgets();
+			}
+			return true;
+		}
 		if (monsters) {
 			monsterScroll = Math.max(0, Math.min(monsterScroll + (scrollY > 0 ? -1 : 1), monsterRows - 1));
 			return true;
@@ -380,6 +425,65 @@ public class AugmentStatusScreen extends Screen {
 
 	public boolean showingMonsters() {
 		return monsters;
+	}
+
+	public boolean showingHistory() {
+		return history;
+	}
+
+	private int historyRows() {
+		return Math.max(1, (height - 40) / 20);
+	}
+
+	/** 목록 줄 툴팁: 종료 문구·인원 + 결과 화면 순서의 순위 요약(우승자 금색). */
+	private static List<Component> historyTooltip(com.mayhem.network.GameHistoryPayloads.Summary game) {
+		List<Component> tip = new java.util.ArrayList<>();
+		tip.add(game.headline());
+		tip.add(Component.translatable("mayhem.screen.status.history.players", game.players())
+				.withStyle(net.minecraft.ChatFormatting.GRAY));
+		int rank = 1;
+		for (var row : game.rows()) {
+			String level = row.level() < 0 ? "-" : String.valueOf(row.level());
+			MutableComponent line = game.battleRoyale()
+					? Component.translatable("mayhem.screen.status.history.row.br", rank, row.name(), row.playerKills(),
+							row.deaths(), level)
+					: Component.translatable("mayhem.screen.status.history.row.survival", rank, row.name(), row.mobKills(),
+							row.playerKills(), row.deaths(), level);
+			tip.add(row.winner() ? line.withStyle(net.minecraft.ChatFormatting.GOLD) : line);
+			rank++;
+		}
+		if (game.players() > game.rows().size() && !game.rows().isEmpty()) {
+			tip.add(Component.translatable("mayhem.screen.status.history.more",
+					game.players() - game.rows().size()).withStyle(net.minecraft.ChatFormatting.GRAY));
+		}
+		return tip;
+	}
+
+	/** [기록] 탭: 최근 게임부터 한 줄씩(끝난 시각·모드·진행 시간·우승자). 누르면 그 판의 결과 화면. */
+	private void initHistory() {
+		var games = com.mayhem.client.ClientGameHistory.games();
+		historyTips.clear();
+		knownHistory = com.mayhem.client.ClientGameHistory.version();
+		historyScroll = Math.max(0, Math.min(historyScroll, games.size() - historyRows()));
+		java.time.format.DateTimeFormatter format = java.time.format.DateTimeFormatter.ofPattern("MM-dd HH:mm");
+		int y = 32;
+		for (int i = historyScroll; i < games.size() && i < historyScroll + historyRows(); i++) {
+			var game = games.get(i);
+			String time = java.time.Instant.ofEpochMilli(game.endedAt()).atZone(java.time.ZoneId.systemDefault()).format(format);
+			long seconds = game.durationTicks() / 20;
+			MutableComponent line = Component.literal("#" + game.id() + "  " + time + "  ")
+					.append(Component.translatable(game.battleRoyale() ? "mayhem.screen.status.history.mode.br"
+							: "mayhem.screen.status.history.mode.survival"))
+					.append(String.format("  %d:%02d  ", seconds / 60, seconds % 60))
+					.append(game.winners().isEmpty() ? game.headline().copy()
+							: Component.translatable("mayhem.screen.status.history.winners", String.join(", ", game.winners())));
+			Button button = MayhemButton.builder(line, b -> com.mayhem.client.ClientGameHistory.requestDetail(game.id()))
+					.bounds(12, y, width - 24, 18).style(MayhemButton.Style.TAB).build();
+			historyTips.put(button, historyTooltip(game));
+			button.active = game.detail();
+			addRenderableWidget(button);
+			y += 20;
+		}
 	}
 
 	/** 몬스터 탭: 요약 줄 + 그룹별(얼굴·이름·단련) 획득 증강(등급색), 봉인 증강(회색 취소선). 마우스를 올리면 설명. */

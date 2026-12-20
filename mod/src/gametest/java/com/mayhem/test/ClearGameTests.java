@@ -121,6 +121,17 @@ public class ClearGameTests {
 		check(helper, payload.players().stream().anyMatch(e -> e.name().equals(a.getPlainTextName()) && e.winner()
 				&& e.mobKills() == 1 && e.deaths() == 1), "result entry for winner");
 
+		// 결과 기록(월드 SavedData): 최근 기록이 맨 앞, 상세는 저장한 결과 그대로 다시 읽힌다
+		com.mayhem.game.GameHistory.add(server, payload);
+		var latest = com.mayhem.game.GameHistory.summaries(server).getFirst();
+		check(helper, latest.winners().contains(a.getPlainTextName()) && latest.detail()
+				&& latest.players() == payload.players().size(), "history summary: " + latest);
+		check(helper, latest.rows().size() == Math.min(payload.players().size(), com.mayhem.game.GameHistory.SUMMARY_ROWS)
+				&& latest.rows().getFirst().equals(com.mayhem.network.GameHistoryPayloads.Row.of(payload.players().getFirst())),
+				"history summary rows: " + latest.rows());
+		check(helper, payload.equals(com.mayhem.game.GameHistory.detail(server, latest.id())), "history detail round trip");
+		check(helper, com.mayhem.game.GameHistory.detail(server, -5) == null, "unknown history id");
+
 		// 종료 후에는 쌓이지 않고, 새 게임 시작 시 초기화
 		state.end();
 		com.mayhem.game.GameResults.record(a, com.mayhem.game.PlayerStats::addDeath);

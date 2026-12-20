@@ -1,0 +1,126 @@
+package com.mayhem.command;
+
+import com.mayhem.Mayhem;
+import com.mayhem.ServerMemory;
+import com.mojang.authlib.GameProfile;
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.context.CommandContext;
+import io.netty.channel.ChannelHandler;
+import io.netty.channel.embedded.EmbeddedChannel;
+import java.util.Set;
+import java.util.UUID;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.StringArgument;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.network.Connection;
+import net.minecraft.network.DisconnectionDetails;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.protocol.game.ServerboundClientCommandPacket;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ClientInformation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.server.permissions.PermissionCheck;
+import net.minecraft.server.permissions.PermissionProviderCheck;
+import net.minecraft.server.permissions.Permissions;
+
+/**
+ * 개발 환경 전용 테스트 봇(2026-12-20): 서버 안에서 연결을 흉내 낸 오프라인 플레이어(바닐라 GameTest 가짜 플레이어와 같은 방식).
+ * 움직이지 않고 서 있기만 하며, 죽으면 바로 부활한다. 배포 JAR에서는 명령이 등록되지 않는다.
+ */
+public final class TestBots {
+	private static final PermissionProviderCheck<CommandSourceStack> GAME_MASTER =
+			Commands.hasPermission(new PermissionCheck.Require(Permissions.COMMANDS_GAMEMASTER));
+	private static final Set<UUID> BOTS = ServerMemory.set();
+
+	private TestBots() {
+	}
+
+	public static void init() {
+		if (!FabricLoader.getInstance().isDevelopmentEnvironment()) return;
+		net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback.EVENT.register(
+				(dispatcher, registryAccess, environment) -> register(dispatcher));
+		ServerTickEvents.END_SERVER_TICK.register(TestBots::tick);
+	}
+
+	private static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+		dispatcher.register(Commands.literal(Mayhem.MOD_ID)
+				.then(Commands.literal("bot")
+						.requires(GAME_MASTER)
+						.then(Commands.literal("add")
+								.then(Commands.argument("name", StringArgument.word()).executes(TestBots::add)))
+						.then(Commands.literal("remove")
+								.then(Commands.argument("name", StringArgument.word()).executes(TestBots::remove)))
+						.then(Commands.literal("list").executes(TestBots::list))));
+	}
+
+	private static int add(CommandContext<CommandSourceStack> ctx) {
+		String name = StringArgument.getString(ctx, "name");
+		CommandSourceStack source = ctx.getSource();
+		MinecraftServer server = source.getServer();
+		if (!name.matches("[A-Za-z0-9_]{3,16}")) {
+			source.sendFailure(Component.literal("봇 이름은 영문·숫자·_ 3~16자"));
+			return 0;
+		}
+		if (server.getPlayerList().getPlayerByName(name) != null) {
+			source.sendFailure(Component.literal(name + "은(는) 이미 접속 중"));
+			return 0;
+		}
+		GameProfile profile = UUIDUtil.createOfflineProfile(name);
+		CommonListenerCookie cookie = CommonListenerCookie.createInitial(profile, false);
+		ServerPlayer bot = new ServerPlayer(server, source.getLevel(), profile, ClientInformation.createDefault());
+		Connection connection = new Connection(PacketFlow.SERVERBOUND);
+		new EmbeddedChannel(new ChannelHandler[] {connection});
+		server.getPlayerList().placeNewPlayer(connection, bot, cookie);
+		BOTS.add(bot.getUUID());
+		bot.teleportTo(source.getLevel(), source.getPosition().x, source.getPosition().y, source.getPosition().z,
+				Set.of(), source.getRotation().y, 0, true);
+		Mayhem.LOGGER.info("[TestBots] {} added by {}", name, source.getTextName());
+		source.sendSuccess(() -> Component.literal("테스트 봇 " + name + " 추가"), true);
+		return 1;
+	}
+
+	private static int remove(CommandContext<CommandSourceStack> ctx) {
+		String name = StringArgument.getString(ctx, "name");
+		ServerPlayer bot = ctx.getSource().getServer().getPlayerList().getPlayerByName(name);
+		if (bot == null || !BOTS.remove(bot.getUUID())) {
+			ctx.getSource().sendFailure(Component.literal(name + "은(는) 테스트 봇이 아님"));
+			return 0;
+		}
+		bot.connection.onDisconnect(new DisconnectionDetails(Component.literal("테스트 봇 제거")));
+		ctx.getSource().sendSuccess(() -> Component.literal("테스트 봇 " + name + " 제거"), true);
+		return 1;
+	}
+
+	private static int list(CommandContext<CommandSourceStack> ctx) {
+		StringBuilder names = new StringBuilder();
+		for (UUID id : BOTS) {
+			ServerPlayer bot = ctx.getSource().getServer().getPlayerList().getPlayer(id);
+			if (bot != null) names.append(names.isEmpty() ? "" : ", ").append(bot.getScoreboardName());
+		}
+		String text = names.isEmpty() ? "테스트 봇 없음" : "테스트 봇: " + names;
+		ctx.getSource().sendSuccess(() -> Component.literal(text), false);
+		return BOTS.size();
+	}
+
+	/** 실제 클라이언트가 이동 패킷마다 부르는 tick을 대신 부르고, 죽으면 클라이언트처럼 부활을 요청한다. */
+	private static void tick(MinecraftServer server) {
+		if (BOTS.isEmpty()) return;
+		BOTS.removeIf(id -> server.getPlayerList().getPlayer(id) == null);
+		for (UUID id : BOTS) {
+			ServerPlayer bot = server.getPlayerList().getPlayer(id);
+			if (bot == null) continue;
+			if (bot.isDeadOrDying()) {
+				bot.connection.handleClientCommand(
+						new ServerboundClientCommandPacket(ServerboundClientCommandPacket.Action.PERFORM_RESPAWN));
+				continue;
+			}
+			if (server.getTickCount() % 10 == 0) bot.level().getChunkSource().move(bot);
+			bot.doTick();
+		}
+	}
+}
