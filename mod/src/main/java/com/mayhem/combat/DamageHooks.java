@@ -63,6 +63,11 @@ public final class DamageHooks {
 
 	/** @return true면 피해를 받지 않는다 */
 	public static boolean immune(LivingEntity target, DamageSource source) {
+		return immune(target, source, 0);
+	}
+
+	/** @param amount 들어오는 피해(와!: 회피한 피해만큼 회피 확률이 줄어든다) */
+	public static boolean immune(LivingEntity target, DamageSource source, float amount) {
 		if (Guards.settling()) {
 			return false;
 		}
@@ -76,7 +81,7 @@ public final class DamageHooks {
 		if (com.mayhem.engineer.Engineer.ownExplosion(target, source)) {
 			return true;
 		}
-		return Guards.immune(target, source) || dodged(target, source);
+		return Guards.immune(target, source, amount) || dodged(target, source);
 	}
 
 	/** 신비 2단계 {@code mayhem:dodge}: 확률로 피해를 무시한다(공허·/kill 같은 무적 무시 피해는 제외). */
@@ -98,6 +103,7 @@ public final class DamageHooks {
 			return amount;
 		}
 		amount = com.mayhem.pet.TamerBonus.rangedBonus(source, amount);
+		amount *= Archery.rocketScale(source);
 		DualBlades.onMelee(target, source, amount);
 		amount = Crits.apply(target, source, amount);
 		if (source.getEntity() instanceof ServerPlayer attacker && attacker != target && target.isOnFire()) {

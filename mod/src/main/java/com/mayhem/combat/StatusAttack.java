@@ -21,7 +21,7 @@ import net.minecraft.world.entity.decoration.ArmorStand;
  * 상태창(2026-12-14): 바닐라가 공격력을 클라이언트에 보내지 않으므로 서버가 근처 생명체의 공격력을 바뀐 경우에만 보낸다.
  * 상태창! 보유자는 10 tick, 나머지(자기 동물만)는 20 tick마다, 플레이어마다 다른 tick에 확인한다(2026-12-17, 서버 부하 분산).
  * 상태창! 증강이 있으면 {@link #RANGE}칸 안 전부, 없어도 자기 소환수·길들인 동물({@link #PET_RANGE}칸)은 보낸다
- * (주인에게만 보이는 동물 상태창, 클라이언트 StatusWindowClient).
+ * (주인에게만 보이는 동물 상태창, 클라이언트 StatusWindowClient). 배틀로얄 팀전에서는 {@link #RANGE}칸 안 팀원(플레이어)도 보낸다(2026-12-20).
  */
 public final class StatusAttack {
 	public static final double RANGE = 32;
@@ -60,7 +60,8 @@ public final class StatusAttack {
 		if (!player.isSpectator()) {
 			for (LivingEntity entity : player.level().getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(PET_RANGE),
 					e -> e != player && e.isAlive() && !(e instanceof ArmorStand)
-							&& (window && e.distanceToSqr(player) <= RANGE * RANGE || ownedBy(e, player)))) {
+							&& (e.distanceToSqr(player) <= RANGE * RANGE && (window || e instanceof ServerPlayer other
+									&& com.mayhem.game.BrTeams.teammates(player, other)) || ownedBy(e, player)))) {
 				if (ids.size() >= StatusAttackPayload.MAX) {
 					break;
 				}

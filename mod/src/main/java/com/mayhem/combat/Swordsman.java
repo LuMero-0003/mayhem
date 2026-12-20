@@ -66,7 +66,7 @@ public final class Swordsman {
 		Vec3 flat = new Vec3(look.x, 0, look.z).normalize();
 		Vec3 center = player.position().add(flat.scale(AIR_SWEEP_RANGE / 2)).add(0, 1, 0);
 		for (LivingEntity target : targets(player, new AABB(center, center).inflate(AIR_SWEEP_RANGE / 2 + 0.5, 1, AIR_SWEEP_RANGE / 2 + 0.5))) {
-			AugmentDamage.deal(player, target, player.damageSources().playerAttack(player), sweep, true);
+			AugmentDamage.dealAs("air_sweep", player, target, player.damageSources().playerAttack(player), sweep, true);
 		}
 		level.sendParticles(ParticleTypes.SWEEP_ATTACK, center.x, center.y, center.z, 1, 0, 0, 0, 0);
 		level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.PLAYER_ATTACK_SWEEP,

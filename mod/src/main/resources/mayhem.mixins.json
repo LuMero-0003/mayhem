@@ -51,6 +51,7 @@
 		"PlayerDeathBoundMixin",
 		"BundleBoundMixin",
 		"AbstractArrowMixin",
+		"FireworkRocketMixin",
 		"AmmoUseMixin",
 		"AreaEffectCloudMixin",
 		"ArrowShootMixin",

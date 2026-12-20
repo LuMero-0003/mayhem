@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** 수호자 8: 방패가 무력화되지 않는다. 방패 수련: 무력화 시간 절반. 절대 방어: 내구도가 닳지 않는다. */
+/** 수호자 8: 방패가 무력화되지 않는다. 방패 수련: 무력화 시간 절반. 절대 방어: 내구도가 50% 더 닳는다(2026-12-20). */
 @Mixin(BlocksAttacks.class)
 public abstract class BlocksAttacksMixin {
 	@Inject(method = "disable", at = @At("HEAD"), cancellable = true)
@@ -29,10 +29,8 @@ public abstract class BlocksAttacksMixin {
 		return seconds * Guards.disableScale(entity);
 	}
 
-	@Inject(method = "hurtBlockingItem", at = @At("HEAD"), cancellable = true)
-	private void mayhem$keepDurability(Level level, ItemStack stack, LivingEntity entity, InteractionHand hand, float damage, CallbackInfo ci) {
-		if (Guards.perfectGuard(entity)) {
-			ci.cancel();
-		}
+	@ModifyVariable(method = "hurtBlockingItem", at = @At("HEAD"), argsOnly = true)
+	private float mayhem$perfectGuardWear(float damage, Level level, ItemStack stack, LivingEntity entity) {
+		return Guards.perfectGuard(entity) ? damage * 1.5F : damage;
 	}
 }

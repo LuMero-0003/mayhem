@@ -1,0 +1,26 @@
+{
+  "parent": "mayhem:root",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "mayhem:excalibur"
+    },
+    "title": {
+      "translate": "advancements.mayhem.hidden_king_arthur.title"
+    },
+    "description": {
+      "translate": "advancements.mayhem.hidden_king_arthur.description"
+    },
+    "frame": "challenge",
+    "hidden": true
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

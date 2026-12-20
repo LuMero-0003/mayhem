@@ -12,6 +12,7 @@
 		"LavaFogMixin",
 		"HudWaterPrisonMixin",
 		"LevelExtractorStatusWindowMixin",
+		"ToastManagerBattleRoyaleMixin",
 		"LocalPlayerPostEffectsMixin",
 		"MinecraftGlowingMixin",
 		"EnchantmentScreenMixin",

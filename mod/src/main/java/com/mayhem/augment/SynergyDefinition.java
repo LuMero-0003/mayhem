@@ -11,14 +11,21 @@ import java.util.List;
  * 파일 이름(id의 path)이 증강 tags 값과 일치하는 증강 수(서로 다른 증강 기준)를 센다.
  * <b>달성한 단계를 모두 누적 적용한다</b>(2026-12-11 결정). 단계 {@code mode}가 battle_royale이면 배틀로얄에서만,
  * survival이면 야생에서만 켜진다(증강 mode와 같은 값, 기본 any).
+ * {@code hidden}(2026-12-20, 히든 시너지): 켜지기 전에는 증강 카드·현황에 드러나지 않고, 켜지면 숨겨진 발전과제
+ * {@code mayhem:hidden_<tag>}를 준다. 클라이언트는 주황색으로 맨 앞에 표시한다(AugmentText.HIDDEN_SYNERGIES).
  */
-public record SynergyDefinition(List<Level> levels) {
+public record SynergyDefinition(List<Level> levels, boolean hidden) {
 	public static final Codec<SynergyDefinition> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-			Level.CODEC.listOf(1, 16).fieldOf("levels").forGetter(SynergyDefinition::levels)
+			Level.CODEC.listOf(1, 16).fieldOf("levels").forGetter(SynergyDefinition::levels),
+			Codec.BOOL.optionalFieldOf("hidden", false).forGetter(SynergyDefinition::hidden)
 	).apply(instance, SynergyDefinition::new));
 
 	public SynergyDefinition {
 		levels = levels.stream().sorted(Comparator.comparingInt(Level::count)).toList();
+	}
+
+	public SynergyDefinition(List<Level> levels) {
+		this(levels, false);
 	}
 
 	/** @return 단계 index가 지금 적용되는지(개수 달성 + 모드 일치) */

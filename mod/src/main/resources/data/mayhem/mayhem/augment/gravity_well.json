@@ -8,7 +8,7 @@
     {
       "type": "active",
       "skill": "gravity_well",
-      "cooldown": 600
+      "cooldown": 900
     }
   ]
 }

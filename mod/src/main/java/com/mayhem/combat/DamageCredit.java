@@ -50,6 +50,38 @@ public final class DamageCredit {
 		void onDealt(Hit hit);
 	}
 
+	/** 결과 화면 피해 로그의 분류(2026-12-20) */
+	public enum Source {
+		/** 무기(근접·투사체): key = 무기 아이템 id */
+		WEAPON,
+		/** 증강이 직접 준 피해: key = 스킬 id·속성 이름 */
+		AUGMENT,
+		/** 상태 이상·환경(불·빙결·출혈·독·위더·낙뢰 등): key = 효과 이름 */
+		EFFECT,
+		/** 소환수·길들인 동물: key = 소환수 속성 이름 또는 엔티티 종류 id */
+		PET,
+		/** 그 밖(폭발물 등): key = 엔티티 종류 id */
+		OTHER
+	}
+
+	/**
+	 * 결과 화면용 귀속 피해 1건({@link #DEALT}보다 넓다: 소환수·길들인 동물의 피해는 주인, 공격자 없는 독·위더·마법 피해는
+	 * 바닐라 "마지막으로 때린 플레이어"의 몫). 피해량 표시·콤보 증강은 {@link #DEALT}를 그대로 쓴다.
+	 */
+	public record Credit(ServerPlayer attacker, LivingEntity target, float amount, Source source, String key) {
+	}
+
+	@FunctionalInterface
+	public interface Credited {
+		void onCredited(Credit credit);
+	}
+
+	public static final Event<Credited> CREDITED = EventFactory.createArrayBacked(Credited.class, listeners -> credit -> {
+		for (Credited listener : listeners) {
+			listener.onCredited(credit);
+		}
+	});
+
 	public static final Event<Dealt> DEALT = EventFactory.createArrayBacked(Dealt.class, listeners -> hit -> {
 		for (Dealt listener : listeners) {
 			listener.onDealt(hit);
@@ -114,6 +146,37 @@ public final class DamageCredit {
 		if (lost <= 0.001F) {
 			return;
 		}
+		Resolved resolved = resolve(target, source);
+		ServerPlayer attacker = resolved.attacker();
+		Kind kind = resolved.kind();
+		AugmentDamage.Hit augment = resolved.augment();
+		Credit credit = classify(attacker, target, source, augment, kind, lost);
+		if (credit != null) {
+			CREDITED.invoker().onCredited(credit);
+		}
+		if (attacker == null || attacker == target) {
+			return;
+		}
+		float critMultiplier = crit != null && crit.tick() == now(target) ? crit.value() : 1F;
+		VanillaCrit vanilla = vanillaCrit;
+		boolean vanillaHit = vanilla != null && vanilla.attacker() == attacker && vanilla.target() == target
+				&& vanilla.tick() == now(target) && source.is(DamageTypes.PLAYER_ATTACK) && augment == null;
+		DEALT.invoker().onDealt(new Hit(attacker, target, lost, kind, critMultiplier, vanillaHit));
+	}
+
+	private record Resolved(@Nullable ServerPlayer attacker, Kind kind, AugmentDamage.@Nullable Hit augment) {
+	}
+
+	/**
+	 * 이 피해의 출처(공격자·분류·키, 소환수·디버프는 주인/건 사람). 공격자를 알 수 없으면 null.
+	 * 킬로그(BrKillFeed)가 사망 순간(피해 처리 중)에 부른다.
+	 */
+	public static @Nullable Credit describe(LivingEntity target, DamageSource source) {
+		Resolved resolved = resolve(target, source);
+		return classify(resolved.attacker(), target, source, resolved.augment(), resolved.kind(), 0);
+	}
+
+	private static Resolved resolve(LivingEntity target, DamageSource source) {
 		ServerPlayer attacker = null;
 		Kind kind = Kind.NORMAL;
 		AugmentDamage.Hit augment = AugmentDamage.current();
@@ -141,14 +204,84 @@ public final class DamageCredit {
 			attacker = WaterPrison.owner(target);
 			kind = Kind.AUGMENT;
 		}
-		if (attacker == null || attacker == target) {
-			return;
+		return new Resolved(attacker, kind, augment);
+	}
+
+	/** 결과 화면 피해 로그: 출처를 분류해 {@link #CREDITED}로 알린다 */
+	private static @Nullable Credit classify(@Nullable ServerPlayer attacker, LivingEntity target, DamageSource source,
+			AugmentDamage.@Nullable Hit augment, Kind kind, float lost) {
+		Source category;
+		String key;
+		if (attacker != null) {
+			if (augment != null) {
+				String label = augment.label();
+				if (label.startsWith("effect:")) {
+					category = Source.EFFECT;
+					key = label.substring("effect:".length());
+				} else if (source.is(DamageTypeTags.IS_FIRE) && label.isEmpty()) {
+					category = Source.EFFECT;
+					key = "fire";
+				} else {
+					category = Source.AUGMENT;
+					key = label;
+				}
+			} else if (kind == Kind.FIRE) {
+				category = Source.EFFECT;
+				key = "fire";
+			} else if (kind == Kind.LIGHTNING) {
+				category = Source.EFFECT;
+				key = "lightning";
+			} else if (source.is(DamageTypeTags.IS_FREEZING)) {
+				category = Source.EFFECT;
+				key = "freeze";
+			} else if (source.is(DamageTypeTags.IS_DROWNING)) {
+				category = Source.EFFECT;
+				key = "mayhem:water_prison";
+			} else {
+				Entity direct = source.getDirectEntity();
+				if (direct == attacker) {
+					category = Source.WEAPON;
+					key = itemKey(attacker.getMainHandItem());
+				} else if (direct instanceof net.minecraft.world.entity.projectile.Projectile projectile) {
+					category = Source.WEAPON;
+					net.minecraft.world.item.ItemStack weapon = projectile.getWeaponItem();
+					if ((weapon == null || weapon.isEmpty()) && projectile instanceof net.minecraft.world.entity.projectile.ItemSupplier supplier) {
+						weapon = supplier.getItem();
+					}
+					key = weapon == null || weapon.isEmpty() ? entityKey(projectile) : itemKey(weapon);
+				} else if (direct != null) {
+					category = Source.OTHER;
+					key = entityKey(direct);
+				} else {
+					category = Source.OTHER;
+					key = source.typeHolder().unwrapKey().map(k -> k.identifier().toString()).orElse("other");
+				}
+			}
+		} else if (target.level().getServer() != null && source.getEntity() != null
+				&& com.mayhem.pet.TamerBonus.creditedPlayer(target.level().getServer(), source.getEntity()) instanceof ServerPlayer owner) {
+			attacker = owner;
+			category = Source.PET;
+			String companion = com.mayhem.pet.Companions.label(source.getEntity());
+			key = companion != null ? companion : entityKey(source.getEntity());
+		} else if (source.getEntity() == null && target.getLastHurtByPlayer() instanceof ServerPlayer player
+				&& (source.is(DamageTypes.MAGIC) || source.is(DamageTypes.WITHER) || source.is(DamageTypeTags.IS_FREEZING))) {
+			attacker = player;
+			category = Source.EFFECT;
+			key = source.is(DamageTypes.WITHER) ? "minecraft:wither"
+					: source.is(DamageTypeTags.IS_FREEZING) ? "freeze"
+					: target.hasEffect(net.minecraft.world.effect.MobEffects.POISON) ? "minecraft:poison" : "magic";
+		} else {
+			return null;
 		}
-		float critMultiplier = crit != null && crit.tick() == now(target) ? crit.value() : 1F;
-		VanillaCrit vanilla = vanillaCrit;
-		boolean vanillaHit = vanilla != null && vanilla.attacker() == attacker && vanilla.target() == target
-				&& vanilla.tick() == now(target) && source.is(DamageTypes.PLAYER_ATTACK) && augment == null;
-		DEALT.invoker().onDealt(new Hit(attacker, target, lost, kind, critMultiplier, vanillaHit));
+		return attacker != target ? new Credit(attacker, target, lost, category, key) : null;
+	}
+
+	private static String itemKey(net.minecraft.world.item.ItemStack stack) {
+		return stack.isEmpty() ? "minecraft:air" : net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+	}
+
+	private static String entityKey(Entity entity) {
+		return net.minecraft.world.entity.EntityType.getKey(entity.getType()).toString();
 	}
 
 	/** {@link Crits}가 증강 치명타를 냈을 때. */

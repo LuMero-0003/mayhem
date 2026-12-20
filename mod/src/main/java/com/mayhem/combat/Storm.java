@@ -68,7 +68,7 @@ public final class Storm {
 						e -> e != target && Targets.canHit(player, e) && e.distanceToSqr(target) <= CHAIN_RADIUS * CHAIN_RADIUS)
 						.stream().sorted(java.util.Comparator.comparingDouble(e -> e.distanceToSqr(target))).limit(count).forEach(e -> {
 							CHAINED_AT.put(e.getUUID(), now + 10);
-							AugmentDamage.deal(player, e, level.damageSources().lightningBolt(), hit.amount() * CHAIN_RATIO, false);
+							AugmentDamage.dealAs("chain_lightning", player, e, level.damageSources().lightningBolt(), hit.amount() * CHAIN_RATIO, false);
 							spark(level, from, e.getBoundingBox().getCenter());
 						});
 			}

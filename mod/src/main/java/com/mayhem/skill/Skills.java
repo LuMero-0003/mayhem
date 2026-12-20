@@ -159,7 +159,7 @@ public final class Skills {
 				new AABB(player.blockPosition()).inflate(radius), e -> com.mayhem.combat.Targets.canHit(player, e)
 						&& e.distanceToSqr(player) <= radius * radius);
 		for (LivingEntity target : targets) {
-			boolean hurt = com.mayhem.combat.AugmentDamage.deal(player, target, player.damageSources().playerAttack(player), 6F * power, false);
+			boolean hurt = com.mayhem.combat.AugmentDamage.dealAs("shockwave", player, target, player.damageSources().playerAttack(player), 6F * power, false);
 			if (hurt) {
 				// 바깥쪽 + 위로 띄운다(플레이어는 속도 패킷으로 즉시 반영)
 				Vec3 away = target.position().subtract(player.position()).multiply(1, 0, 1);

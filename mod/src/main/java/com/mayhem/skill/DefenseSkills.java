@@ -362,7 +362,7 @@ public final class DefenseSkills {
 		}
 		boolean hit = false;
 		for (LivingEntity target : enemies(player, player.position(), BRAMBLE_RADIUS)) {
-			SkillService.runGuarded(() -> AugmentDamage.dealOverTime(player, target, player.damageSources().thorns(player),
+			SkillService.runGuarded(() -> AugmentDamage.dealOverTimeAs("bramble_wall", player, target, player.damageSources().thorns(player),
 					BRAMBLE_DAMAGE * bramble.power()));
 			target.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 30, 1), player);
 			hit = true;
@@ -508,7 +508,7 @@ public final class DefenseSkills {
 		ring(player.level(), ParticleTypes.CRIT, player.position(), KARMA_RADIUS, 48);
 		Skills.sound(player, ModSounds.SKILL_KARMA_RELEASE, 1.2F);
 		for (LivingEntity target : enemies(player, player.position(), KARMA_RADIUS)) {
-			SkillService.runGuarded(() -> AugmentDamage.deal(player, target, player.damageSources().indirectMagic(player, player), damage, false));
+			SkillService.runGuarded(() -> AugmentDamage.dealAs("karma", player, target, player.damageSources().indirectMagic(player, player), damage, false));
 		}
 	}
 

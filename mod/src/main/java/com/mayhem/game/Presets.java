@@ -34,7 +34,8 @@ public final class Presets {
 
 	public record Preset(boolean battleRoyale, TierWeights tierWeights, XpRules xpRules, MonsterRules monsterRules,
 			BattleRoyaleSettings battleRoyaleSettings, FragmentRules fragmentRules, ClearSettings clear,
-			List<net.minecraft.world.item.ItemStack> kit, Optional<Boolean> minimap, Optional<Integer> startEffectCount) {
+			List<net.minecraft.world.item.ItemStack> kit, Optional<Boolean> minimap, Optional<Integer> startEffectCount,
+			List<net.minecraft.resources.Identifier> bannedAugments) {
 		public static final Codec<Preset> CODEC = RecordCodecBuilder.create(instance -> instance.group(
 				Codec.BOOL.optionalFieldOf("battle_royale", false).forGetter(Preset::battleRoyale),
 				TierWeights.CODEC.optionalFieldOf("tier_weights", TierWeights.DEFAULT).forGetter(Preset::tierWeights),
@@ -48,14 +49,18 @@ public final class Presets {
 				net.minecraft.world.item.ItemStack.CODEC.listOf().optionalFieldOf("kit", List.of()).forGetter(Preset::kit),
 				Codec.BOOL.optionalFieldOf("minimap").forGetter(Preset::minimap),
 				Codec.intRange(StartEffects.MIN_COUNT, StartEffects.MAX_COUNT).optionalFieldOf("start_effect_count")
-						.forGetter(Preset::startEffectCount)
+						.forGetter(Preset::startEffectCount),
+				// 2026-12-20: 증강 밴 목록(없으면 밴 없음)
+				net.minecraft.resources.Identifier.CODEC.listOf().optionalFieldOf("banned_augments", List.of())
+						.forGetter(Preset::bannedAugments)
 		).apply(instance, Preset::new));
 
 		public static Preset of(MinecraftServer server) {
 			GameState state = GameState.get(server);
 			return new Preset(state.battleRoyale(), state.tierWeights(), state.xpRules(), state.monsterRules(),
 					state.battleRoyaleSettings(), state.fragmentRules(), state.clearSettings(), MatchSettings.get(server).kit(),
-					Optional.of(MatchSettings.get(server).minimap()), Optional.of(StartEffects.data(server).count()));
+					Optional.of(MatchSettings.get(server).minimap()), Optional.of(StartEffects.data(server).count()),
+					com.mayhem.augment.AugmentBans.get(server).list());
 		}
 
 		public AdminSettings settings() {
@@ -204,6 +209,7 @@ public final class Presets {
 		MatchSettings.get(server).setKit(p.kit());
 		p.minimap().ifPresent(on -> MatchSettings.get(server).setMinimap(on));
 		p.startEffectCount().ifPresent(count -> StartEffects.setCount(server, count));
+		com.mayhem.augment.AugmentBans.get(server).set(p.bannedAugments());
 		com.mayhem.augment.AugmentService.reapplyAll(server);
 		Minimap.syncAll(server);
 		return Result.OK;

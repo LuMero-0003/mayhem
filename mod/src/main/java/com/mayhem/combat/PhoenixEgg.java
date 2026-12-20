@@ -54,6 +54,14 @@ public class PhoenixEgg extends MagmaCube {
 		return false;
 	}
 
+	/**
+	 * 바닐라는 평화로움에서 적대 몹(마그마 큐브)을 바로 지운다. 알이 죽지 않고 사라지면 Phoenix가 바로 부화시키므로
+	 * (2026-12-20 "바로 부활" 제보의 가능한 원인) 알은 Phoenix가 직접 관리하고 여기서 지우지 않는다.
+	 */
+	@Override
+	public void checkDespawn() {
+	}
+
 	@Override
 	public boolean removeWhenFarAway(double distance) {
 		return false;

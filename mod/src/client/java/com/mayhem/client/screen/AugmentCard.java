@@ -31,6 +31,18 @@ public class AugmentCard extends Button {
 	private final long enterAt;
 	private final long flipAt;
 	private float hover;
+	/** 카드 시너지 태그 → 내 현황(툴팁: 보유 수·단계 효과, 2026-12-20) */
+	private java.util.function.Function<String, com.mayhem.network.AugmentRosterPayload.@org.jspecify.annotations.Nullable Synergy> synergyInfo =
+			tag -> null;
+
+	public AugmentStatePayload.SlotView view() {
+		return view;
+	}
+
+	public AugmentCard synergyInfo(java.util.function.Function<String, com.mayhem.network.AugmentRosterPayload.Synergy> info) {
+		this.synergyInfo = info;
+		return this;
+	}
 
 	public AugmentCard(int x, int y, int width, int height, int slot, AugmentTier tier, AugmentStatePayload.SlotView view,
 			long openedAt, long flipAt, IntConsumer onPick) {
@@ -162,8 +174,14 @@ public class AugmentCard extends Button {
 			List<Component> row = tagRows.get(r);
 			int total = row.stream().mapToInt(t -> font.width(t) + 8).sum() + (row.size() - 1) * TAG_GAP;
 			int tx = cx - total / 2;
-			for (Component tag : row) {
+			for (int k = 0; k < row.size(); k++) {
+				Component tag = row.get(k);
 				int tw = font.width(tag) + 8;
+				int mx = g.mouseX();
+				int my = g.mouseY();
+				if (mx >= tx && mx < tx + tw && my >= tagY - 2 && my < tagY + 9) {
+					synergyTooltip(g, tagOf(view.tags(), tagRows, r, k), mx, my);
+				}
 				boolean penalty = com.mayhem.client.AugmentText.isPenaltySynergy(tag);
 				boolean exclusive = com.mayhem.client.AugmentText.isExclusiveSynergy(tag);
 				g.fill(tx, tagY - 2, tx + tw, tagY + 9, penalty ? 0x70A03030 : exclusive ? 0x706A3FA0 : 0x6030A050);
@@ -173,6 +191,35 @@ public class AugmentCard extends Button {
 			}
 			tagY -= 13;
 		}
+	}
+
+	/** 줄·칸 번호로 원래 태그 id를 찾는다(tagRows는 view.tags() 순서대로 줄을 나눈다) */
+	private static String tagOf(List<String> tags, List<List<Component>> rows, int row, int column) {
+		int index = column;
+		for (int i = 0; i < row; i++) {
+			index += rows.get(i).size();
+		}
+		return index < tags.size() ? tags.get(index) : "";
+	}
+
+	/** 시너지 이름 + 내 보유 수, 단계 효과(켜진 단계 초록) */
+	private void synergyTooltip(GuiGraphicsExtractor g, String tag, int mx, int my) {
+		Font font = Minecraft.getInstance().font;
+		com.mayhem.network.AugmentRosterPayload.Synergy synergy = synergyInfo.apply(tag);
+		List<FormattedCharSequence> lines = new java.util.ArrayList<>();
+		int count = synergy == null ? 0 : synergy.count();
+		lines.add(Component.translatable("mayhem.screen.augment.synergy_owned",
+				Component.translatableWithFallback("synergy.mayhem." + tag, tag), count).withColor(
+				com.mayhem.client.AugmentText.PENALTY_SYNERGIES.contains(tag) ? com.mayhem.client.AugmentText.PENALTY
+						: com.mayhem.client.AugmentText.EXCLUSIVE_SYNERGIES.contains(tag) ? com.mayhem.client.AugmentText.EXCLUSIVE
+						: 0xFFA8F0A8).getVisualOrderText());
+		if (synergy != null) {
+			for (Component line : com.mayhem.client.AugmentText.synergyLines(synergy,
+					com.mayhem.client.ClientAugmentState.battleRoyale())) {
+				lines.addAll(font.split(line, 220));
+			}
+		}
+		g.setTooltipForNextFrame(lines, mx, my);
 	}
 
 	private static final int COMPACT_HEIGHT = 170;

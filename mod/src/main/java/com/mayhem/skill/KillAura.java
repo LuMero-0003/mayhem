@@ -80,7 +80,7 @@ public final class KillAura {
 
 	static void strike(ServerPlayer player, LivingEntity target, float damage) {
 		ServerLevel level = player.level();
-		SkillService.runGuarded(() -> com.mayhem.combat.AugmentDamage.deal(player, target, player.damageSources().playerAttack(player), damage, true));
+		SkillService.runGuarded(() -> com.mayhem.combat.AugmentDamage.dealAs("kill_aura", player, target, player.damageSources().playerAttack(player), damage, true));
 		level.sendParticles(ParticleTypes.SWEEP_ATTACK, target.getX(), target.getY(0.5), target.getZ(), 1, 0, 0, 0, 0);
 	}
 }

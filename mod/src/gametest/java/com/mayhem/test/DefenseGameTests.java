@@ -181,6 +181,22 @@ public class DefenseGameTests {
 		helper.succeed();
 	}
 
+	/** 와!: 회피한 피해 1당 0.3% 줄고, 증강을 잃었다가 다시 얻으면 99%부터. 회피 확률이 남아 있으면 불사조 알도 회피한다. */
+	@GameTest
+	public void sansChanceShrinksAndResets(GameTestHelper helper) {
+		ServerPlayer player = player(helper, "sans");
+		near(helper, Guards.sansChance(player), 0.99F, "starts at 99%");
+		for (int i = 0; i < 400 && Guards.sansChance(player) > 0.95F; i++) {
+			DamageHooks.immune(player, player.damageSources().generic(), 10);
+		}
+		check(helper, Guards.sansChance(player) <= 0.96F && Guards.sansChance(player) >= 0.9F,
+				"dodging 10 damage costs 3%: " + Guards.sansChance(player));
+		AugmentService.removeAugment(player, Mayhem.id("sans"), 1);
+		AugmentService.giveAugment(player, Mayhem.id("sans"), 1);
+		near(helper, Guards.sansChance(player), 0.99F, "reset after losing it");
+		helper.succeed();
+	}
+
 	@GameTest
 	public void overhealBecomesAbsorption(GameTestHelper helper) {
 		ServerPlayer player = player(helper, "overheal_barrier");

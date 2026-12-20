@@ -13,6 +13,7 @@ import java.util.Comparator;
 import java.util.Map;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.network.chat.Component;
@@ -68,9 +69,9 @@ public final class AugmentNetworking {
 						? new AugmentStatePayload.SlotView(com.mayhem.Mayhem.id("hidden"), slot.freeUsedUp(), List.of(), Optional.empty(),
 								slot.tierOr(o.tier()))
 						: new AugmentStatePayload.SlotView(slot.augment(), slot.freeUsedUp(),
-						AugmentRegistry.get(server, slot.augment()).map(AugmentDefinition::tags).orElse(List.of()),
+						visibleTags(server, AugmentRegistry.get(server, slot.augment()).map(AugmentDefinition::tags).orElse(List.of()), Set.of()),
 						AugmentRegistry.get(server, slot.augment()).flatMap(AugmentDefinition::icon), slot.tierOr(o.tier())))
-						.toList(), o.canReroll()));
+						.toList(), o.canReroll(), offerSynergies(server, data, o)));
 		ServerPlayNetworking.send(player, new AugmentStatePayload(data.tokens(), data.fragments(), data.rerolls(), offer,
 				xpView(server, data), GameState.get(server).battleRoyale(), data.netheriteTokens(),
 				com.mayhem.augment.NetheriteRewards.ingotCost(data)));
@@ -78,6 +79,37 @@ public final class AugmentNetworking {
 			// 보유 증강이 바뀌면 묘지 목록도 바뀐다
 			com.mayhem.augment.Graveyard.sync(player, false);
 		}
+	}
+
+	/** 후보 카드(가린 카드 제외)에 붙은 시너지의 지금 현황(보유 0개 포함) */
+	private static List<AugmentRosterPayload.Synergy> offerSynergies(MinecraftServer server, PlayerAugmentData data,
+			com.mayhem.augment.AugmentOffer offer) {
+		java.util.Set<String> tags = new java.util.LinkedHashSet<>();
+		offer.slots().stream().filter(slot -> !slot.hidden()).forEach(slot -> AugmentRegistry.get(server, slot.augment())
+				.ifPresent(def -> tags.addAll(visibleTags(server, def.tags(), Set.of()))));
+		Map<String, Integer> counts = AugmentService.tagCounts(server, data);
+		List<AugmentRosterPayload.Synergy> list = new ArrayList<>();
+		AugmentRegistry.synergies(server).listElements().filter(holder -> tags.contains(holder.key().identifier().getPath()))
+				.forEach(holder -> list.add(synergyView(server, holder.key().identifier(), holder.value(),
+						counts.getOrDefault(holder.key().identifier().getPath(), 0))));
+		return list;
+	}
+
+	/** 히든 시너지(SynergyDefinition.hidden) 태그를 뺀다. shown에 든 태그(켜진 히든 시너지)는 남긴다. */
+	private static List<String> visibleTags(MinecraftServer server, List<String> tags, Set<String> shown) {
+		var registry = AugmentRegistry.synergies(server);
+		return tags.stream().filter(tag -> shown.contains(tag) || registry.get(net.minecraft.resources.ResourceKey.create(
+				AugmentRegistry.SYNERGY_KEY, com.mayhem.Mayhem.id(tag))).map(h -> !h.value().hidden()).orElse(true)).toList();
+	}
+
+	private static AugmentRosterPayload.Synergy synergyView(MinecraftServer server, Identifier id, SynergyDefinition def, int count) {
+		boolean battleRoyale = com.mayhem.game.GameState.get(server).battleRoyale();
+		List<AugmentRosterPayload.Step> steps = new ArrayList<>();
+		for (int i = 0; i < def.levels().size(); i++) {
+			SynergyDefinition.Level level = def.levels().get(i);
+			steps.add(new AugmentRosterPayload.Step(level.count(), def.isActive(i, count, battleRoyale), level.mode().ordinal()));
+		}
+		return new AugmentRosterPayload.Synergy(id, count, steps);
 	}
 
 	static AugmentStatePayload.XpView xpView(MinecraftServer server, PlayerAugmentData data) {
@@ -144,26 +176,27 @@ public final class AugmentNetworking {
 
 	public static AugmentRosterPayload.Entry rosterEntry(MinecraftServer server, ServerPlayer player) {
 		PlayerAugmentData data = AugmentService.data(player);
+		Map<String, Integer> tagCounts = AugmentService.tagCounts(server, data);
+		// 히든 시너지는 켜진 뒤에만 드러난다
+		Set<String> shownHidden = new java.util.HashSet<>();
+		AugmentRegistry.synergies(server).listElements().forEach(holder -> {
+			if (holder.value().hidden() && synergyView(server, holder.key().identifier(), holder.value(),
+					tagCounts.getOrDefault(holder.key().identifier().getPath(), 0)).anyActive()) {
+				shownHidden.add(holder.key().identifier().getPath());
+			}
+		});
 		List<AugmentRosterPayload.Owned> owned = new ArrayList<>();
 		data.owned().forEach((id, stacks) -> AugmentRegistry.get(server, id).ifPresent(
-				def -> owned.add(new AugmentRosterPayload.Owned(id, def.tier(), stacks, def.icon(), def.tags()))));
+				def -> owned.add(new AugmentRosterPayload.Owned(id, def.tier(), stacks, def.icon(),
+						visibleTags(server, def.tags(), shownHidden)))));
 		owned.sort(Comparator.comparing(AugmentRosterPayload.Owned::tier)
 				.thenComparing(o -> o.augment().toString()));
-		Map<String, Integer> tagCounts = AugmentService.tagCounts(server, data);
 		List<AugmentRosterPayload.Synergy> synergies = new ArrayList<>();
 		AugmentRegistry.synergies(server).listElements().forEach(holder -> {
 			Identifier id = holder.key().identifier();
 			int count = tagCounts.getOrDefault(id.getPath(), 0);
-			if (count > 0) {
-				SynergyDefinition def = holder.value();
-				boolean battleRoyale = com.mayhem.game.GameState.get(server).battleRoyale();
-				List<AugmentRosterPayload.Step> steps = new ArrayList<>();
-				for (int i = 0; i < def.levels().size(); i++) {
-					SynergyDefinition.Level level = def.levels().get(i);
-					steps.add(new AugmentRosterPayload.Step(level.count(), def.isActive(i, count, battleRoyale),
-							level.mode().ordinal()));
-				}
-				synergies.add(new AugmentRosterPayload.Synergy(id, count, steps));
+			if (count > 0 && (!holder.value().hidden() || shownHidden.contains(id.getPath()))) {
+				synergies.add(synergyView(server, id, holder.value(), count));
 			}
 		});
 		synergies.sort(Comparator.comparing(s -> s.synergy().toString()));

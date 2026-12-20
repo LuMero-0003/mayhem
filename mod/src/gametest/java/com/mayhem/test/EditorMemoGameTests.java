@@ -42,8 +42,7 @@ public class EditorMemoGameTests {
 			AugmentService.giveAugment(player, Mayhem.id(augment), 1);
 		}
 		Companions.tick(player);
-		for (Companions.Kind kind : new Companions.Kind[] {Companions.Kind.BAT, Companions.Kind.BAT_2, Companions.Kind.VEX,
-				Companions.Kind.VEX_2}) {
+		for (Companions.Kind kind : new Companions.Kind[] {Companions.Kind.BAT, Companions.Kind.BAT_2, Companions.Kind.VEX}) {
 			check(helper, Companions.companion(player, kind) != null, "not summoned: " + kind);
 		}
 		AugmentService.clear(player);

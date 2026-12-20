@@ -140,8 +140,10 @@ public record UnlockCondition(Type type, Identifier target, int count, java.util
 			case CRAFT_ITEM, COLLECT_ITEM -> Component.translatable(key, item()
 					.map(i -> (Component) Component.translatable(i.getDescriptionId()))
 					.orElse(Component.literal(target.toString())), count);
+			// 피해 통계(1/10 단위)는 통계 화면과 같은 형식으로 보인다
 			case STAT -> Component.translatable(key, Component.translatable(
-					"stat." + target.toString().replace(':', '.')), count);
+					"stat." + target.toString().replace(':', '.')), BuiltInRegistries.CUSTOM_STAT.getOptional(target)
+					.map(id -> Stats.CUSTOM.get(id).format(count)).orElse(Integer.toString(count)));
 			case ADVANCEMENT -> Component.translatable(key, Optional.ofNullable(server.getAdvancements().get(target))
 					.map(AdvancementHolder::value).flatMap(adv -> adv.name())
 					.orElse(Component.literal(target.toString())));

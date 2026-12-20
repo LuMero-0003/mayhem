@@ -14,6 +14,7 @@ public abstract class LevelExtractorStatusWindowMixin {
 	private void mayhem$statusWindows(CallbackInfo ci) {
 		try (var collection = ((LevelExtractor) (Object) this).collectPerFrameMainThreadGizmos()) {
 			StatusWindowClient.render();
+			com.mayhem.client.TeammateMarkers.render();
 		}
 	}
 }

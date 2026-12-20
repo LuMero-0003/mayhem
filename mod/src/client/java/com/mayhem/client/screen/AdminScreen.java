@@ -358,6 +358,18 @@ public class AdminScreen extends Screen {
 			addRenderableWidget(box);
 		}
 		int y = TOP + numberRows() * ROW;
+		if (tab == Tab.AUGMENT) {
+			// 2026-12-20 증강 밴: 해제할 때까지 모든 게임의 추첨에서 뺀다(프리셋에도 저장)
+			long banned = state.augments().stream().filter(com.mayhem.network.AdminStatePayload.AugmentEntry::banned).count();
+			addRenderableWidget(MayhemButton.builder(Component.translatable("mayhem.admin.ban.open", banned), b ->
+					minecraft.gui.setScreen(AugmentPickerScreen.bans(this, state.augments(),
+							entry -> ClientPlayNetworking.send(new AdminActionPayload(Action.BAN_AUGMENT, entry.banned() ? 0 : 1, "",
+									Optional.empty(), Optional.empty(), Optional.of(entry.id()))),
+							(tag, on) -> ClientPlayNetworking.send(new AdminActionPayload(Action.BAN_SYNERGY, on ? 1 : 0, tag,
+									Optional.empty(), Optional.empty())))))
+					.bounds(left(), y + 4, 300, 20).build());
+			y += 28;
+		}
 		if (tab == Tab.MONSTER) {
 			addRenderableWidget(MayhemButton.builder(Component.translatable("mayhem.admin.field.monster.enabled",
 							Component.translatable(monsterEnabledDraft ? "options.on" : "options.off")), b -> {

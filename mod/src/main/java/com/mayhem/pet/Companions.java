@@ -42,8 +42,10 @@ public final class Companions {
 	public static final int RESPAWN_TICKS = 2400;
 	/** 이보다 멀어지면(탑승 중 제외) 주인 곁으로 순간이동 */
 	public static final double LEASH = 24;
-	/** 대상이 없는 벡스를 주인 곁으로 데려오는 거리 */
-	private static final double VEX_ROAM = 12;
+	/** 대상이 없는 벡스를 주인 곁으로 데려오는 거리(2026-12-20 30% 줄임) */
+	private static final double VEX_ROAM = 8;
+	/** 벡스가 이보다 멀어지면 주인 곁으로 순간이동(2026-12-20, {@link #LEASH}의 70%) */
+	private static final double VEX_LEASH = 17;
 	/** 박쥐 정찰 범위: 주인에게서 이만큼까지 날아간다(2026-12-17) */
 	public static final double BAT_ROAM = 20;
 	private static final net.minecraft.resources.Identifier GOLEM_SPEED = Mayhem.id("golem_guard_speed");
@@ -71,9 +73,8 @@ public final class Companions {
 		/** 박쥐 정찰병(2026-12-14): 박쥐 2마리, 주변 적을 주인에게만 발광으로 보여 준다({@link com.mayhem.pet.Minions#batScouts}) */
 		BAT("bat", null, 1200),
 		BAT_2("bat_2", BAT, 1200),
-		/** 벡스 계약(2026-12-14): 벡스 2마리 */
-		VEX("vex", null, 1200),
-		VEX_2("vex_2", VEX, 1200);
+		/** 벡스 계약(2026-12-14, 2026-12-20부터 1마리) */
+		VEX("vex", null, 1200);
 
 		public final String id;
 		public final Holder<Attribute> attribute;
@@ -99,6 +100,13 @@ public final class Companions {
 			}
 			return null;
 		}
+	}
+
+	/** 소환수면 그 종류의 소환 속성 이름(결과 화면 피해 로그에서 증강을 찾는 데 쓴다), 아니면 null */
+	public static @org.jspecify.annotations.Nullable String label(net.minecraft.world.entity.Entity entity) {
+		Companion companion = Companion.of(entity);
+		Kind kind = companion == null ? null : Kind.of(companion.kind());
+		return kind == null ? null : com.mayhem.combat.AugmentDamage.of(kind.attribute);
 	}
 
 	private static final class Slot {
@@ -223,7 +231,7 @@ public final class Companions {
 			bat.setResting(false);
 			bat.getAttribute(Attributes.MAX_HEALTH).setBaseValue(12);
 			mob = bat;
-		} else if (kind == Kind.VEX || kind == Kind.VEX_2) {
+		} else if (kind == Kind.VEX) {
 			net.minecraft.world.entity.monster.Vex vex = EntityTypes.VEX.create(level, EntitySpawnReason.MOB_SUMMONED);
 			vex.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new net.minecraft.world.item.ItemStack(
 					net.minecraft.world.item.Items.IRON_SWORD));
@@ -260,7 +268,8 @@ public final class Companions {
 			mob.setTarget(null);
 			return;
 		}
-		if (mob.level() != player.level() || mob.distanceTo(player) > LEASH) {
+		if (mob.level() != player.level()
+				|| mob.distanceTo(player) > (mob instanceof net.minecraft.world.entity.monster.Vex ? VEX_LEASH : LEASH)) {
 			if (mob.level() != player.level()) {
 				Kind kind = Kind.of(Companion.of(mob).kind());
 				mob.discard();
@@ -290,7 +299,9 @@ public final class Companions {
 		if (mob instanceof net.minecraft.world.entity.monster.Vex vex) {
 			// 대상이 없을 때 주인 둘레를 떠돌고, 많이 뒤처지면 길찾기 대신 주인 머리 위로 끌어온다
 			vex.setBoundOrigin(player.blockPosition().above(2));
-			if (mob.getTarget() == null && mob.distanceTo(player) > VEX_ROAM) {
+			// 공격 사이에 잠깐 대상이 비는 동안(3초 안에 때림)은 끌어오지 않는다
+			boolean fighting = mob.getLastHurtMob() != null && mob.tickCount - mob.getLastHurtMobTimestamp() < 60;
+			if (mob.getTarget() == null && !fighting && mob.distanceTo(player) > VEX_ROAM) {
 				mob.teleportTo(player.getX() + (mob.getRandom().nextDouble() - 0.5) * 3, player.getY() + 2.5,
 						player.getZ() + (mob.getRandom().nextDouble() - 0.5) * 3);
 			}
@@ -358,7 +369,7 @@ public final class Companions {
 		}
 		var targets = ((MobAccessor) mob).mayhem$targetSelector();
 		if (kind == Kind.POLAR_BEAR || kind == Kind.SKELETON_KNIGHT || kind == Kind.SKELETON_KNIGHT_2 || kind == Kind.GOLEM_GUARD
-				|| kind == Kind.VEX || kind == Kind.VEX_2 || kind == Kind.BAT || kind == Kind.BAT_2) {
+				|| kind == Kind.VEX || kind == Kind.BAT || kind == Kind.BAT_2) {
 			targets.removeAllGoals(goal -> true);
 		}
 		if (mob instanceof net.minecraft.world.entity.monster.Vex vex) {

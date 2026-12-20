@@ -285,7 +285,7 @@ public final class MoreSkills {
 			for (LivingEntity target : meteor.level.getEntitiesOfClass(LivingEntity.class,
 					new net.minecraft.world.phys.AABB(at, at).inflate(METEOR_RADIUS),
 					e -> Frost.enemy(owner, e) && e.position().distanceToSqr(at) <= METEOR_RADIUS * METEOR_RADIUS)) {
-				AugmentDamage.deal(owner, target, meteor.level.damageSources().indirectMagic(owner, owner), 10 * meteor.power, false);
+				AugmentDamage.dealAs("meteor", owner, target, meteor.level.damageSources().indirectMagic(owner, owner), 10 * meteor.power, false);
 				com.mayhem.combat.DamageHooks.ignite(owner, target, 4);
 			}
 		}
@@ -605,7 +605,7 @@ public final class MoreSkills {
 				Vec3 p = from.lerp(to, i / 8.0);
 				level.sendParticles(ParticleTypes.ELECTRIC_SPARK, p.x, p.y, p.z, 2, 0.05, 0.05, 0.05, 0);
 			}
-			AugmentDamage.deal(attacker, target, level.damageSources().indirectMagic(attacker, attacker), (float) damage, false);
+			AugmentDamage.dealAs("static_charge", attacker, target, level.damageSources().indirectMagic(attacker, attacker), (float) damage, false);
 			from = to;
 		}
 		level.sendParticles(ParticleTypes.ELECTRIC_SPARK, first.getX(), first.getY() + first.getBbHeight() / 2, first.getZ(), 10, 0.3,

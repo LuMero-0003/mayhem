@@ -28,6 +28,7 @@ import org.jspecify.annotations.Nullable;
 /**
  * 관리자 메뉴(플레이어 탭) 증강 선택기. 위 검색 칸(이름·내용·배틀로얄 추가 효과·id), 그 아래 등급 체크박스(여러 개 가능, 전체 = 거르지 않음), 왼쪽 시너지 카테고리(전체·시너지 없음·시너지별, 개수 표시),
  * 오른쪽 증강 목록(등급순 → 이름순, 등급 색). 증강을 클릭하면 고르고 관리자 메뉴로 돌아간다.
+ * 밴 모드({@link #bans}, 2026-12-20): 증강 클릭 = 밴·해제, 시너지 카테고리를 고르면 아래 버튼으로 시너지 전체 밴·해제.
  */
 public class AugmentPickerScreen extends Screen {
 	private static final int PANEL_WIDTH = 420;
@@ -38,8 +39,13 @@ public class AugmentPickerScreen extends Screen {
 	private static final String NONE = "\u0000none";
 
 	private final Screen parent;
-	private final List<AugmentEntry> augments;
+	private List<AugmentEntry> augments;
 	private final Consumer<Identifier> onPick;
+	/** 밴 모드: 증강 밴 켜기/끄기, 시너지 전체 밴(true)·해제(false). 일반 모드면 null */
+	private @Nullable Consumer<AugmentEntry> onBan;
+	private java.util.function.@Nullable BiConsumer<String, Boolean> onBanSynergy;
+	private net.minecraft.client.gui.components.@Nullable Button banSynergy;
+	private net.minecraft.client.gui.components.@Nullable Button unbanSynergy;
 	private final @Nullable Identifier current;
 	private final Map<String, Integer> categories = new LinkedHashMap<>();
 	private String category = ALL;
@@ -65,6 +71,34 @@ public class AugmentPickerScreen extends Screen {
 		categories.put(ALL, 0);
 		categories.put(NONE, 0);
 		tags.forEach(tag -> categories.put(tag, 0));
+	}
+
+	/** 관리자 메뉴(증강 탭)의 증강 밴 창 */
+	public static AugmentPickerScreen bans(Screen parent, List<AugmentEntry> augments, Consumer<AugmentEntry> onBan,
+			java.util.function.BiConsumer<String, Boolean> onBanSynergy) {
+		AugmentPickerScreen screen = new AugmentPickerScreen(parent, augments, null, id -> {
+		});
+		screen.onBan = onBan;
+		screen.onBanSynergy = onBanSynergy;
+		return screen;
+	}
+
+	public boolean banMode() {
+		return onBan != null;
+	}
+
+	public Screen parent() {
+		return parent;
+	}
+
+	/** 서버가 새 관리자 상태를 보냈을 때(밴 목록 갱신) */
+	public void updateAugments(List<AugmentEntry> augments) {
+		this.augments = augments;
+		refresh();
+	}
+
+	private boolean synergyCategory() {
+		return !category.equals(ALL) && !category.equals(NONE);
 	}
 
 	private static boolean inCategory(AugmentEntry entry, String category) {
@@ -178,8 +212,17 @@ public class AugmentPickerScreen extends Screen {
 			tierBoxes.put(tier, box);
 			x += box.getWidth() + 10;
 		}
-		addRenderableWidget(MayhemButton.builder(Component.translatable("gui.cancel"), b -> onClose())
-				.bounds(width / 2 - 40, listBottom() + 8, 80, 18).build());
+		if (banMode()) {
+			banSynergy = addRenderableWidget(MayhemButton.builder(Component.translatable("mayhem.admin.ban.synergy_on"),
+					b -> onBanSynergy.accept(category, true)).bounds(width / 2 - 166, listBottom() + 8, 120, 18).build());
+			unbanSynergy = addRenderableWidget(MayhemButton.builder(Component.translatable("mayhem.admin.ban.synergy_off"),
+					b -> onBanSynergy.accept(category, false)).bounds(width / 2 - 42, listBottom() + 8, 120, 18).build());
+			addRenderableWidget(MayhemButton.builder(Component.translatable("gui.done"), b -> onClose())
+					.bounds(width / 2 + 82, listBottom() + 8, 80, 18).build());
+		} else {
+			addRenderableWidget(MayhemButton.builder(Component.translatable("gui.cancel"), b -> onClose())
+					.bounds(width / 2 - 40, listBottom() + 8, 80, 18).build());
+		}
 		refresh();
 	}
 
@@ -202,6 +245,10 @@ public class AugmentPickerScreen extends Screen {
 		list.sort(Comparator.comparing(AugmentEntry::tier).thenComparing(e -> augmentName(e.id())));
 		visible = list;
 		listScroll = Math.max(0, Math.min(listScroll, visible.size() - visibleRows()));
+		if (banSynergy != null) {
+			banSynergy.active = synergyCategory();
+			unbanSynergy.active = synergyCategory();
+		}
 	}
 
 	/** 테스트용: 지금 목록에 보이는 증강. */
@@ -259,8 +306,12 @@ public class AugmentPickerScreen extends Screen {
 			}
 			AugmentEntry entry = augmentAt(event.x(), event.y());
 			if (entry != null) {
-				onPick.accept(entry.id());
-				onClose();
+				if (banMode()) {
+					onBan.accept(entry);
+				} else {
+					onPick.accept(entry.id());
+					onClose();
+				}
 				return true;
 			}
 		}
@@ -293,7 +344,11 @@ public class AugmentPickerScreen extends Screen {
 		int x = left();
 		int top = top();
 		MayhemUi.panel(g, x, top, PANEL_WIDTH, panelHeight());
-		g.fill(x, top, x + PANEL_WIDTH, top + 2, MayhemUi.ACCENT);
+		g.fill(x, top, x + PANEL_WIDTH, top + 2, banMode() ? MayhemUi.DANGER : MayhemUi.ACCENT);
+		if (banMode()) {
+			g.text(font, Component.translatable("mayhem.admin.ban.title", augments.stream().filter(AugmentEntry::banned).count()),
+					x + 10, top + 8, MayhemUi.DANGER);
+		}
 		g.text(font, Component.translatable("mayhem.admin.picker.count", visible.size()), x + PANEL_WIDTH - 10
 				- font.width(Component.translatable("mayhem.admin.picker.count", visible.size())), top + 8, MayhemUi.TEXT_DIM);
 
@@ -310,9 +365,7 @@ public class AugmentPickerScreen extends Screen {
 			} else if (key.equals(hoverCategory)) {
 				g.fill(x + 6, y - 1, x + 10 + CATEGORY_WIDTH, y + ROW - 1, 0x20FFFFFF);
 			}
-			boolean penalty = AugmentText.PENALTY_SYNERGIES.contains(key);
-			g.text(font, categoryName(key), x + 10, y + 1, penalty ? AugmentText.PENALTY
-					: AugmentText.EXCLUSIVE_SYNERGIES.contains(key) ? AugmentText.EXCLUSIVE : MayhemUi.TEXT);
+			g.text(font, categoryName(key), x + 10, y + 1, AugmentText.synergyColor(key, MayhemUi.TEXT));
 			String count = String.valueOf(categories.get(key));
 			g.text(font, count, x + 6 + CATEGORY_WIDTH - font.width(count), y + 1, MayhemUi.TEXT_MUTED);
 		}
@@ -334,9 +387,18 @@ public class AugmentPickerScreen extends Screen {
 			} else if (entry == hover) {
 				g.fill(lx - 4, y - 1, right + 4, y + ROW - 1, 0x20FFFFFF);
 			}
-			g.text(font, augmentName(entry.id()), lx, y + 1, MayhemUi.tierColor(entry.tier()));
+			if (banMode() && entry.banned()) {
+				g.text(font, Component.literal(augmentName(entry.id())).withStyle(net.minecraft.ChatFormatting.STRIKETHROUGH),
+						lx, y + 1, MayhemUi.TEXT_MUTED);
+			} else {
+				g.text(font, augmentName(entry.id()), lx, y + 1, MayhemUi.tierColor(entry.tier()));
+			}
 			String id = entry.id().getPath();
 			g.text(font, id, right - font.width(id), y + 1, MayhemUi.TEXT_MUTED);
+			if (banMode() && entry.banned()) {
+				Component mark = Component.translatable("mayhem.admin.ban.mark");
+				g.text(font, mark, right - font.width(id) - font.width(mark) - 6, y + 1, MayhemUi.DANGER);
+			}
 		}
 
 		super.extractRenderState(g);

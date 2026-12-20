@@ -54,9 +54,17 @@ public final class Frost {
 	public static final float BLIZZARD_DAMAGE = 1F;
 	public static final double BLIZZARD_RANGE = 24;
 
+	/** freezeEvery: 대상마다 피해 n번에 한 번 빙결(눈보라 3, 2026-12-20 너프), hits: 대상별 맞은 수 */
 	private record Zone(UUID owner, ServerLevel level, Vec3 center, double radius, int endTick, int period, float damage,
-			int amplifier, boolean follow) {
+			int amplifier, boolean follow, int freezeEvery, java.util.Map<UUID, Integer> hits) {
+		Zone(UUID owner, ServerLevel level, Vec3 center, double radius, int endTick, int period, float damage, int amplifier,
+				boolean follow) {
+			this(owner, level, center, radius, endTick, period, damage, amplifier, follow, 1, new java.util.HashMap<>());
+		}
 	}
+
+	/** 눈보라: 피해 이 횟수마다 빙결 I */
+	public static final int BLIZZARD_FREEZE_EVERY = 3;
 
 	private static final List<Zone> ZONES = ServerMemory.list();
 
@@ -69,6 +77,10 @@ public final class Frost {
 
 	/** 빙결 amplifier단계를 ticks 동안. source가 얼음과 불의 춤을 가졌으면 한 단계 위. @return 걸렸는지 */
 	public static boolean freeze(LivingEntity target, int ticks, int amplifier, @Nullable LivingEntity source) {
+		if (source == target) {
+			// 내 증강의 빙결은 나에게 걸리지 않는다(하늘로 쏜 서리 화살이 떨어지는 경우 등, 2026-12-20 제보 확인)
+			return false;
+		}
 		int level = amplifier + (source == null ? 0 : (int) Math.round(ModAttributes.value(source, ModAttributes.FREEZE_BOOST)));
 		if (!target.addEffect(new MobEffectInstance(MobEffects.FREEZING, ticks, level), source)) {
 			return false;
@@ -194,7 +206,7 @@ public final class Frost {
 		return true;
 	}
 
-	/** 눈보라(지점 지정, skill/Targeting): 지정한 곳 반경 4칸에 3초 동안 0.2초마다 1 피해 + 빙결 I. */
+	/** 눈보라(지점 지정, skill/Targeting): 지정한 곳 반경 4칸에 3초 동안 0.2초마다 1 피해, 피해 3번마다 빙결 I. */
 	public static boolean blizzard(Skill.Context c) {
 		if (c.pos() == null) {
 			return false;
@@ -203,7 +215,7 @@ public final class Frost {
 		Vec3 center = Vec3.atBottomCenterOf(c.pos());
 		ZONES.add(new Zone(player.getUUID(), player.level(), center, BLIZZARD_RADIUS,
 				player.level().getServer().getTickCount() + BLIZZARD_TICKS, BLIZZARD_PERIOD, BLIZZARD_DAMAGE * c.power(), 0,
-				false));
+				false, BLIZZARD_FREEZE_EVERY, new java.util.HashMap<>()));
 		// 메인 시전음 + 3초 동안 깔리는 바람(눈보라 지속 시간과 같은 길이)
 		player.level().playSound(null, center.x, center.y, center.z, ModSounds.SKILL_BLIZZARD, net.minecraft.sounds.SoundSource.PLAYERS,
 				1F, 1F);
@@ -263,8 +275,11 @@ public final class Frost {
 			boolean hit = false;
 			for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(zone.radius(), 4,
 					zone.radius()), e -> e.distanceToSqr(center.x, e.getY(), center.z) <= r2 && enemy(owner, e))) {
-				hit |= AugmentDamage.dealOverTime(owner, target, owner.damageSources().indirectMagic(owner, owner), zone.damage());
-				freeze(target, zone.period() + 20, zone.amplifier(), owner);
+				hit |= AugmentDamage.dealOverTimeAs(zone.follow() ? "frost_zone" : "blizzard", owner, target, owner.damageSources().indirectMagic(owner, owner), zone.damage());
+				int count = zone.hits().merge(target.getUUID(), 1, Integer::sum);
+				if (count % zone.freezeEvery() == 0) {
+					freeze(target, zone.period() * zone.freezeEvery() + 20, zone.amplifier(), owner);
+				}
 			}
 			if (hit && !zone.follow() && (zone.endTick() - now) % 20 == 0) {
 				level.playSound(null, center.x, center.y, center.z, net.minecraft.sounds.SoundEvents.PLAYER_HURT_FREEZE,

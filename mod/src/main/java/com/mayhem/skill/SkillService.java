@@ -232,6 +232,13 @@ public final class SkillService {
 		}
 	}
 
+	private static @Nullable String currentSkill;
+
+	/** 지금 실행 중인 스킬 id(없으면 null). 증강 피해 출처 기록용 */
+	public static @Nullable String currentSkill() {
+		return currentSkill;
+	}
+
 	private static boolean run(String skillId, Skill.Context context) {
 		Skill skill = Skills.get(skillId);
 		if (skill == null) {
@@ -239,11 +246,14 @@ public final class SkillService {
 			return false;
 		}
 		boolean previous = running;
+		String previousSkill = currentSkill;
 		running = true;
+		currentSkill = skillId;
 		try {
 			return skill.run(context);
 		} finally {
 			running = previous;
+			currentSkill = previousSkill;
 		}
 	}
 

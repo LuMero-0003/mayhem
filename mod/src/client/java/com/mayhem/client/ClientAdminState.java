@@ -22,6 +22,11 @@ public final class ClientAdminState {
 		Screen current = minecraft.gui.screen();
 		if (current instanceof AdminScreen screen) {
 			screen.update(payload);
+		} else if (current instanceof com.mayhem.client.screen.AugmentPickerScreen picker && picker.banMode()) {
+			picker.updateAugments(payload.augments());
+			if (picker.parent() instanceof AdminScreen screen) {
+				screen.update(payload);
+			}
 		} else if (payload.open() && current == null) {
 			minecraft.gui.setScreen(new AdminScreen(payload));
 		}

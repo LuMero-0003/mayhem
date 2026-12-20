@@ -2,8 +2,7 @@
   "tier": "diamond",
   "mode": "battle_royale",
   "tags": [
-    "guardian",
-    "warrior"
+    "guardian"
   ],
   "icon": "mayhem:augment_icon/juggernaut",
   "effects": [

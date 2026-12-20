@@ -19,6 +19,8 @@ public abstract class ArrowShootMixin {
 			float angle, LivingEntity target, CallbackInfo ci) {
 		if (projectile instanceof AbstractArrow arrow && !shooter.level().isClientSide()) {
 			Archery.onShot(shooter, arrow);
+		} else if (projectile instanceof net.minecraft.world.entity.projectile.FireworkRocketEntity rocket && !shooter.level().isClientSide()) {
+			Archery.onRocketShot(shooter, rocket);
 		}
 	}
 }

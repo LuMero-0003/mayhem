@@ -94,6 +94,11 @@ public final class Phoenix {
 				|| READY_AT.getOrDefault(player.getUUID(), 0) > now) {
 			return false;
 		}
+		if (Guards.sansSkipsRevive(player)) {
+			// 와!(2026-12-20): 불사조 알도 회피 확률로 회피해 그대로 죽는다
+			player.sendSystemMessage(Component.translatable("mayhem.phoenix.sans"), true);
+			return false;
+		}
 		ServerLevel level = player.level();
 		PhoenixEgg egg = EGG.create(level, EntitySpawnReason.TRIGGERED);
 		if (egg == null) {

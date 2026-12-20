@@ -154,6 +154,7 @@ public final class BrRespawn {
 		state.setBattleRoyaleRun(run.withLives(uuid, 0).withForfeited(uuid, !left.items().isEmpty()));
 		dropChest(server.overworld(), left.pos(), left.items());
 		String name = run.names().getOrDefault(uuid, uuid);
+		GameResults.markEliminated(server, id, name);
 		Mayhem.LOGGER.info("{} eliminated for leaving the battle royale", name);
 		server.getPlayerList().broadcastSystemMessage(Component.translatable("mayhem.br.left_eliminated", name,
 				state.battleRoyaleRun().aliveCount()), false);

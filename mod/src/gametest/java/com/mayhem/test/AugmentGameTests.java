@@ -199,7 +199,7 @@ public class AugmentGameTests {
 	@GameTest
 	public void synergyLevelsAccumulate(GameTestHelper helper) {
 		MinecraftServer server = helper.getLevel().getServer();
-		check(helper, AugmentRegistry.synergies(server).listElements().count() == 39, "expected 39 synergies");
+		check(helper, AugmentRegistry.synergies(server).listElements().count() == 40, "expected 40 synergies");
 		ServerPlayer player = helper.makeMockServerPlayerInLevel();
 		double baseAttack = player.getAttributeValue(Attributes.ATTACK_DAMAGE);
 		double baseArmor = player.getAttributeValue(Attributes.ARMOR);

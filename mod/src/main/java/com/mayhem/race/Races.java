@@ -36,8 +36,8 @@ import net.minecraft.world.phys.AABB;
  * 그 플레이어를 대상으로 삼지 않는다({@code mixin/MobTargetMixin}).</li>
  * <li>{@code mayhem:race_no_drawback}(종족 4단계, 동기화): 종족 증강의 단점(화염 약점·물 피해·가라앉기·scaled source drawback·
  * scaled drawback:true)을 끄고, 종족 증강 효과를 {@link #RACE_BOOST}배로 키운다({@link #boost}).</li>
- * <li>눈사람 {@code mayhem:snow_trail}(반경 칸): 땅에 있으면 발밑에 눈(강수가 없는 바이옴·네더 제외), 1초마다 반경 안 적대 몹
- * (배틀로얄은 다른 플레이어도)에게 빙결 2초.</li>
+ * <li>눈사람 {@code mayhem:snow_trail}(반경 칸): 땅에 있으면 발밑에 눈(강수가 없는 바이옴·네더 제외), 5초마다 반경 안 적대 몹
+ * (배틀로얄은 다른 플레이어도)에게 빙결 2초(2026-12-20 너프, {@link #SNOW_FREEZE_INTERVAL}).</li>
  * <li>블레이즈 {@code mayhem:water_weakness}(초당 피해): 물·비에 닿아 있으면 1초마다 익사 피해.</li>
  * <li>거미 {@code mayhem:wall_climb}·{@code mayhem:web_immune}(동기화): 벽에 붙으면 사다리처럼 오름, 거미줄 감속 없음.</li>
  * <li>크리퍼 {@code mayhem:death_explosion}: 죽으면 폭발(위력 {@link #EXPLOSION_PER_20_HEALTH} × 최대 체력/20). 떨어진 아이템은 부수지 않는다.</li>
@@ -63,8 +63,10 @@ public final class Races {
 				if (tick % 5 == 0) {
 					snowTrail(player);
 				}
-				if (tick % 20 == 0) {
+				if (tick % SNOW_FREEZE_INTERVAL == 0) {
 					freezeAround(player);
+				}
+				if (tick % 20 == 0) {
 					waterDamage(player);
 				}
 			}
@@ -120,6 +122,9 @@ public final class Races {
 			level.setBlockAndUpdate(pos, snow);
 		}
 	}
+
+	/** 눈사람 빙결 간격(tick) */
+	public static final int SNOW_FREEZE_INTERVAL = 100;
 
 	private static void freezeAround(ServerPlayer player) {
 		double radius = ModAttributes.value(player, ModAttributes.SNOW_TRAIL);

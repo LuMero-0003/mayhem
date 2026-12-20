@@ -154,7 +154,7 @@ public final class Crusher {
 		}
 		if (peak >= SHOCK_FALL && ModAttributes.value(player, ModAttributes.LANDING_SHOCK) > 0) {
 			float damage = (float) Math.min(10, 2 + peak * 0.5);
-			slam(player, SHOCK_RADIUS, damage, 0.8);
+			slam(player, SHOCK_RADIUS, damage, 0.8, AugmentDamage.of(ModAttributes.LANDING_SHOCK));
 		}
 	}
 
@@ -174,11 +174,11 @@ public final class Crusher {
 		return hit.getType() == HitResult.Type.MISS ? 64 : from.y - hit.getLocation().y;
 	}
 
-	private static void slam(ServerPlayer player, double radius, float damage, double push) {
+	private static void slam(ServerPlayer player, double radius, float damage, double push, String label) {
 		ServerLevel level = player.level();
 		for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(radius, 1.5, radius),
 				e -> Targets.canHit(player, e) && e.distanceToSqr(player) <= radius * radius)) {
-			AugmentDamage.deal(player, e, level.damageSources().playerAttack(player), damage, false);
+			AugmentDamage.dealAs(label, player, e, level.damageSources().playerAttack(player), damage, false);
 			Vec3 away = e.position().subtract(player.position()).multiply(1, 0, 1);
 			Vec3 dir = away.lengthSqr() < 1.0E-4 ? new Vec3(0, 0, 0) : away.normalize();
 			e.push(dir.x * push, 0.4 + push * 0.2, dir.z * push);
@@ -193,7 +193,7 @@ public final class Crusher {
 
 	private static void heroLanding(ServerPlayer player) {
 		player.resetFallDistance();
-		slam(player, HERO_RADIUS, 4F, 1.6);
+		slam(player, HERO_RADIUS, 4F, 1.6, AugmentDamage.of(ModAttributes.SUPERHERO_LANDING));
 		Survivor.invulnerable(player, HERO_LOCK_TICKS);
 		com.mayhem.skill.DefenseSkills.lock(player, HERO_LOCK_TICKS);
 		TimedModifiers.apply(player, Attributes.MOVEMENT_SPEED, Mayhem.id("hero_landing"), -1,
@@ -207,7 +207,7 @@ public final class Crusher {
 
 	public static void titanLanding(ServerPlayer player, float power, boolean breakBlocks) {
 		ServerLevel level = player.level();
-		slam(player, TITAN_RADIUS, 8 * power, 1.4);
+		slam(player, TITAN_RADIUS, 8 * power, 1.4, "titan");
 		if (breakBlocks) {
 			level.explode(player, null, BLOCKS_ONLY, player.getX(), player.getY(), player.getZ(), TITAN_BREAK_POWER, false,
 					net.minecraft.world.level.Level.ExplosionInteraction.MOB);

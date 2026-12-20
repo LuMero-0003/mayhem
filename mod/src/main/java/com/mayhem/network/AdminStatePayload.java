@@ -35,13 +35,15 @@ public record AdminStatePayload(boolean open, GamePhase phase, boolean battleRoy
 	}
 
 	/** 관리자 증강 선택기용: id·등급·시너지 태그. */
-	public record AugmentEntry(net.minecraft.resources.Identifier id, com.mayhem.augment.AugmentTier tier, List<String> tags) {
+	public record AugmentEntry(net.minecraft.resources.Identifier id, com.mayhem.augment.AugmentTier tier, List<String> tags,
+			boolean banned) {
 		public static final StreamCodec<ByteBuf, AugmentEntry> CODEC = StreamCodec.composite(
 				net.minecraft.resources.Identifier.STREAM_CODEC, AugmentEntry::id,
 				ByteBufCodecs.VAR_INT.map(i -> com.mayhem.augment.AugmentTier.values()[
 						Math.floorMod(i, com.mayhem.augment.AugmentTier.values().length)], Enum::ordinal), AugmentEntry::tier,
 				ByteBufCodecs.<ByteBuf, String, List<String>>collection(ArrayList::new, ByteBufCodecs.stringUtf8(64), 32),
 				AugmentEntry::tags,
+				ByteBufCodecs.BOOL, AugmentEntry::banned,
 				AugmentEntry::new);
 	}
 

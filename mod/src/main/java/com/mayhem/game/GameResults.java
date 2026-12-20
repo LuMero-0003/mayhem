@@ -45,6 +45,93 @@ public final class GameResults {
 				record(player, PlayerStats::addDeath);
 			}
 		});
+		// 플레이어에게 입힌 실제 피해(체력+흡수 감소량, 증강·불·번개 귀속 포함)
+		// 2026-12-20: 소환수·길들인 동물·독/위더 같은 지속 피해도 내 피해(CREDITED), 출처별로 로그에 나눠 쌓는다
+		com.mayhem.combat.DamageCredit.CREDITED.register(credit -> {
+			if (credit.target() instanceof ServerPlayer target && target != credit.attacker()) {
+				String key = logKey(credit);
+				record(credit.attacker(), s -> s.addDealt(credit.amount(), key));
+			}
+		});
+		// 받은 피해: Fabric이 방어력·인챈트·저항 적용 뒤 값(damageTaken)과 처음 값(baseDamageTaken)을 준다. 방패로 막으면 실제 0
+		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseDamageTaken, damageTaken, blocked) -> {
+			if (entity instanceof ServerPlayer player && baseDamageTaken > 0F) {
+				float taken = Math.max(0F, damageTaken);
+				record(player, s -> s.addTaken(taken, Math.max(0F, baseDamageTaken - taken)));
+			}
+		});
+	}
+
+	/** 배틀로얄 탈락(목숨 0·접속 끊김 탈락): 순위 정렬용 시각. 접속 중이 아니어도 기록한다. */
+	public static void markEliminated(MinecraftServer server, java.util.UUID id, String name) {
+		GameState state = GameState.get(server);
+		if (state.phase() == GamePhase.RUNNING) {
+			long tick = state.elapsedTicks();
+			state.updateStats(id, name, s -> s.eliminated(tick));
+		}
+	}
+
+	/**
+	 * 피해 로그 키 "분류|id": w 무기 아이템, a 증강, s 시너지(시너지 단계 효과), e 효과(불·빙결·출혈·독 등), p 소환수를 준 증강,
+	 * pe 길들인 동물 종류, o 기타. 증강 출처(스킬 id·속성 이름)는 그 순간 보유한 증강·켜진 시너지 단계에서 찾는다(못 찾으면 a?).
+	 */
+	public static String logKey(com.mayhem.combat.DamageCredit.Credit credit) {
+		return switch (credit.source()) {
+			case WEAPON -> "w|" + credit.key();
+			case EFFECT -> "e|" + credit.key();
+			case OTHER -> "o|" + credit.key();
+			case AUGMENT -> {
+				String found = findAugment(credit.attacker(), credit.key());
+				yield found != null ? found : "a?|" + credit.key();
+			}
+			case PET -> {
+				String found = credit.key().contains(":") ? null : findAugment(credit.attacker(), credit.key());
+				yield found != null ? "p|" + found.substring(found.indexOf('|') + 1) : "pe|" + credit.key();
+			}
+		};
+	}
+
+	/** label(스킬 id·속성 이름)을 쓰는 보유 증강("a|id") 또는 켜진 시너지("s|id") */
+	private static @org.jspecify.annotations.Nullable String findAugment(ServerPlayer player, String label) {
+		if (label.isEmpty()) {
+			return null;
+		}
+		MinecraftServer server = player.level().getServer();
+		PlayerAugmentData data = AugmentService.data(player);
+		for (net.minecraft.resources.Identifier id : data.owned().keySet()) {
+			var def = com.mayhem.augment.AugmentRegistry.get(server, id);
+			if (def.isPresent() && uses(def.get().effects(), label)) {
+				return "a|" + id;
+			}
+		}
+		Map<String, Integer> counts = AugmentService.tagCounts(server, data);
+		boolean battleRoyale = GameState.get(server).battleRoyale();
+		for (var holder : com.mayhem.augment.AugmentRegistry.synergies(server).listElements().toList()) {
+			int count = counts.getOrDefault(holder.key().identifier().getPath(), 0);
+			var levels = holder.value().levels();
+			for (int i = 0; i < levels.size(); i++) {
+				if (holder.value().isActive(i, count, battleRoyale) && uses(levels.get(i).effects(), label)) {
+					return "s|" + holder.key().identifier();
+				}
+			}
+		}
+		return null;
+	}
+
+	private static boolean uses(List<com.mayhem.augment.effect.AugmentEffect> effects, String label) {
+		for (var effect : effects) {
+			String name = switch (effect) {
+				case com.mayhem.augment.effect.ActiveEffect active -> active.skill();
+				case com.mayhem.augment.effect.TriggerEffect trigger -> trigger.skill();
+				case com.mayhem.augment.effect.AttributeEffect attribute -> com.mayhem.combat.AugmentDamage.of(attribute.attribute());
+				case com.mayhem.augment.effect.ScaledAttributeEffect scaled -> com.mayhem.combat.AugmentDamage.of(scaled.attribute());
+				default -> "";
+			};
+			if (label.equals(name)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	public static void record(ServerPlayer player, java.util.function.UnaryOperator<PlayerStats> change) {
@@ -54,31 +141,56 @@ public final class GameResults {
 		}
 	}
 
-	/** 결과 묶음: 접속자(통계가 없어도 포함) + 통계만 있는 퇴장자. 승자 → 처치 → 이름 순. */
+	/** 정렬용: 결과 항목 + 탈락 시각·참가 여부 */
+	private record Row(GameResultPayload.Entry entry, long eliminatedAt, boolean participant) {
+		/** 배틀로얄 순위: 우승 → 끝까지 살아 있던 참가자 → 늦게 탈락한 순 → 참가하지 않은 사람 */
+		int group() {
+			return entry.winner() ? 0 : eliminatedAt >= 0 ? 2 : participant ? 1 : 3;
+		}
+	}
+
+	/**
+	 * 결과 묶음: 접속자(통계가 없어도 포함) + 통계만 있는 퇴장자.
+	 * 배틀로얄은 순위(우승자 → 늦게 탈락한 순), 그 밖은 승자 → 처치 → 이름 순.
+	 */
 	public static GameResultPayload build(MinecraftServer server, Component headline) {
 		GameState state = GameState.get(server);
 		Map<String, PlayerStats> stats = state.stats();
 		List<String> winners = state.winners();
-		List<GameResultPayload.Entry> entries = new ArrayList<>();
+		BattleRoyaleRun run = state.battleRoyaleRun();
+		List<Row> rows = new ArrayList<>();
 		Set<String> seen = new HashSet<>();
 		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
 			String uuid = player.getUUID().toString();
 			seen.add(uuid);
 			PlayerStats s = stats.getOrDefault(uuid, PlayerStats.empty(player.getPlainTextName()));
 			PlayerAugmentData data = AugmentService.data(player);
-			List<AugmentRosterPayload.Owned> owned = AugmentNetworking.rosterEntry(server, player).owned();
-			entries.add(new GameResultPayload.Entry(player.getPlainTextName(), winners.contains(player.getPlainTextName()),
-					s.mobKills(), s.playerKills(), s.deaths(), data.level(), owned));
+			AugmentRosterPayload.Entry roster = AugmentNetworking.rosterEntry(server, player);
+			List<AugmentRosterPayload.Synergy> active = roster.synergies().stream()
+					.filter(AugmentRosterPayload.Synergy::anyActive).toList();
+			rows.add(new Row(new GameResultPayload.Entry(player.getPlainTextName(),
+					winners.contains(player.getPlainTextName()), s.mobKills(), s.playerKills(), s.deaths(), data.level(),
+					roster.owned(), combat(s), active), s.eliminatedAt(), run.participant(uuid)));
 		}
 		stats.forEach((uuid, s) -> {
 			if (!seen.contains(uuid)) {
-				entries.add(new GameResultPayload.Entry(s.name(), winners.contains(s.name()), s.mobKills(),
-						s.playerKills(), s.deaths(), -1, List.of()));
+				rows.add(new Row(new GameResultPayload.Entry(s.name(), winners.contains(s.name()), s.mobKills(),
+						s.playerKills(), s.deaths(), -1, List.of(), combat(s), List.of()), s.eliminatedAt(),
+						run.participant(uuid)));
 			}
 		});
-		entries.sort(Comparator.comparing((GameResultPayload.Entry e) -> !e.winner())
-				.thenComparing(e -> -(e.mobKills() + e.playerKills() * 5)).thenComparing(GameResultPayload.Entry::name));
-		return new GameResultPayload(headline, state.battleRoyale(), state.elapsedTicks(), entries);
+		Comparator<Row> order = state.battleRoyale()
+				? Comparator.comparingInt(Row::group).thenComparing(Row::eliminatedAt, Comparator.reverseOrder())
+						.thenComparing(r -> -r.entry().playerKills())
+				: Comparator.comparing((Row r) -> !r.entry().winner())
+						.thenComparing(r -> -(r.entry().mobKills() + r.entry().playerKills() * 5));
+		rows.sort(order.thenComparing(r -> r.entry().name()));
+		return new GameResultPayload(headline, state.battleRoyale(), state.elapsedTicks(),
+				rows.stream().map(Row::entry).toList());
+	}
+
+	private static GameResultPayload.Entry.Combat combat(PlayerStats s) {
+		return new GameResultPayload.Entry.Combat(s.assists(), s.damageDealt(), s.damageTaken(), s.damageReduced(), s.dealtLog());
 	}
 
 	public static void broadcast(MinecraftServer server, Component headline) {

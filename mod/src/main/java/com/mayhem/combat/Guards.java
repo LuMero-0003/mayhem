@@ -176,11 +176,12 @@ public final class Guards {
 	}
 
 	/** hurtServer 시작: 샌즈 회피·결계·수호 구슬. @return true면 피해를 받지 않는다 */
-	static boolean immune(LivingEntity target, DamageSource source) {
+	static boolean immune(LivingEntity target, DamageSource source, float amount) {
 		if (settling || !(target instanceof ServerPlayer player) || source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
 			return false;
 		}
 		if (evades(player)) {
+			sansDodged(player, amount);
 			player.level().sendParticles(ParticleTypes.CLOUD, player.getX(), player.getY() + 1, player.getZ(), 6, 0.3, 0.5, 0.3, 0.02);
 			Skills.sound(player, ModSounds.SKILL_DODGE, 0.7F);
 			return true;
@@ -207,9 +208,39 @@ public final class Guards {
 		return true;
 	}
 
-	/** 와 샌즈!: 다른 증강·시너지와 무관한 고정 확률 */
+	/** 와!: 회피한 피해 1당 줄어드는 확률(2026-12-20) */
+	public static final float SANS_LOSS_PER_DAMAGE = 0.003F;
+	/** 줄어든 확률은 이번 게임 AugmentMarks에 1/100000 단위로 둔다. 증강이 없어지면 지운다({@link #refreshSans}) */
+	private static final String SANS_LOSS = "sans_loss";
+
+	/** 와!: 지금 회피 확률(99%에서 회피한 피해만큼 줄어듦, 다른 증강·시너지와 무관) */
+	public static float sansChance(ServerPlayer player) {
+		return Math.max(0, SANS_EVADE - com.mayhem.augment.AugmentMarks.get(player, SANS_LOSS, 0) / 100000F);
+	}
+
 	private static boolean evades(LivingEntity entity) {
-		return value(entity, ModAttributes.SANS) > 0 && entity.getRandom().nextFloat() < SANS_EVADE;
+		return entity instanceof ServerPlayer player && value(player, ModAttributes.SANS) > 0
+				&& player.getRandom().nextFloat() < sansChance(player);
+	}
+
+	/** 와!: 피해를 회피하면 회피한 피해 1당 확률 -0.3% */
+	private static void sansDodged(ServerPlayer player, float amount) {
+		if (amount > 0 && amount < Float.MAX_VALUE / 2) {
+			int loss = Math.round(Math.min(amount, 1000) * SANS_LOSS_PER_DAMAGE * 100000F);
+			com.mayhem.augment.AugmentMarks.add(player, SANS_LOSS, loss);
+		}
+	}
+
+	/** 와! 증강이 없으면 줄어든 확률을 지운다(다시 얻으면 99%부터). AugmentService.applyEffects 끝에서 */
+	public static void refreshSans(ServerPlayer player) {
+		if (value(player, ModAttributes.SANS) <= 0 && com.mayhem.augment.AugmentMarks.get(player, SANS_LOSS, 0) != 0) {
+			com.mayhem.augment.AugmentMarks.set(player, SANS_LOSS, 0);
+		}
+	}
+
+	/** 불사조: 와!가 있으면 불사조 알도 그 확률로 회피한다(그대로 죽음) */
+	public static boolean sansSkipsRevive(ServerPlayer player) {
+		return evades(player);
 	}
 
 	/** mixin/LivingEntityEffectMixin: 상태 효과를 받아도 되는가(샌즈 = 모든 효과 99% 회피, 강철 의지 = 해로운 효과 면역) */
@@ -305,7 +336,8 @@ public final class Guards {
 		amount = DefenseSkills.karmaReduce(player, amount);
 		double cap = value(player, ModAttributes.DAMAGE_CAP);
 		if (cap > 0) {
-			amount = Math.min(amount, player.getMaxHealth() * (float) cap);
+			// 이지스: 최대 체력 비율을 넘는 만큼만 줄이고, 최소 1은 받는다(2026-12-20)
+			amount = Math.min(amount, Math.max(1, player.getMaxHealth() * (float) cap));
 		}
 		double split = value(player, ModAttributes.PAIN_SPLIT);
 		if (split > 0) {
@@ -549,8 +581,37 @@ public final class Guards {
 		return (float) (1 - value(entity, ModAttributes.SHIELD_TRAINING) * 0.5);
 	}
 
+	/** 방패로 막은 피해(방어력·저항·보호를 적용한 값, 1/10 단위) 통계: 절대 방어 해금 조건(2026-12-20) */
+	public static final net.minecraft.resources.Identifier SHIELD_BLOCKED = com.mayhem.Mayhem.id("shield_blocked");
+
+	/** 막지 않았다면 받았을 피해: 방어력·방어 강도 → 저항 → 보호 인챈트(바닐라 getDamageAfterArmorAbsorb/MagicAbsorb와 같은 식, 부작용 없이) */
+	public static float afterReductions(LivingEntity entity, DamageSource source, float damage) {
+		if (!source.is(DamageTypeTags.BYPASSES_ARMOR)) {
+			damage = net.minecraft.world.damagesource.CombatRules.getDamageAfterAbsorb(entity, damage, source, entity.getArmorValue(),
+					(float) entity.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR_TOUGHNESS));
+		}
+		if (source.is(DamageTypeTags.BYPASSES_EFFECTS)) {
+			return damage;
+		}
+		MobEffectInstance resistance = entity.getEffect(MobEffects.RESISTANCE);
+		if (resistance != null && !source.is(DamageTypeTags.BYPASSES_RESISTANCE)) {
+			damage = Math.max(damage * (25 - (resistance.getAmplifier() + 1) * 5) / 25F, 0);
+		}
+		if (damage <= 0 || source.is(DamageTypeTags.BYPASSES_ENCHANTMENTS) || !(entity.level() instanceof net.minecraft.server.level.ServerLevel level)) {
+			return Math.max(0, damage);
+		}
+		float protection = net.minecraft.world.item.enchantment.EnchantmentHelper.getDamageProtection(level, entity, source);
+		return protection > 0 ? net.minecraft.world.damagesource.CombatRules.getDamageAfterMagicAbsorb(damage, protection) : damage;
+	}
+
 	/** 방패로 막은 뒤: 패링·절대 방어 반사 */
 	public static void onBlocked(LivingEntity entity, DamageSource source, float blocked) {
+		if (entity instanceof ServerPlayer blocker && blocked > 0) {
+			int tenths = Math.round(Math.min(afterReductions(blocker, source, blocked), 10000) * 10);
+			if (tenths > 0) {
+				blocker.awardStat(SHIELD_BLOCKED, tenths);
+			}
+		}
 		if (!(entity instanceof ServerPlayer player) || blocked <= 0 || !(source.getEntity() instanceof LivingEntity attacker)
 				|| !Targets.canHit(player, attacker)) {
 			return;
@@ -574,7 +635,7 @@ public final class Guards {
 		if (reflect > 0 && !reflecting) {
 			reflecting = true;
 			try {
-				SkillService.runGuarded(() -> AugmentDamage.deal(player, attacker, player.damageSources().thorns(player),
+				SkillService.runGuarded(() -> AugmentDamage.dealAs("perfect_guard", player, attacker, player.damageSources().thorns(player),
 						blocked * (float) reflect, false));
 			} finally {
 				reflecting = false;

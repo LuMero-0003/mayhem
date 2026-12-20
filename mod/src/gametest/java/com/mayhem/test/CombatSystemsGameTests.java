@@ -294,8 +294,8 @@ public class CombatSystemsGameTests {
 				speed[0] += modifier.amount();
 			}
 		});
-		check(helper, Math.abs(damage[0] - 10) < 1e-6 && Math.abs(speed[0] - 1.6) < 1e-6,
-				"damage 10, speed 1.6: " + damage[0] + " / " + speed[0]);
+		check(helper, Math.abs(damage[0] - 9) < 1e-6 && Math.abs(speed[0] - 1.6) < 1e-6,
+				"damage 9, speed 1.6: " + damage[0] + " / " + speed[0]);
 		AugmentService.clear(player);
 		helper.succeed();
 	}

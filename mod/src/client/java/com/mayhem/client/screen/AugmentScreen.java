@@ -94,11 +94,13 @@ public class AugmentScreen extends Screen {
 				MayhemSounds.reroll();
 			}
 			int x = cardsLeft() + i * (cardWidth + GAP);
+			java.util.List<com.mayhem.network.AugmentRosterPayload.Synergy> synergies =
+					offer.map(AugmentStatePayload.OfferView::synergies).orElse(java.util.List.of());
 			addRenderableWidget(new AugmentCard(x, top, cardWidth, cardHeight, i, view.tier(), view, openedAt,
 					flipStarted.getOrDefault(i, 0L), s -> {
 						MayhemSounds.pick();
 						send(AugmentActionPayload.Action.PICK, s);
-					}));
+					}).synergyInfo(tag -> synergies.stream().filter(s -> s.synergy().getPath().equals(tag)).findFirst().orElse(null)));
 			// 카드마다 무료 1회, 그 뒤로는 후보 공용 무료 리롤 → 리롤권 순(판정은 서버)
 			int bonusRerolls = offer.map(AugmentStatePayload.OfferView::bonusRerolls).orElse(0);
 			boolean needsTicket = view.rerolled() && bonusRerolls <= 0;

@@ -75,6 +75,9 @@ public final class ModAdvancements {
 			active++;
 			// 6단계가 배틀로얄에만 있는 시너지(수호자)는 야생에서 5단계를 켜도 치지 않는다(levels가 현재 모드 단계만 담음)
 			finished |= levels.getLast().count() >= SYNERGY_MASTER_MIN && count >= levels.getLast().count();
+			if (holder.value().hidden()) {
+				award(player, Mayhem.id("hidden_" + tag));
+			}
 			if (tag.equals("miner")) {
 				award(player, MINER_SYNERGY);
 			} else if (tag.equals("cheat")) {

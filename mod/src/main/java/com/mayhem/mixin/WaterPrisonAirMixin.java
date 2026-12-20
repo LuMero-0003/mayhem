@@ -11,7 +11,7 @@ import net.minecraft.world.level.material.Fluid;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-/** 물 감옥(combat/WaterPrison): 물 밖에서도 물속처럼 산소가 줄고, 단계가 높으면 더 빨리 준다. */
+/** 물 감옥(combat/WaterPrison): 물 밖에서도 숨을 쉴 수 없고 산소가 바로 0이 된다. 단계가 높으면 더 빨리 준다. */
 @Mixin(LivingEntity.class)
 public abstract class WaterPrisonAirMixin {
 	@WrapOperation(method = "baseTick", at = @At(value = "INVOKE",
@@ -23,7 +23,8 @@ public abstract class WaterPrisonAirMixin {
 	@WrapOperation(method = "baseTick", at = @At(value = "INVOKE",
 			target = "Lnet/minecraft/world/entity/LivingEntity;decreaseAirSupply(I)I"))
 	private int mayhem$prisonAir(LivingEntity self, int air, Operation<Integer> original) {
-		int left = original.call(self, air);
+		// 물 감옥이면 산소를 바로 0으로(그 뒤는 바닐라처럼 줄어 1초마다 익사 피해)
+		int left = original.call(self, WaterPrison.active(self) ? Math.min(air, 0) : air);
 		return WaterPrison.extraAirLoss(self) ? original.call(self, left) : left;
 	}
 

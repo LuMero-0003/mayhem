@@ -53,14 +53,20 @@ public record AugmentStatePayload(int tokens, int fragments, int rerolls, Option
 	 * @param forfeitValue 포기 시 받는 조각 수(서버 계산)
 	 * @param bonusRerolls 이 후보에서 남은 공용 무료 리롤(카드별 무료 1회와 별개)
 	 */
-	/** @param canReroll false면 리롤 버튼을 숨긴다(에메랄드·묘지 부활) */
-	public record OfferView(AugmentTier tier, int forfeitValue, int bonusRerolls, List<SlotView> slots, boolean canReroll) {
+	/**
+	 * @param canReroll false면 리롤 버튼을 숨긴다(에메랄드·묘지 부활)
+	 * @param synergies 카드에 붙은 시너지의 내 현황(보유 0개 포함, 카드 시너지 툴팁, 2026-12-20)
+	 */
+	public record OfferView(AugmentTier tier, int forfeitValue, int bonusRerolls, List<SlotView> slots, boolean canReroll,
+			List<AugmentRosterPayload.Synergy> synergies) {
 		public static final StreamCodec<ByteBuf, OfferView> CODEC = StreamCodec.composite(
 				TIER_CODEC, OfferView::tier,
 				ByteBufCodecs.VAR_INT, OfferView::forfeitValue,
 				ByteBufCodecs.VAR_INT, OfferView::bonusRerolls,
 				ByteBufCodecs.<ByteBuf, SlotView, List<SlotView>>collection(ArrayList::new, SlotView.CODEC, 8), OfferView::slots,
 				ByteBufCodecs.BOOL, OfferView::canReroll,
+				ByteBufCodecs.<ByteBuf, AugmentRosterPayload.Synergy, List<AugmentRosterPayload.Synergy>>collection(ArrayList::new,
+						AugmentRosterPayload.Synergy.CODEC, 64), OfferView::synergies,
 				OfferView::new);
 	}
 

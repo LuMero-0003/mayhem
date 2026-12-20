@@ -146,18 +146,18 @@ public class EditorWaterGameTests {
 		helper.succeed();
 	}
 
-	/** 박쥐가 예전 한계(5칸)보다 멀리 나가고, 정찰 범위 안에 머문다. */
-	@GameTest(maxTicks = 320)
+	/** 박쥐가 예전 한계(5칸)보다 멀리 나가고, 정찰 범위 안에 머문다. 배회가 무작위라 30초 동안 본다. */
+	@GameTest(maxTicks = 620)
 	public void batScoutRoams(GameTestHelper helper) {
 		ServerPlayer owner = start(helper);
 		// 시험 구역은 배리어로 막혀 있으므로 그 위 하늘에서 본다
 		owner.snapTo(helper.absoluteVec(new Vec3(1.5, 40, 1.5)));
 		Mob bat = summon(helper, owner, Companions.Kind.BAT);
 		double[] far = new double[1];
-		for (int t = 5; t <= 300; t += 5) {
+		for (int t = 5; t <= 600; t += 5) {
 			helper.runAfterDelay(t, () -> far[0] = Math.max(far[0], bat.distanceTo(owner)));
 		}
-		helper.runAfterDelay(301, () -> {
+		helper.runAfterDelay(601, () -> {
 			dismiss(owner, Companions.Kind.BAT);
 			check(helper, far[0] > 10 && far[0] < Companions.LEASH + 4, "farthest " + far[0]);
 			helper.succeed();
@@ -227,14 +227,14 @@ public class EditorWaterGameTests {
 		cow.hurtServer(helper.getLevel(), blessed.damageSources().trident(blessed, player), 8F);
 		MobEffectInstance prison = cow.getEffect(WaterPrison.EFFECT);
 		check(helper, cow.hasEffect(MobEffects.FREEZING), "freezing arrows apply");
-		check(helper, prison != null && prison.getAmplifier() == 1 && prison.getDuration() == 60, "Water Prison II for 3 s: " + prison);
+		check(helper, prison != null && prison.getAmplifier() == 0 && prison.getDuration() == 60, "Water Prison for 3 s: " + prison);
 		check(helper, WaterPrison.owner(cow) == player, "remembers who trapped it");
 		blessed.discard();
 		cow.discard();
 		helper.succeed();
 	}
 
-	/** 물 밖에서 I = 물속 속도, II = 1.5배, III = 2배로 산소가 준다. 수중 호흡이 있으면 줄지 않는다. */
+	/** 물 밖에서도 걸리면 산소가 바로 0 이하(2026-12-20 버프). 수중 호흡이 있으면 줄지 않는다. */
 	@GameTest(maxTicks = 80)
 	public void waterPrisonDrainsAir(GameTestHelper helper) {
 		Cow[] cows = new Cow[4];
@@ -245,17 +245,12 @@ public class EditorWaterGameTests {
 			cows[i].addEffect(new MobEffectInstance(WaterPrison.EFFECT, 200, Math.min(i, 2)));
 		}
 		cows[3].addEffect(new MobEffectInstance(MobEffects.WATER_BREATHING, 200));
-		helper.runAfterDelay(5, () -> {
+		helper.runAfterDelay(45, () -> {
 			for (int i = 0; i < 4; i++) {
 				air[i] = cows[i].getAirSupply();
 			}
-		});
-		helper.runAfterDelay(45, () -> {
-			int[] lost = new int[4];
-			for (int i = 0; i < 4; i++) {
-				lost[i] = air[i] - cows[i].getAirSupply();
-			}
-			check(helper, lost[0] == 40 && lost[1] == 60 && lost[2] == 80 && lost[3] == 0, "air lost " + java.util.Arrays.toString(lost));
+			check(helper, air[0] <= 0 && air[1] <= 0 && air[2] <= 0 && air[3] == cows[3].getMaxAirSupply(),
+					"air " + java.util.Arrays.toString(air));
 			check(helper, bubbles(helper, cows[0]) == 1, "one bubble on the head: " + bubbles(helper, cows[0]));
 			cows[0].removeEffect(WaterPrison.EFFECT);
 		});

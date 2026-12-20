@@ -366,7 +366,7 @@ public final class SimplePassives {
 		if (damage <= 0 || !Targets.canHit(player, attacker)) {
 			return;
 		}
-		SkillService.runGuarded(() -> AugmentDamage.deal(player, attacker, player.damageSources().thorns(player), damage, false));
+		SkillService.runGuarded(() -> AugmentDamage.dealAs("shield_counter", player, attacker, player.damageSources().thorns(player), damage, false));
 		player.level().sendParticles(ParticleTypes.CRIT, attacker.getX(), attacker.getY() + attacker.getBbHeight() * 0.6,
 				attacker.getZ(), 8, 0.3, 0.3, 0.3, 0.2);
 		player.level().playSound(null, player.getX(), player.getY(), player.getZ(), ModSounds.SKILL_SHIELD_COUNTER,
@@ -388,7 +388,7 @@ public final class SimplePassives {
 		if (around.isEmpty()) {
 			return;
 		}
-		SkillService.runGuarded(() -> around.forEach(e -> AugmentDamage.deal(attacker, e, attacker.damageSources().playerAttack(attacker),
+		SkillService.runGuarded(() -> around.forEach(e -> AugmentDamage.dealAs("cleave", attacker, e, attacker.damageSources().playerAttack(attacker),
 				damage, false)));
 		ServerLevel level = (ServerLevel) target.level();
 		// 대상 둘레를 도는 휘두름 궤적 + 반경(2칸)까지 퍼지는 고리(SkillFx cleave), 적중음은 한 번(전용 묵직한 타격음)

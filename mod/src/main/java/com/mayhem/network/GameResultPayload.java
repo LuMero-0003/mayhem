@@ -28,9 +28,13 @@ public record GameResultPayload(Component headline, boolean battleRoyale, long d
 			Entry.CODEC.<RegistryFriendlyByteBuf>cast().apply(ByteBufCodecs.list(256)), GameResultPayload::players,
 			GameResultPayload::new);
 
-	/** @param level 증강 레벨. 퇴장한 플레이어는 -1(증강 정보 없음) */
+	/**
+	 * @param level     증강 레벨. 퇴장한 플레이어는 -1(증강 정보 없음)
+	 * @param combat    어시스트·플레이어에게 입힌 피해·받은 피해·줄인 피해(2026-12-20)
+	 * @param synergies 켜진 시너지(서버 계산, 증강 현황과 같은 형식)
+	 */
 	public record Entry(String name, boolean winner, int mobKills, int playerKills, int deaths, int level,
-			List<AugmentRosterPayload.Owned> owned) {
+			List<AugmentRosterPayload.Owned> owned, Combat combat, List<AugmentRosterPayload.Synergy> synergies) {
 		public static final StreamCodec<ByteBuf, Entry> CODEC = StreamCodec.composite(
 				ByteBufCodecs.stringUtf8(64), Entry::name,
 				ByteBufCodecs.BOOL, Entry::winner,
@@ -40,7 +44,25 @@ public record GameResultPayload(Component headline, boolean battleRoyale, long d
 				ByteBufCodecs.VAR_INT, Entry::level,
 				ByteBufCodecs.<ByteBuf, AugmentRosterPayload.Owned, List<AugmentRosterPayload.Owned>>collection(
 						ArrayList::new, AugmentRosterPayload.Owned.CODEC, 1024), Entry::owned,
+				Combat.CODEC, Entry::combat,
+				ByteBufCodecs.<ByteBuf, AugmentRosterPayload.Synergy, List<AugmentRosterPayload.Synergy>>collection(
+						ArrayList::new, AugmentRosterPayload.Synergy.CODEC, 256), Entry::synergies,
 				Entry::new);
+
+		/** 배틀로얄 결과 열(피해량은 체력 단위, 1 = 하트 반 칸). */
+		/** @param dealtLog 입힌 피해 출처별 합계(키 = "분류|id": w 무기·a 증강·s 시너지·e 효과·p 소환수 증강·pe 동물·o 기타) */
+		public record Combat(int assists, float damageDealt, float damageTaken, float damageReduced,
+				java.util.Map<String, Float> dealtLog) {
+			public static final Combat NONE = new Combat(0, 0F, 0F, 0F, java.util.Map.of());
+			public static final StreamCodec<ByteBuf, Combat> CODEC = StreamCodec.composite(
+					ByteBufCodecs.VAR_INT, Combat::assists,
+					ByteBufCodecs.FLOAT, Combat::damageDealt,
+					ByteBufCodecs.FLOAT, Combat::damageTaken,
+					ByteBufCodecs.FLOAT, Combat::damageReduced,
+					ByteBufCodecs.<ByteBuf, String, Float, java.util.Map<String, Float>>map(java.util.HashMap::new,
+							ByteBufCodecs.stringUtf8(128), ByteBufCodecs.FLOAT, 256), Combat::dealtLog,
+					Combat::new);
+		}
 	}
 
 	@Override

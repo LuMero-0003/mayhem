@@ -506,6 +506,7 @@ public final class AugmentService {
 		});
 		player.setHealth(Math.min(player.getHealth(), player.getMaxHealth()));
 		PersistentEffects.finish(player);
+		com.mayhem.combat.Guards.refreshSans(player);
 		deferred.forEach(Runnable::run);
 	}
 
@@ -691,7 +692,7 @@ public final class AugmentService {
 		PlayerAugmentData data = data(player);
 		boolean battleRoyale = GameState.get(server).battleRoyale();
 		return data.seen().stream()
-				.filter(id -> data.stacks(id) == 0 && !id.equals(NO_AUGMENT))
+				.filter(id -> data.stacks(id) == 0 && !id.equals(NO_AUGMENT) && !AugmentBans.banned(server, id))
 				.filter(id -> AugmentRegistry.get(server, id).map(def -> def.tier() != AugmentTier.EMERALD
 						&& def.mode().allows(battleRoyale) && (!def.teamOnly() || teamGame(server))
 						&& def.effects().stream().noneMatch(e -> e instanceof com.mayhem.augment.effect.GraveyardEffect))
@@ -762,7 +763,7 @@ public final class AugmentService {
 
 	/** 추첨·무작위 획득 공통 제외: "증강이 없습니다!!!", 보유 증강이 많을 때의 폴리모프, 불운 보정이 확정됐을 때의 금 연금술. */
 	private static boolean drawable(MinecraftServer server, PlayerAugmentData data, Holder.Reference<AugmentDefinition> holder) {
-		if (holder.key().identifier().equals(NO_AUGMENT)) {
+		if (holder.key().identifier().equals(NO_AUGMENT) || AugmentBans.banned(server, holder.key().identifier())) {
 			return false;
 		}
 		// 초반 전용: 증강 레벨(대기만성)·게임 진행 시간(초심자의 행운)

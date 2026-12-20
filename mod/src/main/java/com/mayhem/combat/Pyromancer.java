@@ -201,7 +201,7 @@ public final class Pyromancer {
 			}
 			if (pet.getBoundingBox().inflate(0.4).intersects(target.getBoundingBox())) {
 				ServerLevel level = (ServerLevel) target.level();
-				AugmentDamage.deal(owner, target, level.damageSources().mobAttack(pet), slam.damage(), false);
+				AugmentDamage.dealAs("body_slam", owner, target, level.damageSources().mobAttack(pet), slam.damage(), false);
 				Vec3 push = target.position().subtract(pet.position()).multiply(1, 0, 1);
 				if (push.lengthSqr() > 1.0E-4) {
 					target.setDeltaMovement(target.getDeltaMovement().add(push.normalize().scale(0.8)).add(0, 0.3, 0));
@@ -262,7 +262,7 @@ public final class Pyromancer {
 				if (entity == owner) {
 					owner.heal(1);
 				} else if (enemy(owner, entity)) {
-					AugmentDamage.dealOverTime(owner, entity, source(owner, DamageTypes.IN_FIRE), 2);
+					AugmentDamage.dealOverTimeAs("fire_zone", owner, entity, source(owner, DamageTypes.IN_FIRE), 2);
 				}
 			}
 		}
@@ -310,7 +310,7 @@ public final class Pyromancer {
 						&& e.getBoundingBox().getCenter().distanceToSqr(eye) <= BREATH_RANGE * BREATH_RANGE
 						&& e.getBoundingBox().getCenter().subtract(eye).normalize().dot(look) > Math.cos(Math.toRadians(30))
 						&& owner.hasLineOfSight(e) && Targets.canHit(owner, e))) {
-			AugmentDamage.dealOverTime(owner, entity, source(owner, DamageTypes.DRAGON_BREATH),
+			AugmentDamage.dealOverTimeAs("dragon_breath", owner, entity, source(owner, DamageTypes.DRAGON_BREATH),
 					BREATH_HIT_DAMAGE * breath.power() * (entity instanceof net.minecraft.world.entity.monster.Enemy ? BREATH_MONSTER_MULTIPLIER : 1F));
 		}
 	}

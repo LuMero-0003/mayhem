@@ -30,17 +30,18 @@ import org.jspecify.annotations.Nullable;
 /**
  * 황금 왕관(왕관의 무게): 금 투구 성능, 부서지지 않음(unbreakable)·귀속·귀속 저주.
  * 인벤토리 어디에 있든 투구 칸으로 들어가고, 원래 투구는 인벤토리(가득 차면 지급 대기열)로 옮긴다.
- * 쓰고 있는 동안 최대 체력 +{@link #HEALTH}·공격력 +{@link #DAMAGE}·구속 II, 쓴 시간 {@link #PROTECTION_TICKS}마다
- * 보호 +1(최대 {@link #MAX_PROTECTION}). 쓴 시간은 메모리(서버 재시작 시 현재 보호 단계부터 다시 센다).
+ * 쓰고 있는 동안 최대 체력 +{@link #HEALTH}·공격력 +{@link #DAMAGE}. 쓴 시간 {@link #STEP_TICKS}(배틀로얄 {@link #BR_STEP_TICKS})마다
+ * 구속·저항이 한 단계씩 오른다(최대 {@link #MAX_STEPS}, 2026-12-20). 쓴 시간(초)은 이번 게임 AugmentMarks {@code crown_worn}.
  */
 public class GoldenCrownItem extends Item {
-	public static final double HEALTH = 4;
+	public static final double HEALTH = 6;
 	public static final double DAMAGE = 4;
-	public static final int PROTECTION_TICKS = 6000;
-	public static final int MAX_PROTECTION = 5;
+	public static final int STEP_TICKS = 6000;
+	public static final int BR_STEP_TICKS = 1200;
+	public static final int MAX_STEPS = 3;
+	private static final String WORN_SECONDS = "crown_worn";
 	private static final Identifier HEALTH_ID = Mayhem.id("golden_crown_health");
 	private static final Identifier DAMAGE_ID = Mayhem.id("golden_crown_damage");
-	private static final Map<UUID, Integer> WORN = ServerMemory.map();
 
 	public GoldenCrownItem(Properties properties) {
 		super(properties);
@@ -71,7 +72,6 @@ public class GoldenCrownItem extends Item {
 				tick(server);
 			}
 		});
-		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> WORN.remove(handler.player.getUUID()));
 	}
 
 	private static void tick(MinecraftServer server) {
@@ -83,19 +83,23 @@ public class GoldenCrownItem extends Item {
 			if (!worn) {
 				continue;
 			}
-			player.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 40, 1, true, false, true));
-			Holder<Enchantment> protection = server.registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
-					.getOrThrow(Enchantments.PROTECTION);
-			int current = EnchantmentHelper.getItemEnchantmentLevel(protection, head);
-			int ticks = WORN.getOrDefault(player.getUUID(), current * PROTECTION_TICKS) + 20;
-			WORN.put(player.getUUID(), ticks);
-			int target = Math.min(MAX_PROTECTION, ticks / PROTECTION_TICKS);
-			if (target > current) {
-				head.enchant(protection, target);
-				player.sendSystemMessage(net.minecraft.network.chat.Component.translatable("mayhem.crown.protection", target),
-						true);
+			int step = com.mayhem.game.GameState.get(server).battleRoyale() ? BR_STEP_TICKS : STEP_TICKS;
+			int before = steps(com.mayhem.augment.AugmentMarks.get(player, WORN_SECONDS, 0), step);
+			int seconds = com.mayhem.augment.AugmentMarks.add(player, WORN_SECONDS, 1);
+			int level = steps(seconds, step);
+			if (level > 0) {
+				player.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 40, level - 1, true, false, true));
+				player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 40, level - 1, true, false, true));
+			}
+			if (level > before) {
+				player.sendSystemMessage(net.minecraft.network.chat.Component.translatable("mayhem.crown.step", level), true);
 			}
 		}
+	}
+
+	/** 쓴 시간(초) → 구속·저항 단계(0~{@link #MAX_STEPS}) */
+	public static int steps(int seconds, int stepTicks) {
+		return Math.min(MAX_STEPS, seconds * 20 / stepTicks);
 	}
 
 	private static void set(ServerPlayer player, Holder<net.minecraft.world.entity.ai.attributes.Attribute> attribute,
@@ -111,7 +115,7 @@ public class GoldenCrownItem extends Item {
 					player.setHealth(player.getMaxHealth());
 				}
 			}
-		} else if (instance.getModifier(id) == null) {
+		} else if (instance.getModifier(id) == null || instance.getModifier(id).amount() != amount) {
 			instance.addOrUpdateTransientModifier(new AttributeModifier(id, amount, AttributeModifier.Operation.ADD_VALUE));
 		}
 	}

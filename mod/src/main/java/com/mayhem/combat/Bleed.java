@@ -103,7 +103,7 @@ public final class Bleed {
 		Vec3 motion = entity.getDeltaMovement();
 		if (owner != null) {
 			ServerPlayer caster = owner;
-			SkillService.runGuarded(() -> AugmentDamage.deal(caster, entity, caster.damageSources().magic(), damage, false));
+			SkillService.runGuarded(() -> AugmentDamage.dealAs("effect:mayhem:bleeding", caster, entity, caster.damageSources().magic(), damage, false));
 		} else {
 			// 무적 시간 무시(증강 피해와 같은 방식), 전후로 되돌린다
 			LivingEntityHurtAccessor hurt = (LivingEntityHurtAccessor) entity;

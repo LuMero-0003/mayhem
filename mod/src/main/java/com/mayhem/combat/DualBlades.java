@@ -143,7 +143,7 @@ public final class DualBlades {
 				0.8F, 1.4F + attacker.getRandom().nextFloat() * 0.2F);
 		// 추가 타격은 밀쳐내지 않는다(2026-12-13): 맞기 전 속도로 되돌린다
 		net.minecraft.world.phys.Vec3 motion = target.getDeltaMovement();
-		boolean hurt = Crits.withWeapon(attacker.getOffhandItem(), () -> AugmentDamage.deal(attacker, target,
+		boolean hurt = Crits.withWeapon(attacker.getOffhandItem(), () -> AugmentDamage.dealAs("dual_blades", attacker, target,
 				attacker.damageSources().playerAttack(attacker), echo.amount(), true));
 		target.setDeltaMovement(motion);
 		if (hurt) {

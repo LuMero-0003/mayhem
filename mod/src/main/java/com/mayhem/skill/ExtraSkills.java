@@ -165,14 +165,14 @@ public final class ExtraSkills {
 					// 블랙홀 안: 붙잡아 두고 처음 닿은 한 번만 피해
 					e.setDeltaMovement(pull.scale(0.5));
 					if (well.hit().add(e.getUUID())) {
-						SkillService.runGuarded(() -> com.mayhem.combat.AugmentDamage.deal(owner, e,
+						SkillService.runGuarded(() -> com.mayhem.combat.AugmentDamage.dealAs("gravity_well", owner, e,
 								owner.damageSources().indirectMagic(owner, owner), well.damage(), false));
 						e.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, GRAVITY_SLOW_TICKS, 2), owner);
 						level.sendParticles(ParticleTypes.REVERSE_PORTAL, body.x, body.y, body.z, 24, 0.3, 0.3, 0.3, 0.3);
 						hitAny = true;
 					} else if ((age - GRAVITY_FORM_TICKS) % GRAVITY_TICK_PERIOD == 0) {
 						// 블랙홀 안에 머무는 동안 0.2초마다 지속 피해(2026-12-13 편집기)
-						SkillService.runGuarded(() -> com.mayhem.combat.AugmentDamage.dealOverTime(owner, e,
+						SkillService.runGuarded(() -> com.mayhem.combat.AugmentDamage.dealOverTimeAs("gravity_well", owner, e,
 								owner.damageSources().indirectMagic(owner, owner), GRAVITY_TICK_DAMAGE));
 					}
 				} else {

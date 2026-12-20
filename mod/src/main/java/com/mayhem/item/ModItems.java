@@ -133,7 +133,7 @@ public final class ModItems {
 	 * 그린다(클라이언트 item/ExcaliburRenderer, 원본 design/models/excalibur).
 	 */
 	public static final Item EXCALIBUR = register("excalibur", new Item.Properties()
-			.sword(net.minecraft.world.item.ToolMaterial.NETHERITE, 5.0F, -2.4F).fireResistant()
+			.sword(net.minecraft.world.item.ToolMaterial.NETHERITE, 4.0F, -2.4F).fireResistant()
 			.component(net.minecraft.core.component.DataComponents.UNBREAKABLE, net.minecraft.util.Unit.INSTANCE)
 			.rarity(net.minecraft.world.item.Rarity.EPIC), Item::new);
 

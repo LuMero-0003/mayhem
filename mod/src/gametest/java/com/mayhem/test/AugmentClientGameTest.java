@@ -245,6 +245,18 @@ public class AugmentClientGameTest implements FabricClientGameTest {
 			context.clickScreenButton("Apply");
 			require(waitServer(context, world, s -> GameState.get(s).tierWeights().iron() == 70 && GameState.get(s).tierWeights().gold() == 0), "iron weight applied");
 			context.takeScreenshot(TestScreenshotOptions.of("admin_augment"));
+			// 증강 밴(2026-12-20): 시너지 전체 밴·해제
+			context.clickScreenButton("Augment bans (0)");
+			context.waitFor(mc -> mc.gui.screen() instanceof com.mayhem.client.screen.AugmentPickerScreen picker && picker.banMode());
+			context.runOnClient(mc -> ((com.mayhem.client.screen.AugmentPickerScreen) mc.gui.screen()).selectCategory("miner"));
+			context.clickScreenButton("Ban whole synergy");
+			require(waitServer(context, world, s -> com.mayhem.augment.AugmentBans.banned(s, Mayhem.id("ore_god"))), "synergy banned");
+			context.waitFor(mc -> mc.gui.screen() instanceof com.mayhem.client.screen.AugmentPickerScreen picker
+					&& picker.visible().stream().allMatch(com.mayhem.network.AdminStatePayload.AugmentEntry::banned));
+			context.clickScreenButton("Unban whole synergy");
+			require(waitServer(context, world, s -> com.mayhem.augment.AugmentBans.get(s).list().isEmpty()), "synergy unbanned");
+			context.clickScreenButton("Done");
+			context.waitForScreen(AdminScreen.class);
 			int tokensBeforeGive = world.getServer().computeOnServer(s -> data(s).tokens());
 			context.clickScreenButton("Players");
 			context.clickScreenButton("+Tok");

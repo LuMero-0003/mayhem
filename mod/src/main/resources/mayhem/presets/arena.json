@@ -12,6 +12,33 @@
     { "id": "minecraft:iron_ingot", "count": 32 }, { "id": "minecraft:cobblestone", "count": 64 },
     { "id": "minecraft:oak_log", "count": 32 }, { "id": "minecraft:bread", "count": 32 }
   ],
+  "banned_augments": [
+    "mayhem:burning_pick",
+    "mayhem:diamond_detector",
+    "mayhem:fever_time",
+    "mayhem:long_reach",
+    "mayhem:midas_touch",
+    "mayhem:miners_lamp",
+    "mayhem:mine_king",
+    "mayhem:ore_god",
+    "mayhem:pickaxe_mastery",
+    "mayhem:pickaxe_upgrade",
+    "mayhem:steady_pick",
+    "mayhem:steady_pick_2",
+    "mayhem:steady_pick_3",
+    "mayhem:vein_nuker",
+    "mayhem:black_market",
+    "mayhem:call_trader",
+    "mayhem:grand_farmer",
+    "mayhem:interest",
+    "mayhem:master_angler",
+    "mayhem:potion_merchant",
+    "mayhem:regular_customer",
+    "mayhem:arbor_day",
+    "mayhem:wood_splitter",
+    "mayhem:chop_tree",
+    "mayhem:lone_wolf"
+  ],
   "minimap": true,
   "start_effect_count": 1
 }

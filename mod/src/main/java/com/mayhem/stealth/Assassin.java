@@ -110,8 +110,25 @@ public final class Assassin {
 		return VANISHED.containsKey(entity.getUUID());
 	}
 
-	/** 다른 플레이어에게 이 플레이어의 장비를 빈 칸(hidden) 또는 실제 장비로 보낸다. */
+	/**
+	 * 다른 플레이어에게 이 플레이어의 장비를 빈 칸(hidden) 또는 실제 장비로 보낸다.
+	 * 배틀로얄 팀원에게는 숨기지 않는다(2026-12-20: 팀원은 바닐라 팀 규칙으로 반투명 실루엣이 보이므로 장비도 그대로).
+	 */
 	private static void sendEquipment(ServerPlayer player, boolean hidden) {
+		var real = new ClientboundSetEquipmentPacket(player.getId(), slots(player, false));
+		if (!hidden) {
+			player.level().getChunkSource().sendToTrackingPlayers(player, real);
+			return;
+		}
+		var empty = new ClientboundSetEquipmentPacket(player.getId(), slots(player, true));
+		for (ServerPlayer viewer : player.level().players()) {
+			if (viewer != player) {
+				viewer.connection.send(com.mayhem.game.BrTeams.teammates(viewer, player) ? real : empty);
+			}
+		}
+	}
+
+	private static List<Pair<EquipmentSlot, ItemStack>> slots(ServerPlayer player, boolean hidden) {
 		List<Pair<EquipmentSlot, ItemStack>> slots = new ArrayList<>();
 		for (EquipmentSlot slot : EquipmentSlot.values()) {
 			if (slot == EquipmentSlot.BODY || slot == EquipmentSlot.SADDLE) {
@@ -119,8 +136,7 @@ public final class Assassin {
 			}
 			slots.add(Pair.of(slot, hidden ? ItemStack.EMPTY : player.getItemBySlot(slot).copy()));
 		}
-		player.level().getChunkSource().sendToTrackingPlayers(player,
-				new ClientboundSetEquipmentPacket(player.getId(), slots));
+		return slots;
 	}
 
 	/** 몹이 알아채는 거리 배율(getVisibilityPercent에 곱함) */

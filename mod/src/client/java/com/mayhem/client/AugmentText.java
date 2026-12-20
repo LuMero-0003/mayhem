@@ -24,6 +24,20 @@ public final class AugmentText {
 
 	/** 전용 시너지(기획 메모 "전용 시너지", 2026-12-13): 카드 태그·현황에서 연보라, 현황 맨 위 */
 	public static final java.util.Set<String> EXCLUSIVE_SYNERGIES = java.util.Set.of("fisher");
+	/** 히든 시너지(2026-12-20, 서버 SynergyDefinition.hidden): 켜진 뒤에만 서버가 보내며, 주황색으로 전용 시너지보다 앞에 */
+	public static final java.util.Set<String> HIDDEN_SYNERGIES = java.util.Set.of("king_arthur");
+	public static final int HIDDEN = 0xFFFF9A3C;
+
+	/** 시너지 이름 색(히든 주황 → 불이익 빨강 → 전용 연보라), 일반이면 fallback */
+	public static int synergyColor(String path, int fallback) {
+		return HIDDEN_SYNERGIES.contains(path) ? HIDDEN : PENALTY_SYNERGIES.contains(path) ? PENALTY
+				: EXCLUSIVE_SYNERGIES.contains(path) ? EXCLUSIVE : fallback;
+	}
+
+	/** 정렬 순위: 히든 0, 전용 1, 그 밖 2 */
+	public static int synergyRank(String path) {
+		return HIDDEN_SYNERGIES.contains(path) ? 0 : EXCLUSIVE_SYNERGIES.contains(path) ? 1 : 2;
+	}
 	public static final int EXCLUSIVE = 0xFFD9B8FF;
 	public static final String EXCLUSIVE_MARK = "mayhem:exclusive";
 

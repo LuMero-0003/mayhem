@@ -46,6 +46,7 @@ td.desc .br { color: var(--br); }
 .chip { display: inline-block; padding: 1px 8px; margin: 1px 4px 1px 0; border-radius: 10px; background: var(--panel2); border: 1px solid var(--line); font-size: 12px; white-space: nowrap; }
 .chip.br { border-color: var(--br); color: var(--br); }
 .chip.none { color: var(--muted); }
+.chip.hidden { border-color: #ff9a3c; color: #ff9a3c; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 12px; }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px; cursor: pointer; }
 .card:hover { border-color: var(--accent); }
@@ -315,7 +316,7 @@ async function mutate(fn) {
 function newId(prefix) { return prefix + "_" + Date.now().toString(36); }
 
 const AUG_FIELDS = ["name", "tier", "description", "synergies", "battleRoyale", "survivalOnly", "battleRoyaleExtra", "unlock", "note"];
-const SYN_FIELDS = ["name", "levels", "note"];
+const SYN_FIELDS = ["name", "levels", "hidden", "note"];
 
 // ---------- 화면 ----------
 function started() {
@@ -470,7 +471,7 @@ function renderSynergies() {
 			.sort((a, b) => TIER_ORDER[a.tier] - TIER_ORDER[b.tier] || a.name.localeCompare(b.name, "ko"));
 		const normal = members.filter(a => !a.battleRoyale).length;
 		return h("div", { class: "card", onclick: () => synergyDialog(s.id) },
-			h("h3", {}, s.name, " ", h("span", { class: "muted" }, `· 증강 ${normal}개` + (members.length > normal ? ` (+배틀로얄 전용 ${members.length - normal}개)` : ""))),
+			h("h3", {}, s.name, " ", s.hidden ? h("span", { class: "chip hidden", title: "켜지기 전에는 게임에서 보이지 않는 시너지" }, "히든") : null, " ", h("span", { class: "muted" }, `· 증강 ${normal}개` + (members.length > normal ? ` (+배틀로얄 전용 ${members.length - normal}개)` : ""))),
 			s.note ? h("div", { class: "note" }, s.note) : null,
 			s.levels.length ? s.levels.map(l => h("div", { class: "level" + (l.battleRoyale ? " br" : "") },
 				h("span", { class: "n" }, l.count + "/"),
@@ -484,7 +485,7 @@ function renderSynergies() {
 
 function describeValue(field, v) {
 	if (field === "synergies") return v && v.length ? v.map(synergyName).join(", ") : "없음";
-	if (field === "battleRoyale" || field === "survivalOnly") return v ? "예" : "아니오";
+	if (field === "battleRoyale" || field === "survivalOnly" || field === "hidden") return v ? "예" : "아니오";
 	if (field === "tier") return TIER_NAME[v] || v;
 	// Claude가 남긴 기록은 바뀐 단계만 문자열로 적기도 한다
 	if (field === "levels" && typeof v === "string") return v;
@@ -737,6 +738,7 @@ function synergyDialog(id) {
 		const err = h("div", { class: "error" });
 		const name = h("input", { type: "text", value: draft.name, maxlength: 30 });
 		const note = h("input", { type: "text", value: draft.note || "", maxlength: 200 });
+		const hidden = h("input", { type: "checkbox", checked: !!draft.hidden });
 		const rowsBox = h("div");
 		const rows = [];
 		const addRow = l => {
@@ -761,6 +763,7 @@ function synergyDialog(id) {
 			}
 			levels.sort((a, b) => a.count - b.count || Number(a.battleRoyale) - Number(b.battleRoyale));
 			const next = { id: draft.id, name: name.value.trim(), levels, note: note.value.trim() };
+			if (hidden.checked) next.hidden = true;
 			if (!next.name) { err.textContent = "이름을 입력하세요"; return; }
 			if (data.synergies.some(s => s.id !== next.id && s.name === next.name)) { err.textContent = "같은 이름의 시너지가 이미 있습니다"; return; }
 			if (existing) {
@@ -771,6 +774,7 @@ function synergyDialog(id) {
 					if (!cur) { toast("그 사이 삭제된 시너지입니다"); return; }
 					const changes = diff(cur, next, SYN_FIELDS);
 					Object.assign(cur, next);
+					if (!next.hidden) delete cur.hidden;
 					addLog({ action: "edit", kind: "synergy", id: next.id, name: next.name, changes });
 				});
 				toast(`'${next.name}' 수정됨`);
@@ -816,6 +820,8 @@ function synergyDialog(id) {
 					addRow({ count: last + 1, battleRoyale: false, effect: "" });
 				} }, "+ 조건 추가"),
 				h("div", { class: "hint" }, "조건 개수는 2/3/4, 2/4/6처럼 자유롭게 정할 수 있습니다. 서로 다른 증강 수로 세고, 달성한 조건은 모두 누적 적용됩니다. '배틀로얄 전용' 조건은 배틀로얄에서만 켜집니다.")),
+			h("div", { class: "field" }, h("label", { class: "check" }, hidden, "히든 시너지"),
+				h("div", { class: "hint" }, "켜지기 전에는 증강 카드·현황에 나오지 않고, 켜지면 주황색으로 표시되며 숨겨진 도전 발전과제를 줍니다.")),
 			h("div", { class: "field" }, h("label", {}, "메모 (선택)"), note),
 			err,
 			h("div", { class: "actions" },

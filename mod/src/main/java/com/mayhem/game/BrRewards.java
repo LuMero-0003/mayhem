@@ -98,13 +98,18 @@ public final class BrRewards {
 					.withStyle(ChatFormatting.GOLD), true);
 		}
 		long now = server.getTickCount();
-		if (damagers != null && rules.assist() > 0) {
+		if (damagers != null) {
 			for (Map.Entry<UUID, Long> e : damagers.entrySet()) {
 				if (now - e.getValue() > ASSIST_TICKS || killer != null && e.getKey().equals(killer.getUUID())) {
 					continue;
 				}
 				ServerPlayer helper = server.getPlayerList().getPlayer(e.getKey());
 				if (helper != null && helper != victim) {
+					// 결과 화면 어시스트 수는 조각 보상이 꺼져 있어도 센다
+					GameResults.record(helper, PlayerStats::addAssist);
+					if (rules.assist() <= 0) {
+						continue;
+					}
 					AugmentService.addFragments(helper, rules.assist());
 					helper.sendSystemMessage(Component.translatable("mayhem.br.assist_reward", rules.assist(),
 							victim.getDisplayName()), true);

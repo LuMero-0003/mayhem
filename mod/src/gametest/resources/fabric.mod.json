@@ -34,6 +34,8 @@
 			"com.mayhem.test.CombatSystemsGameTests", "com.mayhem.test.BalanceGameTests",
 			"com.mayhem.test.EditorFixGameTests",
 			"com.mayhem.test.EditorMemoGameTests",
+			"com.mayhem.test.BanGameTests",
+			"com.mayhem.test.KillFeedGameTests",
 			"com.mayhem.test.BrOverhaulGameTests",
 			"com.mayhem.test.DefenseGameTests",
 			"com.mayhem.test.AuditFixGameTests",

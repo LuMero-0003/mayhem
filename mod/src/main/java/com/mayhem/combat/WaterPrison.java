@@ -19,9 +19,10 @@ import net.minecraft.world.entity.LivingEntity;
 import org.jspecify.annotations.Nullable;
 
 /**
- * 물 감옥(2026-12-17, 포세이돈): 상태 효과 {@code mayhem:water_prison}. 물 밖에 있어도 눈이 물에 잠긴 것처럼 산소가 줄고
- * 0이 되면 바닐라 익사 피해를 받는다({@code mixin/WaterPrisonAirMixin}: 호흡 인챈트·수중 호흡 등 바닐라 판정을 그대로 탄다).
- * 산소 감소 속도: I = 물속과 같음, II = +50%, III = +100%.
+ * 물 감옥(2026-12-17, 포세이돈): 상태 효과 {@code mayhem:water_prison}. 물 밖에 있어도 눈이 물에 잠긴 것처럼 숨을 쉴 수 없고,
+ * 2026-12-20 버프: 걸린 동안 산소가 바로 0이 되어 바닐라처럼 1초마다 익사 피해를 받는다({@code mixin/WaterPrisonAirMixin}).
+ * 수중 호흡(바닐라 {@code canBreatheUnderwater}: 수중 호흡·전달자의 힘 효과)이면 막힌다. 익사 피해는 건 플레이어의 피해·처치.
+ * 단계(II·III)는 익사 피해 간격을 줄인다(II는 2 tick마다, III은 매 tick 산소 한 번 더).
  * 머리의 물은 SkillFx {@value #FX}(효과가 끝나면 스스로 사라짐), 본인 화면은 클라이언트 후처리 {@code water_prison}.
  */
 public final class WaterPrison {
@@ -62,6 +63,7 @@ public final class WaterPrison {
 
 	/** 이번 tick에 산소를 한 번 더 줄이는가(II는 2 tick마다, III은 매 tick) */
 	public static boolean extraAirLoss(LivingEntity entity) {
+		// 물 감옥 I: 산소 0부터 바닐라 속도(1초마다 익사 피해)
 		MobEffectInstance effect = entity.getEffect(EFFECT);
 		return effect != null && (effect.getAmplifier() >= 2 || effect.getAmplifier() == 1 && entity.tickCount % 2 == 0);
 	}

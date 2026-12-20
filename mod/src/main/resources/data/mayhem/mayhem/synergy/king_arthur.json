@@ -1,0 +1,15 @@
+{
+  "hidden": true,
+  "levels": [
+    {
+      "count": 2,
+      "effects": [
+        {
+          "type": "attribute",
+          "attribute": "mayhem:king_arthur",
+          "amount": 1
+        }
+      ]
+    }
+  ]
+}

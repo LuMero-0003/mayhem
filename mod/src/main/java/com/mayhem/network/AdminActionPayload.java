@@ -74,7 +74,11 @@ public record AdminActionPayload(Action action, int value, String target, Option
 		/** 배틀로얄 첫 자기장 중앙 = 관리자 현재 위치(대기실에서만) */
 		BR_SET_CENTER,
 		/** 배틀로얄 기본템 = 관리자 인벤토리(value 1) / 비우기(value 0), 대기실에서만 */
-		BR_KIT
+		BR_KIT,
+		/** 증강 밴(value 1) / 해제(value 0), augment = 증강 id(2026-12-20) */
+		BAN_AUGMENT,
+		/** 시너지 전체 밴(value 1) / 해제(value 0), target = 시너지 태그 */
+		BAN_SYNERGY
 	}
 
 	public static AdminActionPayload of(Action action) {

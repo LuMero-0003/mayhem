@@ -20,10 +20,28 @@ import org.jspecify.annotations.Nullable;
  * 서버 스레드 전용이다.
  */
 public final class AugmentDamage {
-	public record Hit(ServerPlayer attacker, boolean normalAttack) {
+	/** @param label 피해 출처(스킬 id·속성 이름, "effect:" 접두사면 디버프). 결과 화면 피해 로그용(2026-12-20) */
+	public record Hit(ServerPlayer attacker, boolean normalAttack, String label) {
 	}
 
 	private static @Nullable Hit current;
+	private static @Nullable String label;
+
+	/** action 안에서 주는 증강 피해의 출처를 label로 적는다(스킬 실행 밖에서 나중에 주는 피해: 장판·브레스·패시브 등). */
+	public static void as(String label, Runnable action) {
+		String previous = AugmentDamage.label;
+		AugmentDamage.label = label;
+		try {
+			action.run();
+		} finally {
+			AugmentDamage.label = previous;
+		}
+	}
+
+	/** 속성 이름(경로)을 출처로 쓴다 */
+	public static String of(net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> attribute) {
+		return attribute.unwrapKey().map(k -> k.identifier().getPath()).orElse("");
+	}
 
 	private AugmentDamage() {
 	}
@@ -46,6 +64,21 @@ public final class AugmentDamage {
 		return hurt;
 	}
 
+	/** {@link #deal}에 출처를 붙인다 */
+	public static boolean dealAs(String label, ServerPlayer attacker, LivingEntity target, DamageSource source, float amount,
+			boolean normalAttack) {
+		boolean[] hurt = new boolean[1];
+		as(label, () -> hurt[0] = deal(attacker, target, source, amount, normalAttack));
+		return hurt[0];
+	}
+
+	/** {@link #dealOverTime}에 출처를 붙인다 */
+	public static boolean dealOverTimeAs(String label, ServerPlayer attacker, LivingEntity target, DamageSource source, float amount) {
+		boolean[] hurt = new boolean[1];
+		as(label, () -> hurt[0] = dealOverTime(attacker, target, source, amount));
+		return hurt[0];
+	}
+
 	/** @return 피해가 들어갔으면 true */
 	public static boolean deal(ServerPlayer attacker, LivingEntity target, DamageSource source, float amount,
 			boolean normalAttack) {
@@ -61,7 +94,8 @@ public final class AugmentDamage {
 		target.damageCooldownTime = 0;
 		target.setInvulnerableTime(0);
 		Hit previous = current;
-		current = new Hit(attacker, normalAttack);
+		String origin = label != null ? label : com.mayhem.skill.SkillService.currentSkill();
+		current = new Hit(attacker, normalAttack, origin == null ? "" : origin);
 		try {
 			return target.hurtServer(level, source, scaled);
 		} finally {

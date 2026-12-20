@@ -19,6 +19,7 @@ import org.jspecify.annotations.Nullable;
  * 머리 위에 글자로 표시한다. 체력·최대 체력·방어력·방어 강도는 바닐라가 모든 생명체에 대해 클라이언트로 동기화하는 값이라
  * 서버 패킷이 필요 없다. 배틀로얄 추가 효과: 전투 중 한 번 띄운 대상은 전투가 끝날 때까지 계속 표시.
  * 자기 소환수·길들인 동물은 증강 없이도 조준선 근처에 있을 때, 전투 중에는 항상 보인다(2026-12-17).
+ * 배틀로얄 팀전에서는 {@link #RANGE}칸 안 팀원(플레이어)의 상태창이 항상 보인다(2026-12-20, 팀은 바닐라 스코어보드 팀 동기화로 안다).
  * 무엇을 어떤 글자로 띄울지는 tick마다({@link #tick}), 그리기는 프레임마다 보간 위치에({@link #render}) 한다.
  */
 public final class StatusWindowClient {
@@ -74,7 +75,8 @@ public final class StatusWindowClient {
 		} else if (target != null) {
 			PINNED.add(target.getId());
 		}
-		if (target == null && PINNED.isEmpty() && pet == null && (!combat || pets.isEmpty())) {
+		java.util.List<net.minecraft.world.entity.player.Player> teammates = teammates(minecraft);
+		if (target == null && PINNED.isEmpty() && pet == null && (!combat || pets.isEmpty()) && teammates.isEmpty()) {
 			return;
 		}
 		// 같은 대상을 두 번 그리지 않는다(상태창! 대상이 내 동물이어도 한 번)
@@ -108,7 +110,28 @@ public final class StatusWindowClient {
 				}
 			}
 		}
+		for (var mate : teammates) {
+			if (drawn.add(mate.getId())) {
+				next.add(window(mate));
+			}
+		}
 		windows = next;
+	}
+
+	/** 배틀로얄 팀전: 같은 스코어보드 팀(mayhem_br_*)이고 {@link #RANGE}칸 안에 있는 살아 있는 팀원 */
+	private static java.util.List<net.minecraft.world.entity.player.Player> teammates(Minecraft minecraft) {
+		var player = minecraft.player;
+		var team = player.getTeam();
+		if (team == null || !team.getName().startsWith(com.mayhem.game.BrTeams.PREFIX)) {
+			return java.util.List.of();
+		}
+		java.util.List<net.minecraft.world.entity.player.Player> list = new java.util.ArrayList<>();
+		for (var other : minecraft.level.players()) {
+			if (other != player && other.getTeam() == team && valid(other, player) && other.distanceToSqr(player) <= RANGE * RANGE) {
+				list.add(other);
+			}
+		}
+		return list;
 	}
 
 	/** 지금 상태창이 떠 있는 대상인가(테스트용) */

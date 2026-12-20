@@ -306,6 +306,8 @@ public final class ModAttributes {
 	public static final Holder<Attribute> SHIELD_PARRY = server("shield_parry", 1);
 	/** 막은 피해 반사 비율(0보다 크면 모든 방향 방어·방패 파괴와 무력화 없음) */
 	public static final Holder<Attribute> PERFECT_GUARD = server("perfect_guard", 1);
+	/** 아서왕(히든 시너지, 2026-12-20): >0이면 엑스칼리버에 날카로움 V·휩쓸기 III·발화 II(item/KingArthur) */
+	public static final Holder<Attribute> KING_ARTHUR = server("king_arthur", 1);
 	/** 팀원 피해 중 대신 받는 비율 */
 	public static final Holder<Attribute> GUARDIAN_CHAIN = server("guardian_chain", 0.9);
 	public static final Holder<Attribute> LAST_BASTION = server("last_bastion", 0.9);

@@ -44,7 +44,8 @@ public final class AdminNetworking {
 				com.mayhem.augment.AugmentRegistry.lookup(server).listElements()
 						.sorted(java.util.Comparator.comparing((net.minecraft.core.Holder.Reference<com.mayhem.augment.AugmentDefinition> h)
 								-> h.value().tier()).thenComparing(h -> h.key().identifier().toString()))
-						.map(h -> new AdminStatePayload.AugmentEntry(h.key().identifier(), h.value().tier(), h.value().tags()))
+						.map(h -> new AdminStatePayload.AugmentEntry(h.key().identifier(), h.value().tier(), h.value().tags(),
+								com.mayhem.augment.AugmentBans.banned(server, h.key().identifier())))
 						.toList(),
 				startEffectView(server),
 				new AdminStatePayload.MatchView(com.mayhem.game.MatchSettings.get(server).kit().size(),
@@ -122,6 +123,19 @@ public final class AdminNetworking {
 						}
 						Mayhem.LOGGER.info("{} {} start effect {}", who, payload.action(), effect.id());
 					}, () -> Mayhem.LOGGER.warn("Ignored unknown start effect {} from {}", payload.target(), who));
+				}
+			}
+			case BAN_AUGMENT -> payload.augment().filter(id -> com.mayhem.augment.AugmentRegistry.get(server, id).isPresent())
+					.ifPresent(id -> {
+						boolean on = payload.value() != 0;
+						com.mayhem.augment.AugmentBans.get(server).ban(id, on);
+						Mayhem.LOGGER.info("{} {} augment {}", who, on ? "banned" : "unbanned", id);
+					});
+			case BAN_SYNERGY -> {
+				if (payload.target().matches("[a-z0-9_]{1,64}")) {
+					boolean on = payload.value() != 0;
+					int changed = com.mayhem.augment.AugmentBans.banSynergy(server, payload.target(), on);
+					Mayhem.LOGGER.info("{} {} synergy {} ({} augments)", who, on ? "banned" : "unbanned", payload.target(), changed);
 				}
 			}
 			case MONSTER_DRAFT -> {

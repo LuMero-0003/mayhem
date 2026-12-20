@@ -49,6 +49,8 @@ public final class BattleRoyale {
 
 	public static void register() {
 		PayloadTypeRegistry.clientboundPlay().register(BattleRoyaleStatePayload.TYPE, BattleRoyaleStatePayload.CODEC);
+		BrKillFeed.register();
+		BrShortTeam.register();
 		ServerLivingEntityEvents.AFTER_DEATH.register(BattleRoyale::afterDeath);
 		ServerPlayerEvents.AFTER_RESPAWN.register(com.mayhem.Mayhem.AFTER_COPY, (oldPlayer, newPlayer, alive) -> {
 			if (!alive) {
@@ -171,6 +173,7 @@ public final class BattleRoyale {
 				BrTeams.assign(players, settings.options().teamSize(), random));
 		state.setBattleRoyaleRun(run);
 		BrTeams.apply(server, run);
+		BrShortTeam.onStart(server, run, players);
 
 		for (ServerPlayer player : players) {
 			player.removeTag(SPECTATING);
@@ -306,6 +309,7 @@ public final class BattleRoyale {
 		}
 		state.setBattleRoyaleRun(run);
 		BrRewards.onPlayerKilled(server, victim, killer, left);
+		BrKillFeed.send(server, victim, killer, source, !peace && left <= 0);
 		if (peace) {
 			victim.sendSystemMessage(Component.translatable("mayhem.br.peace_death"));
 			return;
@@ -314,6 +318,7 @@ public final class BattleRoyale {
 			victim.sendSystemMessage(Component.translatable("mayhem.br.lives_left", left));
 			return;
 		}
+		GameResults.markEliminated(server, victim.getUUID(), victim.getPlainTextName());
 		Mayhem.LOGGER.info("{} eliminated, {} alive", victim.getPlainTextName(), run.aliveCount());
 		server.getPlayerList().broadcastSystemMessage(Component.translatable("mayhem.br.eliminated",
 				victim.getPlainTextName(), run.aliveCount()), false);

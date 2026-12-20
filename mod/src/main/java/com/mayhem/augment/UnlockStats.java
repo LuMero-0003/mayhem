@@ -26,9 +26,10 @@ public final class UnlockStats {
 	}
 
 	public static void register() {
-		for (Identifier id : new Identifier[] {FALL_TO_ONE, DROWNED}) {
+		for (Identifier id : new Identifier[] {FALL_TO_ONE, DROWNED, com.mayhem.combat.Guards.SHIELD_BLOCKED}) {
 			Registry.register(BuiltInRegistries.CUSTOM_STAT, id, id);
-			Stats.CUSTOM.get(id, StatFormatter.DEFAULT);
+			// 피해 통계는 바닐라처럼 1/10 단위
+			Stats.CUSTOM.get(id, id == com.mayhem.combat.Guards.SHIELD_BLOCKED ? StatFormatter.DIVIDE_BY_TEN : StatFormatter.DEFAULT);
 		}
 		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
 			if (entity instanceof ServerPlayer player && source.is(DamageTypes.FALL) && player.isAlive() && player.getHealth() <= 1

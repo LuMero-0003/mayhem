@@ -29,6 +29,8 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.RangedAttribute;
+import net.minecraft.world.entity.projectile.FireworkRocketEntity;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.entity.projectile.arrow.ThrownTrident;
 import net.minecraft.world.item.ArrowItem;
@@ -101,9 +103,12 @@ public final class Archery {
 	public static final AttachmentType<Boolean> POSEIDON_TRIDENT = AttachmentRegistry.<Boolean>builder()
 			.persistent(Codec.BOOL).buildAndRegister(Mayhem.id("poseidon_trident"));
 
-	private static final Map<AbstractArrow, Entity> TARGETS = new WeakHashMap<>();
+	private static final Map<Projectile, Entity> TARGETS = new WeakHashMap<>();
 	/** 유도가 풀리는 서버 tick */
-	private static final Map<AbstractArrow, Integer> HOMING_UNTIL = new WeakHashMap<>();
+	private static final Map<Projectile, Integer> HOMING_UNTIL = new WeakHashMap<>();
+	/** 쇠뇌수 폭죽의 피해 배율(궁수 화살 피해 배율, 저장 안 함, 2026-12-20) */
+	public static final AttachmentType<Float> ROCKET_DAMAGE = AttachmentRegistry.<Float>builder()
+			.buildAndRegister(Mayhem.id("rocket_damage"));
 	/** 추가 화살을 만드는 동안 다시 처리하지 않게 막는다 */
 	private static boolean spawningExtras;
 
@@ -118,11 +123,14 @@ public final class Archery {
 	public static void register() {
 		ServerTickEvents.END_SERVER_TICK.register(server -> steer(server.getTickCount()));
 		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseDamage, damageTaken, blocked) -> {
-			if (damageTaken > 0 && source.getDirectEntity() instanceof AbstractArrow arrow
-					&& arrow.getOwner() instanceof ServerPlayer owner
-					&& (arrow instanceof ThrownTrident ? arrowEffects(arrow) : appliesTo(owner, arrow.getWeaponItem()))) {
-				if (arrow instanceof ThrownTrident) {
-					WaterPrison.apply(entity, (int) Math.round(owner.getAttributeValue(com.mayhem.augment.ModAttributes.POSEIDON) * 20), 1, owner);
+			boolean rocket = source.getDirectEntity() instanceof FireworkRocketEntity firework
+					&& firework.getAttached(ROCKET_DAMAGE) != null && firework.getOwner() instanceof ServerPlayer;
+			if (damageTaken > 0 && (rocket || source.getDirectEntity() instanceof AbstractArrow arrow
+					&& arrow.getOwner() instanceof ServerPlayer
+					&& (arrow instanceof ThrownTrident ? arrowEffects(arrow) : appliesTo((ServerPlayer) arrow.getOwner(), arrow.getWeaponItem())))
+					&& ((Projectile) source.getDirectEntity()).getOwner() instanceof ServerPlayer owner && owner != entity) {
+				if (source.getDirectEntity() instanceof ThrownTrident) {
+					WaterPrison.apply(entity, (int) Math.round(owner.getAttributeValue(com.mayhem.augment.ModAttributes.POSEIDON) * 20), 0, owner);
 				}
 				double seconds = owner.getAttributeValue(FREEZE);
 				if (seconds > 0) {
@@ -204,6 +212,63 @@ public final class Archery {
 	}
 
 	/**
+	 * 쇠뇌수(2026-12-20): 쇠뇌로 쏜 폭죽도 화살처럼 피해·속도·튕김·유도를 받고, 끝까지 당긴 3발(쇠뇌는 항상 다 당긴 상태)·분열로
+	 * 복제된다. 폭죽에는 중력이 없어 중력 감소는 쓰지 않는다. 복제 폭죽은 탄약을 쓰지 않는다.
+	 */
+	public static void onRocketShot(LivingEntity shooter, FireworkRocketEntity rocket) {
+		if (spawningExtras || !(shooter instanceof ServerPlayer player) || !player.getAttributes().hasAttribute(CROSSBOW)
+				|| player.getAttributeValue(CROSSBOW) <= 0) {
+			return;
+		}
+		double bonus = mounted(player) ? MOUNTED_BONUS : 0;
+		rocket.setAttached(ROCKET_DAMAGE, (float) (1 + player.getAttributeValue(DAMAGE) + bonus));
+		double speed = player.getAttributeValue(SPEED) + bonus;
+		if (speed > 0) {
+			rocket.setDeltaMovement(rocket.getDeltaMovement().scale(1 + speed));
+		}
+		int bounces = (int) Math.round(player.getAttributeValue(BOUNCE));
+		if (bounces > 0) {
+			rocket.setAttached(BOUNCES, bounces);
+		}
+		List<FireworkRocketEntity> rockets = new ArrayList<>();
+		rockets.add(rocket);
+		spawningExtras = true;
+		try {
+			if (player.getAttributeValue(VOLLEY) > 0) {
+				rockets.add(copyRocket(player, rocket, VOLLEY_ANGLE));
+				rockets.add(copyRocket(player, rocket, -VOLLEY_ANGLE));
+			}
+			if (player.getAttributeValue(SPLIT) > 0) {
+				for (FireworkRocketEntity original : List.copyOf(rockets)) {
+					rockets.add(copyRocket(player, original, original == rocket ? SPLIT_ANGLE : -SPLIT_ANGLE));
+				}
+			}
+		} finally {
+			spawningExtras = false;
+		}
+		home(player, rockets);
+	}
+
+	private static FireworkRocketEntity copyRocket(ServerPlayer player, FireworkRocketEntity source, float angle) {
+		FireworkRocketEntity rocket = new FireworkRocketEntity(player.level(), source.getItem().copyWithCount(1), player,
+				source.getX(), source.getY(), source.getZ(), true);
+		rocket.setDeltaMovement(source.getDeltaMovement().yRot((float) Math.toRadians(angle)));
+		rocket.setAttached(ROCKET_DAMAGE, source.getAttached(ROCKET_DAMAGE));
+		Integer bounces = source.getAttached(BOUNCES);
+		if (bounces != null) {
+			rocket.setAttached(BOUNCES, bounces);
+		}
+		player.level().addFreshEntity(rocket);
+		return rocket;
+	}
+
+	/** 쇠뇌수 폭죽의 폭발 피해 배율(DamageHooks.modify) */
+	public static float rocketScale(net.minecraft.world.damagesource.DamageSource source) {
+		Float scale = source.getDirectEntity() instanceof FireworkRocketEntity rocket ? rocket.getAttached(ROCKET_DAMAGE) : null;
+		return scale == null ? 1 : scale;
+	}
+
+	/**
 	 * 포세이돈이 있으면 던진 삼지창도 화살처럼 속도·중력·튕김·유도를 받는다(2026-12-17, 없으면 배율 1).
 	 * 되돌아와야 하는 무기라 복제(3발·분열)는 하지 않는다.
 	 *
@@ -223,10 +288,10 @@ public final class Archery {
 		return scale;
 	}
 
-	private static void home(ServerPlayer player, List<? extends AbstractArrow> arrows) {
+	private static void home(ServerPlayer player, List<? extends Projectile> arrows) {
 		if (player.getAttributeValue(HOMING) > 0) {
 			Entity target = findTarget(player, player.getEyePosition(), player.getLookAngle());
-			for (AbstractArrow each : arrows) {
+			for (Projectile each : arrows) {
 				each.setAttached(HOMING_ARROW, true);
 				HOMING_UNTIL.put(each, player.level().getServer().getTickCount() + HOMING_TICKS);
 				if (target != null) {
@@ -298,7 +363,7 @@ public final class Archery {
 	 * 블록에 맞았을 때 튕길 수 있으면 반사하고 true(바닐라 처리를 막음). 속도는 유지한다.
 	 * 배틀로얄에서는 튕긴 방향 앞쪽에 공격할 수 있는 플레이어가 보이면 그쪽으로 꺾는다.
 	 */
-	public static boolean bounce(AbstractArrow arrow, BlockHitResult hit) {
+	public static boolean bounce(Projectile arrow, BlockHitResult hit) {
 		Integer left = arrow.getAttached(BOUNCES);
 		if (left == null || left <= 0) {
 			return false;
@@ -340,7 +405,7 @@ public final class Archery {
 		return true;
 	}
 
-	private static boolean homing(AbstractArrow arrow, int now) {
+	private static boolean homing(Projectile arrow, int now) {
 		return arrow.getAttached(HOMING_ARROW) != null && now < HOMING_UNTIL.getOrDefault(arrow, 0);
 	}
 
@@ -386,7 +451,7 @@ public final class Archery {
 		var iterator = TARGETS.entrySet().iterator();
 		while (iterator.hasNext()) {
 			var entry = iterator.next();
-			AbstractArrow arrow = entry.getKey();
+			Projectile arrow = entry.getKey();
 			Entity target = entry.getValue();
 			// 이미 맞혔거나 돌아오는 삼지창은 더 꺾지 않는다
 			if (arrow instanceof ThrownTrident trident

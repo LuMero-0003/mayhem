@@ -100,7 +100,9 @@ public final class MinimapHud implements HudElement {
 		for (MinimapPayload.Marker m : state.players()) {
 			int px = mapX(x0, m.x() + 0.5, cx, scale);
 			int py = mapY(y0, m.z() + 0.5, cz, scale);
-			if (inside(x0, y0, px, py)) {
+			if (br) {
+				drawTeammate(graphics, m, x0, y0, px, py);
+			} else if (inside(x0, y0, px, py)) {
 				graphics.fill(px - 2, py - 2, px + 2, py + 2, 0xFF000000);
 				graphics.fill(px - 1, py - 1, px + 1, py + 1, m.color());
 			}
@@ -109,6 +111,35 @@ public final class MinimapHud implements HudElement {
 		if (br) {
 			graphics.centeredText(minecraft.font, (int) border.getSize() + "m", x0 + SIZE / 2, y0 + SIZE + 3, 0xFFBFC3CC);
 		}
+	}
+
+	/**
+	 * 배틀로얄 팀원(2026-12-20, 더 잘 보이게): 팀 색 테두리 + 맥동하는 바깥 고리가 있는 머리 아이콘,
+	 * 지도 밖이면 가장자리에 팀 색 화살표 + 작은 머리.
+	 */
+	private static void drawTeammate(GuiGraphicsExtractor graphics, MinimapPayload.Marker m, int x0, int y0, int px, int py) {
+		int color = 0xFF000000 | m.color();
+		if (!inside(x0, y0, px, py)) {
+			double dx = px - (x0 + SIZE / 2.0);
+			double dy = py - (y0 + SIZE / 2.0);
+			double len = Math.max(Math.abs(dx), Math.abs(dy));
+			double edge = SIZE / 2.0 - 5;
+			px = (int) Math.round(x0 + SIZE / 2.0 + dx / len * edge);
+			py = (int) Math.round(y0 + SIZE / 2.0 + dy / len * edge);
+			double nx = dx / Math.hypot(dx, dy);
+			double ny = dy / Math.hypot(dx, dy);
+			// 바깥쪽을 가리키는 꼬리
+			for (int k = 3; k <= 5; k++) {
+				int sx = (int) Math.round(px + nx * k);
+				int sy = (int) Math.round(py + ny * k);
+				graphics.fill(sx - 1, sy - 1, sx + 1, sy + 1, color);
+			}
+		}
+		int ring = 5 + Math.round(MayhemUi.pulse(1200) * 2);
+		graphics.fill(px - ring, py - ring, px + ring, py + ring, MayhemUi.withAlpha(color, 60));
+		graphics.fill(px - 5, py - 5, px + 5, py + 5, 0xFF000000);
+		graphics.fill(px - 4, py - 4, px + 4, py + 4, color);
+		MayhemUi.face(graphics, m.name(), px - 3, py - 3, 6);
 	}
 
 	private static int top(GuiGraphicsExtractor graphics) {
