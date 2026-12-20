@@ -81,7 +81,7 @@ public final class DamageHooks {
 		if (com.mayhem.engineer.Engineer.ownExplosion(target, source)) {
 			return true;
 		}
-		return Guards.immune(target, source, amount) || dodged(target, source);
+		return Guards.immune(target, source, amount) || dodged(target, source) || Fighter.dodged(target, source);
 	}
 
 	/** 신비 2단계 {@code mayhem:dodge}: 확률로 피해를 무시한다(공허·/kill 같은 무적 무시 피해는 제외). */
@@ -102,9 +102,11 @@ public final class DamageHooks {
 		if (Guards.settling()) {
 			return amount;
 		}
+		Fighter.bypassCooldown(target, source);
 		amount = com.mayhem.pet.TamerBonus.rangedBonus(source, amount);
 		amount *= Archery.rocketScale(source);
 		DualBlades.onMelee(target, source, amount);
+		amount = Fighter.modify(target, source, amount);
 		amount = Crits.apply(target, source, amount);
 		if (source.getEntity() instanceof ServerPlayer attacker && attacker != target && target.isOnFire()) {
 			amount *= 1 + (float) ModAttributes.value(attacker, ModAttributes.BURNING_BONUS);

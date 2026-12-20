@@ -38,6 +38,8 @@ public class MayhemClient implements ClientModInitializer {
 		ClientSettings.load();
 		AugmentKeys.init();
 		com.mayhem.client.item.ExcaliburRenderer.register();
+		com.mayhem.client.item.KeraunosRenderer.register();
+		com.mayhem.client.item.TriainaRenderer.register();
 		com.mayhem.client.combat.CombatClient.init();
 		// 접속 시 버전 확인: 서버가 묻으면 자기 버전을 답한다(판정은 서버)
 		net.fabricmc.fabric.api.client.networking.v1.ClientConfigurationNetworking.registerGlobalReceiver(

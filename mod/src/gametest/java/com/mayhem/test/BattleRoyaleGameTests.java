@@ -102,6 +102,9 @@ public class BattleRoyaleGameTests {
 		GameState state = begin(server, settings(60, 600), List.of(a, b));
 		var attack = a.damageSources().playerAttack(a);
 		check(helper, !ServerLivingEntityEvents.ALLOW_DAMAGE.invoker().allowDamage(b, attack, 5F), "pvp blocked in peace");
+		// 다른 플레이어의 낙뢰(공격자 없는 피해)도 막는다(2026-12-21)
+		com.mayhem.combat.DamageCredit.noteLightning(b, a);
+		check(helper, !ServerLivingEntityEvents.ALLOW_DAMAGE.invoker().allowDamage(b, b.damageSources().lightningBolt(), 5F), "lightning blocked in peace");
 		state.setElapsedTicks(60 * 20);
 		check(helper, ServerLivingEntityEvents.ALLOW_DAMAGE.invoker().allowDamage(b, attack, 5F), "pvp after peace");
 		finish(server);

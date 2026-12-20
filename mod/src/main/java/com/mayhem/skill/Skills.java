@@ -88,6 +88,7 @@ public final class Skills {
 			Map.entry("reflect_veil", DefenseSkills::reflectVeil),
 			Map.entry("poison_flask", com.mayhem.alchemy.Alchemy::poisonFlask),
 			Map.entry("spear_whirl", com.mayhem.combat.Spearman::spearWhirl),
+			Map.entry("hundred_fists", com.mayhem.combat.Fighter::hundredFists),
 			Map.entry("decoy", DefenseSkills::decoy),
 			Map.entry("bramble_wall", DefenseSkills::brambleWall),
 			Map.entry("ice_shell", DefenseSkills::iceShell),

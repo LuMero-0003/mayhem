@@ -31,7 +31,7 @@ public final class Conditions {
 
 	public enum When implements StringRepresentable {
 		ALWAYS, IN_COMBAT, OUT_OF_COMBAT, NIGHT, DAY, DARK, NIGHT_OR_DARK, ALONE, DRAWBACK, IN_WATER, OUT_OF_WATER, NEAR_LEAVES, MORNING, LOW_HEALTH, SOLO, ON_SOIL,
-		OUTSIDE_BORDER;
+		OUTSIDE_BORDER, UNARMED;
 
 		public static final Codec<When> CODEC = StringRepresentable.fromEnum(When::values);
 
@@ -59,6 +59,8 @@ public final class Conditions {
 				case SOLO -> solo(player);
 				case ON_SOIL -> onSoil(player);
 				case OUTSIDE_BORDER -> outsideBorder(player);
+				// 격투가: 주 손이 비었을 때(케라우노스 등 무기를 들면 아님)
+				case UNARMED -> player.getMainHandItem().isEmpty();
 			};
 		}
 	}

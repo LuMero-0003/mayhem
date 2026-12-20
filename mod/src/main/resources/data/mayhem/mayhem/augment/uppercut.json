@@ -1,0 +1,14 @@
+{
+  "tier": "gold",
+  "tags": [
+    "fighter"
+  ],
+  "icon": "mayhem:augment_icon/uppercut",
+  "effects": [
+    {
+      "type": "attribute",
+      "attribute": "mayhem:uppercut",
+      "amount": 1
+    }
+  ]
+}

@@ -71,6 +71,19 @@ public final class ModAttributes {
 	public static final Holder<Attribute> AUGMENT_DAMAGE = server("augment_damage", 10);
 	/** 쌍검: 추가 타격 피해 비율 */
 	public static final Holder<Attribute> DUAL_BLADES = server("dual_blades", 2);
+	// 격투가(2026-12-21, combat/Fighter)
+	public static final Holder<Attribute> FIST_DODGE = server("fist_dodge", 0.9);
+	public static final Holder<Attribute> FIST_KILL_HEAL = server("fist_kill_heal", 40);
+	public static final Holder<Attribute> FIST_COMBO = server("fist_combo", 1);
+	public static final Holder<Attribute> COUNTER_PUNCH = server("counter_punch", 1);
+	public static final Holder<Attribute> UPPERCUT = server("uppercut", 1);
+	public static final Holder<Attribute> GUARD_STANCE = server("guard_stance", 0.9);
+	public static final Holder<Attribute> INNER_FORCE = server("inner_force", 1);
+	public static final Holder<Attribute> IRON_BODY = server("iron_body", 10);
+	public static final Holder<Attribute> FINISHING_BLOW = server("finishing_blow", 20);
+	public static final Holder<Attribute> FIST_RUSH = server("fist_rush", 2);
+	public static final Holder<Attribute> FIST_NO_IFRAMES = server("fist_no_iframes", 1);
+	public static final Holder<Attribute> TWIN_FISTS = server("twin_fists", 2);
 	// 신비
 	public static final Holder<Attribute> DODGE = server("dodge", 0.9);
 	public static final Holder<Attribute> MYSTIC_UPGRADE = server("mystic_upgrade", 1);
@@ -329,6 +342,8 @@ public final class ModAttributes {
 	public static final Holder<Attribute> PERFECT_GUARD = server("perfect_guard", 1);
 	/** 아서왕(히든 시너지, 2026-12-20): >0이면 엑스칼리버에 날카로움 V·휩쓸기 III·발화 II(item/KingArthur) */
 	public static final Holder<Attribute> KING_ARTHUR = server("king_arthur", 1);
+	/** 하데스의 퀴네에(2026-12-21): 모든 투사체가 몸을 통과한다(mixin/ProjectileVeilMixin, 클라이언트도 판정해 동기화) */
+	public static final Holder<Attribute> HADES_VEIL = synced("hades_veil", 1);
 	/** 팀원 피해 중 대신 받는 비율 */
 	public static final Holder<Attribute> GUARDIAN_CHAIN = server("guardian_chain", 0.9);
 	public static final Holder<Attribute> LAST_BASTION = server("last_bastion", 0.9);

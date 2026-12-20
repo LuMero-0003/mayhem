@@ -1,0 +1,8 @@
+{
+  "model": {
+    "type": "minecraft:condition",
+    "property": "minecraft:using_item",
+    "on_false": { "type": "minecraft:special", "base": "mayhem:item/keraunos", "model": { "type": "mayhem:keraunos" } },
+    "on_true": { "type": "minecraft:special", "base": "mayhem:item/keraunos_throwing", "model": { "type": "mayhem:keraunos" } }
+  }
+}

@@ -29,7 +29,10 @@ public abstract class LivingEntityStealthMixin {
 	private int mayhem$pierceArmor(int armor, DamageSource source, float damage) {
 		double pierce = Assassin.armorPierce(source) + com.mayhem.combat.Frost.armorPierce(source, (net.minecraft.world.entity.LivingEntity) (Object) this)
 				+ com.mayhem.combat.Crits.armorPierce(source, (net.minecraft.world.entity.LivingEntity) (Object) this);
-		return pierce > 0 ? Math.max(0, armor - (int) Math.round(pierce)) : armor;
+		int left = pierce > 0 ? Math.max(0, armor - (int) Math.round(pierce)) : armor;
+		// 격투가 발경: 방어력 비율 무시
+		double scale = com.mayhem.combat.Fighter.armorScale(source, (net.minecraft.world.entity.LivingEntity) (Object) this);
+		return scale < 1 ? (int) Math.round(left * scale) : left;
 	}
 
 	@ModifyArg(method = "getDamageAfterArmorAbsorb", at = @At(value = "INVOKE",

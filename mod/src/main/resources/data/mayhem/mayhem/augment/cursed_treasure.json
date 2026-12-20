@@ -1,5 +1,8 @@
 {
   "tier": "diamond",
+  "tags": [
+    "mystic"
+  ],
   "icon": "mayhem:augment_icon/cursed_treasure",
   "effects": [
     {

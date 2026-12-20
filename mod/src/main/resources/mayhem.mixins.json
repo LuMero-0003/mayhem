@@ -93,6 +93,7 @@
     "ThrownPotionMixin",
     "ThrownTridentAccessor",
     "ThrownTridentMixin",
+    "ProjectileVeilMixin",
     "TridentItemMixin",
     "VillagerDiscountMixin",
     "WaterPrisonAirMixin",

@@ -1,0 +1,14 @@
+{
+  "tier": "netherite",
+  "tags": [
+    "fighter"
+  ],
+  "icon": "mayhem:augment_icon/finishing_blow",
+  "effects": [
+    {
+      "type": "attribute",
+      "attribute": "mayhem:finishing_blow",
+      "amount": 5
+    }
+  ]
+}

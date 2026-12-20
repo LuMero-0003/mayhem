@@ -282,7 +282,9 @@ public final class Archery {
 	 * @return 피해 배율(화살 피해·주몽·공중 사격). 삼지창은 화살 기본 피해를 쓰지 않아 wild/Sailor가 따로 곱한다.
 	 */
 	public static double onTridentThrown(ServerPlayer player, ThrownTrident trident) {
-		if (com.mayhem.augment.ModAttributes.value(player, com.mayhem.augment.ModAttributes.POSEIDON) <= 0) {
+		// 케라우노스 번개는 포세이돈 없이도 화살 효과를 받는다(2026-12-21)
+		if (com.mayhem.augment.ModAttributes.value(player, com.mayhem.augment.ModAttributes.POSEIDON) <= 0
+				&& !(trident instanceof KeraunosBolt)) {
 			return 1;
 		}
 		trident.setAttached(POSEIDON_TRIDENT, true);

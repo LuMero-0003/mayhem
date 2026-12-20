@@ -36,6 +36,15 @@ public final class CombatClient {
 		Registry.register(BuiltInClientRegistries.ENTITY_RENDERER, ResourceKey.create(
 				net.minecraft.client.core.registries.ClientRegistries.ENTITY_RENDERER, com.mayhem.engineer.Drone.KEY.identifier()),
 				(EntityRendererProvider<com.mayhem.engineer.Drone>) DroneRenderer::new);
+		// 케라우노스 번개: 지그재그 번개 띠
+		Registry.register(BuiltInClientRegistries.ENTITY_RENDERER, ResourceKey.create(
+				net.minecraft.client.core.registries.ClientRegistries.ENTITY_RENDERER, com.mayhem.combat.Keraunos.BOLT_KEY.identifier()),
+				(EntityRendererProvider<com.mayhem.combat.KeraunosBolt>) KeraunosBoltRenderer::new);
+		// 하데스의 케르베로스(전용 블록 모델)
+		net.fabricmc.fabric.api.client.rendering.v1.ModelLayerRegistry.registerModelLayer(CerberusModel.LAYER, CerberusModel::createLayer);
+		Registry.register(BuiltInClientRegistries.ENTITY_RENDERER, ResourceKey.create(
+				net.minecraft.client.core.registries.ClientRegistries.ENTITY_RENDERER, com.mayhem.pet.Cerberus.KEY.identifier()),
+				(EntityRendererProvider<net.minecraft.world.entity.animal.wolf.Wolf>) CerberusRenderer::new);
 		// 스킬 월드 이펙트
 		Registry.register(BuiltInClientRegistries.ENTITY_RENDERER, ResourceKey.create(
 				net.minecraft.client.core.registries.ClientRegistries.ENTITY_RENDERER, com.mayhem.fx.SkillFx.KEY.identifier()),

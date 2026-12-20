@@ -80,6 +80,7 @@ public class Mayhem implements ModInitializer {
 		com.mayhem.combat.Swordsman.register();
 		com.mayhem.combat.DamageHooks.register();
 		com.mayhem.combat.DualBlades.register();
+		com.mayhem.combat.Fighter.register();
 		com.mayhem.combat.StatusAttack.register();
 		com.mayhem.combat.Crits.register();
 		com.mayhem.combat.SpectatorHold.register();
@@ -152,6 +153,10 @@ public class Mayhem implements ModInitializer {
 		com.mayhem.engineer.Drone.register();
 		com.mayhem.game.BrPerks.register();
 		com.mayhem.item.KingArthur.register();
+		com.mayhem.augment.Olympus.register();
+		com.mayhem.wild.Triaina.register();
+		com.mayhem.combat.Keraunos.register();
+		com.mayhem.pet.Cerberus.register();
 		// 증강 효과는 transient 모디파이어라 접속·리스폰 때마다 다시 계산한다.
 		ServerPlayerEvents.JOIN.register(player -> {
 			// 진행 중인 게임과 다른 게임의 데이터면 초기화(대기실에서는 지난 게임 결과를 그대로 둔다)

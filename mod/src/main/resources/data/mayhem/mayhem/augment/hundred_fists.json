@@ -1,0 +1,14 @@
+{
+  "tier": "diamond",
+  "tags": [
+    "fighter"
+  ],
+  "icon": "mayhem:augment_icon/hundred_fists",
+  "effects": [
+    {
+      "type": "active",
+      "skill": "hundred_fists",
+      "cooldown": 500
+    }
+  ]
+}

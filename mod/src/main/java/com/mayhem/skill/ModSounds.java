@@ -37,6 +37,8 @@ public final class ModSounds {
 	public static final Holder<SoundEvent> SKILL_SPIN_SLASH = register("skill.spin_slash");
 	public static final Holder<SoundEvent> SKILL_SPIN_HIT = register("skill.spin_hit");
 	public static final Holder<SoundEvent> SKILL_AXE_HIT = register("skill.axe_hit");
+	/** 케라우노스 당기기(Codex 후보 C1, 0.40초 = 8 tick에 "준비" 소리) */
+	public static final Holder<SoundEvent> SKILL_KERAUNOS_CHARGE = register("skill.keraunos_charge");
 	public static final Holder<SoundEvent> SKILL_PHOENIX = register("skill.phoenix");
 	public static final Holder<SoundEvent> SKILL_INK = register("skill.ink");
 	public static final Holder<SoundEvent> SKILL_BODY_SLAM = register("skill.body_slam");
@@ -71,6 +73,11 @@ public final class ModSounds {
 	public static final Holder<SoundEvent> SKILL_CLEAVE = register("skill.cleave");
 	public static final Holder<SoundEvent> SKILL_SPEAR_JAB = register("skill.spear_jab");
 	public static final Holder<SoundEvent> SKILL_SPEAR_PIERCE = register("skill.spear_pierce");
+	public static final Holder<SoundEvent> SKILL_FIST_SWING = register("skill.fist_swing");
+	public static final Holder<SoundEvent> SKILL_FIST_HIT = register("skill.fist_hit");
+	public static final Holder<SoundEvent> SKILL_UPPERCUT = register("skill.uppercut");
+	public static final Holder<SoundEvent> SKILL_INNER_FORCE = register("skill.inner_force");
+	public static final Holder<SoundEvent> SKILL_FINISHING_BLOW = register("skill.finishing_blow");
 	public static final Holder<SoundEvent> SKILL_SPEAR_HIT = register("skill.spear_hit");
 	public static final Holder<SoundEvent> SKILL_SOUL_ABSORB = register("skill.soul_absorb");
 	public static final Holder<SoundEvent> SKILL_GRAVITY_WELL = register("skill.gravity_well");

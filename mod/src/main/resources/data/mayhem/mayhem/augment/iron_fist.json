@@ -1,0 +1,16 @@
+{
+  "tier": "iron",
+  "tags": [
+    "fighter"
+  ],
+  "icon": "mayhem:augment_icon/iron_fist",
+  "effects": [
+    {
+      "type": "scaled_attribute",
+      "attribute": "minecraft:attack_damage",
+      "amount": 3,
+      "source": "unarmed",
+      "operation": "add_value"
+    }
+  ]
+}

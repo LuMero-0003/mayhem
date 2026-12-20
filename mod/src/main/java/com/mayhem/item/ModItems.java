@@ -143,6 +143,34 @@ public final class ModItems {
 			.enchantable(1).rarity(net.minecraft.world.item.Rarity.EPIC), net.minecraft.world.item.BowItem::new);
 	public static final double ELF_BOW_DRAW = 0.25;
 
+	/**
+	 * 케라우노스(2026-12-21, 제우스): 근접 피해 10·공격 속도 1.2, 부서지지 않음. 검처럼 휩쓸기(태그 minecraft:swords),
+	 * 막히면 도끼처럼 방패 무력화(weapon 컴포넌트 5초). 다른 무기 전용 증강도 모두 받는다(augment/effect/RegistryFilter,
+	 * 무기 판정 코드의 {@link #isKeraunos}). 사용(당겼다 놓기) = 번개 투척(combat/Keraunos), 손의 무기는 그대로.
+	 */
+	public static final Item KERAUNOS = register("keraunos", new Item.Properties()
+			.sword(net.minecraft.world.item.ToolMaterial.NETHERITE, 3.0F, -2.4F)
+			.attributes(net.minecraft.world.item.component.ItemAttributeModifiers.builder()
+					.add(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE,
+							new net.minecraft.world.entity.ai.attributes.AttributeModifier(Item.BASE_ATTACK_DAMAGE_ID, 9,
+									net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_VALUE),
+							net.minecraft.world.entity.EquipmentSlotGroup.MAINHAND)
+					.add(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_SPEED,
+							new net.minecraft.world.entity.ai.attributes.AttributeModifier(Item.BASE_ATTACK_SPEED_ID, -2.8,
+									net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_VALUE),
+							net.minecraft.world.entity.EquipmentSlotGroup.MAINHAND)
+					.build())
+			.component(net.minecraft.core.component.DataComponents.WEAPON, new net.minecraft.world.item.component.Weapon(1,
+					net.minecraft.world.item.component.Weapon.AXE_DISABLES_BLOCKING_FOR_SECONDS))
+			.component(net.minecraft.core.component.DataComponents.UNBREAKABLE, net.minecraft.util.Unit.INSTANCE)
+			.fireResistant().rarity(net.minecraft.world.item.Rarity.EPIC), KeraunosItem::new);
+	/** 케라우노스 번개 투척 충전 시간 감소(삼지창 10 tick 기준) */
+	public static final double KERAUNOS_CHARGE_CUT = 0.25;
+
+	public static boolean isKeraunos(net.minecraft.world.item.ItemStack stack) {
+		return stack != null && stack.is(KERAUNOS);
+	}
+
 	/** 검 또는 단검(쌍검·공중 베기·회전 베기 판정) */
 	public static boolean isBlade(net.minecraft.world.item.ItemStack stack) {
 		return stack.is(net.minecraft.tags.ItemTags.SWORDS) || stack.is(DAGGERS);

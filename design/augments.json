@@ -940,6 +940,46 @@
           "effect": "창 공격이 대상을 2초 동안 출혈 I 상태로 만듭니다."
         }
       ]
+    },
+    {
+      "id": "olympus",
+      "name": "올림포스",
+      "levels": [
+        {
+          "count": 2,
+          "battleRoyale": false,
+          "effect": "네더라이트 증강 : 제우스, 하데스 중 하나를 선택할 수 있습니다."
+        }
+      ],
+      "note": "획득 방법 메모(획득 방법 적는게 없음): 포세이돈, 키클롭스 삼형제 증강 획득.",
+      "hidden": true
+    },
+    {
+      "id": "fighter",
+      "name": "격투가",
+      "levels": [
+        {
+          "count": 2,
+          "battleRoyale": false,
+          "effect": "맨손 공격력 +2, 맨손 치명타 확률 +10%"
+        },
+        {
+          "count": 4,
+          "battleRoyale": false,
+          "effect": "맨손 공격 사거리 +0.5, 넉백 +50%, 적중 시 2초 동안 이동 속도 +15%"
+        },
+        {
+          "count": 6,
+          "battleRoyale": false,
+          "effect": "맨손 피해가 무적 시간을 무시합니다. 맨손 공격력 +3"
+        },
+        {
+          "count": 8,
+          "battleRoyale": false,
+          "effect": "두 손이 모두 비어 있으면 맨손 공격이 양손을 번갈아 휘두르고, 반대 손이 맨손 공격력 50%로 한 번 더 때립니다."
+        }
+      ],
+      "note": "맨손 = 주 손이 비었을 때(보조 손 무관). 6단계 무적 시간 무시는 배틀로얄 플레이어 대상이면 절반(0.25초). 원시인과 히든 조합 후보. 수치 임시. 8단계 추가 타격은 쌍검(DualBlades)처럼 0.2초 뒤 보조 손 휘두르기 + 피해. 6단계 무적 시간 무시와 겹쳐 피해가 커지니 수치 확인."
     }
   ],
   "augments": [
@@ -2791,9 +2831,11 @@
     },
     {
       "id": "cursed_treasure",
-      "name": "저주받은 보물",
+      "name": "저주받은 상자",
       "tier": "diamond",
-      "synergies": [],
+      "synergies": [
+        "mystic"
+      ],
       "battleRoyale": false,
       "description": "무작위 다이아 증강 2개를 획득합니다. 대신 최대 체력 -4 (영구)",
       "battleRoyaleExtra": ""
@@ -4580,23 +4622,23 @@
       "id": "sans",
       "name": "와!",
       "tier": "diamond",
-      "description": "아시는구나!\n\n최대 체력 1 고정, 모든 종류의 효과 및 피해에 대해서 99%의 고정 확률로 회피합니다.\n피해를 받아 이 효과가 발동할 때마다 회피한 피해 1당 0.3%씩 감소합니다.",
+      "description": "아시는구나!\n\n최대 체력 1 고정, 모든 종류의 효과 및 피해에 대해서 99%의 고정 확률로 회피합니다.\n피해를 받아 이 효과가 발동할 때마다 회피한 피해 1당 0.3%씩 감소합니다.\n\n피해를 받으면 그대로 사망합니다.",
       "synergies": [],
       "battleRoyale": false,
-      "battleRoyaleExtra": "",
-      "note": "모든 효과를 회피하게 해줘. 본인의 이로운 효과나 증강 효과도 포함(불사조 알도 그 확률대로 회피해버려서 바로 죽음). \n\n회피한 피해가 10이면 3%가 감소되는것. 증강을 다시 획득했을 때 확률이 이전에 감소된 그대로가 되어있지 않게 잘 초기화해줘.\n\n버그 확인 부탁: 이 증강 먹고 불사조 알 먹으면 바로 부활한다는 말이 있음."
+      "battleRoyaleExtra": ""
     },
     {
       "id": "poseidon",
       "name": "포세이돈",
       "tier": "diamond",
-      "description": "던진 삼지창 투사체에 화살 특수 효과 (튕기는 화살, 유도 화살 등)이 적용됩니다.\n던진 삼지창이 대상을 3초 동안 물 감옥 상태로 만듭니다.",
+      "description": "항해사 삼지창이 트리아이나로 진화합니다.\n\n던진 삼지창 투사체에 화살 특수 효과 (튕기는 화살, 유도 화살 등)이 적용됩니다.\n던진 삼지창이 대상을 3초 동안 물 감옥 상태로 만듭니다.",
       "synergies": [
-        "sailor"
+        "sailor",
+        "olympus"
       ],
       "battleRoyale": false,
       "battleRoyaleExtra": "",
-      "note": "물 감옥 효과 살짝 변경(버프) -> 지속시간 동안 산소를 0으로 만들어버림(익사 피해를 받음) - 완전 수중 호흡이 있다면 파훼 가능. 이 효과로 입힌 익사 피해는 시전자가 입힌 피해로 적용"
+      "note": "트리아이나: 삼지창과 동일. 근접 공격력 10, 투척 공격력 9, 공격 속도 1.4, 내구도 없음. 툴팁에 추가: 치명타 확률 +20%, 치명타 피해 +10%\n\n트리아이나 모델링 필요."
     },
     {
       "id": "shield_cut",
@@ -4816,6 +4858,170 @@
       "battleRoyale": false,
       "battleRoyaleExtra": "",
       "note": "일반 활로 판정해줘. 툴팁에 치명타 확률 활이랑 동일하게 넣어주고, 그 밑에 활 당기기 시간 -25%(10%버프) 넣어줘."
+    },
+    {
+      "id": "zeus",
+      "name": "제우스",
+      "tier": "netherite",
+      "description": "\"케라우노스\"를 얻습니다. 번개를 던질 수 있게됩니다.\n\n케라우노스는 다른 무기류에만 적용되는 모든 능력 및 투사체 효과를 적용, 사용할 수 있습니다.",
+      "synergies": [
+        "thunder",
+        "olympus"
+      ],
+      "battleRoyale": false,
+      "battleRoyaleExtra": "",
+      "note": "케라우노스 : 기본 공격은 검처럼 휩쓸기 발동, 방패에 막히면 도끼처럼 무력화. 투척 매커니즘은 삼지창 같은 던지는 투창. 던진다고 삼지창 무기가 손에서 실제로 날아가 잠시 소유권을 잃는 형식이 아니라 번개를 던지고 손의 아스트라페는 그대로(연속으로 던질 수 있음) 번개를 던져서 맞추면 피해를 입히고 낙뢰가 침. 블럭을 맞춰도 낙뢰가 치고, 아스트라페로 던진 번개로 낙뢰가 치면 충격파가 터져 블럭을 파괴하고 피해를 입힘.\n\n무기 스탯 : 근접 공격 피해 10(모든 무기 통합인것으로 적용), 투척 피해 9(투사체 효과 적용.), 공격 속도 1.2, 내구도 없음. 툴팁으로 (치명타 확률 30%, 치명타 피해 20%, 투척 충전 시간 -25%)\n\n무기 모델링 필요, 전용 차징 효과음, 번개 이펙트, 충격파 이펙트 필요."
+    },
+    {
+      "id": "hades",
+      "name": "하데스",
+      "tier": "netherite",
+      "description": "퀴네에: 모든 종류의 투사체가 내 몸을 통과해 지나가 피해를 받지 않습니다.\n\n\"케르베로스\"를 소환합니다.\n\n케르베로스는 사망 시 120초 후 부활합니다.",
+      "synergies": [
+        "tamer",
+        "summoner",
+        "olympus"
+      ],
+      "battleRoyale": false,
+      "battleRoyaleExtra": "",
+      "note": "케르베로스 스펙: 기본 생명력 100, 공격력 10, 방어력 10, 기본 이동속도 0.25. \n- 왼쪽 머리가 공격 대상 적에게 불덩이를 날려 피해를 입힙니다. 쿨다운 20초. \n- 오른 머리가 근접한 공격 대상을 물어 피해를 입히고 3초 동안 출혈 IV. 쿨다운 20초.\n- 첫 번째 머리가 3초 동안 한기를 뿜어 0.25초마다 피해를 입히고 2초 동안 빙결 I. 쿨다운 20초\n각 스킬은 적이 범위 내에 있을때만 사용.\n\n모델링과 애니메이션, 각 스킬 이펙트 필요"
+    },
+    {
+      "id": "cyclops_brothers",
+      "name": "키클롭스 삼형제",
+      "tier": "diamond",
+      "description": "???\n\n키클롭스 삼형제가 당신에게 고마워합니다.",
+      "synergies": [
+        "olympus",
+        "blacksmith"
+      ],
+      "battleRoyale": false,
+      "battleRoyaleExtra": ""
+    },
+    {
+      "id": "iron_fist",
+      "name": "단련된 주먹",
+      "tier": "iron",
+      "description": "맨손 공격력 +3",
+      "synergies": [
+        "fighter"
+      ],
+      "battleRoyale": false,
+      "battleRoyaleExtra": ""
+    },
+    {
+      "id": "footwork",
+      "name": "발놀림",
+      "tier": "iron",
+      "description": "맨손일 때 이동 속도 +10%\n피해를 입은 뒤 1초 동안 회피 확률 15%",
+      "synergies": [
+        "fighter"
+      ],
+      "battleRoyale": false,
+      "battleRoyaleExtra": ""
+    },
+    {
+      "id": "hand_wraps",
+      "name": "붕대 감은 손",
+      "tier": "iron",
+      "description": "맨손으로 처치하면 체력을 3 회복합니다.",
+      "synergies": [
+        "fighter"
+      ],
+      "battleRoyale": false,
+      "battleRoyaleExtra": ""
+    },
+    {
+      "id": "combo_flurry",
+      "name": "연타",
+      "tier": "gold",
+      "description": "3초 안에 같은 대상을 맨손으로 연달아 맞히면 피해 +8%씩 쌓입니다. (최대 5번)",
+      "synergies": [
+        "fighter"
+      ],
+      "battleRoyale": false,
+      "battleRoyaleExtra": ""
+    },
+    {
+      "id": "counter_punch",
+      "name": "받아치기",
+      "tier": "gold",
+      "description": "피해를 입고 0.5초 안에 맨손으로 치면 확정 치명타가 터지고 넉백이 2배가 됩니다.",
+      "synergies": [
+        "fighter"
+      ],
+      "battleRoyale": false,
+      "battleRoyaleExtra": ""
+    },
+    {
+      "id": "uppercut",
+      "name": "어퍼컷",
+      "tier": "gold",
+      "description": "웅크리고 맨손으로 공격하면 대상을 4칸 띄워 올립니다. (재사용 6초)",
+      "synergies": [
+        "fighter"
+      ],
+      "battleRoyale": false,
+      "battleRoyaleExtra": "",
+      "note": "띄운 뒤 낙하 피해는 시전자 피해로"
+    },
+    {
+      "id": "guard_stance",
+      "name": "가드 자세",
+      "tier": "gold",
+      "description": "맨손으로 웅크리면 앞에서 받는 근접 피해 -40%",
+      "synergies": [
+        "fighter"
+      ],
+      "battleRoyale": false,
+      "battleRoyaleExtra": ""
+    },
+    {
+      "id": "hundred_fists",
+      "name": "백열권",
+      "tier": "diamond",
+      "description": "액티브: 2초 동안 앞쪽 3칸 부채꼴에 0.1초마다 맨손 공격력 40% 피해를 연달아 입힙니다.\n재사용 대기시간 25초",
+      "synergies": [
+        "fighter"
+      ],
+      "battleRoyale": false,
+      "battleRoyaleExtra": "",
+      "note": "주먹 잔상 연출 필요(SkillFx)"
+    },
+    {
+      "id": "inner_force",
+      "name": "발경",
+      "tier": "diamond",
+      "description": "끝까지 충전한 맨손 공격이 대상 방어력 50%를 무시하고, 대상 뒤 2칸 안의 적에게 50% 관통 피해를 입힙니다. 쿨다운 3초",
+      "synergies": [
+        "fighter"
+      ],
+      "battleRoyale": false,
+      "battleRoyaleExtra": ""
+    },
+    {
+      "id": "iron_body",
+      "name": "철인의 몸",
+      "tier": "diamond",
+      "description": "장비를 착용하지 않은 칸마다 방어력 +3, 방어 강도 +0.5",
+      "synergies": [
+        "fighter"
+      ],
+      "battleRoyale": false,
+      "battleRoyaleExtra": "",
+      "note": "(맨손+보조손+갑옷슬롯4개 = 총 6)"
+    },
+    {
+      "id": "finishing_blow",
+      "name": "필살의 일격",
+      "tier": "netherite",
+      "description": "20초마다 다음 충전 맨손 공격의 피해가 5배가 되고 3칸 충격파가 터집니다.\n(플레이어 대상은 2.5배)",
+      "synergies": [
+        "fighter"
+      ],
+      "battleRoyale": false,
+      "battleRoyaleExtra": "",
+      "note": "충격파 연출·효과음 필요"
     }
   ],
   "log": [
@@ -24096,6 +24302,731 @@
         "description": {
           "before": "최대 체력 -4, 공격력 +4\n처치 시 체력 3 회복",
           "after": "최대 체력 -4, 공격력 +4\n근접 공격 적중 시 체력 2 회복"
+        }
+      },
+      "applied": true
+    },
+    {
+      "seq": 908,
+      "time": "2026-12-20T23:16:05",
+      "action": "add",
+      "kind": "synergy",
+      "id": "olympus",
+      "name": "신화",
+      "data": {
+        "id": "olympus",
+        "name": "신화",
+        "levels": [
+          {
+            "count": 2,
+            "battleRoyale": false,
+            "effect": "."
+          }
+        ],
+        "note": ""
+      },
+      "applied": true
+    },
+    {
+      "seq": 909,
+      "time": "2026-12-20T23:16:15",
+      "action": "edit",
+      "kind": "augment",
+      "id": "poseidon",
+      "name": "포세이돈",
+      "changes": {
+        "synergies": {
+          "before": [
+            "sailor"
+          ],
+          "after": [
+            "sailor",
+            "olympus"
+          ]
+        }
+      },
+      "applied": true
+    },
+    {
+      "seq": 910,
+      "time": "2026-12-20T23:17:09",
+      "action": "edit",
+      "kind": "augment",
+      "id": "cursed_treasure",
+      "name": "판도라의 상자",
+      "changes": {
+        "name": {
+          "before": "저주받은 보물",
+          "after": "판도라의 상자"
+        },
+        "synergies": {
+          "before": [],
+          "after": [
+            "olympus",
+            "mystic"
+          ]
+        }
+      },
+      "applied": true
+    },
+    {
+      "seq": 911,
+      "time": "2026-12-20T23:47:45",
+      "action": "edit",
+      "kind": "augment",
+      "id": "sans",
+      "name": "와!",
+      "changes": {
+        "description": {
+          "before": "아시는구나!\n\n최대 체력 1 고정, 모든 종류의 효과 및 피해에 대해서 99%의 고정 확률로 회피합니다.\n피해를 받아 이 효과가 발동할 때마다 회피한 피해 1당 0.3%씩 감소합니다.",
+          "after": "아시는구나!\n\n최대 체력 1 고정, 모든 종류의 효과 및 피해에 대해서 99%의 고정 확률로 회피합니다.\n피해를 받아 이 효과가 발동할 때마다 회피한 피해 1당 0.3%씩 감소합니다.\n\n피해를 받으면 그대로 사망합니다."
+        },
+        "note": {
+          "before": "모든 효과를 회피하게 해줘. 본인의 이로운 효과나 증강 효과도 포함(불사조 알도 그 확률대로 회피해버려서 바로 죽음). \n\n회피한 피해가 10이면 3%가 감소되는것. 증강을 다시 획득했을 때 확률이 이전에 감소된 그대로가 되어있지 않게 잘 초기화해줘.\n\n버그 확인 부탁: 이 증강 먹고 불사조 알 먹으면 바로 부활한다는 말이 있음."
+        }
+      },
+      "applied": true
+    },
+    {
+      "seq": 912,
+      "time": "2026-12-21T00:05:45",
+      "action": "add",
+      "kind": "augment",
+      "id": "zeus",
+      "name": "제우스",
+      "data": {
+        "id": "zeus",
+        "name": "제우스",
+        "tier": "netherite",
+        "description": "\"아스트라페\"를 얻습니다. 번개를 던질 수 있게됩니다.\n\n아스트라페는 다른 무기류에만 적용되는 모든 능력 및 투사체 효과를 적용, 사용할 수 있습니다.",
+        "synergies": [
+          "thunder",
+          "olympus"
+        ],
+        "battleRoyale": false,
+        "battleRoyaleExtra": "",
+        "note": "아스트라페 : 매커니즘은 삼지창 같은 던지는 투창. 던진다고 삼지창 무기가 손에서 실제로 날아가 잠시 소유권을 잃는 형식이 아니라 번개를 던지고 손의 아스트라페는 그대로(연속으로 던질 수 있음) 번개를 던져서 맞추면 피해를 입히고 낙뢰가 침. 블럭을 맞춰도 낙뢰가 치고, 아스트라페로 던진 번개로 낙뢰가 치면 충격파가 터져 블럭을 파괴하고 피해를 입힘.\n\n무기 스탯 : 근접 공격 피해 10(모든 무기 통합인것으로 적용), 투척 피해 9(투사체 효과 적용.), 공격 속도 1.2, 내구도 없음. 툴팁으로 (치명타 확률 30%, 치명타 피해 20%, 투척 충전 시간 -25%)\n\n무기 모델링 필요, 전용 차징 효과음, 번개 이펙트, 충격파 이펙트 필요."
+      },
+      "applied": true
+    },
+    {
+      "seq": 913,
+      "time": "2026-12-21T00:10:26",
+      "action": "add",
+      "kind": "augment",
+      "id": "hades",
+      "name": "하데스",
+      "data": {
+        "id": "hades",
+        "name": "하데스",
+        "tier": "netherite",
+        "description": "상시 망령화. 모든 종류의 투사체가 몸을 통과해 지나가 피해를 받지 않습니다.\n\n\"케르베로스\"를 소환합니다.\n\n케르베로스는 사망 시 120초 후 부활합니다.",
+        "synergies": [
+          "tamer",
+          "summoner",
+          "olympus"
+        ],
+        "battleRoyale": false,
+        "battleRoyaleExtra": "",
+        "note": "케르베로스 스펙:"
+      },
+      "applied": true
+    },
+    {
+      "seq": 914,
+      "time": "2026-12-21T00:15:57",
+      "action": "edit",
+      "kind": "augment",
+      "id": "hades",
+      "name": "하데스",
+      "changes": {
+        "note": {
+          "before": "케르베로스 스펙:",
+          "after": "케르베로스 스펙: 기본 생명력 100, 공격력 10, 방어력 10, 기본 이동속도 0.25. \n- 왼쪽 머리가 공격 대상 적에게 불덩이를 날려 피해를 입힙니다. 쿨다운 20초. \n- 오른 머리가 근접한 공격 대상을 물어 피해를 입히고 3초 동안 출혈 IV. 쿨다운 20초.\n- 첫 번째 머리가 3초 동안 한기를 뿜어 0.25초마다 피해를 입히고 2초 동안 빙결 I. 쿨다운 20초\n각 스킬은 적이 범위 내에 있을때만 사용."
+        }
+      },
+      "applied": true
+    },
+    {
+      "seq": 915,
+      "time": "2026-12-21T00:16:10",
+      "action": "edit",
+      "kind": "augment",
+      "id": "hades",
+      "name": "하데스",
+      "changes": {
+        "description": {
+          "before": "상시 망령화. 모든 종류의 투사체가 몸을 통과해 지나가 피해를 받지 않습니다.\n\n\"케르베로스\"를 소환합니다.\n\n케르베로스는 사망 시 120초 후 부활합니다.",
+          "after": "상시 망령화. 모든 종류의 투사체가 내 몸을 통과해 지나가 피해를 받지 않습니다.\n\n\"케르베로스\"를 소환합니다.\n\n케르베로스는 사망 시 120초 후 부활합니다."
+        }
+      },
+      "applied": true
+    },
+    {
+      "seq": 916,
+      "time": "2026-12-21T00:16:45",
+      "action": "edit",
+      "kind": "augment",
+      "id": "hades",
+      "name": "하데스",
+      "changes": {
+        "note": {
+          "before": "케르베로스 스펙: 기본 생명력 100, 공격력 10, 방어력 10, 기본 이동속도 0.25. \n- 왼쪽 머리가 공격 대상 적에게 불덩이를 날려 피해를 입힙니다. 쿨다운 20초. \n- 오른 머리가 근접한 공격 대상을 물어 피해를 입히고 3초 동안 출혈 IV. 쿨다운 20초.\n- 첫 번째 머리가 3초 동안 한기를 뿜어 0.25초마다 피해를 입히고 2초 동안 빙결 I. 쿨다운 20초\n각 스킬은 적이 범위 내에 있을때만 사용.",
+          "after": "케르베로스 스펙: 기본 생명력 100, 공격력 10, 방어력 10, 기본 이동속도 0.25. \n- 왼쪽 머리가 공격 대상 적에게 불덩이를 날려 피해를 입힙니다. 쿨다운 20초. \n- 오른 머리가 근접한 공격 대상을 물어 피해를 입히고 3초 동안 출혈 IV. 쿨다운 20초.\n- 첫 번째 머리가 3초 동안 한기를 뿜어 0.25초마다 피해를 입히고 2초 동안 빙결 I. 쿨다운 20초\n각 스킬은 적이 범위 내에 있을때만 사용.\n\n모델링과 애니메이션, 각 스킬 이펙트 필요"
+        }
+      },
+      "applied": true
+    },
+    {
+      "seq": 917,
+      "time": "2026-12-21T00:17:58",
+      "action": "edit",
+      "kind": "synergy",
+      "id": "olympus",
+      "name": "신화",
+      "changes": {
+        "levels": {
+          "before": [
+            {
+              "count": 2,
+              "battleRoyale": false,
+              "effect": "."
+            }
+          ],
+          "after": [
+            {
+              "count": 2,
+              "battleRoyale": false,
+              "effect": "네더라이트 증강 : 제우스, 하데스 중 하나를 선택할 수 있습니다."
+            }
+          ]
+        },
+        "hidden": {
+          "after": true
+        }
+      },
+      "applied": true
+    },
+    {
+      "seq": 918,
+      "time": "2026-12-21T00:21:10",
+      "action": "edit",
+      "kind": "synergy",
+      "id": "olympus",
+      "name": "신화",
+      "changes": {
+        "note": {
+          "before": "",
+          "after": "획득 방법 메모(획득 방법 적는게 없음): 포세이돈, 키클롭스 삼형제 증강 획득."
+        }
+      },
+      "applied": true
+    },
+    {
+      "seq": 919,
+      "time": "2026-12-21T00:21:27",
+      "action": "edit",
+      "kind": "augment",
+      "id": "cursed_treasure",
+      "name": "저주받은 상자",
+      "changes": {
+        "name": {
+          "before": "판도라의 상자",
+          "after": "저주받은 상자"
+        },
+        "synergies": {
+          "before": [
+            "olympus",
+            "mystic"
+          ],
+          "after": [
+            "mystic"
+          ]
+        }
+      },
+      "applied": true
+    },
+    {
+      "seq": 920,
+      "time": "2026-12-21T00:22:36",
+      "action": "edit",
+      "kind": "synergy",
+      "id": "olympus",
+      "name": "올림포스",
+      "changes": {
+        "name": {
+          "before": "신화",
+          "after": "올림포스"
+        }
+      },
+      "applied": true
+    },
+    {
+      "seq": 921,
+      "time": "2026-12-21T00:22:51",
+      "action": "add",
+      "kind": "augment",
+      "id": "cyclops_brothers",
+      "name": "키클롭스 삼형제",
+      "data": {
+        "id": "cyclops_brothers",
+        "name": "키클롭스 삼형제",
+        "tier": "iron",
+        "description": "ㅁㄴㅇ",
+        "synergies": [
+          "olympus"
+        ],
+        "battleRoyale": false,
+        "battleRoyaleExtra": ""
+      },
+      "applied": true
+    },
+    {
+      "seq": 922,
+      "time": "2026-12-21T00:25:10",
+      "action": "edit",
+      "kind": "augment",
+      "id": "cyclops_brothers",
+      "name": "키클롭스 삼형제",
+      "changes": {
+        "tier": {
+          "before": "iron",
+          "after": "diamond"
+        },
+        "description": {
+          "before": "ㅁㄴㅇ",
+          "after": "???\n\n키클롭스 삼형제가 당신에게 고마워합니다."
+        },
+        "synergies": {
+          "before": [
+            "olympus"
+          ],
+          "after": [
+            "olympus",
+            "blacksmith"
+          ]
+        }
+      },
+      "applied": true
+    },
+    {
+      "seq": 923,
+      "time": "2026-12-21T00:27:06",
+      "action": "edit",
+      "kind": "augment",
+      "id": "poseidon",
+      "name": "포세이돈",
+      "changes": {
+        "description": {
+          "before": "던진 삼지창 투사체에 화살 특수 효과 (튕기는 화살, 유도 화살 등)이 적용됩니다.\n던진 삼지창이 대상을 3초 동안 물 감옥 상태로 만듭니다.",
+          "after": "항해사 삼지창이 트리아이나로 진화합니다.\n\n던진 삼지창 투사체에 화살 특수 효과 (튕기는 화살, 유도 화살 등)이 적용됩니다.\n던진 삼지창이 대상을 3초 동안 물 감옥 상태로 만듭니다."
+        },
+        "note": {
+          "before": "물 감옥 효과 살짝 변경(버프) -> 지속시간 동안 산소를 0으로 만들어버림(익사 피해를 받음) - 완전 수중 호흡이 있다면 파훼 가능. 이 효과로 입힌 익사 피해는 시전자가 입힌 피해로 적용",
+          "after": "트리아이나: 삼지창과 동일. 근접 공격력 10, 투척 공격력 9, 공격 속도 1.4, 내구도 없음. 툴팁에 추가: 치명타 확률 +20%, 치명타 피해 +10%\n\n트리아이나 모델링 필요."
+        }
+      },
+      "applied": true
+    },
+    {
+      "seq": 924,
+      "time": "2026-12-21T00:28:53",
+      "action": "edit",
+      "kind": "augment",
+      "id": "zeus",
+      "name": "제우스",
+      "changes": {
+        "description": {
+          "before": "\"아스트라페\"를 얻습니다. 번개를 던질 수 있게됩니다.\n\n아스트라페는 다른 무기류에만 적용되는 모든 능력 및 투사체 효과를 적용, 사용할 수 있습니다.",
+          "after": "\"케라우노스\"를 얻습니다. 번개를 던질 수 있게됩니다.\n\n케라우노스는 다른 무기류에만 적용되는 모든 능력 및 투사체 효과를 적용, 사용할 수 있습니다."
+        },
+        "note": {
+          "before": "아스트라페 : 매커니즘은 삼지창 같은 던지는 투창. 던진다고 삼지창 무기가 손에서 실제로 날아가 잠시 소유권을 잃는 형식이 아니라 번개를 던지고 손의 아스트라페는 그대로(연속으로 던질 수 있음) 번개를 던져서 맞추면 피해를 입히고 낙뢰가 침. 블럭을 맞춰도 낙뢰가 치고, 아스트라페로 던진 번개로 낙뢰가 치면 충격파가 터져 블럭을 파괴하고 피해를 입힘.\n\n무기 스탯 : 근접 공격 피해 10(모든 무기 통합인것으로 적용), 투척 피해 9(투사체 효과 적용.), 공격 속도 1.2, 내구도 없음. 툴팁으로 (치명타 확률 30%, 치명타 피해 20%, 투척 충전 시간 -25%)\n\n무기 모델링 필요, 전용 차징 효과음, 번개 이펙트, 충격파 이펙트 필요.",
+          "after": "케라우노스 : 기본 공격은 검처럼 휩쓸기 발동, 방패에 막히면 도끼처럼 무력화. 투척 매커니즘은 삼지창 같은 던지는 투창. 던진다고 삼지창 무기가 손에서 실제로 날아가 잠시 소유권을 잃는 형식이 아니라 번개를 던지고 손의 아스트라페는 그대로(연속으로 던질 수 있음) 번개를 던져서 맞추면 피해를 입히고 낙뢰가 침. 블럭을 맞춰도 낙뢰가 치고, 아스트라페로 던진 번개로 낙뢰가 치면 충격파가 터져 블럭을 파괴하고 피해를 입힘.\n\n무기 스탯 : 근접 공격 피해 10(모든 무기 통합인것으로 적용), 투척 피해 9(투사체 효과 적용.), 공격 속도 1.2, 내구도 없음. 툴팁으로 (치명타 확률 30%, 치명타 피해 20%, 투척 충전 시간 -25%)\n\n무기 모델링 필요, 전용 차징 효과음, 번개 이펙트, 충격파 이펙트 필요."
+        }
+      },
+      "applied": true
+    },
+    {
+      "seq": 925,
+      "time": "2026-12-21T00:31:54",
+      "action": "edit",
+      "kind": "augment",
+      "id": "hades",
+      "name": "하데스",
+      "changes": {
+        "description": {
+          "before": "상시 망령화. 모든 종류의 투사체가 내 몸을 통과해 지나가 피해를 받지 않습니다.\n\n\"케르베로스\"를 소환합니다.\n\n케르베로스는 사망 시 120초 후 부활합니다.",
+          "after": "퀴네에: 모든 종류의 투사체가 내 몸을 통과해 지나가 피해를 받지 않습니다.\n\n\"케르베로스\"를 소환합니다.\n\n케르베로스는 사망 시 120초 후 부활합니다."
+        }
+      },
+      "applied": true
+    },
+    {
+      "seq": 926,
+      "time": "2026-12-21T02:12:52",
+      "action": "add",
+      "kind": "synergy",
+      "id": "fighter",
+      "name": "격투가",
+      "data": {
+        "id": "fighter",
+        "name": "격투가",
+        "levels": [
+          {
+            "count": 2,
+            "battleRoyale": false,
+            "effect": "맨손 공격력 +2, 맨손 치명타 확률 +10%"
+          },
+          {
+            "count": 4,
+            "battleRoyale": false,
+            "effect": "맨손 공격 사거리 +0.5, 넉백 +50%, 적중 시 2초 동안 이동 속도 +15%"
+          },
+          {
+            "count": 6,
+            "battleRoyale": false,
+            "effect": "맨손 피해가 무적 시간을 무시합니다. 맨손 공격력 +3"
+          }
+        ],
+        "note": "맨손 = 주 손이 비었을 때(보조 손 무관). 6단계 무적 시간 무시는 배틀로얄 플레이어 대상이면 절반(0.25초). 원시인과 히든 조합 후보. 수치 임시."
+      },
+      "applied": true
+    },
+    {
+      "seq": 927,
+      "time": "2026-12-21T02:12:52",
+      "action": "add",
+      "kind": "augment",
+      "id": "iron_fist",
+      "name": "단련된 주먹",
+      "data": {
+        "id": "iron_fist",
+        "name": "단련된 주먹",
+        "tier": "iron",
+        "description": "맨손 공격력 +3",
+        "synergies": [
+          "fighter"
+        ],
+        "battleRoyale": false,
+        "battleRoyaleExtra": ""
+      },
+      "applied": true
+    },
+    {
+      "seq": 928,
+      "time": "2026-12-21T02:12:52",
+      "action": "add",
+      "kind": "augment",
+      "id": "footwork",
+      "name": "발놀림",
+      "data": {
+        "id": "footwork",
+        "name": "발놀림",
+        "tier": "iron",
+        "description": "맨손일 때 이동 속도 +10%\n피해를 입은 뒤 1초 동안 회피 확률 15%",
+        "synergies": [
+          "fighter"
+        ],
+        "battleRoyale": false,
+        "battleRoyaleExtra": ""
+      },
+      "applied": true
+    },
+    {
+      "seq": 929,
+      "time": "2026-12-21T02:12:52",
+      "action": "add",
+      "kind": "augment",
+      "id": "hand_wraps",
+      "name": "붕대 감은 손",
+      "data": {
+        "id": "hand_wraps",
+        "name": "붕대 감은 손",
+        "tier": "iron",
+        "description": "맨손으로 처치하면 체력을 3 회복합니다.",
+        "synergies": [
+          "fighter"
+        ],
+        "battleRoyale": false,
+        "battleRoyaleExtra": ""
+      },
+      "applied": true
+    },
+    {
+      "seq": 930,
+      "time": "2026-12-21T02:12:52",
+      "action": "add",
+      "kind": "augment",
+      "id": "combo_flurry",
+      "name": "연타",
+      "data": {
+        "id": "combo_flurry",
+        "name": "연타",
+        "tier": "gold",
+        "description": "3초 안에 같은 대상을 맨손으로 연달아 맞히면 피해 +8%씩 쌓입니다. (최대 5번)",
+        "synergies": [
+          "fighter"
+        ],
+        "battleRoyale": false,
+        "battleRoyaleExtra": ""
+      },
+      "applied": true
+    },
+    {
+      "seq": 931,
+      "time": "2026-12-21T02:12:52",
+      "action": "add",
+      "kind": "augment",
+      "id": "counter_punch",
+      "name": "받아치기",
+      "data": {
+        "id": "counter_punch",
+        "name": "받아치기",
+        "tier": "gold",
+        "description": "피해를 입고 1초 안에 맨손으로 치면 확정 치명타가 터지고 넉백이 2배가 됩니다.",
+        "synergies": [
+          "fighter"
+        ],
+        "battleRoyale": false,
+        "battleRoyaleExtra": ""
+      },
+      "applied": true
+    },
+    {
+      "seq": 932,
+      "time": "2026-12-21T02:12:52",
+      "action": "add",
+      "kind": "augment",
+      "id": "uppercut",
+      "name": "어퍼컷",
+      "data": {
+        "id": "uppercut",
+        "name": "어퍼컷",
+        "tier": "gold",
+        "description": "웅크리고 맨손으로 공격하면 대상을 4칸 띄워 올립니다. (재사용 6초)",
+        "synergies": [
+          "fighter"
+        ],
+        "battleRoyale": false,
+        "battleRoyaleExtra": "",
+        "note": "띄운 뒤 낙하 피해는 시전자 피해로"
+      },
+      "applied": true
+    },
+    {
+      "seq": 933,
+      "time": "2026-12-21T02:12:52",
+      "action": "add",
+      "kind": "augment",
+      "id": "guard_stance",
+      "name": "가드 자세",
+      "data": {
+        "id": "guard_stance",
+        "name": "가드 자세",
+        "tier": "gold",
+        "description": "맨손으로 웅크리면 받는 근접 피해 -40%",
+        "synergies": [
+          "fighter"
+        ],
+        "battleRoyale": false,
+        "battleRoyaleExtra": ""
+      },
+      "applied": true
+    },
+    {
+      "seq": 934,
+      "time": "2026-12-21T02:12:52",
+      "action": "add",
+      "kind": "augment",
+      "id": "hundred_fists",
+      "name": "백열권",
+      "data": {
+        "id": "hundred_fists",
+        "name": "백열권",
+        "tier": "diamond",
+        "description": "액티브: 2초 동안 앞쪽 3칸 부채꼴에 0.1초마다 맨손 공격력 40% 피해를 연달아 입힙니다.\n재사용 대기시간 25초",
+        "synergies": [
+          "fighter"
+        ],
+        "battleRoyale": false,
+        "battleRoyaleExtra": "",
+        "note": "주먹 잔상 연출 필요(SkillFx)"
+      },
+      "applied": true
+    },
+    {
+      "seq": 935,
+      "time": "2026-12-21T02:12:52",
+      "action": "add",
+      "kind": "augment",
+      "id": "inner_force",
+      "name": "발경",
+      "data": {
+        "id": "inner_force",
+        "name": "발경",
+        "tier": "diamond",
+        "description": "끝까지 충전한 맨손 공격이 대상 방어력 50%를 무시하고, 대상 뒤 2칸 안의 적에게 50% 관통 피해를 입힙니다.",
+        "synergies": [
+          "fighter"
+        ],
+        "battleRoyale": false,
+        "battleRoyaleExtra": ""
+      },
+      "applied": true
+    },
+    {
+      "seq": 936,
+      "time": "2026-12-21T02:12:52",
+      "action": "add",
+      "kind": "augment",
+      "id": "iron_body",
+      "name": "철인의 몸",
+      "data": {
+        "id": "iron_body",
+        "name": "철인의 몸",
+        "tier": "diamond",
+        "description": "갑옷을 입지 않은 칸마다 방어력 +3, 방어 강도 +1",
+        "synergies": [
+          "fighter"
+        ],
+        "battleRoyale": false,
+        "battleRoyaleExtra": ""
+      },
+      "applied": true
+    },
+    {
+      "seq": 937,
+      "time": "2026-12-21T02:12:52",
+      "action": "add",
+      "kind": "augment",
+      "id": "finishing_blow",
+      "name": "필살의 일격",
+      "data": {
+        "id": "finishing_blow",
+        "name": "필살의 일격",
+        "tier": "netherite",
+        "description": "20초마다 다음 충전 맨손 공격의 피해가 5배가 되고 3칸 충격파가 터집니다.\n(플레이어 대상은 2.5배)",
+        "synergies": [
+          "fighter"
+        ],
+        "battleRoyale": false,
+        "battleRoyaleExtra": "",
+        "note": "충격파 연출·효과음 필요"
+      },
+      "applied": true
+    },
+    {
+      "seq": 938,
+      "time": "2026-12-21T02:15:28",
+      "action": "edit",
+      "kind": "synergy",
+      "id": "fighter",
+      "name": "격투가",
+      "changes": {
+        "levels": {
+          "before": [
+            {
+              "count": 2,
+              "battleRoyale": false,
+              "effect": "맨손 공격력 +2, 맨손 치명타 확률 +10%"
+            },
+            {
+              "count": 4,
+              "battleRoyale": false,
+              "effect": "맨손 공격 사거리 +0.5, 넉백 +50%, 적중 시 2초 동안 이동 속도 +15%"
+            },
+            {
+              "count": 6,
+              "battleRoyale": false,
+              "effect": "맨손 피해가 무적 시간을 무시합니다. 맨손 공격력 +3"
+            }
+          ],
+          "after": [
+            {
+              "count": 2,
+              "battleRoyale": false,
+              "effect": "맨손 공격력 +2, 맨손 치명타 확률 +10%"
+            },
+            {
+              "count": 4,
+              "battleRoyale": false,
+              "effect": "맨손 공격 사거리 +0.5, 넉백 +50%, 적중 시 2초 동안 이동 속도 +15%"
+            },
+            {
+              "count": 6,
+              "battleRoyale": false,
+              "effect": "맨손 피해가 무적 시간을 무시합니다. 맨손 공격력 +3"
+            },
+            {
+              "count": 8,
+              "battleRoyale": false,
+              "effect": "두 손이 모두 비어 있으면 맨손 공격이 양손을 번갈아 휘두르고, 반대 손이 맨손 공격력 50%로 한 번 더 때립니다."
+            }
+          ]
+        }
+      },
+      "applied": true
+    },
+    {
+      "seq": 939,
+      "time": "2026-12-21T02:16:30",
+      "action": "edit",
+      "kind": "augment",
+      "id": "guard_stance",
+      "name": "가드 자세",
+      "changes": {
+        "description": {
+          "before": "맨손으로 웅크리면 받는 근접 피해 -40%",
+          "after": "맨손으로 웅크리면 앞에서 받는 근접 피해 -40%"
+        }
+      },
+      "applied": true
+    },
+    {
+      "seq": 940,
+      "time": "2026-12-21T02:16:41",
+      "action": "edit",
+      "kind": "augment",
+      "id": "counter_punch",
+      "name": "받아치기",
+      "changes": {
+        "description": {
+          "before": "피해를 입고 1초 안에 맨손으로 치면 확정 치명타가 터지고 넉백이 2배가 됩니다.",
+          "after": "피해를 입고 0.5초 안에 맨손으로 치면 확정 치명타가 터지고 넉백이 2배가 됩니다."
+        }
+      },
+      "applied": true
+    },
+    {
+      "seq": 941,
+      "time": "2026-12-21T02:17:44",
+      "action": "edit",
+      "kind": "augment",
+      "id": "inner_force",
+      "name": "발경",
+      "changes": {
+        "description": {
+          "before": "끝까지 충전한 맨손 공격이 대상 방어력 50%를 무시하고, 대상 뒤 2칸 안의 적에게 50% 관통 피해를 입힙니다.",
+          "after": "끝까지 충전한 맨손 공격이 대상 방어력 50%를 무시하고, 대상 뒤 2칸 안의 적에게 50% 관통 피해를 입힙니다. 쿨다운 3초"
+        }
+      },
+      "applied": true
+    },
+    {
+      "seq": 942,
+      "time": "2026-12-21T02:19:07",
+      "action": "edit",
+      "kind": "augment",
+      "id": "iron_body",
+      "name": "철인의 몸",
+      "changes": {
+        "description": {
+          "before": "갑옷을 입지 않은 칸마다 방어력 +3, 방어 강도 +1",
+          "after": "장비를 착용하지 않은 칸마다 방어력 +3, 방어 강도 +0.5"
+        },
+        "note": {
+          "after": "(맨손+보조손+갑옷슬롯4개 = 총 6)"
         }
       },
       "applied": true

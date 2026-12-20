@@ -88,6 +88,15 @@ public final class ObjMesh {
 		}
 	}
 
+	/** 색 밝기(0~255, 가산 혼합 빛 번짐용)를 곱해 그린다. */
+	public void render(PoseStack.Pose pose, VertexConsumer buffer, int light, int overlay, int brightness) {
+		float[] d = this.data;
+		for (int i = 0; i < d.length; i += STRIDE) {
+			buffer.addVertex(pose, d[i], d[i + 1], d[i + 2]).setColor(brightness, brightness, brightness, brightness)
+					.setUv(d[i + 3], d[i + 4]).setOverlay(overlay).setLight(light).setNormal(pose, d[i + 5], d[i + 6], d[i + 7]);
+		}
+	}
+
 	/** 꼭짓점 위치를 offset만큼 옮겨 넘긴다(아이템 크기 계산용). */
 	public void extents(float offset, Consumer<Vector3fc> output) {
 		for (int i = 0; i < this.data.length; i += STRIDE) {

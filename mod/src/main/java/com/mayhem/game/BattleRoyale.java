@@ -317,11 +317,7 @@ public final class BattleRoyale {
 			return;
 		}
 		BrRespawn.onDeath(victim);
-		ServerPlayer killer = com.mayhem.pet.TamerBonus.creditedPlayer(server, source.getEntity()) instanceof ServerPlayer p
-				&& p != victim ? p : null;
-		if (killer == null && victim.getKillCredit() instanceof ServerPlayer credited && credited != victim) {
-			killer = credited;
-		}
+		ServerPlayer killer = BrKillFeed.killer(server, victim, source);
 		if (killer != null) {
 			AugmentService.earnXp(killer, state.battleRoyaleSettings().killXp());
 		}

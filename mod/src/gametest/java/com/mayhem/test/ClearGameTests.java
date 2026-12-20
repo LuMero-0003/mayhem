@@ -102,6 +102,22 @@ public class ClearGameTests {
 		helper.succeed();
 	}
 
+	/** 내 낙뢰(공격자 없는 피해)로 처치해도 내 처치로 센다(2026-12-21) */
+	@GameTest
+	public void lightningKillCountsForCaster(GameTestHelper helper) {
+		MinecraftServer server = helper.getLevel().getServer();
+		GameState state = begin(server, new ClearSettings(ClearSettings.Mode.SOLO, true, false, List.of(LEVEL_1)));
+		ServerPlayer a = helper.makeMockServerPlayerInLevel();
+		net.minecraft.world.entity.monster.zombie.Zombie zombie = helper.spawn(
+				net.minecraft.world.entity.EntityTypes.ZOMBIE, new net.minecraft.core.BlockPos(1, 2, 1));
+		com.mayhem.combat.DamageCredit.noteLightning(zombie, a);
+		zombie.hurtServer(helper.getLevel(), helper.getLevel().damageSources().lightningBolt(), 1000F);
+		check(helper, !zombie.isAlive(), "zombie killed by lightning");
+		var stats = state.stats().get(a.getStringUUID());
+		check(helper, stats != null && stats.mobKills() == 1, "lightning kill credited: " + stats);
+		finish(state);
+		helper.succeed();
+	}
 	@GameTest
 	public void resultStatsAndPayload(GameTestHelper helper) {
 		MinecraftServer server = helper.getLevel().getServer();

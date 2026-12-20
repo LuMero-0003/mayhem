@@ -1,0 +1,18 @@
+{
+  "model": {
+    "type": "minecraft:select",
+    "property": "minecraft:display_context",
+    "cases": [
+      {
+        "when": ["gui", "fixed", "on_shelf"],
+        "model": { "type": "minecraft:model", "model": "mayhem:item/triaina" }
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:condition",
+      "property": "minecraft:using_item",
+      "on_false": { "type": "minecraft:special", "base": "mayhem:item/triaina_hand", "model": { "type": "mayhem:triaina" } },
+      "on_true": { "type": "minecraft:special", "base": "mayhem:item/triaina_throwing", "model": { "type": "mayhem:triaina" } }
+    }
+  }
+}

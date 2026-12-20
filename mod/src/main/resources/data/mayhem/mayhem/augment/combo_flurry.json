@@ -1,0 +1,14 @@
+{
+  "tier": "gold",
+  "tags": [
+    "fighter"
+  ],
+  "icon": "mayhem:augment_icon/combo_flurry",
+  "effects": [
+    {
+      "type": "attribute",
+      "attribute": "mayhem:fist_combo",
+      "amount": 0.08
+    }
+  ]
+}

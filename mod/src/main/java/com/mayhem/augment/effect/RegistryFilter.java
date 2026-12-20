@@ -14,6 +14,10 @@ import net.minecraft.world.level.block.state.BlockState;
 public record RegistryFilter(Identifier id, boolean tag) {
 	public static final Codec<RegistryFilter> CODEC = Codec.STRING.comapFlatMap(RegistryFilter::parse,
 			RegistryFilter::toString);
+	/** 케라우노스가 맞는 것으로 치는 무기 필터(불이익용 "#mayhem:non_sword_weapons"는 넣지 않는다) */
+	public static final java.util.Set<String> KERAUNOS_FILTERS = java.util.Set.of("#minecraft:swords", "#minecraft:axes",
+			"#minecraft:spears", "#mayhem:daggers", "#mayhem:stab_weapons", "#minecraft:maces",
+			"minecraft:mace", "minecraft:trident");
 
 	private static DataResult<RegistryFilter> parse(String text) {
 		boolean tag = text.startsWith("#");
@@ -33,6 +37,10 @@ public record RegistryFilter(Identifier id, boolean tag) {
 	}
 
 	public boolean matches(ItemStack stack) {
+		// 케라우노스(2026-12-21)는 모든 무기 종류로 친다: 무기 조건 증강(검·도끼·창·삼지창·철퇴 등)을 모두 받는다
+		if (com.mayhem.item.ModItems.isKeraunos(stack) && KERAUNOS_FILTERS.contains(toString())) {
+			return true;
+		}
 		return tag ? stack.is(TagKey.create(Registries.ITEM, id))
 				: stack.typeHolder().unwrapKey().map(key -> key.identifier().equals(id)).orElse(false);
 	}

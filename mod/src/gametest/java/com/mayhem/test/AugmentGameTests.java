@@ -47,7 +47,7 @@ public class AugmentGameTests {
 		// mayhem_test 네임스페이스는 GameTest 전용 증강(src/gametest/resources)
 		long count = AugmentRegistry.lookup(server).listElements()
 				.filter(h -> h.key().identifier().getNamespace().equals(Mayhem.MOD_ID)).count();
-		check(helper, count == 345, "expected 345 augments, got " + count);
+		check(helper, count == 359, "expected 359 augments, got " + count);
 		AugmentDefinition heart = AugmentRegistry.get(server, Mayhem.id("sturdy_heart")).orElse(null);
 		check(helper, heart != null && heart.tier() == AugmentTier.IRON && heart.icon().isPresent(),
 				"sturdy_heart should be iron with an icon");
@@ -173,7 +173,8 @@ public class AugmentGameTests {
 		for (Map.Entry<Identifier, Integer> entry : drained.owned().entrySet()) {
 			AugmentDefinition def = AugmentRegistry.get(server, entry.getKey()).orElseThrow();
 			check(helper, entry.getValue() <= def.maxStacks(), entry.getKey() + " exceeded max stacks");
-			check(helper, def.tier() != AugmentTier.NETHERITE, "special tier must not be offered");
+			// 올림포스(포세이돈 + 키클롭스 삼형제)가 여는 제우스·하데스(exclusive)는 추첨이 아니다
+			check(helper, def.tier() != AugmentTier.NETHERITE || def.exclusive(), "special tier must not be offered: " + entry.getKey());
 		}
 		check(helper, picks > 0, "at least one pick");
 		state.reset();
@@ -199,7 +200,7 @@ public class AugmentGameTests {
 	@GameTest
 	public void synergyLevelsAccumulate(GameTestHelper helper) {
 		MinecraftServer server = helper.getLevel().getServer();
-		check(helper, AugmentRegistry.synergies(server).listElements().count() == 41, "expected 41 synergies");
+		check(helper, AugmentRegistry.synergies(server).listElements().count() == 43, "expected 43 synergies");
 		ServerPlayer player = helper.makeMockServerPlayerInLevel();
 		double baseAttack = player.getAttributeValue(Attributes.ATTACK_DAMAGE);
 		double baseArmor = player.getAttributeValue(Attributes.ARMOR);

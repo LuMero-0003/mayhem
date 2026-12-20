@@ -24,6 +24,29 @@ public final class BrKillFeed {
 
 	public static void register() {
 		PayloadTypeRegistry.clientboundPlay().register(KillFeedPayload.TYPE, KillFeedPayload.CODEC);
+		// 배틀로얄 밖(대기실·야생·게임 종료 뒤)의 플레이어 사망도 킬로그로(2026-12-21). 배틀로얄 참가자 사망은 BattleRoyale이 보낸다.
+		net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
+			if (!(entity instanceof ServerPlayer victim)) {
+				return;
+			}
+			MinecraftServer server = victim.level().getServer();
+			GameState state = GameState.get(server);
+			if (BattleRoyale.isRunning(state) && state.battleRoyaleRun().livesOf(victim.getStringUUID()) > 0) {
+				return;
+			}
+			send(server, victim, killer(server, victim, source), source, false);
+		});
+	}
+
+	/** 처치자: 피해 원인 플레이어(소환수는 주인) → 공격자 없는 피해의 주인(낙뢰 등) → 바닐라 마지막으로 때린 플레이어 */
+	static @Nullable ServerPlayer killer(MinecraftServer server, ServerPlayer victim, DamageSource source) {
+		if (com.mayhem.pet.TamerBonus.creditedPlayer(server, source.getEntity()) instanceof ServerPlayer p && p != victim) {
+			return p;
+		}
+		if (source.getEntity() == null && DamageCredit.attacker(victim, source) instanceof ServerPlayer p && p != victim) {
+			return p;
+		}
+		return victim.getKillCredit() instanceof ServerPlayer p && p != victim ? p : null;
 	}
 
 	public static void send(MinecraftServer server, ServerPlayer victim, @Nullable ServerPlayer killer, DamageSource source,
@@ -79,6 +102,14 @@ public final class BrKillFeed {
 
 	/** 증강(a|·p|)이면 그 증강의 아이콘 */
 	private static Optional<Identifier> icon(MinecraftServer server, String method) {
+		if (method.startsWith("s|")) {
+			// 시너지: 그 시너지 태그를 가진 증강 중 id가 가장 앞선 것의 아이콘
+			Identifier synergy = Identifier.tryParse(method.substring(2));
+			return synergy == null ? Optional.empty() : AugmentRegistry.lookup(server).listElements()
+					.filter(h -> h.value().tags().contains(synergy.getPath()) && h.value().icon().isPresent())
+					.sorted(java.util.Comparator.comparing(h -> h.key().identifier().toString()))
+					.findFirst().flatMap(h -> h.value().icon());
+		}
 		if (!method.startsWith("a|") && !method.startsWith("p|")) {
 			return Optional.empty();
 		}

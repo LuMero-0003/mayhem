@@ -72,8 +72,13 @@ public final class ClearService {
 	/** 야생 모드 PVP 꺼짐·배틀로얄 평화 시간에는 플레이어 간 피해를 막는다(투사체는 쏜 사람 기준). */
 	private static boolean allowDamage(LivingEntity target, net.minecraft.world.damagesource.DamageSource source,
 			float amount) {
-		if (!(target instanceof ServerPlayer victim) || !(source.getEntity() instanceof ServerPlayer attacker)
-				|| attacker == victim) {
+		if (!(target instanceof ServerPlayer victim)) {
+			return true;
+		}
+		// 공격자 없는 피해(다른 플레이어의 낙뢰·불·빙결·증강 피해)도 그 주인의 피해로 본다(2026-12-21)
+		ServerPlayer attacker = source.getEntity() instanceof ServerPlayer player ? player
+				: source.getEntity() == null ? com.mayhem.combat.DamageCredit.attacker(victim, source) : null;
+		if (attacker == null || attacker == victim) {
 			return true;
 		}
 		GameState state = GameState.get(victim.level().getServer());

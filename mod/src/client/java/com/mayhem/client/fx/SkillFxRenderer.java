@@ -167,6 +167,8 @@ public class SkillFxRenderer extends EntityRenderer<SkillFx, SkillFxRenderer.Sta
 						(pose, buffer) -> critStar(state, pose, buffer));
 				poseStack.popPose();
 			}
+			case "keraunos_strike", "frost_breath", "cerberus_bite" -> SkillFxOlympus.submit(state, poseStack, collector, camera);
+			case com.mayhem.combat.Fighter.HUNDRED_FX -> SkillFxFist.submit(state, poseStack, collector, camera);
 			default -> SkillFxExtra.submit(state, poseStack, collector, camera);
 		}
 		super.submit(state, poseStack, collector, camera);

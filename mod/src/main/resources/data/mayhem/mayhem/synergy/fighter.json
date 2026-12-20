@@ -1,0 +1,74 @@
+{
+  "levels": [
+    {
+      "count": 2,
+      "effects": [
+        {
+          "type": "scaled_attribute",
+          "attribute": "minecraft:attack_damage",
+          "amount": 2,
+          "source": "unarmed",
+          "operation": "add_value"
+        },
+        {
+          "type": "scaled_attribute",
+          "attribute": "mayhem:crit_chance",
+          "amount": 0.1,
+          "source": "unarmed",
+          "operation": "add_value"
+        }
+      ]
+    },
+    {
+      "count": 4,
+      "effects": [
+        {
+          "type": "scaled_attribute",
+          "attribute": "minecraft:entity_interaction_range",
+          "amount": 0.5,
+          "source": "unarmed",
+          "operation": "add_value"
+        },
+        {
+          "type": "scaled_attribute",
+          "attribute": "minecraft:attack_knockback",
+          "amount": 0.5,
+          "source": "unarmed",
+          "operation": "add_value"
+        },
+        {
+          "type": "attribute",
+          "attribute": "mayhem:fist_rush",
+          "amount": 0.15
+        }
+      ]
+    },
+    {
+      "count": 6,
+      "effects": [
+        {
+          "type": "scaled_attribute",
+          "attribute": "minecraft:attack_damage",
+          "amount": 3,
+          "source": "unarmed",
+          "operation": "add_value"
+        },
+        {
+          "type": "attribute",
+          "attribute": "mayhem:fist_no_iframes",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "count": 8,
+      "effects": [
+        {
+          "type": "attribute",
+          "attribute": "mayhem:twin_fists",
+          "amount": 0.5
+        }
+      ]
+    }
+  ]
+}

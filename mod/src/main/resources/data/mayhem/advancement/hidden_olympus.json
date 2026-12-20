@@ -1,0 +1,26 @@
+{
+  "parent": "mayhem:root",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "mayhem:keraunos"
+    },
+    "title": {
+      "translate": "advancements.mayhem.hidden_olympus.title"
+    },
+    "description": {
+      "translate": "advancements.mayhem.hidden_olympus.description"
+    },
+    "frame": "challenge",
+    "hidden": true
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

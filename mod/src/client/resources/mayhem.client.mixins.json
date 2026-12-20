@@ -4,6 +4,7 @@
 	"compatibilityLevel": "JAVA_25",
 	"client": [
 		"CamouflageNameMixin",
+		"FirstPersonOffhandFistMixin",
 		"CompanionPolarBearStateMixin",
 		"CompanionPolarBearTextureMixin",
 		"CompanionWolfTextureMixin",
@@ -20,7 +21,9 @@
 		"InterpolationStepsAccessor",
 		"SoundEngineTimeWarpMixin",
 		"TitleScreenMixin",
-		"AbstractButtonTitleMixin"
+		"AbstractButtonTitleMixin",
+		"ThrownTridentStateMixin",
+		"ThrownTridentRendererMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

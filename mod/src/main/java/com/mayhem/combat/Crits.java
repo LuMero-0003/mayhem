@@ -43,7 +43,7 @@ public final class Crits {
 		boolean melee = source.getDirectEntity() == attacker;
 		boolean arrow = source.getDirectEntity() instanceof net.minecraft.world.entity.projectile.arrow.AbstractArrow
 				&& !(source.getDirectEntity() instanceof net.minecraft.world.entity.projectile.arrow.ThrownTrident);
-		boolean sure = melee && Assassin.backstabs(attacker, target);
+		boolean sure = melee && (Assassin.backstabs(attacker, target) || Fighter.counterCrit(attacker, target, source));
 		// 처형: 체력 EXECUTE_RATIO 이하 대상에게 확정 치명타
 		if (ModAttributes.value(attacker, ModAttributes.EXECUTION) > 0
 				&& target.getHealth() <= target.getMaxHealth() * DamageMods.EXECUTE_RATIO) {
@@ -83,13 +83,16 @@ public final class Crits {
 		});
 	}
 
-	/** 무기별 치명타 확률 보너스: 철퇴·도끼 +5%, 검·활·쇠뇌 +10%, 창·삼지창 +15%, 단검 +20%, 엑스칼리버 +20%(2026-12-20 너프: 검 10% + 고유 10%). */
+	/** 무기별 치명타 확률 보너스: 철퇴·도끼 +5%, 검·활·쇠뇌 +10%, 창·삼지창 +15%, 단검·엑스칼리버·트리아이나 +20%, 케라우노스 +30%. */
 	public static double weaponBonus(net.minecraft.world.item.ItemStack stack) {
 		if (stack == null || stack.isEmpty()) {
 			return 0;
 		}
-		if (stack.is(com.mayhem.item.ModItems.EXCALIBUR)) {
+		if (stack.is(com.mayhem.item.ModItems.EXCALIBUR) || com.mayhem.wild.Triaina.is(stack)) {
 			return 0.20;
+		}
+		if (stack.is(com.mayhem.item.ModItems.KERAUNOS)) {
+			return 0.30;
 		}
 		if (stack.is(com.mayhem.item.ModItems.DAGGERS)) {
 			return 0.20;
@@ -108,9 +111,15 @@ public final class Crits {
 		return 0;
 	}
 
-	/** 무기별 치명타 피해 배율 보너스(기본 배율 1.5에 더함): 엑스칼리버 +10%(2026-12-20 너프). */
+	/** 무기별 치명타 피해 배율 보너스(기본 배율 1.5에 더함): 엑스칼리버·트리아이나 +10%, 케라우노스 +20%(2026-12-21). */
 	public static double weaponDamage(net.minecraft.world.item.ItemStack stack) {
-		return stack != null && stack.is(com.mayhem.item.ModItems.EXCALIBUR) ? 0.10 : 0;
+		if (stack == null || stack.isEmpty()) {
+			return 0;
+		}
+		if (stack.is(com.mayhem.item.ModItems.KERAUNOS)) {
+			return 0.20;
+		}
+		return stack.is(com.mayhem.item.ModItems.EXCALIBUR) || com.mayhem.wild.Triaina.is(stack) ? 0.10 : 0;
 	}
 
 	/** 이번 피해를 낸 무기: 화살·삼지창은 쏜 무기, 근접은 주 손. */

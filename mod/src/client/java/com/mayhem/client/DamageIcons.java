@@ -22,6 +22,13 @@ public final class DamageIcons {
 	public record Source(ItemStack icon, Component name, @Nullable Identifier sprite) {
 	}
 
+	/** 바닐라에 어울리는 아이콘이 없는 출처(2026-12-21, Codex 그림 gui/sprites/icon/) */
+	private static final Identifier LIGHTNING = com.mayhem.Mayhem.id("icon/lightning");
+	private static final Identifier BURNING = com.mayhem.Mayhem.id("icon/burning");
+	private static final Identifier FIST = com.mayhem.Mayhem.id("icon/fist");
+	/** 출처를 모르는 피해(종이 대신, 2026-12-21) */
+	private static final Identifier OTHER = com.mayhem.Mayhem.id("icon/other_damage");
+
 	private DamageIcons() {
 	}
 
@@ -34,34 +41,54 @@ public final class DamageIcons {
 		return switch (kind) {
 			case "w" -> {
 				Item item = rid == null ? Items.AIR : BuiltInRegistries.ITEM.getValue(rid);
-				yield item == Items.AIR ? new Source(new ItemStack(Items.AIR), Component.translatable("mayhem.result.log.unarmed"), null)
+				yield item == Items.AIR ? new Source(new ItemStack(Items.AIR), Component.translatable("mayhem.result.log.unarmed"), FIST)
 						: new Source(new ItemStack(item), new ItemStack(item).getHoverName(), null);
 			}
-			case "a", "p" -> new Source(rid == null ? new ItemStack(Items.PAPER) : augmentIcon.apply(rid)
-					.map(com.mayhem.augment.AugmentIcons::stack).orElseGet(() -> new ItemStack(Items.PAPER)),
-					rid == null ? Component.literal(id) : AugmentCard.name(rid), null);
-			case "s" -> new Source(new ItemStack(Items.BOOK),
+			case "a", "p" -> {
+				ItemStack icon = rid == null ? ItemStack.EMPTY : augmentIcon.apply(rid)
+						.map(com.mayhem.augment.AugmentIcons::stack).orElse(ItemStack.EMPTY);
+				yield new Source(icon, rid == null ? Component.literal(id) : AugmentCard.name(rid), icon.isEmpty() ? OTHER : null);
+			}
+			// 시너지: 그 시너지의 대표 증강 아이콘(호출하는 쪽이 정함), 모르면 책
+			case "s" -> new Source(rid == null ? new ItemStack(Items.BOOK) : augmentIcon.apply(rid)
+					.map(com.mayhem.augment.AugmentIcons::stack).orElseGet(() -> new ItemStack(Items.BOOK)),
 					rid == null ? Component.literal(id) : Component.translatable("synergy." + rid.getNamespace() + "." + rid.getPath()), null);
 			case "e" -> {
-				Item icon = switch (id) {
-					case "fire" -> Items.FIRE_CHARGE;
-					case "lightning" -> Items.TRIDENT;
-					default -> Items.POTION;
-				};
+				Item icon = Items.POTION;
 				Component name = id.contains(":") && rid != null
 						? Component.translatable("effect." + rid.getNamespace() + "." + rid.getPath())
 						: Component.translatable("mayhem.result.log.effect." + id);
 				Identifier effectId = id.equals("freeze") ? Identifier.withDefaultNamespace("freezing") : id.contains(":") ? rid : null;
-				yield new Source(new ItemStack(icon), Component.translatable("mayhem.result.log.effect", name), effectSprite(effectId));
+				Identifier sprite = switch (id) {
+					case "fire" -> BURNING;
+					case "lightning" -> LIGHTNING;
+					default -> effectSprite(effectId);
+				};
+				yield new Source(new ItemStack(icon), Component.translatable("mayhem.result.log.effect", name), sprite);
 			}
 			case "pe", "o" -> {
 				Optional<EntityType<?>> type = rid == null ? Optional.empty() : BuiltInRegistries.ENTITY_TYPE.getOptional(rid);
+				if (type.isEmpty() && kind.equals("o")) {
+					// 엔티티가 아니면 피해 종류 id(공격자는 있지만 직접 맞힌 것이 없는 피해)
+					Source env = environment(id);
+					if (!env.icon().isEmpty() || env.sprite() != null) {
+						yield env;
+					}
+				}
+				Identifier sprite = rid != null && rid.getPath().equals("lightning_bolt") ? LIGHTNING : null;
 				ItemStack icon = type.flatMap(SpawnEggItem::byId).map(h -> new ItemStack(h.value()))
-						.orElseGet(() -> new ItemStack(kind.equals("o") ? Items.GUNPOWDER : Items.BONE));
-				yield new Source(icon, type.<Component>map(EntityType::getDescription).orElseGet(() -> Component.literal(id)), null);
+						.orElseGet(() -> new ItemStack(rid == null ? Items.AIR : entityItem(rid.getPath())));
+				if (icon.isEmpty() && sprite == null) {
+					if (kind.equals("o")) {
+						sprite = OTHER;
+					} else {
+						icon = new ItemStack(Items.BONE);
+					}
+				}
+				yield new Source(icon, type.<Component>map(EntityType::getDescription).orElseGet(() -> Component.literal(id)), sprite);
 			}
 			case "env" -> environment(id);
-			default -> new Source(new ItemStack(Items.PAPER), Component.translatable("mayhem.result.log.unknown", id), null);
+			default -> new Source(ItemStack.EMPTY, Component.translatable("mayhem.result.log.unknown", id), OTHER);
 		};
 	}
 
@@ -72,7 +99,8 @@ public final class DamageIcons {
 		Item item = switch (path) {
 			case "fall", "ender_pearl", "stalagmite", "falling_stalactite" -> Items.FEATHER;
 			case "lava", "hot_floor" -> Items.LAVA_BUCKET;
-			case "in_fire", "on_fire", "campfire", "fireball", "unattributed_fireball" -> Items.FIRE_CHARGE;
+			case "campfire" -> Items.CAMPFIRE;
+			case "fireball", "unattributed_fireball" -> Items.FIRE_CHARGE;
 			case "drown" -> Items.WATER_BUCKET;
 			case "out_of_world" -> Items.ENDER_PEARL;
 			case "explosion", "player_explosion", "bad_respawn_point" -> Items.TNT;
@@ -83,20 +111,52 @@ public final class DamageIcons {
 			case "falling_block", "falling_anvil" -> Items.ANVIL;
 			case "in_wall", "cramming" -> Items.GRAVEL;
 			case "dry_out" -> Items.SPONGE;
-			case "generic_kill" -> Items.IRON_SWORD;
-			case "lightning_bolt" -> Items.TRIDENT;
+			case "generic_kill" -> Items.COMMAND_BLOCK;
+			case "arrow", "trident", "mob_projectile" -> Items.ARROW;
+			case "thorns" -> Items.ROSE_BUSH;
+			case "sonic_boom" -> Items.ECHO_SHARD;
+			case "dragon_breath" -> Items.DRAGON_BREATH;
+			case "wind_charge" -> Items.WIND_CHARGE;
 			case "magic", "indirect_magic" -> Items.POTION;
 			// 모르는 원인: 빈 아이콘(킬로그는 물음표)
 			default -> Items.AIR;
 		};
 		switch (path) {
 			case "outside_border" -> sprite = com.mayhem.client.ui.MayhemUi.ICON_ZONE;
+			case "lightning_bolt" -> sprite = LIGHTNING;
+			case "in_fire", "on_fire" -> sprite = BURNING;
 			case "freeze" -> sprite = effectSprite(Identifier.withDefaultNamespace("freezing"));
 			case "wither" -> sprite = effectSprite(Identifier.withDefaultNamespace("wither"));
 			default -> {
 			}
 		}
 		return new Source(new ItemStack(item), Component.literal(id), sprite);
+	}
+
+	/** 스폰 알이 없는 엔티티(투사체·폭발물 등)의 아이템 아이콘 */
+	private static Item entityItem(String path) {
+		return switch (path) {
+			case "tnt" -> Items.TNT;
+			case "tnt_minecart" -> Items.TNT_MINECART;
+			case "firework_rocket" -> Items.FIREWORK_ROCKET;
+			case "end_crystal" -> Items.END_CRYSTAL;
+			case "area_effect_cloud", "lingering_potion" -> Items.LINGERING_POTION;
+			case "splash_potion" -> Items.SPLASH_POTION;
+			case "falling_block" -> Items.ANVIL;
+			case "fireball", "small_fireball" -> Items.FIRE_CHARGE;
+			case "dragon_fireball" -> Items.DRAGON_BREATH;
+			case "wither_skull" -> Items.WITHER_SKELETON_SKULL;
+			case "arrow" -> Items.ARROW;
+			case "spectral_arrow" -> Items.SPECTRAL_ARROW;
+			case "trident" -> Items.TRIDENT;
+			case "snowball" -> Items.SNOWBALL;
+			case "egg" -> Items.EGG;
+			case "shulker_bullet" -> Items.SHULKER_SHELL;
+			case "wind_charge", "breeze_wind_charge" -> Items.WIND_CHARGE;
+			case "evoker_fangs" -> Items.EVOKER_SPAWN_EGG;
+			case "llama_spit" -> Items.LLAMA_SPAWN_EGG;
+			default -> Items.AIR;
+		};
 	}
 
 	private static @Nullable Identifier effectSprite(@Nullable Identifier effectId) {

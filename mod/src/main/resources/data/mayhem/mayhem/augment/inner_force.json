@@ -1,0 +1,14 @@
+{
+  "tier": "diamond",
+  "tags": [
+    "fighter"
+  ],
+  "icon": "mayhem:augment_icon/inner_force",
+  "effects": [
+    {
+      "type": "attribute",
+      "attribute": "mayhem:inner_force",
+      "amount": 0.5
+    }
+  ]
+}

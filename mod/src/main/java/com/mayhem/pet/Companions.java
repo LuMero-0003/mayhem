@@ -74,7 +74,9 @@ public final class Companions {
 		BAT("bat", null, 1200),
 		BAT_2("bat_2", BAT, 1200),
 		/** 벡스 계약(2026-12-14, 2026-12-20부터 1마리) */
-		VEX("vex", null, 1200);
+		VEX("vex", null, 1200),
+		/** 하데스의 케르베로스(2026-12-21): 엔티티 mayhem:cerberus(늑대 클래스), 머리 셋 스킬은 {@link Cerberus} */
+		CERBERUS("cerberus");
 
 		public final String id;
 		public final Holder<Attribute> attribute;
@@ -238,6 +240,12 @@ public final class Companions {
 			vex.setDropChance(net.minecraft.world.entity.EquipmentSlot.MAINHAND, 0F);
 			vex.getAttribute(Attributes.MAX_HEALTH).setBaseValue(20);
 			mob = vex;
+		} else if (kind == Kind.CERBERUS) {
+			Wolf wolf = Cerberus.TYPE.create(level, EntitySpawnReason.MOB_SUMMONED);
+			wolf.tame(player);
+			wolf.setOrderedToSit(false);
+			Cerberus.setup(wolf);
+			mob = wolf;
 		} else {
 			PolarBear bear = EntityTypes.POLAR_BEAR.create(level, EntitySpawnReason.MOB_SUMMONED);
 			// 흉포한 북극곰(2026-12-13): 체력 60·공격력 10, 크기·이동 속도 +50%(1.5배·0.45)

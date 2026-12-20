@@ -1,0 +1,14 @@
+{
+  "tier": "gold",
+  "tags": [
+    "fighter"
+  ],
+  "icon": "mayhem:augment_icon/guard_stance",
+  "effects": [
+    {
+      "type": "attribute",
+      "attribute": "mayhem:guard_stance",
+      "amount": 0.4
+    }
+  ]
+}

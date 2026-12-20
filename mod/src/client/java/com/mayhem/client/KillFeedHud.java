@@ -180,10 +180,8 @@ public final class KillFeedHud implements HudElement {
 			if (pop != 1F) {
 				pose.scale(pop, pop);
 			}
-			if (p.method().equals("w|minecraft:air")) {
-				// 맨손
-				g.centeredText(font, "\u00BB", 0, -4, MayhemUi.fade(MayhemUi.TEXT_DIM, alpha));
-			} else if (entry.method.sprite() == null && entry.method.icon().isEmpty()) {
+			// 맨손은 주먹 아이콘(DamageIcons, 2026-12-21)
+			if (entry.method.sprite() == null && entry.method.icon().isEmpty()) {
 				// 알 수 없는 방법
 				g.centeredText(font, "?", 0, -4, MayhemUi.fade(MayhemUi.TEXT, alpha));
 			} else {

@@ -1,0 +1,12 @@
+{
+  "tier": "netherite",
+  "tags": [
+    "thunder",
+    "olympus"
+  ],
+  "icon": "mayhem:keraunos",
+  "exclusive": true,
+  "effects": [
+    { "type": "grant_item", "item": "mayhem:keraunos", "components": { "mayhem:bound": {} } }
+  ]
+}

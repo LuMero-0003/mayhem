@@ -1,0 +1,39 @@
+{
+  "parent": "mayhem:item/keraunos",
+  "display": {
+    "thirdperson_righthand": {
+      "rotation": [
+        180,
+        -90,
+        10
+      ],
+      "translation": [
+        0,
+        1.2,
+        1.2
+      ],
+      "scale": [
+        1.17,
+        1.17,
+        1.17
+      ]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [
+        180,
+        90,
+        -10
+      ],
+      "translation": [
+        0,
+        1.2,
+        1.2
+      ],
+      "scale": [
+        1.17,
+        1.17,
+        1.17
+      ]
+    }
+  }
+}

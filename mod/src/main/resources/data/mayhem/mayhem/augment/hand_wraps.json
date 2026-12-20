@@ -1,0 +1,14 @@
+{
+  "tier": "iron",
+  "tags": [
+    "fighter"
+  ],
+  "icon": "mayhem:augment_icon/hand_wraps",
+  "effects": [
+    {
+      "type": "attribute",
+      "attribute": "mayhem:fist_kill_heal",
+      "amount": 3
+    }
+  ]
+}

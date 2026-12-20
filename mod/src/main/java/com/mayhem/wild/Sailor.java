@@ -107,6 +107,9 @@ public final class Sailor {
 	 */
 	public static void onThrown(ServerPlayer player, ThrownTrident trident) {
 		ItemStack thrown = trident.getPickupItemStackOrigin();
+		if (Triaina.is(thrown)) {
+			trident.setAttached(Triaina.THROWN, true);
+		}
 		ItemStack main = player.getUsedItemHand() == InteractionHand.MAIN_HAND ? thrown : player.getMainHandItem();
 		var attack = Attributes.ATTACK_DAMAGE;
 		// 무기 능력치는 tick마다 반영되므로 실제로 붙어 있을 때만 뺀다
@@ -125,6 +128,11 @@ public final class Sailor {
 
 	/** ThrownTridentMixin: 바닐라 고정 피해(8) 대신 쓸 피해(인챈트·삼지창 피해 증강은 이 뒤에 더해진다) */
 	public static float throwDamage(ThrownTrident trident, float base) {
+		if (Triaina.is(trident.getWeaponItem())) {
+			base += Triaina.THROW_BONUS;
+		} else if (trident instanceof com.mayhem.combat.KeraunosBolt) {
+			base += com.mayhem.combat.Keraunos.THROW_BONUS;
+		}
 		Float bonus = trident.getAttached(BONUS);
 		Float scale = trident.getAttached(SCALE);
 		return Math.max(0F, base + (bonus == null ? 0F : bonus)) * (scale == null ? 1F : scale);

@@ -1,0 +1,21 @@
+{
+  "tier": "iron",
+  "tags": [
+    "fighter"
+  ],
+  "icon": "mayhem:augment_icon/footwork",
+  "effects": [
+    {
+      "type": "scaled_attribute",
+      "attribute": "minecraft:movement_speed",
+      "amount": 0.1,
+      "source": "unarmed",
+      "operation": "add_multiplied_total"
+    },
+    {
+      "type": "attribute",
+      "attribute": "mayhem:fist_dodge",
+      "amount": 0.15
+    }
+  ]
+}

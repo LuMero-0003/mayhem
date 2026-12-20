@@ -376,6 +376,13 @@ public class GameResultScreen extends Screen {
 	}
 
 	private static LogLine logLine(GameResultPayload.Entry entry, String kind, String id, float amount) {
+		if (kind.equals("s")) {
+			// 시너지: 그 시너지의 보유 증강 중 따로 피해 줄이 없는 것의 아이콘(증강 줄과 겹치지 않게)
+			return new LogLine(com.mayhem.client.DamageIcons.resolve(kind + "|" + id, rid -> entry.owned().stream()
+					.filter(o -> o.tags().contains(rid.getPath()) && o.icon().isPresent())
+					.sorted(Comparator.comparing((AugmentRosterPayload.Owned o) -> entry.combat().dealtLog().containsKey("a|" + o.augment())))
+					.findFirst().flatMap(AugmentRosterPayload.Owned::icon)), amount);
+		}
 		return new LogLine(com.mayhem.client.DamageIcons.resolve(kind + "|" + id, rid -> entry.owned().stream()
 				.filter(o -> o.augment().equals(rid)).findFirst().flatMap(AugmentRosterPayload.Owned::icon)), amount);
 	}

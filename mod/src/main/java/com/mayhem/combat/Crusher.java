@@ -240,7 +240,7 @@ public final class Crusher {
 	/** 강타: 철퇴 근접 적중 시 구속 III */
 	private static void maceSlow(DamageCredit.Hit hit) {
 		double seconds = ModAttributes.value(hit.attacker(), ModAttributes.MACE_SLOW);
-		if (seconds > 0 && hit.kind() == DamageCredit.Kind.NORMAL && hit.attacker().getMainHandItem().is(Items.MACE)
+		if (seconds > 0 && hit.kind() == DamageCredit.Kind.NORMAL && (hit.attacker().getMainHandItem().is(Items.MACE) || com.mayhem.item.ModItems.isKeraunos(hit.attacker().getMainHandItem()))
 				&& hit.target().isAlive()) {
 			hit.target().addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.SLOWNESS,
 					(int) Math.round(seconds * 20), 2), hit.attacker());

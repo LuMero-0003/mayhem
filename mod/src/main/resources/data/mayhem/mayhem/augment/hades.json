@@ -1,0 +1,22 @@
+{
+  "tier": "netherite",
+  "tags": [
+    "tamer",
+    "summoner",
+    "olympus"
+  ],
+  "icon": "minecraft:wither_skeleton_skull",
+  "exclusive": true,
+  "effects": [
+    {
+      "type": "attribute",
+      "attribute": "mayhem:hades_veil",
+      "amount": 1
+    },
+    {
+      "type": "attribute",
+      "attribute": "mayhem:summon_cerberus",
+      "amount": 1
+    }
+  ]
+}

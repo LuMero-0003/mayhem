@@ -112,6 +112,17 @@ public final class DamageCredit {
 	public static void register() {
 		PayloadTypeRegistry.clientboundPlay().register(DamageNumberPayload.TYPE, DamageNumberPayload.CODEC);
 		DEALT.register(DamageCredit::sendNumber);
+		// 공격자 없는 피해(내 낙뢰·불·빙결·물 감옥·증강 충격파 등)로 죽으면 바닐라는 처치 이벤트를 부르지 않는다(2026-12-21).
+		// 그 피해의 주인을 처치자로 처치 이벤트를 보내 결과 통계·경험치·조각·처치 트리거·클리어 조건이 모두 센다.
+		net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
+			if (source.getEntity() == null && entity.level() instanceof ServerLevel level) {
+				ServerPlayer killer = attacker(entity, source);
+				if (killer != null && killer != entity) {
+					net.fabricmc.fabric.api.entity.event.v1.ServerEntityCombatEvents.AFTER_KILLED_OTHER_ENTITY.invoker()
+							.afterKilledOtherEntity(level, killer, entity, source);
+				}
+			}
+		});
 	}
 
 	private static int now(LivingEntity entity) {
@@ -171,6 +182,14 @@ public final class DamageCredit {
 	 * 이 피해의 출처(공격자·분류·키, 소환수·디버프는 주인/건 사람). 공격자를 알 수 없으면 null.
 	 * 킬로그(BrKillFeed)가 사망 순간(피해 처리 중)에 부른다.
 	 */
+	/**
+	 * 이 피해를 준 플레이어(공격자 없는 낙뢰·불·빙결·물 감옥·증강 피해 포함, {@link #resolve}). 없으면 null.
+	 * 평화 시간 PVP 판정(ClearService.allowDamage)과 처치 귀속(아래 AFTER_DEATH)이 쓴다.
+	 */
+	public static @Nullable ServerPlayer attacker(LivingEntity target, DamageSource source) {
+		return resolve(target, source).attacker();
+	}
+
 	public static @Nullable Credit describe(LivingEntity target, DamageSource source) {
 		Resolved resolved = resolve(target, source);
 		return classify(resolved.attacker(), target, source, resolved.augment(), resolved.kind(), 0);
@@ -195,6 +214,10 @@ public final class DamageCredit {
 				&& target.getLastHurtByPlayer() instanceof ServerPlayer player) {
 			attacker = player;
 			kind = Kind.FIRE;
+		} else if (source.is(DamageTypeTags.IS_FALL) && Fighter.launcher(target) != null) {
+			// 어퍼컷으로 띄운 대상의 낙하 피해(처치 포함)
+			attacker = Fighter.launcher(target);
+			kind = Kind.AUGMENT;
 		} else if (source.is(DamageTypeTags.IS_FREEZING) && Frost.freezeOwner(target) != null) {
 			// 냉기술사 2: 내가 건 빙결 피해는 내 피해(처치 포함)
 			attacker = Frost.freezeOwner(target);
@@ -231,6 +254,9 @@ public final class DamageCredit {
 			} else if (kind == Kind.LIGHTNING) {
 				category = Source.EFFECT;
 				key = "lightning";
+			} else if (kind == Kind.AUGMENT && source.is(DamageTypeTags.IS_FALL)) {
+				category = Source.AUGMENT;
+				key = "uppercut";
 			} else if (source.is(DamageTypeTags.IS_FREEZING)) {
 				category = Source.EFFECT;
 				key = "freeze";

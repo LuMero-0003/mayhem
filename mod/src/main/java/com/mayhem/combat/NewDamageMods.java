@@ -51,15 +51,15 @@ public final class NewDamageMods {
 				|| source.getDirectEntity() instanceof net.minecraft.world.entity.projectile.Projectile) {
 			amount *= com.mayhem.skill.Voidwalker.teleportStrike(attacker);
 		}
-		if (melee && attacker.getMainHandItem().is(Items.MACE)) {
+		if (melee && (attacker.getMainHandItem().is(Items.MACE) || com.mayhem.item.ModItems.isKeraunos(attacker.getMainHandItem()))) {
 			amount *= 1 + (float) ModAttributes.value(attacker, ModAttributes.MACE_DAMAGE);
 		}
 		// 창술사 기병 돌격(2026-12-20): 탈것 위 창 공격
-		if (melee && attacker.isPassenger() && attacker.getMainHandItem().is(net.minecraft.tags.ItemTags.SPEARS)) {
+		if (melee && attacker.isPassenger() && (attacker.getMainHandItem().is(net.minecraft.tags.ItemTags.SPEARS) || com.mayhem.item.ModItems.isKeraunos(attacker.getMainHandItem()))) {
 			amount *= 1 + (float) ModAttributes.value(attacker, ModAttributes.SPEAR_MOUNTED);
 		}
 		boolean thrown = source.getDirectEntity() instanceof ThrownTrident;
-		if (thrown || melee && attacker.getMainHandItem().is(Items.TRIDENT)) {
+		if (thrown || melee && (attacker.getMainHandItem().is(Items.TRIDENT) || com.mayhem.item.ModItems.isKeraunos(attacker.getMainHandItem()))) {
 			amount *= 1 + (float) ModAttributes.value(attacker, ModAttributes.TRIDENT_DAMAGE);
 			if (thrown) {
 				amount += (float) ModAttributes.value(attacker, ModAttributes.TRIDENT_FLAT);

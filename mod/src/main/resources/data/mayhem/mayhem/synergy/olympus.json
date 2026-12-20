@@ -1,0 +1,14 @@
+{
+  "hidden": true,
+  "levels": [
+    {
+      "count": 2,
+      "effects": [
+        {
+          "type": "one_shot",
+          "action": "olympus"
+        }
+      ]
+    }
+  ]
+}

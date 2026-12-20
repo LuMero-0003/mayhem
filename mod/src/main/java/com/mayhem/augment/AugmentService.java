@@ -240,6 +240,26 @@ public final class AugmentService {
 		return true;
 	}
 
+	/**
+	 * 정해진 카드(보유한 것 제외)로 리롤할 수 없는 후보를 연다(2026-12-21, 올림포스의 제우스·하데스 선택).
+	 * 다른 후보가 열려 있거나 전투 중이면 열지 않는다. @return 열었거나 줄 카드가 없으면 true(더 기다릴 필요 없음)
+	 */
+	public static boolean openChoice(ServerPlayer player, AugmentTier tier, List<Identifier> augments) {
+		PlayerAugmentData data = data(player);
+		List<Identifier> cards = augments.stream().filter(id -> data.stacks(id) == 0
+				&& AugmentRegistry.get(player.level().getServer(), id).isPresent()).toList();
+		if (cards.isEmpty()) {
+			return true;
+		}
+		if (data.offer().isPresent() || CombatTracker.inCombat(player)) {
+			return false;
+		}
+		save(player, data.withSeen(Set.copyOf(cards)).withOffer(Optional.of(new AugmentOffer(tier,
+				cards.stream().map(id -> new AugmentOffer.Slot(id, false)).toList(), 0, true))));
+		Mayhem.LOGGER.info("{} was offered a fixed {} choice: {}", player.getPlainTextName(), tier.getSerializedName(), cards);
+		return true;
+	}
+
 	/** 카드 1장을 같은 등급의 다른 증강으로 교체한다. 카드마다 1회 무료, 그 뒤로는 리롤권 1장씩. */
 	public static Result reroll(ServerPlayer player, int slotIndex) {
 		PlayerAugmentData data = data(player);
@@ -693,7 +713,7 @@ public final class AugmentService {
 		boolean battleRoyale = GameState.get(server).battleRoyale();
 		return data.seen().stream()
 				.filter(id -> data.stacks(id) == 0 && !id.equals(NO_AUGMENT) && !AugmentBans.banned(server, id))
-				.filter(id -> AugmentRegistry.get(server, id).map(def -> def.tier() != AugmentTier.EMERALD
+				.filter(id -> AugmentRegistry.get(server, id).map(def -> def.tier() != AugmentTier.EMERALD && !def.exclusive()
 						&& def.mode().allows(battleRoyale) && (!def.teamOnly() || teamGame(server))
 						&& def.effects().stream().noneMatch(e -> e instanceof com.mayhem.augment.effect.GraveyardEffect))
 						.orElse(false))
@@ -763,7 +783,8 @@ public final class AugmentService {
 
 	/** 추첨·무작위 획득 공통 제외: "증강이 없습니다!!!", 보유 증강이 많을 때의 폴리모프, 불운 보정이 확정됐을 때의 금 연금술. */
 	private static boolean drawable(MinecraftServer server, PlayerAugmentData data, Holder.Reference<AugmentDefinition> holder) {
-		if (holder.key().identifier().equals(NO_AUGMENT) || AugmentBans.banned(server, holder.key().identifier())) {
+		if (holder.key().identifier().equals(NO_AUGMENT) || holder.value().exclusive()
+				|| AugmentBans.banned(server, holder.key().identifier())) {
 			return false;
 		}
 		// 초반 전용: 증강 레벨(대기만성)·게임 진행 시간(초심자의 행운)
@@ -935,6 +956,8 @@ public final class AugmentService {
 						"augment." + pick.getNamespace() + "." + pick.getPath())));
 			}
 			case "late_bloomer" -> AugmentMarks.set(player, "late_bloomer_start", data(player).level());
+			// 올림포스 2단계(2026-12-21): 제우스·하데스 중 하나를 고르는 네더라이트 카드(열 수 있을 때까지 기다림)
+			case "olympus" -> Olympus.request(player);
 			// 바닐라 경험치 레벨(2026-12-20): 마법 부여·모루를 써야 하는 증강
 			case "levels" -> {
 				player.giveExperienceLevels(shot.amount());

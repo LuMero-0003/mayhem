@@ -3,6 +3,7 @@
     "#minecraft:swords",
     "#minecraft:spears",
     "minecraft:trident",
+    "mayhem:keraunos",
     {
       "id": "#mayhem:daggers",
       "required": false

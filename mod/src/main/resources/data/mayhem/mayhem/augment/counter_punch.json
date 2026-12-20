@@ -1,0 +1,14 @@
+{
+  "tier": "gold",
+  "tags": [
+    "fighter"
+  ],
+  "icon": "mayhem:augment_icon/counter_punch",
+  "effects": [
+    {
+      "type": "attribute",
+      "attribute": "mayhem:counter_punch",
+      "amount": 1
+    }
+  ]
+}

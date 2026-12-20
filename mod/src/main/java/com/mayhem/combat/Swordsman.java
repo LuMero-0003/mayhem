@@ -162,7 +162,7 @@ public final class Swordsman {
 
 	/** EntityThunderMixin: 자기가 일으킨 낙뢰 면역 */
 	public static boolean immuneToLightning(net.minecraft.world.entity.Entity entity, LightningBolt bolt) {
-		return com.mayhem.skill.MoreSkills.ownStormBolt(entity, bolt) || entity instanceof ServerPlayer player
+		return com.mayhem.skill.MoreSkills.ownStormBolt(entity, bolt) || Keraunos.ownBolt(entity, bolt) || entity instanceof ServerPlayer player
 				&& bolt.getCause() == player && (ModAttributes.value(player, ModAttributes.LIGHTNING_IMMUNE) > 0
 						|| Storm.thunderGodActive(player));
 	}

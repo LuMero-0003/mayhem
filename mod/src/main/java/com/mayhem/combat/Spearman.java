@@ -31,13 +31,18 @@ public final class Spearman {
 	public static final double FINAL_RANGE = 6;
 	public static final double FINAL_HALF_ANGLE = 15;
 
+	/** 창 또는 케라우노스(2026-12-21: 다른 무기 전용 증강을 모두 받음) */
+	static boolean isSpear(net.minecraft.world.item.ItemStack stack) {
+		return stack.is(ItemTags.SPEARS) || com.mayhem.item.ModItems.isKeraunos(stack);
+	}
+
 	private Spearman() {
 	}
 
 	/** AttackRangeMixin: 창을 든 플레이어의 사거리 보너스 */
 	public static float reachBonus(Entity entity) {
 		if (entity instanceof Player player && player.getAttributes().hasAttribute(ModAttributes.SPEAR_REACH)
-				&& player.getMainHandItem().is(ItemTags.SPEARS)) {
+				&& isSpear(player.getMainHandItem())) {
 			return (float) player.getAttributeValue(ModAttributes.SPEAR_REACH);
 		}
 		return 0;
@@ -60,7 +65,7 @@ public final class Spearman {
 	 */
 	public static boolean spearWhirl(Skill.Context c) {
 		ServerPlayer player = c.player();
-		if (!player.getMainHandItem().is(ItemTags.SPEARS)) {
+		if (!isSpear(player.getMainHandItem())) {
 			player.sendSystemMessage(net.minecraft.network.chat.Component.translatable("mayhem.skill.need_spear"), true);
 			return false;
 		}
@@ -86,7 +91,7 @@ public final class Spearman {
 			Flurry flurry = entry.getValue();
 			ServerPlayer player = flurry.player();
 			int age = now - flurry.startTick();
-			if (player.isRemoved() || !player.isAlive() || player.isSpectator() || !player.getMainHandItem().is(ItemTags.SPEARS)
+			if (player.isRemoved() || !player.isAlive() || player.isSpectator() || !isSpear(player.getMainHandItem())
 					|| !com.mayhem.game.GameState.get(server).allowsSkills()) {
 				it.remove();
 				continue;

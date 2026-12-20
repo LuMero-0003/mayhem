@@ -1,0 +1,14 @@
+{
+  "tier": "diamond",
+  "tags": [
+    "fighter"
+  ],
+  "icon": "mayhem:augment_icon/iron_body",
+  "effects": [
+    {
+      "type": "attribute",
+      "attribute": "mayhem:iron_body",
+      "amount": 3
+    }
+  ]
+}
