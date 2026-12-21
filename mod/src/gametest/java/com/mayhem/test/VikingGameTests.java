@@ -36,7 +36,8 @@ public class VikingGameTests {
 		IronGolem golem = helper.spawnWithNoFreeWill(EntityTypes.IRON_GOLEM, new BlockPos(3, 2, 4));
 		float before = golem.getHealth();
 		punch(player, golem, 1);
-		helper.runAfterDelay(2, () -> {
+		helper.runAfterDelay(1, () -> check(helper, Math.abs(before - golem.getHealth() - 1F) < 0.05F, "off hand waits for the swing"));
+		helper.runAfterDelay(6, () -> {
 			float lost = before - golem.getHealth();
 			check(helper, Math.abs(lost - 5.5F) < 0.05F, "1 + 4.5 = " + lost);
 			helper.succeed();
@@ -79,7 +80,8 @@ public class VikingGameTests {
 		axe.setDeltaMovement(new Vec3(0, 0, 1.5));
 		helper.getLevel().addFreshEntity(axe);
 		helper.runAfterDelay(10, () -> {
-			check(helper, axe.isStuck() && !axe.isRemoved(), "stuck in the wall");
+			check(helper, axe.isStuck() && !axe.isRemoved(), "stuck in the wall: stuck " + axe.isStuck() + " removed " + axe.isRemoved()
+					+ " at " + helper.relativeVec(axe.position()) + " moving " + axe.getDeltaMovement());
 			check(helper, axe.getDeltaMovement().lengthSqr() < 1.0E-6, "not moving");
 			Zombie other = helper.spawnWithNoFreeWill(EntityTypes.ZOMBIE, new BlockPos(3, 2, 5));
 			check(helper, !other.isRemoved(), "zombie");
@@ -88,6 +90,77 @@ public class VikingGameTests {
 			check(helper, player.getInventory().countItem(Items.IRON_AXE) == 1, "back in the inventory");
 			helper.succeed();
 		});
+	}
+
+	/** 풀·키 큰 잔디는 지나가 뒤 벽에 박히고, 보조 손에서 던진 도끼는 주우면 보조 손으로 */
+	@GameTest
+	public void axePassesGrassAndReturnsToOffhand(GameTestHelper helper) {
+		ServerPlayer player = player(helper);
+		wall(helper);
+		helper.setBlock(new BlockPos(3, 2, 5), Blocks.TALL_GRASS.defaultBlockState());
+		helper.setBlock(new BlockPos(3, 3, 5), Blocks.TALL_GRASS.defaultBlockState()
+				.setValue(net.minecraft.world.level.block.DoublePlantBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER));
+		helper.setBlock(new BlockPos(3, 2, 6), Blocks.SHORT_GRASS);
+		ThrownAxe axe = launch(helper, player);
+		axe.setReturnHand(InteractionHand.OFF_HAND);
+		helper.runAfterDelay(10, () -> {
+			check(helper, axe.isStuck() && axe.position().z > helper.absoluteVec(new Vec3(0, 0, 6.5)).z, "went through the grass");
+			axe.playerTouch(player);
+			check(helper, player.getOffhandItem().is(Items.IRON_AXE), "back in the off hand");
+			helper.succeed();
+		});
+	}
+
+	/** 부메랑 도끼: 블록에 잠깐 박혔다가 돌아온다 */
+	@GameTest(maxTicks = 60)
+	public void boomerangPausesInTheBlock(GameTestHelper helper) {
+		ServerPlayer player = player(helper);
+		boost(player, ModAttributes.BOOMERANG_AXE, 1);
+		wall(helper);
+		ThrownAxe axe = launch(helper, player);
+		helper.runAfterDelay(5, () -> check(helper, axe.isStuck() && !axe.isReturning(), "stuck for a moment"));
+		helper.runAfterDelay(30, () -> {
+			check(helper, axe.isRemoved(), "came back");
+			check(helper, player.getInventory().countItem(Items.IRON_AXE) == 1, "in the inventory");
+			helper.succeed();
+		});
+	}
+
+	/** 바이킹: 보조 손 도끼는 주 손 도끼보다 조금 늦게 던진다 */
+	@GameTest
+	public void vikingThrowsOffhandAxeAfterwards(GameTestHelper helper) {
+		ServerPlayer player = player(helper);
+		boost(player, ModAttributes.VIKING, 1);
+		player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_AXE));
+		player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.IRON_AXE));
+		com.mayhem.combat.AxeThrow.throwAxe(player, InteractionHand.MAIN_HAND);
+		check(helper, axes(helper, player) == 1 && !player.getOffhandItem().isEmpty(), "main hand first");
+		helper.runAfterDelay(6, () -> {
+			check(helper, axes(helper, player) == 2 && player.getOffhandItem().isEmpty(), "then the off hand");
+			helper.getLevel().getEntitiesOfClass(ThrownAxe.class, player.getBoundingBox().inflate(64), a -> a.getOwner() == player)
+					.forEach(ThrownAxe::discard);
+			helper.succeed();
+		});
+	}
+
+	private static int axes(GameTestHelper helper, ServerPlayer player) {
+		return helper.getLevel().getEntitiesOfClass(ThrownAxe.class, player.getBoundingBox().inflate(64), a -> a.getOwner() == player).size();
+	}
+
+	private static void wall(GameTestHelper helper) {
+		for (int x = 1; x <= 5; x++) {
+			for (int y = 1; y <= 4; y++) {
+				helper.setBlock(new BlockPos(x, y, 7), Blocks.STONE);
+			}
+		}
+	}
+
+	private static ThrownAxe launch(GameTestHelper helper, ServerPlayer player) {
+		ThrownAxe axe = new ThrownAxe(helper.getLevel(), player, new ItemStack(Items.IRON_AXE), 5);
+		axe.setPos(helper.absoluteVec(new Vec3(3.5, 2.2, 3.5)));
+		axe.setDeltaMovement(new Vec3(0, 0, 1.5));
+		helper.getLevel().addFreshEntity(axe);
+		return axe;
 	}
 
 	/** 불타는 주먹: 맨손 근접 적중 시 점화, 무기를 들면 아님 */

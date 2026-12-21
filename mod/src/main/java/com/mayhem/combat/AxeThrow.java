@@ -44,14 +44,36 @@ public final class AxeThrow {
 			}
 			return InteractionResult.SUCCESS;
 		});
+		net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(AxeThrow::throwFollowUps);
 	}
 
 	public static void throwAxe(ServerPlayer player, net.minecraft.world.InteractionHand hand) {
 		throwAxe(player, hand, 0F);
-		// 바이킹(2026-12-21): 주 손 도끼를 던지면 보조 손 도끼도 살짝 옆으로 같이 던진다
+		// 바이킹(2026-12-21): 주 손 도끼를 던지면 조금 뒤 보조 손 도끼도 던진다
 		if (hand == net.minecraft.world.InteractionHand.MAIN_HAND && Viking.offhandAxe(player)) {
-			throwAxe(player, net.minecraft.world.InteractionHand.OFF_HAND, -6F);
+			FOLLOW_UPS.add(new FollowUp(player, player.level().getServer().getTickCount() + Viking.THROW_DELAY));
 		}
+	}
+
+	private record FollowUp(ServerPlayer player, int at) {
+	}
+
+	/** 바이킹의 보조 손 도끼 투척 예약 */
+	private static final java.util.List<FollowUp> FOLLOW_UPS = com.mayhem.ServerMemory.list();
+
+	private static void throwFollowUps(net.minecraft.server.MinecraftServer server) {
+		int now = server.getTickCount();
+		FOLLOW_UPS.removeIf(f -> {
+			if (f.at() > now) {
+				return false;
+			}
+			ServerPlayer player = f.player();
+			if (!player.isRemoved() && player.isAlive() && !player.isSpectator() && Viking.offhandAxe(player)) {
+				player.swing(net.minecraft.world.InteractionHand.OFF_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, true);
+				throwAxe(player, net.minecraft.world.InteractionHand.OFF_HAND, 0F);
+			}
+			return true;
+		});
 	}
 
 	private static void throwAxe(ServerPlayer player, net.minecraft.world.InteractionHand hand, float yawOffset) {

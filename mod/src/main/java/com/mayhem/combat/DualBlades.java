@@ -107,7 +107,7 @@ public final class DualBlades {
 			return;
 		}
 		PENDING.remove(attacker.getUUID());
-		ECHOES.add(new Echo(attacker, target, pending.amount(), pending.tick() + (wielding(attacker) ? DELAY : 0)));
+		ECHOES.add(new Echo(attacker, target, pending.amount(), pending.tick() + (wielding(attacker) ? DELAY : Viking.SWING_DELAY)));
 	}
 
 	private static void tick(MinecraftServer server) {

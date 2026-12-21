@@ -11,7 +11,6 @@ import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrowableIt
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
@@ -24,6 +23,8 @@ import net.minecraft.world.phys.Vec3;
  * 던진 도끼({@link AxeThrow}). 판정 크기 1×1(2026-12-13, 잘 빗나가서 키움). 맞으면 피해와 타격음을 낸다.
  * 2026-12-21: 삼지창처럼 블록에 박힌 채 남고(대상을 맞히면 그 자리에서 떨어져 바닥에 박힘), 박힌 도끼는 던진 사람이 닿으면
  * 줍는다(배틀로얄은 {@link AxeThrow#BR_RELEASE_TICKS} 뒤 누구나). 던진 사람의 화면에서만 발광(클라이언트 MinecraftGlowingMixin).
+ * 풀·꽃 등 충돌하지 않는 블록은 그대로 지나간다(바닐라 COLLIDER 판정). 부메랑 도끼는 블록에 {@link #BOOMERANG_PAUSE} tick 박혔다가
+ * 돌아오는 소리와 함께 돌아온다. 보조 손에서 던진 도끼는 주울 때도 보조 손으로 돌아간다.
  * 렌더러는 클라이언트 ThrownAxeRenderer(날아가는 동안 회전, 박히면 날이 진행 방향).
  */
 public class ThrownAxe extends ThrowableItemProjectile {
@@ -46,6 +47,10 @@ public class ThrownAxe extends ThrowableItemProjectile {
 	private int stuckTicks;
 	/** 부메랑으로 돌아올 손(바이킹: 보조 손에서 던진 도끼는 보조 손으로) */
 	private net.minecraft.world.InteractionHand returnHand = net.minecraft.world.InteractionHand.MAIN_HAND;
+
+	/** 부메랑 도끼가 블록에 박힌 뒤 돌아오기까지 남은 tick(2026-12-21: 박히는 소리·돌아오는 소리가 들리게) */
+	private int returnDelay;
+	public static final int BOOMERANG_PAUSE = 6;
 
 	public void setReturnHand(net.minecraft.world.InteractionHand hand) {
 		this.returnHand = hand;
@@ -82,6 +87,12 @@ public class ThrownAxe extends ThrowableItemProjectile {
 			baseTick();
 			if (level() instanceof ServerLevel level) {
 				stuckTicks++;
+				if (returnDelay > 0 && --returnDelay == 0) {
+					// 부메랑 도끼: 잠깐 박혀 있다가 돌아온다
+					entityData.set(STUCK, false);
+					startReturn();
+					return;
+				}
 				if (stuckIn == null || level.getBlockState(stuckIn).getCollisionShape(level, stuckIn).isEmpty()) {
 					// 박힌 블록이 사라지면 다시 떨어진다
 					entityData.set(STUCK, false);
@@ -99,10 +110,6 @@ public class ThrownAxe extends ThrowableItemProjectile {
 			return;
 		}
 		if (!returning) {
-			if (level() instanceof ServerLevel && hitsPlant()) {
-				startReturn();
-				return;
-			}
 			super.tick();
 			return;
 		}
@@ -114,11 +121,7 @@ public class ThrownAxe extends ThrowableItemProjectile {
 		}
 		Vec3 to = owner.getEyePosition().subtract(0, 0.4, 0).subtract(position());
 		if (to.length() < 1.5 || ++returnTicks > 100) {
-			if (returnHand == net.minecraft.world.InteractionHand.OFF_HAND && owner.getOffhandItem().isEmpty()) {
-				owner.setItemInHand(returnHand, getItem().copy());
-			} else {
-				com.mayhem.augment.ItemGrants.give(owner, getItem().copy());
-			}
+			giveBack(owner);
 			discard();
 			return;
 		}
@@ -137,20 +140,13 @@ public class ThrownAxe extends ThrowableItemProjectile {
 		setPos(position().add(motion));
 	}
 
-	/**
-	 * 부메랑 도끼: 풀·꽃처럼 충돌하지 않는 블록에 닿아도 돌아온다(2026-12-21 메모). 바닐라 투사체 판정(COLLIDER)은 이런
-	 * 블록을 지나치므로 외곽선 판정으로 따로 본다.
-	 */
-	private boolean hitsPlant() {
-		if (spent || !(getOwner() instanceof ServerPlayer owner)
-				|| com.mayhem.augment.ModAttributes.value(owner, com.mayhem.augment.ModAttributes.BOOMERANG_AXE) <= 0) {
-			return false;
+	/** 주인에게 돌려준다: 보조 손에서 던진 도끼는 보조 손이 비어 있으면 보조 손으로(부메랑이 아니어도, 2026-12-21) */
+	private void giveBack(ServerPlayer owner) {
+		if (returnHand == net.minecraft.world.InteractionHand.OFF_HAND && owner.getOffhandItem().isEmpty()) {
+			owner.setItemInHand(returnHand, getItem().copy());
+		} else {
+			com.mayhem.augment.ItemGrants.give(owner, getItem().copy());
 		}
-		Vec3 from = position().add(0, getBbHeight() * 0.5, 0);
-		BlockHitResult hit = level().clip(new ClipContext(from, from.add(getDeltaMovement()), ClipContext.Block.OUTLINE,
-				ClipContext.Fluid.NONE, this));
-		return hit.getType() == HitResult.Type.BLOCK
-				&& level().getBlockState(hit.getBlockPos()).getCollisionShape(level(), hit.getBlockPos()).isEmpty();
 	}
 
 	public boolean isReturning() {
@@ -194,6 +190,8 @@ public class ThrownAxe extends ThrowableItemProjectile {
 		entityData.set(RETURNING, true);
 		noPhysics = true;
 		setNoGravity(true);
+		level().playSound(null, getX(), getY(), getZ(), net.minecraft.sounds.SoundEvents.TRIDENT_RETURN,
+				net.minecraft.sounds.SoundSource.PLAYERS, 1F, 1.2F);
 		return true;
 	}
 
@@ -216,10 +214,7 @@ public class ThrownAxe extends ThrowableItemProjectile {
 			return;
 		}
 		super.onHit(hit);
-		if (!(level() instanceof ServerLevel) || isRemoved() || startReturn()) {
-			return;
-		}
-		if (hit.getType() == HitResult.Type.ENTITY) {
+		if (level() instanceof ServerLevel && !isRemoved() && hit.getType() == HitResult.Type.ENTITY && !startReturn()) {
 			fall();
 		}
 	}
@@ -227,11 +222,14 @@ public class ThrownAxe extends ThrowableItemProjectile {
 	@Override
 	protected void onHitBlock(BlockHitResult hit) {
 		super.onHitBlock(hit);
-		if (returning || !(level() instanceof ServerLevel) || getOwner() instanceof ServerPlayer owner
-				&& com.mayhem.augment.ModAttributes.value(owner, com.mayhem.augment.ModAttributes.BOOMERANG_AXE) > 0) {
+		if (returning || isStuck() || !(level() instanceof ServerLevel)) {
 			return;
 		}
 		stick(hit);
+		if (getOwner() instanceof ServerPlayer owner
+				&& com.mayhem.augment.ModAttributes.value(owner, com.mayhem.augment.ModAttributes.BOOMERANG_AXE) > 0) {
+			returnDelay = BOOMERANG_PAUSE;
+		}
 	}
 
 	/** 블록에 박는다: 날 가운데가 맞은 면 바로 안쪽에 오게 */
@@ -259,7 +257,7 @@ public class ThrownAxe extends ThrowableItemProjectile {
 			return;
 		}
 		if (picker == getOwner()) {
-			com.mayhem.augment.ItemGrants.give(picker, getItem().copy());
+			giveBack(picker);
 			discard();
 		} else if (released(picker) && picker.getInventory().add(getItem().copy())) {
 			discard();
@@ -276,6 +274,7 @@ public class ThrownAxe extends ThrowableItemProjectile {
 		super.addAdditionalSaveData(output);
 		output.putFloat("damage", damage);
 		output.putBoolean("spent", spent);
+		output.putBoolean("off_hand", returnHand == net.minecraft.world.InteractionHand.OFF_HAND);
 		if (isStuck() && stuckIn != null) {
 			output.putLong("stuck_in", stuckIn.asLong());
 			output.putInt("stuck_ticks", stuckTicks);
@@ -287,6 +286,8 @@ public class ThrownAxe extends ThrowableItemProjectile {
 		super.readAdditionalSaveData(input);
 		damage = input.getFloatOr("damage", 1F);
 		spent = input.getBooleanOr("spent", false);
+		returnHand = input.getBooleanOr("off_hand", false) ? net.minecraft.world.InteractionHand.OFF_HAND
+				: net.minecraft.world.InteractionHand.MAIN_HAND;
 		input.getLong("stuck_in").ifPresent(pos -> {
 			stuckIn = BlockPos.of(pos);
 			stuckTicks = input.getIntOr("stuck_ticks", 0);

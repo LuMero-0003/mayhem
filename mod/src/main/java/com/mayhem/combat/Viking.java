@@ -15,15 +15,23 @@ import net.minecraft.world.item.ItemStack;
 /**
  * 바이킹 {@code mayhem:viking}(2026-12-21, 벌목꾼·항해사, 다이아). 보트 속도는 데이터({@code boat_speed}).
  * <ul>
- * <li>보조 손에 도끼를 들고 근접 공격이 들어가면 보조 손 도끼로 같은 tick에 {@link #OFFHAND_RATIO} 피해({@link DualBlades}의
- * 추가 타격 경로).</li>
+ * <li>보조 손에 도끼를 들고 근접 공격이 들어가면 {@link #SWING_DELAY} tick 뒤 보조 손 도끼를 휘둘러 {@link #OFFHAND_RATIO} 피해
+ * ({@link DualBlades}의 추가 타격 경로).</li>
  * <li>방패 카운터: 그때 대상이 방패를 들고 있으면 보조 손 도끼가 먼저 방패를 무력화해 주 손 공격이 들어간다.</li>
- * <li>도끼 투척({@link AxeThrow})이 주 손 도끼를 던질 때 보조 손 도끼도 함께 던지고, 부메랑 도끼면 각자 던진 손으로 돌아온다.</li>
+ * <li>도끼 투척({@link AxeThrow})이 주 손 도끼를 던지면 {@link #THROW_DELAY} tick 뒤 보조 손 도끼도 던진다. 보조 손에서 던진
+ * 도끼는 보조 손으로 돌아온다(부메랑·줍기 모두).</li>
  * <li>타고 있는 보트는 부서지지 않는다(mixin/VehicleVikingMixin).</li>
  * </ul>
  */
 public final class Viking {
 	public static final float OFFHAND_RATIO = 0.5F;
+	/**
+	 * 보조 손 도끼 타격은 주 손 휘두르기가 반쯤 지난 뒤에: 바닐라는 한 팔만 휘두르고 휘두르기 전반부에는 새 휘두르기를 무시해
+	 * 같은 tick에 치면 보조 손이 움직이지 않았다(2026-12-21 메모).
+	 */
+	public static final int SWING_DELAY = 3;
+	/** 보조 손 도끼는 주 손 도끼보다 이만큼 늦게 던진다(연달아 던지는 느낌, 2026-12-21 메모) */
+	public static final int THROW_DELAY = 4;
 
 	private Viking() {
 	}
