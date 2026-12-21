@@ -423,7 +423,7 @@ static class Tests
 			""";
 		var notes = await ReleaseHistory.LoadAsync(Fake(new() { ["https://h/releases"] = Encoding.UTF8.GetBytes(json) }), "https://h/releases");
 		Require(notes.Select(n => n.Version).SequenceEqual(["0.2.0", "0.1.0"]), "drafts skipped, newest first");
-		Require(notes[0].Lines.SequenceEqual([new NoteLine("전투", false), new NoteLine("첫째 강조", true), new NoteLine("둘째", true)]), "note lines");
+		Require(notes[0].Lines.SequenceEqual([new NoteLine("전투", false), new NoteLine("첫째 강조", true), new NoteLine("둘째", true, true)]), "note lines (indented item is a sub item)");
 		Require(notes[1].Lines.Count == 0, "empty body");
 		Require(Throws(() => ReleaseHistory.Parse("{}")), "not a list");
 	}

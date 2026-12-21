@@ -7,7 +7,7 @@
     <Window.Resources>
         <!-- 업데이트 소식 한 줄: 항목은 금색 마름모, 소제목은 금색 글자 -->
         <DataTemplate x:Key="NoteLine">
-            <DockPanel Margin="0,0,0,7">
+            <DockPanel x:Name="Root" Margin="0,0,0,7">
                 <ui:ChamferBorder x:Name="Mark" Width="8" Height="8" Cut="4" Stroke="0" Background="{StaticResource Accent}"
                                   VerticalAlignment="Top" Margin="0,5,10,0"/>
                 <TextBlock x:Name="Line" Text="{Binding Text}" TextWrapping="Wrap"/>
@@ -16,6 +16,15 @@
                 <DataTrigger Binding="{Binding Bullet}" Value="False">
                     <Setter TargetName="Mark" Property="Visibility" Value="Collapsed"/>
                     <Setter TargetName="Line" Property="Foreground" Value="{StaticResource Accent}"/>
+                </DataTrigger>
+                <!-- 하위 항목(들여쓴 "  - "): 앞 항목 아래로 들여 쓰고 작은 흐린 점, 글자도 흐리게 -->
+                <DataTrigger Binding="{Binding Sub}" Value="True">
+                    <Setter TargetName="Root" Property="Margin" Value="20,-3,0,6"/>
+                    <Setter TargetName="Mark" Property="Width" Value="5"/>
+                    <Setter TargetName="Mark" Property="Height" Value="5"/>
+                    <Setter TargetName="Mark" Property="Margin" Value="0,7,9,0"/>
+                    <Setter TargetName="Mark" Property="Background" Value="{StaticResource Dim}"/>
+                    <Setter TargetName="Line" Property="Foreground" Value="{StaticResource Dim}"/>
                 </DataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>

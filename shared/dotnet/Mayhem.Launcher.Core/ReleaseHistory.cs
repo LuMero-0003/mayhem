@@ -3,8 +3,9 @@ using System.Text.Json;
 
 namespace Mayhem.Launcher.Core;
 
-/// <summary>업데이트 소식 한 줄. <c>Bullet</c>이면 항목, 아니면 소제목·일반 문장.</summary>
-public sealed record NoteLine(string Text, bool Bullet);
+/// <summary>업데이트 소식 한 줄. <c>Bullet</c>이면 항목, 아니면 소제목·일반 문장.
+/// <c>Sub</c>: 들여쓴 하위 항목(앞 항목의 세부 내용, 2026-12-21).</summary>
+public sealed record NoteLine(string Text, bool Bullet, bool Sub = false);
 
 /// <summary>업데이트 기록의 한 버전.</summary>
 public sealed record ReleaseNote(string Version, string Date, IReadOnlyList<NoteLine> Lines);
@@ -54,11 +55,12 @@ public static class ReleaseHistory
 		foreach (string raw in (notes ?? "").Split('\n'))
 		{
 			string line = raw.Trim();
+			bool sub = raw.Length - raw.TrimStart().Length >= 2;
 			bool bullet = line.StartsWith("- ") || line.StartsWith("* ");
 			line = (bullet ? line[2..] : line.TrimStart('#')).Replace("**", "").Trim();
 			if (line.Length > 0 && (bullet || line.TrimStart('v') != version))
 			{
-				lines.Add(new NoteLine(line, bullet));
+				lines.Add(new NoteLine(line, bullet, bullet && sub));
 			}
 		}
 		return lines;
