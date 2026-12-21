@@ -40,6 +40,11 @@ public final class AxeThrow {
 				return InteractionResult.PASS;
 			}
 			if (player instanceof ServerPlayer serverPlayer) {
+				// 바이킹: 보조 손 도끼가 던질 차례를 기다리는 동안에는 보조 손으로 바로 던지지 않는다. 우클릭을 누르고 있으면
+				// 바닐라가 4 tick마다 사용을 반복하고, 주 손이 비어 있어 보조 손 사용으로 넘어가 거의 동시에 던져졌다(2026-12-21)
+				if (hand == net.minecraft.world.InteractionHand.OFF_HAND && waiting(serverPlayer)) {
+					return InteractionResult.FAIL;
+				}
 				throwAxe(serverPlayer, hand);
 			}
 			return InteractionResult.SUCCESS;
@@ -60,6 +65,11 @@ public final class AxeThrow {
 
 	/** 바이킹의 보조 손 도끼 투척 예약 */
 	private static final java.util.List<FollowUp> FOLLOW_UPS = com.mayhem.ServerMemory.list();
+
+	/** 보조 손 도끼 투척이 예약되어 있나 */
+	public static boolean waiting(ServerPlayer player) {
+		return FOLLOW_UPS.stream().anyMatch(f -> f.player() == player);
+	}
 
 	private static void throwFollowUps(net.minecraft.server.MinecraftServer server) {
 		int now = server.getTickCount();

@@ -18,7 +18,7 @@ import net.minecraft.world.item.ItemStack;
  * <li>보조 손에 도끼를 들고 근접 공격이 들어가면 {@link #SWING_DELAY} tick 뒤 보조 손 도끼를 휘둘러 {@link #OFFHAND_RATIO} 피해
  * ({@link DualBlades}의 추가 타격 경로).</li>
  * <li>방패 카운터: 그때 대상이 방패를 들고 있으면 보조 손 도끼가 먼저 방패를 무력화해 주 손 공격이 들어간다.</li>
- * <li>도끼 투척({@link AxeThrow})이 주 손 도끼를 던지면 {@link #THROW_DELAY} tick 뒤 보조 손 도끼도 던진다. 보조 손에서 던진
+ * <li>도끼 투척({@link AxeThrow})이 주 손 도끼를 던지면 {@link #THROW_DELAY} tick(0.2초) 뒤 보조 손 도끼도 던진다. 보조 손에서 던진
  * 도끼는 보조 손으로 돌아온다(부메랑·줍기 모두).</li>
  * <li>타고 있는 보트는 부서지지 않는다(mixin/VehicleVikingMixin).</li>
  * </ul>
@@ -26,11 +26,19 @@ import net.minecraft.world.item.ItemStack;
 public final class Viking {
 	public static final float OFFHAND_RATIO = 0.5F;
 	/**
-	 * 보조 손 도끼 타격은 주 손 휘두르기가 반쯤 지난 뒤에: 바닐라는 한 팔만 휘두르고 휘두르기 전반부에는 새 휘두르기를 무시해
-	 * 같은 tick에 치면 보조 손이 움직이지 않았다(2026-12-21 메모).
+	 * 보조 손 도끼 타격은 주 손 휘두르기가 반을 넘긴 뒤에(쌍검·격투가 8과 같은 {@link DualBlades#DELAY}): 바닐라는 한 팔만
+	 * 휘두르고, 휘두르기(기본 6 tick)의 앞 절반(ticks ≤ 3) 동안에는 서버·클라이언트 모두 새 휘두르기를 무시한다.
+	 * 서버에서는 공격한 tick도 세어져 3 tick 뒤면 거부되어 보조 손이 움직이지 않았다(2026-12-21).
 	 */
-	public static final int SWING_DELAY = 3;
-	/** 보조 손 도끼는 주 손 도끼보다 이만큼 늦게 던진다(연달아 던지는 느낌, 2026-12-21 메모) */
+	public static final int SWING_DELAY = DualBlades.DELAY;
+
+	/** 주 손 무기의 휘두르기가 기본(6 tick)보다 길면(창 등) 그 절반을 넘긴 뒤에 친다 */
+	public static int swingDelay(Player player) {
+		var swing = player.getMainHandItem().getOrDefault(DataComponents.ATTACK_ANIMATION,
+				net.minecraft.world.item.component.SwingAnimation.DEFAULT);
+		return Math.max(SWING_DELAY, swing.duration() / 2 + 1);
+	}
+	/** 보조 손 도끼는 주 손 도끼보다 이만큼 늦게 던진다(0.2초, 2026-12-21 확인 뒤 0.4초에서 되돌림) */
 	public static final int THROW_DELAY = 4;
 
 	private Viking() {

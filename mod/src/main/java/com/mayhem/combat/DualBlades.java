@@ -107,7 +107,7 @@ public final class DualBlades {
 			return;
 		}
 		PENDING.remove(attacker.getUUID());
-		ECHOES.add(new Echo(attacker, target, pending.amount(), pending.tick() + (wielding(attacker) ? DELAY : Viking.SWING_DELAY)));
+		ECHOES.add(new Echo(attacker, target, pending.amount(), pending.tick() + (wielding(attacker) ? DELAY : Viking.swingDelay(attacker))));
 	}
 
 	private static void tick(MinecraftServer server) {
@@ -142,7 +142,10 @@ public final class DualBlades {
 		}
 		ServerLevel level = attacker.level();
 		attacker.swing(InteractionHand.OFF_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, true);
-		level.sendParticles(ParticleTypes.SWEEP_ATTACK, target.getX(), target.getY(0.6), target.getZ(), 1, 0, 0, 0, 0);
+		if (!viking) {
+			// 바이킹은 휩쓸기 입자 없이 보조 손 휘두르기만(2026-12-21)
+			level.sendParticles(ParticleTypes.SWEEP_ATTACK, target.getX(), target.getY(0.6), target.getZ(), 1, 0, 0, 0, 0);
+		}
 		level.sendParticles(ParticleTypes.CRIT, target.getX(), target.getY(0.6), target.getZ(), 6, 0.25, 0.25, 0.25, 0.1);
 		level.playSound(null, target.getX(), target.getY(), target.getZ(), ModSounds.SKILL_DUAL_BLADES, SoundSource.PLAYERS,
 				0.8F, 1.4F + attacker.getRandom().nextFloat() * 0.2F);

@@ -36,7 +36,7 @@ public class VikingGameTests {
 		IronGolem golem = helper.spawnWithNoFreeWill(EntityTypes.IRON_GOLEM, new BlockPos(3, 2, 4));
 		float before = golem.getHealth();
 		punch(player, golem, 1);
-		helper.runAfterDelay(1, () -> check(helper, Math.abs(before - golem.getHealth() - 1F) < 0.05F, "off hand waits for the swing"));
+		helper.runAfterDelay(2, () -> check(helper, Math.abs(before - golem.getHealth() - 1F) < 0.05F, "off hand waits for the swing"));
 		helper.runAfterDelay(6, () -> {
 			float lost = before - golem.getHealth();
 			check(helper, Math.abs(lost - 5.5F) < 0.05F, "1 + 4.5 = " + lost);
@@ -135,6 +135,12 @@ public class VikingGameTests {
 		player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.IRON_AXE));
 		com.mayhem.combat.AxeThrow.throwAxe(player, InteractionHand.MAIN_HAND);
 		check(helper, axes(helper, player) == 1 && !player.getOffhandItem().isEmpty(), "main hand first");
+		// 우클릭을 누르고 있으면 주 손이 비어 보조 손 사용이 반복된다: 예약 중에는 던지지 않는다
+		player.setShiftKeyDown(true);
+		boost(player, ModAttributes.AXE_THROW, 0.25);
+		check(helper, net.fabricmc.fabric.api.event.player.UseItemCallback.EVENT.invoker().interact(player, helper.getLevel(),
+				InteractionHand.OFF_HAND) == net.minecraft.world.InteractionResult.FAIL, "held use waits");
+		helper.runAfterDelay(2, () -> check(helper, axes(helper, player) == 1, "still waiting at 0.1 s"));
 		helper.runAfterDelay(6, () -> {
 			check(helper, axes(helper, player) == 2 && player.getOffhandItem().isEmpty(), "then the off hand");
 			helper.getLevel().getEntitiesOfClass(ThrownAxe.class, player.getBoundingBox().inflate(64), a -> a.getOwner() == player)
