@@ -597,7 +597,7 @@
         {
           "count": 1,
           "battleRoyale": false,
-          "effect": "파괴되지 않는 낚싯대 하나를 획득합니다. 낚시 성공 시 증강 경험치를 획득합니다."
+          "effect": "파괴되지 않는 미끼III 낚싯대 하나를 획득합니다. 낚시 성공 시 증강 경험치를 획득합니다."
         }
       ],
       "note": "고유 시너지"
@@ -2145,8 +2145,7 @@
         "swordsman"
       ],
       "battleRoyale": false,
-      "battleRoyaleExtra": "",
-      "note": "방패를 사실상 못 들기 때문에 리스크가 크다고 판단. 버프합니다."
+      "battleRoyaleExtra": ""
     },
     {
       "id": "dragon_heart",
@@ -2176,7 +2175,7 @@
       "id": "body_slam",
       "name": "가라 몸통박치기!",
       "tier": "gold",
-      "description": "[액티브] 현재 보유중인 소환수나 조련한 동물이 대상에게 돌진하여 공격합니다. (쿨다운 15초)",
+      "description": "[액티브] 보유 중인 소환수나 조련한 동물이\n바라보는 대상에게 돌진하여 그 동물 공격력의 150% 피해를 입힙니다. (쿨다운 15초)",
       "synergies": [
         "tamer",
         "summoner"
@@ -2415,8 +2414,9 @@
         "lumberjack"
       ],
       "battleRoyale": false,
-      "description": "투척한 도끼가 주인에게 돌아오며, 돌아오는 길에 한 번 더 피해를 입힙니다.\n[연계 증강 - 도끼 투척을 보유했을 때만 등장할 수 있습니다.]",
-      "battleRoyaleExtra": ""
+      "description": "투척한 도끼가 주인에게 돌아오며, 돌아오는 길에 한 번 더 피해를 입힙니다.",
+      "battleRoyaleExtra": "",
+      "note": "연계 증강 해제(아무도 있는지 모르더라) 대신 투척 도끼나 부메랑 도끼 둘 중 하나를 먹었을 때 다른 증강 하나가 나올 확률을 보정을 줘. 문구로는 추가 안해도 됨."
     },
     {
       "id": "cartographer",
@@ -2473,7 +2473,7 @@
         "musician"
       ],
       "battleRoyale": false,
-      "description": "[액티브] 앞쪽 부채꼴 범위의 적을 밀쳐내고 피해를 입힙니다. (쿨다운 20초)",
+      "description": "[액티브] 앞쪽 부채꼴 범위(10블록)의 적을 밀쳐내고 10의 피해를 입힙니다. (쿨다운 20초)",
       "battleRoyaleExtra": ""
     },
     {
@@ -2519,8 +2519,7 @@
       ],
       "battleRoyale": false,
       "description": "[액티브] 앞으로 돌진하며 지나간 자리에 불길을 남깁니다. (쿨다운 15초)",
-      "battleRoyaleExtra": "",
-      "note": "불길이 본인에게도 불을 붙이는 문제를 해결해줘"
+      "battleRoyaleExtra": ""
     },
     {
       "id": "meteor",
@@ -2531,7 +2530,7 @@
         "crusher"
       ],
       "battleRoyale": false,
-      "description": "[액티브] 바라보는 위치에 폭발하는 화염구를 떨어뜨립니다. (쿨다운 40초)",
+      "description": "[액티브] 바라보는 위치(최대 32블록)에 화염구를 떨어뜨려 반경 4블록의 적에게 14의 피해를 입히고 불을 붙입니다. 블록은 부서지지 않습니다. (쿨다운 40초)",
       "battleRoyaleExtra": ""
     },
     {
@@ -2623,7 +2622,7 @@
         "thunder"
       ],
       "battleRoyale": false,
-      "description": "[액티브] 10초 동안 주변 12블록 적에게 낙뢰가 8번 떨어집니다. 낙뢰는 나와 내 동물을 맞히지 않습니다. (쿨다운 60초)",
+      "description": "[액티브] 10초 동안 주변 12블록 적에게 낙뢰(피해 5 + 불)가 8번 떨어집니다. 낙뢰는 나와 내 동물을 맞히지 않습니다. (쿨다운 60초)",
       "battleRoyaleExtra": ""
     },
     {
@@ -2739,7 +2738,7 @@
         "engineer"
       ],
       "battleRoyale": false,
-      "description": "[액티브] 화살을 쏘는 포탑을 설치합니다. 포탑은 20초 동안 유지됩니다. (쿨다운 90초)",
+      "description": "[액티브] 16블록 안의 적에게 1초마다 화살(피해 7)을 쏘는 포탑을 설치합니다. 포탑은 20초 동안 유지됩니다. (쿨다운 90초)",
       "battleRoyaleExtra": ""
     },
     {
@@ -2774,7 +2773,7 @@
         "engineer"
       ],
       "battleRoyale": false,
-      "description": "[액티브] 불이 붙은 TNT를 던집니다. (쿨다운 20초)",
+      "description": "[액티브] 불이 붙은 TNT를 던집니다. 2초 뒤 터지며 가까울수록 피해가 큽니다(최대 약 56, 나도 맞을 수 있음). (쿨다운 20초)",
       "battleRoyaleExtra": ""
     },
     {
@@ -2854,13 +2853,13 @@
       "id": "colossal_titan",
       "name": "얘가 초대형거인이야.",
       "tier": "diamond",
-      "description": "[액티브] 6초 동안 크기 +500% 증가, 이동속도 -70%. 지속시간 동안 점프력이 대폭 상승하며, 착지 시 폭발을 일으킵니다. (쿨다운 60초)",
+      "description": "[액티브] 6초 동안 크기 +500% 증가, 이동속도 -70%. 지속시간 동안 점프력이 대폭 상승하며, 착지할 때마다 폭발을 일으켜 반경 6블록에 16 + 내 최대 체력의 20% 피해를 입히고 블록을 부숩니다. (쿨다운 60초)",
       "synergies": [
         "crusher"
       ],
       "battleRoyale": false,
       "battleRoyaleExtra": "",
-      "note": "착지 폭발이 블럭도 파괴 (6칸 이상 떨어진 착지만, 피해·밀쳐냄은 그대로)"
+      "note": "착지 폭발 범위와 폭발력 증가, 피해량도 지금보다 두배 이상에 최대체력 비례로 피해량 추가로 증가하게 해줘. 착지 시 무조건 폭발이 발동하게 해줘."
     },
     {
       "id": "sturdy_stance",
@@ -3572,7 +3571,7 @@
         "blood"
       ],
       "battleRoyale": false,
-      "description": "[액티브] 체력 4를 소모해 주변 8칸의 적 모두에게 출혈 III를 5초 동안 부여합니다. (쿨다운 30초)",
+      "description": "[액티브] 체력 4를 소모해 주변 8칸의 적 모두에게 6의 피해를 입히고 출혈 III를 5초 동안 부여합니다. (쿨다운 30초)",
       "battleRoyaleExtra": ""
     },
     {
@@ -3631,7 +3630,7 @@
         "sailor"
       ],
       "battleRoyale": false,
-      "description": "[액티브] 앞쪽으로 물결을 일으켜 적을 밀쳐내고 3초 동안 구속 II를 겁니다. (쿨다운 25초)",
+      "description": "[액티브] 앞쪽으로 물결을 일으켜 적을 밀쳐내고 5의 피해와 3초 동안 구속 II를 겁니다. (쿨다운 25초)",
       "battleRoyaleExtra": ""
     },
     {
@@ -3664,7 +3663,7 @@
         "crusher"
       ],
       "battleRoyale": false,
-      "description": "[액티브] 앞쪽 12칸까지 땅이 갈라지며 적을 공중으로 띄우고 피해를 줍니다. (쿨다운 30초)",
+      "description": "[액티브] 앞쪽 12칸까지 땅이 갈라지며 적을 공중으로 띄우고 12의 피해를 줍니다. (쿨다운 30초)",
       "battleRoyaleExtra": ""
     },
     {
@@ -3787,7 +3786,7 @@
         "thunder"
       ],
       "battleRoyale": false,
-      "description": "[액티브] 7초 동안 공격할 때마다 대상에게 번개가 칩니다. (쿨다운 40초)",
+      "description": "[액티브] 7초 동안 공격할 때마다 대상에게 번개(피해 5 + 불)가 칩니다. (쿨다운 40초)",
       "battleRoyaleExtra": ""
     },
     {
@@ -4751,7 +4750,7 @@
       "id": "poison_flask",
       "name": "독 병",
       "tier": "gold",
-      "description": "[액티브] 독 II 잔류 물약을 던집니다. (쿨다운 30초)",
+      "description": "[액티브] 독 II 잔류 물약을 던집니다. 구름 안의 적은 약 0.6초마다 1의 피해를 입습니다(체력 1 아래로는 줄지 않음). (쿨다운 30초)",
       "synergies": [
         "alchemist"
       ],
@@ -4876,7 +4875,7 @@
       "id": "hades",
       "name": "하데스",
       "tier": "netherite",
-      "description": "퀴네에: 모든 종류의 투사체가 내 몸을 통과해 지나가 피해를 받지 않습니다.\n\n\"케르베로스\"를 소환합니다.\n\n케르베로스는 사망 시 120초 후 부활합니다.",
+      "description": "퀴네에: 모든 종류의 투사체가 내 몸을 통과해 지나가 피해를 받지 않습니다.\n\n\"케르베로스\"를 소환합니다.\n\n케르베로스는 사망 시 60초 후 부활합니다.",
       "synergies": [
         "tamer",
         "summoner",
@@ -5022,6 +5021,31 @@
       "battleRoyale": false,
       "battleRoyaleExtra": "",
       "note": "충격파 연출·효과음 필요"
+    },
+    {
+      "id": "viking",
+      "name": "바이킹",
+      "tier": "diamond",
+      "description": "보트 속도 +50%, 보트에 타고 있을 때 내 보트가 파괴되지 않습니다.\n\n보조 손에 도끼를 장착 시 50%의 피해로 주 손과 동시에 공격합니다. 상대가 방패를 들고 있으면 보조 손 도끼가 방패를 무력화합니다.\n\n도끼 투척 증강 사용 시 보조 손의 도끼도 같이 투척합니다.\n부메랑 도끼 증강 획득 시 보조 손에서 투척한 도끼는 보조 손으로 돌아옵니다.",
+      "synergies": [
+        "lumberjack",
+        "sailor"
+      ],
+      "battleRoyale": false,
+      "battleRoyaleExtra": "",
+      "note": "보조 손 도끼가 동시에 공격하면 방패 파괴 판정도 적용. 이렇게 되면 주 손에 있는 무기 공격이 들어감. (방패 카운터 증강)"
+    },
+    {
+      "id": "burning_fist",
+      "name": "불타는 주먹",
+      "tier": "iron",
+      "description": "맨손으로 공격 시 대상을 1.5초 동안 점화합니다.",
+      "synergies": [
+        "fighter",
+        "pyromancer"
+      ],
+      "battleRoyale": false,
+      "battleRoyaleExtra": ""
     }
   ],
   "log": [
@@ -25030,11 +25054,185 @@
         }
       },
       "applied": true
+    },
+    {
+      "seq": 943,
+      "time": "2026-12-21T17:59:27",
+      "action": "edit",
+      "kind": "synergy",
+      "id": "fisher",
+      "name": "낚시꾼",
+      "changes": {
+        "levels": {
+          "before": [
+            {
+              "count": 1,
+              "battleRoyale": false,
+              "effect": "파괴되지 않는 낚싯대 하나를 획득합니다. 낚시 성공 시 증강 경험치를 획득합니다."
+            }
+          ],
+          "after": [
+            {
+              "count": 1,
+              "battleRoyale": false,
+              "effect": "파괴되지 않는 미끼III 낚싯대 하나를 획득합니다. 낚시 성공 시 증강 경험치를 획득합니다."
+            }
+          ]
+        }
+      },
+      "applied": true
+    },
+    {
+      "seq": 944,
+      "time": "2026-12-21T18:02:28",
+      "action": "edit",
+      "kind": "augment",
+      "id": "boomerang_axe",
+      "name": "부메랑 도끼",
+      "changes": {
+        "description": {
+          "before": "투척한 도끼가 주인에게 돌아오며, 돌아오는 길에 한 번 더 피해를 입힙니다.\n[연계 증강 - 도끼 투척을 보유했을 때만 등장할 수 있습니다.]",
+          "after": "투척한 도끼가 주인에게 돌아오며, 돌아오는 길에 한 번 더 피해를 입힙니다."
+        },
+        "note": {
+          "after": "연계 증강 해제(아무도 있는지 모르더라)"
+        }
+      },
+      "applied": true
+    },
+    {
+      "seq": 945,
+      "time": "2026-12-21T18:03:38",
+      "action": "edit",
+      "kind": "augment",
+      "id": "boomerang_axe",
+      "name": "부메랑 도끼",
+      "changes": {
+        "note": {
+          "before": "연계 증강 해제(아무도 있는지 모르더라)",
+          "after": "연계 증강 해제(아무도 있는지 모르더라) 대신 투척 도끼나 부메랑 도끼 둘 중 하나를 먹었을 때 다른 증강 하나가 나올 확률을 보정을 줘. 문구로는 추가 안해도 됨."
+        }
+      },
+      "applied": true
+    },
+    {
+      "seq": 946,
+      "time": "2026-12-21T18:05:01",
+      "action": "add",
+      "kind": "augment",
+      "id": "viking",
+      "name": "바이킹",
+      "data": {
+        "id": "viking",
+        "name": "바이킹",
+        "tier": "diamond",
+        "description": "도끼를 양 손에 들고 공격 시 보조 손의 도끼를",
+        "synergies": [
+          "lumberjack",
+          "sailor"
+        ],
+        "battleRoyale": false,
+        "battleRoyaleExtra": ""
+      },
+      "applied": true
+    },
+    {
+      "seq": 947,
+      "time": "2026-12-21T18:05:24",
+      "action": "edit",
+      "kind": "augment",
+      "id": "dual_blades",
+      "name": "쌍검",
+      "changes": {
+        "note": {
+          "before": "방패를 사실상 못 들기 때문에 리스크가 크다고 판단. 버프합니다."
+        }
+      },
+      "applied": true
+    },
+    {
+      "seq": 948,
+      "time": "2026-12-21T18:08:12",
+      "action": "edit",
+      "kind": "augment",
+      "id": "viking",
+      "name": "바이킹",
+      "changes": {
+        "description": {
+          "before": "도끼를 양 손에 들고 공격 시 보조 손의 도끼를",
+          "after": "보트 속도 +50%, 보트에 타고 있을 때 내 보트가 파괴되지 않습니다.\n\n보조 손에 도끼를 장착 시 50%의 피해로 주 손과 동시에 공격합니다.\n\n도끼 투척 증강 사용 시 보조 손의 도끼도 같이 투척합니다. \n부메랑 도끼 증강 획득 시 보조 손에서 투척한 도끼는 보조 손으로 돌아옵니다."
+        }
+      },
+      "applied": true
+    },
+    {
+      "seq": 949,
+      "time": "2026-12-21T18:13:59",
+      "action": "edit",
+      "kind": "augment",
+      "id": "viking",
+      "name": "바이킹",
+      "changes": {
+        "note": {
+          "after": "보조 손 도끼가 동시에 공격하면 방패 파괴 판정도 적용. 이렇게 되면 주 손에 있는 무기 공격이 들어감. (방패 카운터 증강)"
+        }
+      },
+      "applied": true
+    },
+    {
+      "seq": 950,
+      "time": "2026-12-21T18:14:46",
+      "action": "edit",
+      "kind": "augment",
+      "id": "flame_dash",
+      "name": "불꽃 질주",
+      "changes": {
+        "note": {
+          "before": "불길이 본인에게도 불을 붙이는 문제를 해결해줘"
+        }
+      },
+      "applied": true
+    },
+    {
+      "seq": 951,
+      "time": "2026-12-21T18:15:25",
+      "action": "add",
+      "kind": "augment",
+      "id": "burning_fist",
+      "name": "불타는 주먹",
+      "data": {
+        "id": "burning_fist",
+        "name": "불타는 주먹",
+        "tier": "iron",
+        "description": "맨손으로 공격 시 대상을 1.5초 동안 점화합니다.",
+        "synergies": [
+          "fighter",
+          "pyromancer"
+        ],
+        "battleRoyale": false,
+        "battleRoyaleExtra": ""
+      },
+      "applied": true
+    },
+    {
+      "seq": 952,
+      "time": "2026-12-21T18:23:28",
+      "action": "edit",
+      "kind": "augment",
+      "id": "colossal_titan",
+      "name": "얘가 초대형거인이야.",
+      "changes": {
+        "note": {
+          "before": "착지 폭발이 블럭도 파괴 (6칸 이상 떨어진 착지만, 피해·밀쳐냄은 그대로)",
+          "after": "착지 폭발 범위와 폭발력 증가, 피해량도 지금보다 두배 이상에 최대체력 비례로 피해량 추가로 증가하게 해줘. 착지 시 무조건 폭발이 발동하게 해줘."
+        }
+      },
+      "applied": true
     }
   ],
   "memo": {
-    "text": "",
-    "updated": "2026-12-20T14:35:07",
-    "checkedText": ""
+    "text": "- 영원의 엔더진주 쓰면 보조 손으로 옮겨짐\n- 도끼 투척 삼지창처럼 블록에 박혀있게 해줘. 내 도끼는 투척해서 아이템화 되면(박히면) 나한테만 발광해보이게 해줘. 투척한 도끼 투사체 속도를 30% 증가시켜줘.\n- 부메랑 도끼 풀, 꽃 등 통과되는 블록에도 적용되서 돌아옴.\n- 액티브 스킬 중 피해를 입히는 액티브, 그중에서도 동일 등급 액티브들보다 피해량이 많이 떨어지는 증강 피해량 버프가 필요함. (예시: 음파 폭발)\n- 액티브 스킬 중 피해를 입히는 스킬에 기본 피해를 얼마나 입히는지 표기 필요.\n\n케르베로스(하데스)\n- 케르베로스 부활 120초 -> 60초, 크기 지금의 두 배, 속도 지금보다 두 배 빠르게, 화염 면역.\n- 케르베로스 우클릭하면 기본 늑대들처럼 앉아있는(대기)상태가 되는거 같은데 그 상태가 보이지 않아서 실수로 우클릭했을 때 구분이 안감. 모션을 추가하던지 없애던지 해줘.",
+    "updated": "2026-12-21T18:25:29",
+    "checkedText": "- 영원의 엔더진주 쓰면 보조 손으로 옮겨짐\n- 도끼 투척 삼지창처럼 블록에 박혀있게 해줘. 내 도끼는 투척해서 아이템화 되면(박히면) 나한테만 발광해보이게 해줘. 투척한 도끼 투사체 속도를 30% 증가시켜줘.\n- 부메랑 도끼 풀, 꽃 등 통과되는 블록에도 적용되서 돌아옴.\n- 액티브 스킬 중 피해를 입히는 액티브, 그중에서도 동일 등급 액티브들보다 피해량이 많이 떨어지는 증강 피해량 버프가 필요함. (예시: 음파 폭발)\n- 액티브 스킬 중 피해를 입히는 스킬에 기본 피해를 얼마나 입히는지 표기 필요.\n\n케르베로스(하데스)\n- 케르베로스 부활 120초 -> 60초, 크기 지금의 두 배, 속도 지금보다 두 배 빠르게, 화염 면역.\n- 케르베로스 우클릭하면 기본 늑대들처럼 앉아있는(대기)상태가 되는거 같은데 그 상태가 보이지 않아서 실수로 우클릭했을 때 구분이 안감. 모션을 추가하던지 없애던지 해줘."
   }
 }

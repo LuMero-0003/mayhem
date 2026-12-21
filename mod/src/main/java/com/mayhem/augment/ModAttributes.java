@@ -151,6 +151,7 @@ public final class ModAttributes {
 	public static final Holder<Attribute> SCARECROW = server("scarecrow", 64);
 	public static final Holder<Attribute> ARBOR_DAY = server("arbor_day", 1);
 	public static final Holder<Attribute> BOOMERANG_AXE = server("boomerang_axe", 1);
+	public static final Holder<Attribute> VIKING = server("viking", 1);
 	public static final Holder<Attribute> BIOME_XP = server("biome_xp", 1000);
 	public static final Holder<Attribute> CAMP_SPAWN = server("camp_spawn", 1);
 	// 신비·시너지 없음

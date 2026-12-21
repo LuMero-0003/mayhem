@@ -196,6 +196,10 @@ public final class MoreSkills {
 
 	// ---- 화염 돌진 ----
 
+	/** 2026-12-21 피해 버프(같은 다이아 액티브보다 낮았음): 음파 폭발 6 → 10, 운석 10 → 14 */
+	public static final float SONIC_DAMAGE = 10F;
+	public static final float METEOR_DAMAGE = 14F;
+
 	public static boolean flameDash(Skill.Context c) {
 		Skill dash = Skills.get("dash");
 		if (dash == null || !dash.run(c)) {
@@ -286,7 +290,7 @@ public final class MoreSkills {
 			for (LivingEntity target : meteor.level.getEntitiesOfClass(LivingEntity.class,
 					new net.minecraft.world.phys.AABB(at, at).inflate(METEOR_RADIUS),
 					e -> Frost.enemy(owner, e) && e.position().distanceToSqr(at) <= METEOR_RADIUS * METEOR_RADIUS)) {
-				AugmentDamage.dealAs("meteor", owner, target, meteor.level.damageSources().indirectMagic(owner, owner), 10 * meteor.power, false);
+				AugmentDamage.dealAs("meteor", owner, target, meteor.level.damageSources().indirectMagic(owner, owner), METEOR_DAMAGE * meteor.power, false);
 				com.mayhem.combat.DamageHooks.ignite(owner, target, 4);
 			}
 		}
@@ -347,7 +351,7 @@ public final class MoreSkills {
 			if (to.length() > SONIC_RANGE || to.normalize().dot(look) < SONIC_COS) {
 				continue;
 			}
-			AugmentDamage.deal(player, target, player.level().damageSources().sonicBoom(player), 6 * c.power(), false);
+			AugmentDamage.deal(player, target, player.level().damageSources().sonicBoom(player), SONIC_DAMAGE * c.power(), false);
 			target.push(look.x * 1.4, 0.45, look.z * 1.4);
 			target.needsSync = true;
 		}

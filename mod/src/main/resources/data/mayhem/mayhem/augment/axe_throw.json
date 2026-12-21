@@ -11,5 +11,8 @@
       "attribute": "mayhem:axe_throw",
       "amount": 0.25
     }
+  ],
+  "paired": [
+    "mayhem:boomerang_axe"
   ]
 }

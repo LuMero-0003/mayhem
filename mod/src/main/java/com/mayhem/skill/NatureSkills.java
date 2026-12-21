@@ -136,12 +136,16 @@ public final class NatureSkills {
 
 	// ---- 지진 ----
 
+	/** 2026-12-21 피해 버프: 지진 6 → 12, 해일 2 → 5 */
+	public static final float QUAKE_DAMAGE = 12F;
+	public static final float WAVE_DAMAGE = 5F;
+
 	public static boolean earthquake(Skill.Context c) {
 		ServerPlayer player = c.player();
 		ServerLevel level = player.level();
 		Vec3 dir = flatLook(player);
 		for (LivingEntity e : lane(player, QUAKE_LENGTH, QUAKE_HALF_WIDTH)) {
-			AugmentDamage.deal(player, e, level.damageSources().playerAttack(player), 6 * c.power(), false);
+			AugmentDamage.deal(player, e, level.damageSources().playerAttack(player), QUAKE_DAMAGE * c.power(), false);
 			e.setDeltaMovement(e.getDeltaMovement().multiply(0.3, 0, 0.3).add(0, 0.9, 0));
 			e.needsSync = true;
 		}
@@ -167,7 +171,7 @@ public final class NatureSkills {
 		ServerLevel level = player.level();
 		Vec3 dir = flatLook(player);
 		for (LivingEntity e : lane(player, WAVE_LENGTH, WAVE_HALF_WIDTH)) {
-			AugmentDamage.deal(player, e, level.damageSources().drown(), 2 * c.power(), false);
+			AugmentDamage.deal(player, e, level.damageSources().drown(), WAVE_DAMAGE * c.power(), false);
 			e.setDeltaMovement(e.getDeltaMovement().scale(0.2).add(dir.scale(1.8)).add(0, 0.45, 0));
 			e.needsSync = true;
 			e.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 60, 1), player);

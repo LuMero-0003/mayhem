@@ -43,7 +43,8 @@
 			"com.mayhem.test.EffectFixGameTests",
 			"com.mayhem.test.EditorWaterGameTests",
 			"com.mayhem.test.OlympusGameTests",
-			"com.mayhem.test.FighterGameTests"
+			"com.mayhem.test.FighterGameTests",
+			"com.mayhem.test.VikingGameTests"
 		]
 	},
 	"depends": {

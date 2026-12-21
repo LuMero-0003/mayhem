@@ -1023,7 +1023,7 @@ public final class AugmentService {
 	private static List<Identifier> pickWithSynergyBias(MinecraftServer server, PlayerAugmentData data, List<Identifier> pool,
 			int count, RandomSource random) {
 		if (pool.isEmpty() || count <= 0 || random.nextDouble() >= SYNERGY_BIAS_CHANCE) {
-			return pickRandom(server, pool, count, random);
+			return pickRandom(server, data, pool, count, random);
 		}
 		Set<String> synergyTags = new HashSet<>();
 		AugmentRegistry.synergies(server).listElements().forEach(h -> synergyTags.add(h.key().identifier().getPath()));
@@ -1035,25 +1035,35 @@ public final class AugmentService {
 		List<Identifier> matching = pool.stream().filter(id -> AugmentRegistry.get(server, id)
 				.map(def -> def.tags().stream().anyMatch(ownedTags::contains)).orElse(false)).toList();
 		if (matching.isEmpty()) {
-			return pickRandom(server, pool, count, random);
+			return pickRandom(server, data, pool, count, random);
 		}
 		Identifier first = matching.get(random.nextInt(matching.size()));
 		List<Identifier> rest = new ArrayList<>(pool);
 		rest.remove(first);
 		List<Identifier> result = new ArrayList<>();
 		result.add(first);
-		result.addAll(pickRandom(server, rest, count - 1, random));
+		result.addAll(pickRandom(server, data, rest, count - 1, random));
 		// 보정 카드가 늘 같은 자리에 있지 않게 섞는다
 		java.util.Collections.swap(result, 0, random.nextInt(result.size()));
 		return result;
 	}
 
+	/** 짝 증강(JSON paired) 중 하나를 가진 플레이어에게 그 증강이 나올 가중치 배율(2026-12-21, 임시) */
+	public static final double PAIRED_WEIGHT = 4;
+
 	/** 서로 다른 count개를 증강 가중치(weight, 기본 1)에 비례해 뽑는다. */
 	private static List<Identifier> pickRandom(MinecraftServer server, List<Identifier> pool, int count, RandomSource random) {
+		return pickRandom(server, null, pool, count, random);
+	}
+
+	/** data가 있으면 짝 증강을 가진 경우 가중치를 {@link #PAIRED_WEIGHT}배로 */
+	private static List<Identifier> pickRandom(MinecraftServer server, PlayerAugmentData data, List<Identifier> pool, int count,
+			RandomSource random) {
 		List<Identifier> copy = new ArrayList<>(pool);
 		List<Identifier> result = new ArrayList<>();
 		while (!copy.isEmpty() && result.size() < count) {
-			double[] weights = copy.stream().mapToDouble(id -> AugmentRegistry.get(server, id).map(AugmentDefinition::weight).orElse(1.0))
+			double[] weights = copy.stream().mapToDouble(id -> AugmentRegistry.get(server, id).map(def -> def.weight()
+					* (data != null && def.paired().stream().anyMatch(p -> data.stacks(p) > 0) ? PAIRED_WEIGHT : 1)).orElse(1.0))
 					.toArray();
 			double roll = random.nextDouble() * java.util.Arrays.stream(weights).sum();
 			int index = 0;

@@ -22,7 +22,9 @@ public class ThrownAxeRenderer extends EntityRenderer<ThrownAxe, ThrownAxeRender
 
 	public static class State extends ThrownItemRenderState {
 		float yaw;
+		float pitch;
 		boolean spinning;
+		boolean stuck;
 	}
 
 	private final ItemModelResolver itemModelResolver;
@@ -42,7 +44,9 @@ public class ThrownAxeRenderer extends EntityRenderer<ThrownAxe, ThrownAxeRender
 		super.extractRenderState(entity, state, partialTick);
 		itemModelResolver.updateForNonLiving(state.item, entity.getItem(), ItemDisplayContext.FIXED, entity);
 		state.yaw = entity.getYRot(partialTick);
-		state.spinning = entity.getDeltaMovement().lengthSqr() > 1.0E-4;
+		state.pitch = entity.getXRot(partialTick);
+		state.stuck = entity.isStuck();
+		state.spinning = !state.stuck && entity.getDeltaMovement().lengthSqr() > 1.0E-4;
 	}
 
 	@Override
@@ -54,6 +58,9 @@ public class ThrownAxeRenderer extends EntityRenderer<ThrownAxe, ThrownAxeRender
 		poseStack.rotate(Axis.YP.rotationDegrees(state.yaw - 90F));
 		if (state.spinning) {
 			poseStack.rotate(Axis.ZP.rotationDegrees(-state.ageInTicks * SPIN_PER_TICK));
+		} else if (state.stuck) {
+			// 박힌 도끼(2026-12-21): 그림의 날(오른쪽 위)이 진행 방향(+X)을 향하게 -45°, 날아온 기울기(xRot)만큼 더 숙인다
+			poseStack.rotate(Axis.ZP.rotationDegrees(-45F + state.pitch));
 		}
 		poseStack.scale(SCALE, SCALE, SCALE);
 		state.item.submit(poseStack, collector, state.lightCoords, net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY,

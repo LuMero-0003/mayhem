@@ -157,6 +157,33 @@ public class OlympusGameTests {
 		});
 	}
 
+	/** 케르베로스는 소환수라 조련사(pet_*)와 소환사(summon_*) 보너스를 둘 다 받는다 */
+	@GameTest(maxTicks = 120)
+	public void cerberusGetsTamerAndSummonerBonus(GameTestHelper helper) {
+		ServerPlayer player = player(helper, "hades");
+		boost(player, com.mayhem.pet.TamerBonus.HEALTH, 0.5);
+		boost(player, ModAttributes.SUMMON_HEALTH, 0.5);
+		boost(player, com.mayhem.pet.TamerBonus.DAMAGE, 0.2);
+		boost(player, ModAttributes.SUMMON_DAMAGE, 0.3);
+		helper.succeedWhen(() -> {
+			var cerberus = Companions.companion(player, Companions.Kind.CERBERUS);
+			check(helper, cerberus instanceof LivingEntity, "cerberus summoned");
+			LivingEntity living = (LivingEntity) cerberus;
+			com.mayhem.pet.TamerBonus.apply(helper.getLevel().getServer(), living);
+			double health = living.getMaxHealth();
+			double attack = living.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE);
+			check(helper, Math.abs(health - 200) < 0.01, "health 100 x (1 + 0.5 + 0.5): " + health);
+			check(helper, Math.abs(attack - 15) < 0.01, "attack 10 x (1 + 0.2 + 0.3): " + attack);
+		});
+	}
+
+	private static void boost(ServerPlayer player, net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> attribute,
+			double amount) {
+		player.getAttribute(attribute).addOrUpdateTransientModifier(new net.minecraft.world.entity.ai.attributes.AttributeModifier(
+				Mayhem.id("test_" + attribute.unwrapKey().orElseThrow().identifier().getPath()), amount,
+				net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_VALUE));
+	}
+
 	private static ServerPlayer player(GameTestHelper helper, String augment) {
 		ServerPlayer player = helper.makeMockServerPlayerInLevel();
 		player.getAbilities().invulnerable = false;

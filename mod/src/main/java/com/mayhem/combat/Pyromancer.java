@@ -92,6 +92,19 @@ public final class Pyromancer {
 		return true;
 	}
 
+	/** 불타는 주먹(2026-12-21, 격투가·화염술사): 맨손 근접 적중 시 대상 1.5 × power초 점화 */
+	public static boolean fistIgnite(Skill.Context c) {
+		LivingEntity target = c.target();
+		if (target == null || !target.isAlive() || target.fireImmune() || c.source() == null
+				|| !c.source().is(DamageTypes.PLAYER_ATTACK) || !Fighter.unarmed(c.player())) {
+			return false;
+		}
+		DamageHooks.ignite(c.player(), target, 1.5F * c.power());
+		c.player().level().sendParticles(ParticleTypes.FLAME, target.getX(), target.getY() + 1, target.getZ(), 6, 0.25, 0.3,
+				0.25, 0.02);
+		return true;
+	}
+
 	public static boolean fireZone(Skill.Context c) {
 		if (!(c.target() instanceof Player)) {
 			return false;

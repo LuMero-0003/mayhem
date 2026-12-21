@@ -151,11 +151,10 @@ public class AuditFixGameTests {
 			ThrownAxe flying = axe(helper, thrower, player.position().add(0, 1, 5.5), new Vec3(0, 0, -1.5));
 			helper.getLevel().addFreshEntity(flying);
 			helper.runAfterDelay(10, () -> {
-				check(helper, flying.isRemoved(), "stopped by the dome");
-				List<ItemEntity> drops = helper.getLevel().getEntitiesOfClass(ItemEntity.class, player.getBoundingBox().inflate(12),
-						e -> e.getItem().is(Items.DIAMOND_AXE));
-				check(helper, drops.size() == 1, "dropped as an item " + drops.size());
-				drops.forEach(Entity::discard);
+				// 2026-12-21: 막힌 도끼는 그 자리에서 떨어져 바닥에 박힌다(아이템이 되지 않음)
+				check(helper, !flying.isRemoved(), "the axe is not lost");
+				check(helper, flying.position().z < player.position().z + 5.5, "stopped by the dome");
+				flying.discard();
 				helper.succeed();
 			});
 		});

@@ -15,7 +15,7 @@ import net.minecraft.util.StringRepresentable;
  */
 public record AugmentDefinition(AugmentTier tier, List<String> tags, int maxStacks, List<AugmentEffect> effects,
 		Mode mode, Optional<Identifier> icon, Optional<UnlockCondition> unlock, List<Identifier> requires,
-		Optional<Integer> maxLevel, int beforeTicks, double weight, boolean teamOnly, boolean exclusive) {
+		Optional<Integer> maxLevel, int beforeTicks, double weight, boolean teamOnly, boolean exclusive, List<Identifier> paired) {
 	public static final Codec<AugmentDefinition> CODEC = RecordCodecBuilder.create(instance -> instance.group(
 			AugmentTier.CODEC.fieldOf("tier").forGetter(AugmentDefinition::tier),
 			Codec.STRING.listOf().optionalFieldOf("tags", List.of()).forGetter(AugmentDefinition::tags),
@@ -37,11 +37,13 @@ public record AugmentDefinition(AugmentTier tier, List<String> tags, int maxStac
 			// 배틀로얄 팀전에서만 나온다(최후의 보루)
 			Codec.BOOL.optionalFieldOf("team_only", false).forGetter(AugmentDefinition::teamOnly),
 			// 추첨·무작위 획득·묘지에서 항상 빠지고 정해진 경로로만 제시된다(2026-12-21, 올림포스의 제우스·하데스)
-			Codec.BOOL.optionalFieldOf("exclusive", false).forGetter(AugmentDefinition::exclusive)
+			Codec.BOOL.optionalFieldOf("exclusive", false).forGetter(AugmentDefinition::exclusive),
+			// 짝 증강(2026-12-21, 도끼 투척 ↔ 부메랑 도끼): 이 중 하나를 가지고 있으면 추첨 가중치 × PAIRED_WEIGHT
+			Identifier.CODEC.listOf().optionalFieldOf("paired", List.of()).forGetter(AugmentDefinition::paired)
 	).apply(instance, AugmentDefinition::new));
 
 	public AugmentDefinition(AugmentTier tier, List<String> tags, int maxStacks, List<AugmentEffect> effects) {
-		this(tier, tags, maxStacks, effects, Mode.ANY, Optional.empty(), Optional.empty(), List.of(), Optional.empty(), 0, 1.0, false, false);
+		this(tier, tags, maxStacks, effects, Mode.ANY, Optional.empty(), Optional.empty(), List.of(), Optional.empty(), 0, 1.0, false, false, List.of());
 	}
 
 	/** 등장하는 게임 모드. battle_royale이면 배틀로얄 전용 증강. */

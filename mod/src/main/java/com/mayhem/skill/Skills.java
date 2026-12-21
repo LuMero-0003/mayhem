@@ -49,6 +49,7 @@ public final class Skills {
 			Map.entry("spin_slash", com.mayhem.combat.Swordsman::spinSlash),
 			Map.entry("lightning", com.mayhem.combat.Swordsman::lightning),
 			Map.entry("melee_ignite", com.mayhem.combat.Pyromancer::meleeIgnite),
+			Map.entry("fist_ignite", com.mayhem.combat.Pyromancer::fistIgnite),
 			Map.entry("fire_zone", com.mayhem.combat.Pyromancer::fireZone),
 			Map.entry("dragon_breath", com.mayhem.combat.Pyromancer::dragonBreath),
 			Map.entry("ink", com.mayhem.combat.Pyromancer::ink),

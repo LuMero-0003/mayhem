@@ -21,8 +21,8 @@ import net.minecraft.world.entity.projectile.hurtingprojectile.SmallFireball;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * 하데스의 케르베로스(2026-12-21, {@link Companions.Kind#CERBERUS}): 체력 100·공격력 10·방어력 10·이동 속도 0.25,
- * 죽으면 120초 뒤 부활. 공격 대상({@link PetCombat})이 범위 안에 있을 때만 머리마다 스킬을 쓴다(각 쿨다운 20초).
+ * 하데스의 케르베로스(2026-12-21, {@link Companions.Kind#CERBERUS}): 체력 100·공격력 10·방어력 10·이동 속도 0.5·크기 3.6,
+ * 화염 면역, 죽으면 60초 뒤 부활. 앉기(대기)는 모습이 없어 쓰지 않는다(주인이 우클릭해도 바로 일어선다). 공격 대상({@link PetCombat})이 범위 안에 있을 때만 머리마다 스킬을 쓴다(각 쿨다운 20초).
  * <ul>
  * <li>왼쪽 머리: 불덩이({@link #FIREBALL_RANGE}칸 안, 바닐라 작은 화염구).</li>
  * <li>오른쪽 머리: 물기({@link #BITE_RANGE}칸 안) = 공격력만큼 피해 + 출혈 IV 3초.</li>
@@ -34,8 +34,9 @@ public final class Cerberus {
 	public static final double HEALTH = 100;
 	public static final double ATTACK = 10;
 	public static final double ARMOR = 10;
-	public static final double SPEED = 0.25;
-	public static final double SCALE = 1.8;
+	/** 2026-12-21 메모: 이동 속도·크기 2배, 부활 60초({@link Companions.Kind#CERBERUS}), 화염 면역 */
+	public static final double SPEED = 0.5;
+	public static final double SCALE = 3.6;
 	public static final int COOLDOWN = 400;
 	public static final double FIREBALL_RANGE = 16;
 	public static final double BITE_RANGE = 3.5;
@@ -62,7 +63,7 @@ public final class Cerberus {
 	public static final net.minecraft.world.entity.EntityType<Wolf> TYPE = net.minecraft.core.Registry.register(
 			net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE, KEY,
 			net.minecraft.world.entity.EntityType.Builder.<Wolf>of(Wolf::new, net.minecraft.world.entity.MobCategory.CREATURE)
-					.sized(0.6F, 0.85F).clientTrackingRange(10).build(KEY));
+					.sized(0.6F, 0.85F).fireImmune().clientTrackingRange(10).build(KEY));
 	/** 머리 동작(클라이언트 애니메이션): 게임 시간 × 4 + 머리(1 왼쪽 불덩이, 2 가운데 한기, 3 오른쪽 물기) */
 	public static final net.fabricmc.fabric.api.attachment.v1.AttachmentType<Long> ACTION =
 			net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry.<Long>builder()
@@ -100,6 +101,11 @@ public final class Cerberus {
 	}
 
 	private static void act(ServerPlayer owner, Mob mob, ServerLevel level, int now) {
+		// 앉기(대기)는 케르베로스 모델에 자세가 없어 구분되지 않으므로 쓰지 않는다(2026-12-21)
+		if (mob instanceof Wolf wolf && (wolf.isOrderedToSit() || wolf.isInSittingPose())) {
+			wolf.setOrderedToSit(false);
+			wolf.setInSittingPose(false);
+		}
 		Heads heads = HEADS.computeIfAbsent(mob, m -> new Heads());
 		LivingEntity target = mob.getTarget();
 		boolean valid = target != null && target.isAlive() && target.level() == level && Targets.canHit(owner, target);
@@ -172,13 +178,15 @@ public final class Cerberus {
 			return;
 		}
 		double cos = Math.cos(Math.toRadians(BREATH_ANGLE));
+		// 조련사·소환사 공격력 보너스를 한기에도: 기본 공격력 대비 현재 공격력 비율만큼(2026-12-21)
+		float damage = BREATH_DAMAGE * (float) (mob.getAttributeValue(Attributes.ATTACK_DAMAGE) / ATTACK);
 		for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, mob.getBoundingBox().inflate(BREATH_RANGE),
 				e -> e != mob && Targets.canHit(owner, e))) {
 			Vec3 to = e.getBoundingBox().getCenter().subtract(from);
 			if (to.length() > BREATH_RANGE || to.normalize().dot(look) < cos) {
 				continue;
 			}
-			if (AugmentDamage.dealOverTimeAs("hades", owner, e, level.damageSources().freeze(), BREATH_DAMAGE)) {
+			if (AugmentDamage.dealOverTimeAs("hades", owner, e, level.damageSources().freeze(), damage)) {
 				Frost.freeze(e, FREEZE_TICKS, 0, owner);
 			}
 		}

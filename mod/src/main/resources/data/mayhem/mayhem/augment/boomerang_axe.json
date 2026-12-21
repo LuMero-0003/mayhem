@@ -4,14 +4,14 @@
     "lumberjack"
   ],
   "icon": "mayhem:augment_icon/boomerang_axe",
-  "requires": [
-    "mayhem:axe_throw"
-  ],
   "effects": [
     {
       "type": "attribute",
       "attribute": "mayhem:boomerang_axe",
       "amount": 1
     }
+  ],
+  "paired": [
+    "mayhem:axe_throw"
   ]
 }

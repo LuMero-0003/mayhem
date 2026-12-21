@@ -13,7 +13,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class MinecraftGlowingMixin {
 	@Inject(method = "shouldEntityAppearGlowing", at = @At("HEAD"), cancellable = true)
 	private void mayhem$esp(Entity entity, CallbackInfoReturnable<Boolean> cir) {
-		if (EspClient.glowing(entity) || com.mayhem.client.ScoutClient.glowing(entity)) {
+		// 박힌 내 던진 도끼는 나에게만 발광(2026-12-21)
+		if (EspClient.glowing(entity) || com.mayhem.client.ScoutClient.glowing(entity)
+				|| entity instanceof com.mayhem.combat.ThrownAxe axe && axe.isStuck()
+						&& axe.getOwner() == ((Minecraft) (Object) this).player) {
 			cir.setReturnValue(true);
 		}
 	}

@@ -95,6 +95,7 @@
     "ThrownTridentMixin",
     "ProjectileVeilMixin",
     "TridentItemMixin",
+    "VehicleVikingMixin",
     "VillagerDiscountMixin",
     "WaterPrisonAirMixin",
     "WolfRideMixin",

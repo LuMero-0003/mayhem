@@ -1,24 +1,30 @@
 package com.mayhem.combat;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrowableItemProjectile;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 
 /**
- * 던진 도끼({@link AxeThrow}). 판정 크기 1×1(2026-12-13, 잘 빗나가서 키움). 맞으면 피해와 타격음을 내고,
- * 어디에 닿든 그 자리에 도끼 아이템으로 떨어진다. 렌더러는 클라이언트 ThrownAxeRenderer(회전).
+ * 던진 도끼({@link AxeThrow}). 판정 크기 1×1(2026-12-13, 잘 빗나가서 키움). 맞으면 피해와 타격음을 낸다.
+ * 2026-12-21: 삼지창처럼 블록에 박힌 채 남고(대상을 맞히면 그 자리에서 떨어져 바닥에 박힘), 박힌 도끼는 던진 사람이 닿으면
+ * 줍는다(배틀로얄은 {@link AxeThrow#BR_RELEASE_TICKS} 뒤 누구나). 던진 사람의 화면에서만 발광(클라이언트 MinecraftGlowingMixin).
+ * 렌더러는 클라이언트 ThrownAxeRenderer(날아가는 동안 회전, 박히면 날이 진행 방향).
  */
 public class ThrownAxe extends ThrowableItemProjectile {
 	private float damage;
@@ -27,8 +33,23 @@ public class ThrownAxe extends ThrowableItemProjectile {
 	private static final net.minecraft.network.syncher.EntityDataAccessor<Boolean> RETURNING =
 			net.minecraft.network.syncher.SynchedEntityData.defineId(ThrownAxe.class,
 					net.minecraft.network.syncher.EntityDataSerializers.BOOLEAN);
+	/** 블록에 박혔다(위치·방향 고정, 주울 수 있음) */
+	private static final net.minecraft.network.syncher.EntityDataAccessor<Boolean> STUCK =
+			net.minecraft.network.syncher.SynchedEntityData.defineId(ThrownAxe.class,
+					net.minecraft.network.syncher.EntityDataSerializers.BOOLEAN);
 	private int returnTicks;
 	private final java.util.Set<Entity> returnHits = new java.util.HashSet<>();
+	/** 이미 대상을 맞혔다: 떨어지는 동안 다른 대상을 맞히지 않는다 */
+	private boolean spent;
+	private BlockPos stuckIn;
+	/** 박힌 뒤 흐른 tick(배틀로얄에서 누구나 주울 수 있게 되는 시점) */
+	private int stuckTicks;
+	/** 부메랑으로 돌아올 손(바이킹: 보조 손에서 던진 도끼는 보조 손으로) */
+	private net.minecraft.world.InteractionHand returnHand = net.minecraft.world.InteractionHand.MAIN_HAND;
+
+	public void setReturnHand(net.minecraft.world.InteractionHand hand) {
+		this.returnHand = hand;
+	}
 
 	public ThrownAxe(EntityType<? extends ThrownAxe> type, Level level) {
 		super(type, level);
@@ -48,10 +69,29 @@ public class ThrownAxe extends ThrowableItemProjectile {
 	protected void defineSynchedData(net.minecraft.network.syncher.SynchedEntityData.Builder builder) {
 		super.defineSynchedData(builder);
 		builder.define(RETURNING, false);
+		builder.define(STUCK, false);
+	}
+
+	public boolean isStuck() {
+		return entityData.get(STUCK);
 	}
 
 	@Override
 	public void tick() {
+		if (isStuck()) {
+			baseTick();
+			if (level() instanceof ServerLevel level) {
+				stuckTicks++;
+				if (stuckIn == null || level.getBlockState(stuckIn).getCollisionShape(level, stuckIn).isEmpty()) {
+					// 박힌 블록이 사라지면 다시 떨어진다
+					entityData.set(STUCK, false);
+					setNoGravity(false);
+					noPhysics = false;
+					spent = true;
+				}
+			}
+			return;
+		}
 		if (level().isClientSide() && entityData.get(RETURNING)) {
 			// 클라이언트: 돌아오는 도끼는 중력·충돌 없이 서버가 보낸 속도로만 움직인다
 			baseTick();
@@ -59,22 +99,30 @@ public class ThrownAxe extends ThrowableItemProjectile {
 			return;
 		}
 		if (!returning) {
+			if (level() instanceof ServerLevel && hitsPlant()) {
+				startReturn();
+				return;
+			}
 			super.tick();
 			return;
 		}
 		baseTick();
-		if (!(level() instanceof ServerLevel level) || !(getOwner() instanceof net.minecraft.server.level.ServerPlayer owner)
+		if (!(level() instanceof ServerLevel level) || !(getOwner() instanceof ServerPlayer owner)
 				|| owner.level() != level || !owner.isAlive()) {
-			dropHere();
+			fall();
 			return;
 		}
-		net.minecraft.world.phys.Vec3 to = owner.getEyePosition().subtract(0, 0.4, 0).subtract(position());
+		Vec3 to = owner.getEyePosition().subtract(0, 0.4, 0).subtract(position());
 		if (to.length() < 1.5 || ++returnTicks > 100) {
-			com.mayhem.augment.ItemGrants.give(owner, getItem().copy());
+			if (returnHand == net.minecraft.world.InteractionHand.OFF_HAND && owner.getOffhandItem().isEmpty()) {
+				owner.setItemInHand(returnHand, getItem().copy());
+			} else {
+				com.mayhem.augment.ItemGrants.give(owner, getItem().copy());
+			}
 			discard();
 			return;
 		}
-		net.minecraft.world.phys.Vec3 motion = to.normalize().scale(Math.min(1.6, to.length()));
+		Vec3 motion = to.normalize().scale(Math.min(1.6, to.length()));
 		setDeltaMovement(motion);
 		needsSync = true;
 		for (Entity target : level.getEntities(this, getBoundingBox().expandTowards(motion).inflate(0.4),
@@ -89,25 +137,42 @@ public class ThrownAxe extends ThrowableItemProjectile {
 		setPos(position().add(motion));
 	}
 
+	/**
+	 * 부메랑 도끼: 풀·꽃처럼 충돌하지 않는 블록에 닿아도 돌아온다(2026-12-21 메모). 바닐라 투사체 판정(COLLIDER)은 이런
+	 * 블록을 지나치므로 외곽선 판정으로 따로 본다.
+	 */
+	private boolean hitsPlant() {
+		if (spent || !(getOwner() instanceof ServerPlayer owner)
+				|| com.mayhem.augment.ModAttributes.value(owner, com.mayhem.augment.ModAttributes.BOOMERANG_AXE) <= 0) {
+			return false;
+		}
+		Vec3 from = position().add(0, getBbHeight() * 0.5, 0);
+		BlockHitResult hit = level().clip(new ClipContext(from, from.add(getDeltaMovement()), ClipContext.Block.OUTLINE,
+				ClipContext.Fluid.NONE, this));
+		return hit.getType() == HitResult.Type.BLOCK
+				&& level().getBlockState(hit.getBlockPos()).getCollisionShape(level(), hit.getBlockPos()).isEmpty();
+	}
+
 	public boolean isReturning() {
 		return returning;
 	}
 
-	/** 결계 등에 막혔을 때: 부메랑 도끼면 돌아가고 아니면 그 자리에 떨어진다 */
+	/** 결계 등에 막혔을 때: 부메랑 도끼면 돌아가고 아니면 그 자리에서 떨어진다 */
 	public void stop() {
 		if (!startReturn()) {
-			dropHere();
+			fall();
 		}
 	}
 
-	private void dropHere() {
-		if (level() instanceof ServerLevel level && !isRemoved()) {
-			ItemEntity drop = new ItemEntity(level, getX(), getY(), getZ(), getItem().copy());
-			drop.setDeltaMovement(0, 0.1, 0);
-			AxeThrow.claim(drop, getOwner());
-			level.addFreshEntity(drop);
-			discard();
-		}
+	/** 그 자리에서 아래로 떨어져 바닥에 박힌다(대상을 더 맞히지 않음) */
+	private void fall() {
+		returning = false;
+		entityData.set(RETURNING, false);
+		spent = true;
+		noPhysics = false;
+		setNoGravity(false);
+		setDeltaMovement(getDeltaMovement().multiply(-0.01, 0, -0.01));
+		needsSync = true;
 	}
 
 	private void hitTarget(ServerLevel level, Entity target) {
@@ -121,7 +186,7 @@ public class ThrownAxe extends ThrowableItemProjectile {
 
 	/** 부메랑 도끼 속성이 있는 주인이면 돌아오기 시작한다 */
 	private boolean startReturn() {
-		if (returning || !(getOwner() instanceof net.minecraft.server.level.ServerPlayer owner)
+		if (returning || !(getOwner() instanceof ServerPlayer owner)
 				|| com.mayhem.augment.ModAttributes.value(owner, com.mayhem.augment.ModAttributes.BOOMERANG_AXE) <= 0) {
 			return false;
 		}
@@ -142,34 +207,92 @@ public class ThrownAxe extends ThrowableItemProjectile {
 
 	@Override
 	protected boolean canHitEntity(Entity entity) {
-		return entity != getOwner() && super.canHitEntity(entity);
+		return !spent && entity != getOwner() && super.canHitEntity(entity);
 	}
 
 	@Override
 	protected void onHit(HitResult hit) {
-		if (returning) {
+		if (returning || isStuck()) {
 			return;
 		}
 		super.onHit(hit);
-		if (level() instanceof ServerLevel && !isRemoved() && !startReturn()) {
-			dropHere();
+		if (!(level() instanceof ServerLevel) || isRemoved() || startReturn()) {
+			return;
+		}
+		if (hit.getType() == HitResult.Type.ENTITY) {
+			fall();
 		}
 	}
 
 	@Override
 	protected void onHitBlock(BlockHitResult hit) {
 		super.onHitBlock(hit);
+		if (returning || !(level() instanceof ServerLevel) || getOwner() instanceof ServerPlayer owner
+				&& com.mayhem.augment.ModAttributes.value(owner, com.mayhem.augment.ModAttributes.BOOMERANG_AXE) > 0) {
+			return;
+		}
+		stick(hit);
+	}
+
+	/** 블록에 박는다: 날 가운데가 맞은 면 바로 안쪽에 오게 */
+	private void stick(BlockHitResult hit) {
+		Vec3 motion = getDeltaMovement();
+		Vec3 dir = motion.lengthSqr() < 1.0E-6 ? new Vec3(0, -1, 0) : motion.normalize();
+		updateRotation();
+		Vec3 at = hit.getLocation().subtract(dir.scale(0.3)).subtract(0, 0.25, 0);
+		setPos(at);
+		setDeltaMovement(Vec3.ZERO);
+		setNoGravity(true);
+		noPhysics = true;
+		spent = true;
+		stuckIn = hit.getBlockPos();
+		stuckTicks = 0;
+		entityData.set(STUCK, true);
+		needsSync = true;
+		level().playSound(null, getX(), getY(), getZ(), net.minecraft.sounds.SoundEvents.TRIDENT_HIT_GROUND,
+				net.minecraft.sounds.SoundSource.PLAYERS, 1F, 1.1F);
+	}
+
+	@Override
+	public void playerTouch(Player player) {
+		if (!isStuck() || !(player instanceof ServerPlayer picker) || !picker.isAlive() || picker.isSpectator()) {
+			return;
+		}
+		if (picker == getOwner()) {
+			com.mayhem.augment.ItemGrants.give(picker, getItem().copy());
+			discard();
+		} else if (released(picker) && picker.getInventory().add(getItem().copy())) {
+			discard();
+		}
+	}
+
+	/** 다른 사람이 주울 수 있나: 배틀로얄에서 박힌 지 {@link AxeThrow#BR_RELEASE_TICKS} 뒤 */
+	private boolean released(ServerPlayer picker) {
+		return stuckTicks >= AxeThrow.BR_RELEASE_TICKS && com.mayhem.game.GameState.get(picker.level().getServer()).battleRoyale();
 	}
 
 	@Override
 	protected void addAdditionalSaveData(ValueOutput output) {
 		super.addAdditionalSaveData(output);
 		output.putFloat("damage", damage);
+		output.putBoolean("spent", spent);
+		if (isStuck() && stuckIn != null) {
+			output.putLong("stuck_in", stuckIn.asLong());
+			output.putInt("stuck_ticks", stuckTicks);
+		}
 	}
 
 	@Override
 	protected void readAdditionalSaveData(ValueInput input) {
 		super.readAdditionalSaveData(input);
 		damage = input.getFloatOr("damage", 1F);
+		spent = input.getBooleanOr("spent", false);
+		input.getLong("stuck_in").ifPresent(pos -> {
+			stuckIn = BlockPos.of(pos);
+			stuckTicks = input.getIntOr("stuck_ticks", 0);
+			entityData.set(STUCK, true);
+			setNoGravity(true);
+			noPhysics = true;
+		});
 	}
 }

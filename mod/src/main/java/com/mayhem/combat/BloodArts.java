@@ -132,6 +132,8 @@ public final class BloodArts {
 	}
 
 	/** 피의 마법(액티브) */
+	public static final float MAGIC_DAMAGE = 6F;
+
 	public static boolean bloodMagic(Skill.Context c) {
 		ServerPlayer player = c.player();
 		if (player.getHealth() <= MAGIC_COST + 1) {
@@ -143,6 +145,8 @@ public final class BloodArts {
 		double radius = MAGIC_RADIUS * c.power();
 		for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(radius),
 				e -> Targets.canHit(player, e) && e.distanceToSqr(player) <= radius * radius)) {
+			// 2026-12-21 버프: 출혈만으로는 피해가 너무 낮아 즉시 마법 피해를 더한다
+			AugmentDamage.deal(player, e, level.damageSources().magic(), MAGIC_DAMAGE * c.power(), false);
 			Bleed.apply(e, 100, 2, player);
 			level.sendParticles(new DustParticleOptions(0xB00000, 1.5F), e.getX(), e.getY() + e.getBbHeight() * 0.6, e.getZ(), 10, 0.3,
 					0.4, 0.3, 0);

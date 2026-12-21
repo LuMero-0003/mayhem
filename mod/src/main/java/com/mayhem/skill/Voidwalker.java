@@ -105,6 +105,10 @@ public final class Voidwalker {
 		}
 		PEARL_COOLDOWNS.clear();
 		ETERNAL.removeIf(ThrownEnderpearl::isRemoved);
+		for (EternalReturn entry : ETERNAL_RETURNS) {
+			giveBack(entry.player(), entry.hand(), entry.stack());
+		}
+		ETERNAL_RETURNS.clear();
 		int now = server.getTickCount();
 		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
 			voidStep(player, now);
@@ -112,14 +116,31 @@ public final class Voidwalker {
 		WELLS.removeIf(well -> tickWell(server, well, now));
 	}
 
-	/** 영원의 엔더진주: 던지면 같은 아이템을 손(비었으면)이나 인벤토리로 돌려준다. 재사용 대기는 아이템의 use_cooldown. */
+	private record EternalReturn(ServerPlayer player, net.minecraft.world.InteractionHand hand, ItemStack stack) {
+	}
+
+	/** 이번 tick에 던진 영원의 엔더진주: 바닐라가 손의 진주를 줄인 뒤(tick 끝)에 돌려준다 */
+	private static final java.util.List<EternalReturn> ETERNAL_RETURNS = com.mayhem.ServerMemory.list();
+
+	/**
+	 * 영원의 엔더진주: 던지면 같은 아이템을 던진 손으로 돌려준다(손이 차 있으면 인벤토리). 재사용 대기는 아이템의 use_cooldown.
+	 * 진주가 생기는 순간에는 바닐라가 아직 손의 진주를 줄이기 전이라 tick 끝에 돌려준다(2026-12-21: 주 손에서 던지면
+	 * 보조 손으로 옮겨지던 문제).
+	 */
 	private static void returnEternal(ServerPlayer player, ThrownEnderpearl pearl) {
 		ETERNAL.add(pearl);
 		ItemStack back = pearl.getItem().copyWithCount(1);
-		if (player.getMainHandItem().isEmpty()) {
-			player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, back);
-		} else if (player.getOffhandItem().isEmpty()) {
-			player.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, back);
+		var hand = player.getMainHandItem().is(Items.ENDER_PEARL) || !player.getOffhandItem().is(Items.ENDER_PEARL)
+				? net.minecraft.world.InteractionHand.MAIN_HAND : net.minecraft.world.InteractionHand.OFF_HAND;
+		ETERNAL_RETURNS.add(new EternalReturn(player, hand, back));
+	}
+
+	private static void giveBack(ServerPlayer player, net.minecraft.world.InteractionHand hand, ItemStack back) {
+		if (player.isRemoved()) {
+			return;
+		}
+		if (player.getItemInHand(hand).isEmpty()) {
+			player.setItemInHand(hand, back);
 		} else {
 			com.mayhem.augment.ItemGrants.give(player, back);
 		}

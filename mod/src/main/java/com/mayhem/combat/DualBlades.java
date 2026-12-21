@@ -57,7 +57,7 @@ public final class DualBlades {
 	static void onMelee(LivingEntity target, DamageSource source, float amount) {
 		if (AugmentDamage.current() != null || !(source.getEntity() instanceof ServerPlayer attacker)
 				|| source.getDirectEntity() != attacker || attacker == target || !source.is(DamageTypes.PLAYER_ATTACK)
-				|| !wielding(attacker)) {
+				|| !wielding(attacker) && !Viking.offhandAxe(attacker)) {
 			return;
 		}
 		int now = attacker.level().getServer().getTickCount();
@@ -65,7 +65,8 @@ public final class DualBlades {
 		if (previous != null && previous.tick() == now) {
 			return; // 같은 tick의 휩쓸기 대상
 		}
-		float ratio = (float) ModAttributes.value(attacker, ModAttributes.DUAL_BLADES);
+		// 바이킹(2026-12-21): 보조 손 도끼가 같은 tick에 50%
+		float ratio = wielding(attacker) ? (float) ModAttributes.value(attacker, ModAttributes.DUAL_BLADES) : Viking.OFFHAND_RATIO;
 		PENDING.put(attacker.getUUID(), new Pending(target, offhandDamage(attacker, target, source, amount) * ratio, now));
 	}
 
@@ -106,7 +107,7 @@ public final class DualBlades {
 			return;
 		}
 		PENDING.remove(attacker.getUUID());
-		ECHOES.add(new Echo(attacker, target, pending.amount(), pending.tick() + DELAY));
+		ECHOES.add(new Echo(attacker, target, pending.amount(), pending.tick() + (wielding(attacker) ? DELAY : 0)));
 	}
 
 	private static void tick(MinecraftServer server) {
@@ -132,7 +133,11 @@ public final class DualBlades {
 		ServerPlayer attacker = echo.attacker();
 		LivingEntity target = echo.target();
 		if (attacker.isRemoved() || !attacker.isAlive() || !target.isAlive() || target.level() != attacker.level()
-				|| target.distanceTo(attacker) > MAX_DISTANCE || !com.mayhem.item.ModItems.isBlade(attacker.getOffhandItem())) {
+				|| target.distanceTo(attacker) > MAX_DISTANCE) {
+			return;
+		}
+		boolean viking = !com.mayhem.item.ModItems.isBlade(attacker.getOffhandItem());
+		if (viking && !Viking.offhandAxe(attacker)) {
 			return;
 		}
 		ServerLevel level = attacker.level();
@@ -143,7 +148,7 @@ public final class DualBlades {
 				0.8F, 1.4F + attacker.getRandom().nextFloat() * 0.2F);
 		// 추가 타격은 밀쳐내지 않는다(2026-12-13): 맞기 전 속도로 되돌린다
 		net.minecraft.world.phys.Vec3 motion = target.getDeltaMovement();
-		boolean hurt = Crits.withWeapon(attacker.getOffhandItem(), () -> AugmentDamage.dealAs("dual_blades", attacker, target,
+		boolean hurt = Crits.withWeapon(attacker.getOffhandItem(), () -> AugmentDamage.dealAs(viking ? "viking" : "dual_blades", attacker, target,
 				attacker.damageSources().playerAttack(attacker), echo.amount(), true));
 		target.setDeltaMovement(motion);
 		if (hurt) {

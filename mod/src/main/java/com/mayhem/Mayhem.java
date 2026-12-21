@@ -91,6 +91,7 @@ public class Mayhem implements ModInitializer {
 		com.mayhem.cheat.PositionReveal.register();
 		com.mayhem.combat.Primitive.register();
 		com.mayhem.combat.AxeThrow.register();
+		com.mayhem.combat.Viking.register();
 		com.mayhem.race.Races.register();
 		com.mayhem.alchemy.PotionDice.register();
 		com.mayhem.explore.Discoveries.register();

@@ -1,0 +1,15 @@
+{
+  "tier": "iron",
+  "tags": [
+    "fighter",
+    "pyromancer"
+  ],
+  "icon": "mayhem:augment_icon/burning_fist",
+  "effects": [
+    {
+      "type": "trigger",
+      "event": "hit",
+      "skill": "fist_ignite"
+    }
+  ]
+}

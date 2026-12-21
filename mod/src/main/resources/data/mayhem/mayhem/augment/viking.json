@@ -1,0 +1,20 @@
+{
+  "tier": "diamond",
+  "tags": [
+    "lumberjack",
+    "sailor"
+  ],
+  "icon": "mayhem:augment_icon/viking",
+  "effects": [
+    {
+      "type": "attribute",
+      "attribute": "mayhem:boat_speed",
+      "amount": 0.5
+    },
+    {
+      "type": "attribute",
+      "attribute": "mayhem:viking",
+      "amount": 1
+    }
+  ]
+}
