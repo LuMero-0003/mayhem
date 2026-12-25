@@ -24,6 +24,7 @@
 		"MinecraftGlowingMixin",
 		"EnchantmentScreenMixin",
 		"LocalPlayerJumpMixin",
+		"LocalPlayerCoreReachMixin",
 		"InterpolationStepsAccessor",
 		"SoundEngineTimeWarpMixin",
 		"SoundEngineAccessor",

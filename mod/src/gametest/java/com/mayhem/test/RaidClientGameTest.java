@@ -298,7 +298,7 @@ public class RaidClientGameTest implements FabricClientGameTest {
 	}
 
 	/** 이번에는 봇이 보스, 나는 토벌대: 준비 키와 토벌대 화면, 관리자 보스전 탭 */
-	private static void hunter(ClientGameTestContext context, TestSingleplayerContext world) {
+	static void hunter(ClientGameTestContext context, TestSingleplayerContext world) {
 		world.getServer().runOnServer(s -> {
 			s.getCommands().performPrefixedCommand(s.createCommandSourceStack(), "mayhem bot add Giant");
 			var list = s.getPlayerList();
@@ -360,6 +360,7 @@ public class RaidClientGameTest implements FabricClientGameTest {
 			require(context.computeOnClient(mc -> com.mayhem.client.raid.RaidMusic.audible(mc) && com.mayhem.client.raid.RaidMusic.interruptions() == 0),
 					"the sound never stops through a freeze and the shifts");
 		}
+		core(context, world);
 		world.getServer().runOnServer(s -> com.mayhem.command.MayhemCommand.resetGame(s));
 		context.waitFor(mc -> !com.mayhem.client.raid.RaidHud.state().active(), 100);
 		music(context, "music fades after a reset", 4, mc -> !com.mayhem.client.raid.RaidMusic.playing());
@@ -445,6 +446,41 @@ public class RaidClientGameTest implements FabricClientGameTest {
 			com.mayhem.game.GameState.get(s).setBattleRoyale(false);
 			s.getCommands().performPrefixedCommand(s.createCommandSourceStack(), "mayhem bot remove Hunter");
 		});
+	}
+
+	/** 드러난 핵: 몸 방향이 서버와 화면에서 같고, 땅에 서서 핵을 올려다보고 때리면 핵에 맞는다 */
+	static void core(ClientGameTestContext context, TestSingleplayerContext world) {
+		for (float yaw : new float[] {30, -35}) {
+			world.getServer().runOnServer(s -> {
+				var giant = s.getPlayerList().getPlayerByName("Giant");
+				giant.setYRot(yaw);
+				giant.setYHeadRot(yaw);
+			});
+			context.waitTicks(40);
+			float server = world.getServer().computeOnServer(s -> s.getPlayerList().getPlayerByName("Giant").yBodyRot);
+			float client = context.computeOnClient(mc -> mc.level.players().stream().filter(p -> p != mc.player).findFirst().orElseThrow().yBodyRot);
+			require(Math.abs(net.minecraft.util.Mth.wrapDegrees(server - yaw)) < 3 && Math.abs(net.minecraft.util.Mth.wrapDegrees(client - yaw)) < 3,
+					"the giant faces " + yaw + ", server body " + server + ", client body " + client);
+			world.getServer().runOnServer(s -> {
+				var giant = s.getPlayerList().getPlayerByName("Giant");
+				var me = s.getPlayerList().getPlayers().getFirst();
+				var front = net.minecraft.world.phys.Vec3.directionFromRotation(0, yaw);
+				var at = giant.position().add(front.scale(3.6));
+				me.teleportTo(giant.level(), at.x, at.y, at.z, Set.of(), 0F, 0F, true);
+				me.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, giant.position().add(front.scale(2)).add(0, 5.6, 0));
+			});
+			context.waitTicks(25);
+			float before = world.getServer().computeOnServer(s -> s.getPlayerList().getPlayerByName("Giant").getHealth());
+			context.takeScreenshot(TestScreenshotOptions.of("raid_core_melee"));
+			context.getInput().pressKey(options -> options.keyAttack);
+			context.waitTicks(5);
+			world.getServer().runOnServer(s -> {
+				var giant = s.getPlayerList().getPlayerByName("Giant");
+				var last = com.mayhem.raid.BossParts.last(giant);
+				require(giant.getHealth() < before && last != null && last.hit().part() == com.mayhem.raid.BossRig.Part.CORE,
+						"a punch from the ground hits the core, health " + before + " -> " + giant.getHealth() + ", " + last);
+			});
+		}
 	}
 
 	/** 음악은 tick이 아니라 실제 시간으로 흐른다 */

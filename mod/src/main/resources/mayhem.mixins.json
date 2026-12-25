@@ -38,6 +38,7 @@
     "FishingHookPullAccessor",
     "FishingHookRaidBossMixin",
     "AttackReachRaidBossMixin",
+		"LivingEntityBossTurnMixin",
     "PlayerRaidBossMixin",
     "ProjectileUtilRaidBossMixin",
     "EntityThunderMixin",

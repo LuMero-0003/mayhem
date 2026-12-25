@@ -1,4 +1,4 @@
-"""공성 거인 생성기. --preview로 자세와 단계별 시트를 함께 그린다."""
+﻿"""공성 거인 생성기. --preview로 자세와 단계별 시트를 함께 그린다."""
 import argparse
 import math
 import random
@@ -143,7 +143,9 @@ def separate():
                 u += .002
             planes.update((round(u,4),round(u+n,4)))
             coords.append(round(u,4))
-        BOXES[i] = p,key,tuple(coords)
+        # 핵은 경계에 정확히 맞춘다. 기존 부품의 미세 간격 계산 순서는 유지한다.
+        if p != 'core':
+            BOXES[i] = p,key,tuple(coords)
 
 
 # 전개도의 빈 모서리에도 작은 부품을 넣는다.
@@ -226,6 +228,17 @@ def java():
 
 
 separate()
+# 부서진 문틀 안쪽의 쇠 고정쇠와 석재 쐐기
+for side in (-1,1):
+    box(c,'ironGrip',side*10-1.5,-30,-16.8,3,11,5)
+    for y in (-33,-20):
+        box(c,'socket',side*8-3,y,-16.9,6,4,6)
+box(c,'ironSeat',-6,-17,-15.6,12,3,5)
+box(c,'socket',-4,-36,-16.1,6,4,6)
+# 등판에서 떨어져 들린 줄눈. 뒤에서 보면 +X가 왼쪽이다.
+box(t,'fractureL',4.9,-42,12.6,3,5,2)
+box(t,'fractureR',-8.2,-37,12.3,3,5,3)
+box(t,'fractureL',4.2,-25,10.4,3,5,2)
 rng = random.Random(42)
 for attempt in range(500):
     def score(item):
@@ -258,6 +271,124 @@ iron = palette('27232a 342f35 443d43 50484e 6c6165 97898a')
 wood = palette('573820 704828 895731 a56c3d b77f4c cb9356')
 moss = palette('44431d 565622 696925 7b7b2a 939637 a4a442')
 green = palette('058536 04bb51 13df69 30f682 69ffa7 adffd0')
+
+
+# 0~3은 빛을 받는 옥의 단면, 4부터 자체 발광.
+ore = palette('071b1b 09352c 086042 079352 0ac566 21e97c 52ffa1 91ffc2 e1ffdc')
+emissive = set(green + ore[4:])
+# 14픽셀 정면. 좌상단 반사광과 안쪽 심을 분리한다.
+heart = (
+    '11122366543211',
+    '12457855333221',
+    '14665425332251',
+    '16542225622541',
+    '15422257665231',
+    '14323578654331',
+    '13345788754421',
+    '12555688763342',
+    '15233578642351',
+    '14223467522241',
+    '13224256432341',
+    '12242245344521',
+    '11233345453211',
+    '01112234221110',
+)
+
+
+def gem(key,face,x,y,w,h,stage):
+    if key=='light':
+        if face!='F':
+            return 0
+        i,j = x-3,y-3
+        if 0<=i<14 and 0<=j<14:
+            return max(3,int(heart[j][i])-(stage==0 and abs(i-6.5)<3))
+        distance = abs(x-9.5)+abs(y-9.5)
+        return 4 if distance<11 else 2 if distance<14 else 0
+    if face=='F':
+        if key=='jade':
+            return int(heart[y][x])
+        i,j = (x,y) if key=='jadeCap' else (y,x)
+        if j in (0,17):
+            return 2 if 3<=i<7 else 1
+        return int(('1344553321' if j==1 else '1122334431')[i])
+    # 측면의 절리와 돌 속으로 잠기는 뿌리
+    i,d = (x,h-1-y) if face in 'TD' else (y,x if face=='R' else w-1-x)
+    if face=='B' or d>=6:
+        return 0
+    if d==0:
+        return 4 if 3<=i<=7 else 2
+    return max(0,(4 if i+d<8 else 3)-d//2-(face in 'DR'))
+
+
+# 비스듬히 겹친 광맥. 가장 굵은 마디의 11×18 원화
+vein = (
+    '01123543210',
+    '01235443210',
+    '01365432321',
+    '02454323531',
+    '02543245641',
+    '12432467531',
+    '12324587521',
+    '12246886421',
+    '13457864321',
+    '14567643531',
+    '13556435431',
+    '12465345421',
+    '01254456321',
+    '01134564221',
+    '01245653231',
+    '01235542421',
+    '01124435321',
+    '00123454210',
+)
+
+
+def fissure(key,stage):
+    # 가로 좌표는 뒷면 중심 기준. 허리 위 두 줄은 등판에 가려진다.
+    courses = {
+        'back': [(5,8,1,2),(8,12,-1,2),(12,16,-3,2),(16,18,-3,4),
+                 (18,24,-5,4),(24,27,-4,5),(27,30,-2,5),(30,32,-2,3)],
+        'waist': [(0,6,-2,3),(6,10,-3,1),(10,14,-2,1)],
+        'jointHip': [(0,3,-2,1),(3,6,-1,0)]
+    }
+    result = {}
+    cracks = {}
+    if key=='back':
+        def crack(*points):
+            for (x,y),(a,b) in zip(points,points[1:]):
+                for j in range(min(y,b),max(y,b)+1):
+                    for i in range(min(x,a),max(x,a)+1):
+                        cracks[i,j] = ore[4 if stage==0 else 5]
+        crack((19,0),(19,5),(17,5))
+        crack((19,23),(24,23),(24,17),(28,17))
+        if stage:
+            crack((6,0),(6,8),(10,8),(10,13),(13,13))
+    for start,end,left,right in courses.get(key,()):
+        lo = left - (stage>=1 and right-left>=3)
+        hi = right + (stage==2 and right-left>=3)
+        for y in range(start,end):
+            mid = (left+right)//2
+            for i in range(lo-2,hi+2):
+                gap = min(i-lo,hi-1-i)
+                if gap<0:
+                    if gap==-1:
+                        rgb = (24,23,29)
+                    elif y==start or y%6==0:
+                        rgb = lime[3] if stage==0 else rock[5]
+                    else:
+                        rgb = rock[3 if i<lo else 2]
+                else:
+                    if key=='back' and y>=14:
+                        value = int(vein[y-14][i+6]) if i<5 else 1
+                    else:
+                        ridge = mid + (y%6>=4 and right-left>=3)
+                        value = 5-2*abs(i-ridge)+(y%6==3)+(key=='waist' and y<6)
+                    if gap==0 and hi-lo>3:
+                        value = min(value,3)
+                    rgb = ore[max(1,min(8,value+stage-1))]
+                result[i+SIZES[key][0]//2,y] = rgb
+    result.update(cracks)
+    return result
 
 
 def texture(stage):
@@ -307,13 +438,6 @@ def texture(stage):
                     line((0,11),(7,11),(7,8),(11,8),(11,0))
                     if stage:
                         line((11,8),(18,8),(18,5),(24,5),(24,0))
-                if face=='B':
-                    if stage:
-                        line((7,0),(7,7),(10,7),(10,11),(15,11))
-                    line((20,0),(20,10),(15,10),(15,15),(9,15),(9,23 if stage else 19))
-                    if stage==2:
-                        line((15,15),(17,15),(17,23),(20,23),(20,32))
-                        line((1,8),(6,8),(6,11),(15,11))
             if key=='collar1':
                 if face=='T':
                     line((4,0),(4,7),(8,7),(8,10),(14,10))
@@ -338,23 +462,7 @@ def texture(stage):
             if stage==2 and key=='ironHead' and top:
                 line((11,h),(11,0))
 
-            # 등의 약점: 어깨 사이에서 허리까지 갈라진 틈(가운데 옥빛, 둘레는 검은 바위)
-            wound = {}
-            rows = {'back': range(3,h), 'waist': range(h), 'jointHip': range(h-2)}.get(key,()) if face=='B' else ()
-            for y in rows:
-                jag = (0,1,2,1,-1,-2,-1,1)[(y//2)%8]
-                half = {'back': 1+min(4,y//5), 'waist': 4-y//5, 'jointHip': 2-y//4}[key]
-                for x in range(w):
-                    off = abs(x+.5-w/2-jag)
-                    if off < half+2.5:
-                        wound[x,y] = off < half
-                if key=='back' and y%8==5:
-                    for x in range(half+2, 6+half+y//6):
-                        for side in (-1,1):
-                            px = int(w/2+jag+side*x)
-                            py = y-(x-half)//2
-                            if 0<=px<w and 0<=py<h:
-                                wound[px,py] = True
+            wound = fissure(key,stage) if face=='B' else {}
 
             for y in range(h):
                 for x in range(w):
@@ -420,29 +528,43 @@ def texture(stage):
                         val = 1+(grain==0)
                         if face=='F' and x in (1,2,5,6) and y in (3,4):
                             pal,val = green,3+(x+y)%2
-                    if key=='light':
-                        pal,val = green,1+(y//3+x//4)%2
-                        if min(x,w-1-x,y,h-1-y)<2:
-                            val = 0
-                    if key.startswith('jade') or key=='pool':
+                    if key=='pool':
                         pal = green
                         val = 4-min(3,int(5*max(abs((x+.5)/w-.5),abs((y+.5)/h-.5))))+(grain==1)
                     if key.startswith('chip') and (face=='D' or not top and y>=h-2):
                         pal,val = green,3
                     if (x,y) in lines:
                         pal,val = green,2+(n(x//3,y//3)%3)
-                    if (x,y) in wound:
-                        pal,val = (green,3+n(x//2,y//2)%3) if wound[x,y] else (rock,0)
                     if pal is not green and face=='D':
                         val -= 2
-                    color = bytes((*pal[min(5,max(0,val))],255))
+                    rgb = pal[min(5,max(0,val))]
+                    if key.startswith('fracture'):
+                        i = x if key=='fractureR' else w-1-x
+                        if face=='B':
+                            level = (1,3,2)[i]
+                            if y==0 or (i==1 and y<3):
+                                level += 2
+                            if y==h-1 or (i==0 and y>=3):
+                                level = 0
+                        else:
+                            level = 4 if face=='T' else 1
+                        rgb = (rock if stage else lime)[level]
+                    if key=='socket':
+                        rgb = lime[4 if y==0 else 2 if y<h-1 else 0]
+                        if face=='F' and (x==w-1 or (x,y) in ((2,0),(2,1),(3,1),(3,2))):
+                            rgb = rock[2]
+                    if key=='ironGrip' and face=='F' and x==1 and y in (2,8):
+                        rgb = iron[5]
+                    if key.startswith('jade') or key=='light':
+                        rgb = ore[gem(key,face,x,y,w,h,stage)]
+                    color = bytes((*wound.get((x,y),rgb),255))
                     i = ((v+y)*256+u+x)*4
                     assert 0<=u+x<256 and 0<=v+y<256 and not base[i+3]
                     base[i:i+4] = color
-                    if pal is green:
+                    if tuple(color[:3]) in emissive:
                         glow[i:i+4] = color
     for i in range(0,len(base),4):
-        assert bool(glow[i+3]) == (tuple(base[i:i+3]) in green)
+        assert bool(glow[i+3]) == (tuple(base[i:i+3]) in emissive)
     folder = MOD/'src/main/resources/assets/mayhem/textures/entity/boss'
     for label,data in [('',base),('glow_',glow)]:
         png(folder/f'siege_giant_{label}{stage}.png',256,256,data)
@@ -473,7 +595,7 @@ def world(pt,p,pose):
     return pt
 
 
-def render(stage,tex,az,el,size,pose):
+def render(stage,tex,az,el,size,pose,focus=False):
     # 직교 투영 후 각 면의 역행렬로 가장 가까운 픽셀을 읽는다.
     yaw = math.radians(az)
     pitch = math.radians(el)
@@ -499,6 +621,11 @@ def render(stage,tex,az,el,size,pose):
     scale = size/max(110,max(xs)-min(xs)+10,max(ys)-min(ys)+10)
     ox = (size-scale*(min(xs)+max(xs)))/2
     oy = (size-scale*(min(ys)+max(ys)))/2
+    if focus:
+        scale = size // 52
+        center = world((0,-25,-16) if az==0 else (0,-28,13),'torso',False)
+        ox = size/2
+        oy = size/2-scale*rotate(rotate(center,(0,yaw,0)),(pitch,0,0))[1]
     out = bytearray(bytes((111,108,107,255))*size*size)
     depth = [1e5]*(size*size)
     for verts,det,u,v,w,h in polys:
@@ -509,9 +636,9 @@ def render(stage,tex,az,el,size,pose):
         light = .66+.43*max(0,(-.36*nx-.75*ny-.55*nz)*(1 if det>0 else -1)/(w*h))
         x0,y0 = a[0]*scale+ox,a[1]*scale+oy
         xs,ys,_ = zip(*verts)
-        for y in range(int(min(ys)*scale+oy),int(max(ys)*scale+oy)+1):
+        for y in range(max(0,int(min(ys)*scale+oy)),min(size,int(max(ys)*scale+oy)+1)):
             yy = (y+.5-y0)/(det*scale)
-            for x in range(int(min(xs)*scale+ox),int(max(xs)*scale+ox)+1):
+            for x in range(max(0,int(min(xs)*scale+ox)),min(size,int(max(xs)*scale+ox)+1)):
                 xx = (x+.5-x0)/(det*scale)
                 s,t = xx*ey-yy*ex,yy*dx-xx*dy
                 if 0<=s<1 and 0<=t<1:
@@ -522,7 +649,7 @@ def render(stage,tex,az,el,size,pose):
                     depth[k] = z
                     idx = ((v+int(t*h))*256+u+int(s*w))*4
                     r,g,b = tex[idx:idx+3]
-                    factor = 1 if g>r+55 else light
+                    factor = 1 if (r,g,b) in emissive else light
                     out[k*4:k*4+3] = bytes(min(255,int(ch*factor)) for ch in (r,g,b))
     return out
 
@@ -531,7 +658,7 @@ def sheet(name,views,stages,size):
     width = size*len(stages)
     result = bytearray()
     for az,el in views:
-        tiles = [render(i,textures[i],az,el,size,name=='pose') for i in stages]
+        tiles = [render(i,textures[i],az,el,size,name=='pose',name=='weakpoints') for i in stages]
         for y in range(size):
             for tile in tiles:
                 result.extend(tile[y*size*4:(y+1)*size*4])
@@ -547,3 +674,4 @@ if __name__=='__main__':
     if args.preview:
         sheet('phases',[(0,7),(32,18),(145,32),(-20,60)],range(3),512)
         sheet('pose',[(48,13)], [1],720)
+        sheet('weakpoints',[(0,-5),(180,5)],range(3),520)

@@ -17,6 +17,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import javax.sound.sampled.AudioFormat;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.resources.sounds.AbstractSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.sounds.AudioStream;
@@ -47,6 +48,8 @@ public final class RaidMusic {
 	private static @Nullable RaidMixer mixer;
 	private static @Nullable Sound sound;
 	private static int sinceStart;
+	private static boolean wasAudible;
+	private static @Nullable ClientLevel level;
 	private static int ended;
 	private static int interruptions;
 	private static @Nullable ScheduledExecutorService pump;
@@ -68,7 +71,7 @@ public final class RaidMusic {
 		return sound != null && minecraft.getSoundManager().isActive(sound);
 	}
 
-	/** 이번 곡들에서 재생이 멈춰 다시 튼 횟수(0이면 끊긴 적 없음) */
+	/** 이번 곡들에서 저절로 멈춰 다시 튼 횟수(차원 이동 제외, 0이면 끊긴 적 없음) */
 	public static int interruptions() {
 		return interruptions;
 	}
@@ -110,14 +113,20 @@ public final class RaidMusic {
 			reset();
 			return;
 		}
-		// 소리 엔진이 다시 시작되거나(장치 변경·리소스 다시 불러오기) 버퍼가 비어 멈추면 멈춘 자리에서 이어 튼다
-		if (++sinceStart >= RETRY_TICKS && !audible(minecraft)) {
-			if (sound != null) {
+		// 바닐라는 차원을 옮길 때 모든 소리를 끈다. 그때와 소리 엔진이 다시 시작될 때(장치 변경·리소스 다시 불러오기) 멈춘 자리에서 바로 이어
+		// 튼다. 틀어도 나오지 않으면 잠시 뒤에 다시 해 본다
+		boolean moved = minecraft.level != level;
+		level = minecraft.level;
+		boolean audible = audible(minecraft);
+		if (++sinceStart >= RETRY_TICKS && !audible || !audible && wasAudible) {
+			if (sound != null && !moved) {
 				interruptions++;
 				Mayhem.LOGGER.debug("Raid music stopped, playing on");
 			}
 			play(minecraft, mixer);
+			audible = audible(minecraft);
 		}
+		wasAudible = audible;
 	}
 
 	/** 게임 결과. 결과 패킷은 보스전 상태가 꺼지기 전에 온다 */
@@ -134,6 +143,8 @@ public final class RaidMusic {
 		loading = null;
 		mixer = null;
 		sinceStart = RETRY_TICKS;
+		wasAudible = false;
+		level = null;
 		ended = 0;
 		interruptions = 0;
 	}

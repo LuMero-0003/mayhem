@@ -12,15 +12,14 @@ public final class RaidMixer {
 	public static final int RATE = 44100;
 	/** 한 마디의 프레임 수 */
 	public static final int BAR = RATE * 2;
-	/** 새 곡이 들어오는 시각과 길이(전환 시작 기준) */
-	private static final int ENTER = RATE * 3 / 2;
-	private static final int CROSSFADE = RATE / 2;
+	/** 페이즈가 바뀔 때 두 곡이 겹치는 길이(두 마디). 사용자 요청으로 규격의 0.5초보다 길다(2026-12-26) */
+	private static final int CROSSFADE = BAR * 2;
 	private static final float SHIFT_GAIN = 0.66F;
-	/** 전환음 아래로 기존 곡이 내려가는 모양: 프레임, 게인 */
-	private static final int[] DUCK_AT = {0, RATE * 8 / 100, RATE * 7 / 10, ENTER, BAR};
-	private static final float[] DUCK = {1F, 0.59F, 0.54F, 0.29F, 0F};
-	/** 봉인 → 결전처럼 바로 바꿀 때 앞 곡이 딱 끊기는 잡음만 없앤다 */
-	private static final int DECLICK = RATE / 20;
+	/** 봉인·결전 곡이 들어오고 그 앞 곡이 나가는 길이 */
+	private static final int START = RATE * 3;
+	/** 결과가 나오거나 무효가 됐을 때 앞 곡이 나가는 길이, 승리·패배 곡이 들어오는 길이 */
+	private static final int LEAVE = RATE * 2;
+	private static final int ENDING_IN = RATE / 2;
 
 	/** 채널이 번갈아 놓인 44.1kHz 스테레오. phases는 단계 순서, shifts[n]은 n → n+1 전환음 */
 	public record Songs(short[] seal, short[][] phases, short[][] shifts, short[] victory, short[] defeat) {
@@ -62,8 +61,6 @@ public final class RaidMixer {
 		}
 	}
 
-	private static final Gain FULL = age -> 1F;
-
 	private final Songs songs;
 	private final List<Voice> voices = new ArrayList<>();
 	private Mode mode = Mode.IDLE;
@@ -72,7 +69,7 @@ public final class RaidMixer {
 	private int phase = -1;
 	private int target = -1;
 	private Voice song;
-	/** 전환음의 잔향이 끝나는 시각. 그 전에는 다음 전환을 시작하지 않는다 */
+	/** 앞 전환이 끝나는 시각. 그 전에는 다음 전환을 시작하지 않는다 */
 	private long busyUntil;
 
 	public RaidMixer(Songs songs) {
@@ -83,7 +80,7 @@ public final class RaidMixer {
 		if (mode != Mode.SEAL) {
 			mode = Mode.SEAL;
 			phase = target = -1;
-			replace(songs.seal(), true);
+			replace(songs.seal(), true, START, START);
 		}
 	}
 
@@ -94,9 +91,10 @@ public final class RaidMixer {
 			target = Math.max(target, wanted);
 		} else if (mode != Mode.END) {
 			mode = Mode.FIGHT;
-			clock = busyUntil = 0;
+			clock = 0;
+			busyUntil = START;
 			phase = target = wanted;
-			song = replace(songs.phases()[wanted], true);
+			song = replace(songs.phases()[wanted], true, START, START);
 		}
 	}
 
@@ -104,15 +102,15 @@ public final class RaidMixer {
 	public synchronized void ending(boolean huntersWin) {
 		if (mode != Mode.END) {
 			mode = Mode.END;
-			replace(huntersWin ? songs.victory() : songs.defeat(), false);
+			replace(huntersWin ? songs.victory() : songs.defeat(), false, LEAVE, ENDING_IN);
 		}
 	}
 
-	/** 결과 없이 끝났다(무효·대기실 복귀): 1초 동안 줄인다 */
+	/** 결과 없이 끝났다(무효·대기실 복귀): 줄이며 끝낸다 */
 	public synchronized void stop() {
 		if (mode != Mode.END) {
 			mode = Mode.END;
-			fadeAll(RATE);
+			fadeAll(LEAVE);
 		}
 	}
 
@@ -124,9 +122,9 @@ public final class RaidMixer {
 		return mode == Mode.END && voices.isEmpty();
 	}
 
-	private Voice replace(short[] pcm, boolean loop) {
-		fadeAll(DECLICK);
-		Voice voice = new Voice(pcm, loop, 0, FULL);
+	private Voice replace(short[] pcm, boolean loop, int out, int in) {
+		fadeAll(out);
+		Voice voice = new Voice(pcm, loop, 0, age -> rise(age, in));
 		voices.add(voice);
 		return voice;
 	}
@@ -134,7 +132,7 @@ public final class RaidMixer {
 	private void fadeAll(int frames) {
 		for (Voice voice : voices) {
 			float from = voice.gain.at(voice.age);
-			voice.fade(frames, age -> from * (1F - (float) age / frames));
+			voice.fade(frames, age -> from * fall(age, frames));
 		}
 	}
 
@@ -143,33 +141,27 @@ public final class RaidMixer {
 			return;
 		}
 		int at = (int) (clock % (songs.phases()[target].length / 2));
-		int enter = target == phase + 1 ? ENTER : 0;
-		if (enter > 0) {
-			short[] shift = songs.shifts()[phase];
-			voices.add(new Voice(shift, false, 0, age -> SHIFT_GAIN));
-			song.fade(BAR, RaidMixer::duck);
-			busyUntil = clock + shift.length / 2;
-		} else {
-			song.fade(CROSSFADE, age -> (float) Math.cos(quarter(age)));
-			busyUntil = clock + CROSSFADE;
+		if (target == phase + 1) {
+			voices.add(new Voice(songs.shifts()[phase], false, 0, age -> SHIFT_GAIN));
 		}
-		// 새 곡은 소리 없이 같은 자리에서 함께 돌다가 제 시각에 커진다
-		song = new Voice(songs.phases()[target], true, at,
-				age -> age < enter ? 0F : age >= enter + CROSSFADE ? 1F : (float) Math.sin(quarter(age - enter)));
+		song.fade(CROSSFADE, age -> fall(age, CROSSFADE));
+		song = new Voice(songs.phases()[target], true, at, age -> rise(age, CROSSFADE));
 		voices.add(song);
+		busyUntil = clock + CROSSFADE;
 		phase = target;
 	}
 
-	private static double quarter(int age) {
-		return Math.PI / 2 * age / CROSSFADE;
+	/** 커지는 게인. {@link #fall}과 함께 걸면 전체 크기가 일정하고, 처음과 끝이 완만하다 */
+	private static float rise(int age, int frames) {
+		if (age >= frames) {
+			return 1F;
+		}
+		double u = (double) age / frames;
+		return (float) Math.sin(Math.PI / 2 * u * u * (3 - 2 * u));
 	}
 
-	private static float duck(int age) {
-		int i = 1;
-		while (i < DUCK.length - 1 && age >= DUCK_AT[i]) {
-			i++;
-		}
-		return DUCK[i - 1] + (DUCK[i] - DUCK[i - 1]) * (age - DUCK_AT[i - 1]) / (DUCK_AT[i] - DUCK_AT[i - 1]);
+	private static float fall(int age, int frames) {
+		return rise(frames - age, frames);
 	}
 
 	/** out을 다음 소리로 가득 채운다(없으면 무음) */

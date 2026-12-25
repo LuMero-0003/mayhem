@@ -29,6 +29,8 @@ import org.jspecify.annotations.Nullable;
 public final class BossParts {
 	private static final Map<Identifier, Supplier<BossRig>> RIGS = Map.of(Mayhem.id("siege_giant"), SiegeGiantRig::new);
 	private static final double REACH = 12;
+	/** 핵을 조준할 때 늘어나는 근접 사거리(칸) */
+	public static final double CORE_REACH = 1.5;
 	/** 살짝 빗나간 조준을 받아 주는 폭(칸) */
 	private static final double MARGIN = 0.4;
 
@@ -83,6 +85,12 @@ public final class BossParts {
 	public static @Nullable Hit clip(Player boss, Vec3 from, Vec3 to, double margin) {
 		Posed posed = posed(boss);
 		return posed == null ? null : posed.clip(from, to, margin);
+	}
+
+	/** 이 눈높이와 방향으로 보면 드러난 핵이 가장 먼저 닿는지 */
+	public static boolean aimsAtCore(Entity target, Vec3 eye, Vec3 view) {
+		Hit hit = BossGuard.isBoss(target) ? clip((Player) target, eye, eye.add(view.scale(REACH)), 0) : null;
+		return hit != null && hit.part() == Part.CORE;
 	}
 
 	/** 사거리 검사용: 뻗은 팔까지 포함한 몸 */
