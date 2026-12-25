@@ -27,15 +27,13 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
  * 보스 공격 예고를 바닥에 그린다. 서버 판정과 같은 함수로 1/4칸마다 안인지 확인해 칠하므로 보이는 범위가 곧 판정이다.
- * 칸은 그 자리의 가장 위 단단한 면에 붙는다(계단·경사). 테두리는 바로 나타나고, 안쪽이 다 차오르는 순간이 타격이다.
+ * 칸은 판정 높이 안의 모든 바닥에 붙는다(계단·경사·쌓은 탑 위). 테두리는 바로 나타나고, 안쪽이 다 차오르는 순간이 타격이다.
  * 게임 정보이므로 화면 효과 끄기 설정과 상관없이 항상 그린다.
  */
 public final class TelegraphRenderer {
 	private static final Identifier WHITE = Mayhem.id("textures/fx/white.png");
 	private static final int FULL_BRIGHT = 0xF000F0;
 	private static final double CELL = 0.25;
-	/** 중심 높이에서 위아래로 바닥을 찾는 범위 */
-	private static final int SEARCH = 4;
 	/** 타격 순간 번쩍인 뒤 사라지는 시간 */
 	private static final float AFTER = 4;
 
@@ -89,8 +87,7 @@ public final class TelegraphRenderer {
 		int side = (int) Math.round(1 / CELL);
 		for (int bx = minX; bx <= maxX; bx++) {
 			for (int bz = minZ; bz <= maxZ; bz++) {
-				BlockPos ground = null;
-				VoxelShape shape = null;
+				List<BlockPos> surfaces = null;
 				for (int i = 0; i < side * side; i++) {
 					double x = bx + (i % side + 0.5) * CELL;
 					double z = bz + (i / side + 0.5) * CELL;
@@ -98,40 +95,24 @@ public final class TelegraphRenderer {
 					if (progress < 0) {
 						continue;
 					}
-					if (ground == null) {
-						ground = ground(level, bx, Mth.floor(at.y), bz);
-						if (ground == null) {
-							break;
-						}
-						shape = level.getBlockState(ground).getCollisionShape(level, ground);
-					}
-					double top = shape.max(Direction.Axis.Y, x - bx, z - bz);
-					if (!Double.isFinite(top)) {
-						top = shape.max(Direction.Axis.Y);
+					if (surfaces == null) {
+						surfaces = t.surfaces(level, bx, bz);
 					}
 					boolean edge = t.progress(x + CELL, z) < 0 || t.progress(x - CELL, z) < 0 || t.progress(x, z + CELL) < 0
 							|| t.progress(x, z - CELL) < 0;
-					cells.add(new Cell((float) (x - CELL / 2 - at.x), (float) (ground.getY() + top + 0.02 - at.y),
-							(float) (z - CELL / 2 - at.z), (float) progress, edge));
+					for (BlockPos ground : surfaces) {
+						VoxelShape shape = level.getBlockState(ground).getCollisionShape(level, ground);
+						double top = shape.max(Direction.Axis.Y, x - bx, z - bz);
+						if (!Double.isFinite(top)) {
+							top = shape.max(Direction.Axis.Y);
+						}
+						cells.add(new Cell((float) (x - CELL / 2 - at.x), (float) (ground.getY() + top + 0.02 - at.y),
+								(float) (z - CELL / 2 - at.z), (float) progress, edge));
+					}
 				}
 			}
 		}
 		return cells;
-	}
-
-	/** 위에서 내려오며 처음 만나는, 위가 비어 있는 단단한 칸 */
-	private static BlockPos ground(ClientLevel level, int x, int y, int z) {
-		BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(x, y + SEARCH, z);
-		boolean open = level.getBlockState(pos.above()).getCollisionShape(level, pos.above()).isEmpty();
-		for (int i = 0; i <= SEARCH * 2 + 1; i++) {
-			boolean empty = level.getBlockState(pos).getCollisionShape(level, pos).isEmpty();
-			if (!empty && open) {
-				return pos.immutable();
-			}
-			open = empty;
-			pos.move(Direction.DOWN);
-		}
-		return null;
 	}
 
 	private static void submit(LevelSubmitContext context) {

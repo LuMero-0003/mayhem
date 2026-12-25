@@ -31,7 +31,8 @@ public class VikingGameTests {
 	@GameTest
 	public void vikingOffhandAxeStrikes(GameTestHelper helper) {
 		ServerPlayer player = player(helper);
-		player.getAttribute(ModAttributes.CRIT_CHANCE).setBaseValue(-1); // 도끼 +5%까지 없앤다
+		player.getAttribute(ModAttributes.CRIT_CHANCE).setBaseValue(0);
+		player.getAttribute(ModAttributes.CRIT_DAMAGE).setBaseValue(1); // 확률은 0 아래로 내려가지 않아 도끼의 5%가 남는다
 		boost(player, ModAttributes.VIKING, 1);
 		player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.DIAMOND_AXE));
 		IronGolem golem = helper.spawnWithNoFreeWill(EntityTypes.IRON_GOLEM, new BlockPos(3, 2, 4));

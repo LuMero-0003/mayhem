@@ -17,6 +17,7 @@
     "BeeAccessor",
     "BlockDestroyProgressMixin",
     "BlockDropsMixin",
+    "ArenaBucketMixin",
     "BlockItemPlaceMixin",
     "BlocksAttacksMixin",
     "BoatDriverMixin",

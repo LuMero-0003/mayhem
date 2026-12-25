@@ -68,6 +68,23 @@ public record Telegraph(Shape shape, Vec3 at, float yaw, float length, float wid
 		};
 	}
 
+	/** 그 자리에서 판정 높이 안에 있는, 위가 비어 있는 단단한 칸 모두(위에서부터). 예고는 이 칸들 위에 그린다. */
+	public java.util.List<net.minecraft.core.BlockPos> surfaces(net.minecraft.world.level.BlockGetter level, int x, int z) {
+		java.util.List<net.minecraft.core.BlockPos> found = new java.util.ArrayList<>();
+		int bottom = net.minecraft.util.Mth.floor(at.y - BELOW) - 1;
+		var pos = new net.minecraft.core.BlockPos.MutableBlockPos(x, net.minecraft.util.Mth.floor(at.y + ABOVE), z);
+		boolean open = level.getBlockState(pos).getCollisionShape(level, pos).isEmpty();
+		while (pos.getY() > bottom) {
+			pos.move(net.minecraft.core.Direction.DOWN);
+			boolean empty = level.getBlockState(pos).getCollisionShape(level, pos).isEmpty();
+			if (!empty && open && !level.getBlockState(pos).is(net.minecraft.world.level.block.Blocks.BARRIER)) {
+				found.add(pos.immutable());
+			}
+			open = empty;
+		}
+		return found;
+	}
+
 	/** 범위를 모두 담는 수평 거리 */
 	public double reach() {
 		return shape == Shape.LINE ? Math.hypot(length, width / 2) : length;

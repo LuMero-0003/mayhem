@@ -149,11 +149,14 @@ public class AuditFixGameTests {
 			check(helper, !axe.isRemoved(), "the axe is still there to fall down");
 			check(helper, SkillService.useActive(player, 0) == SkillService.Result.OK, "dome");
 			ThrownAxe flying = axe(helper, thrower, player.position().add(0, 1, 5.5), new Vec3(0, 0, -1.5));
+			Vec3[] start = {player.position()};
 			helper.getLevel().addFreshEntity(flying);
 			helper.runAfterDelay(10, () -> {
 				// 2026-12-21: 막힌 도끼는 그 자리에서 떨어져 바닥에 박힌다(아이템이 되지 않음)
 				check(helper, !flying.isRemoved(), "the axe is not lost");
-				check(helper, flying.position().z < player.position().z + 5.5, "stopped by the dome");
+				check(helper, flying.position().z < player.position().z + 5.5, "stopped by the dome: axe " + flying.position().subtract(player.position())
+						+ " motion " + flying.getDeltaMovement() + " age " + flying.tickCount + " stuck " + flying.isStuck()
+						+ " player moved " + player.position().subtract(start[0]));
 				flying.discard();
 				helper.succeed();
 			});

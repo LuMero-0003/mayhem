@@ -67,6 +67,7 @@
 - Loom `splitEnvironmentSourceSets()` 사용: 공용/서버 코드는 `src/main`, 클라이언트 코드는 `src/client`.
 - `src/main`에서 클라이언트 전용 클래스(`Minecraft`, `Screen`, `GameRenderer` 등)를 import 하지 않는다. 컴파일이 막아주지 않는 경우(리플렉션, 문자열 참조)도 금지.
 - 저장하지 않는 서버 상태용 static 컬렉션은 `ServerMemory.map()/set()/list()/deque()`로 만들고, 그 밖의 static 값은 `ServerMemory.onStop`으로 되돌린다(2026-12-15). 싱글플레이는 게임을 끄지 않고 월드를 바꾸므로 서버 tick이 0부터 다시 시작해, 앞 월드의 tick이 남으면 "전투 중"·쿨다운이 풀리지 않는다. 검증: 클라이언트 GameTest `WorldReopenClientGameTest`.
+- 접속 처리(`ServerPlayerEvents.JOIN`)에서 증강·아이템을 주는 것도 `Mayhem.AFTER_COPY` 단계에 등록한다: 기본 단계에서는 새 게임 초기화보다 먼저 실행돼 지워질 수 있다(보스전 시작 보상, 2026-12-26).
 - 부활 처리(`ServerPlayerEvents.AFTER_RESPAWN`)는 항상 `Mayhem.AFTER_COPY` 단계에 등록한다(2026-12-16). Fabric이 플레이어 첨부(보유 증강·귀속 보관함)를 새 플레이어로 옮기는 것도 같은 이벤트라, 기본 단계에 두면 모드 순서에 따라 빈 데이터로 효과를 계산한다.
 - 엔트리포인트: `ModInitializer`(공용) / `ClientModInitializer`(클라이언트). 데디케이티드 서버 전용 로직이 필요하면 `DedicatedServerModInitializer`.
 - modid `mayhem`. 패키지 루트: `com.mayhem` (공용, `src/main/java`) / `com.mayhem.client` (클라이언트, `src/client/java`).
@@ -104,7 +105,7 @@
   - GameTest에서는 분산 이동을 하지 않는다(`BattleRoyaleTestAccess.start`): 먼 청크 동기 로드 중 다른 테스트가 끼어 실행된다. mock 플레이어는 `gameMode()`가 크리에이티브로 고정되고 무적이라 사망은 이벤트를 직접 호출한다.
 - 보스전(1 vs ALL, 2026-12-25, `com.mayhem.raid`, 설계 `docs/superpowers/specs/2026-12-25-boss-raid-design.md`): 보스 플레이어 1명(보스 전용 증강 하나 = 기본 공격 + 액티브 3개) 대 나머지 전원. GameState `boss_raid`(배틀로얄과 동시에 켜지지 않음), 규칙 `RaidSettings`·진행 상태 `RaidState`(SavedData `mayhem:boss_raid`, 판 도중 서버가 꺼지면 무효 `BossRaid.recover`). 수치는 모두 임시.
   - 진행 `BossRaid`(단계 `RaidPhase`): 보스 고르기 → 맵 놓기 → 봉인(준비) → 결전 → 붕괴 → 결과 → 10초 뒤 원래 월드. **보스전의 모든 시간은 `BossRaid.tick` 호출 수로 센다**(테스트가 `tickRaid`로 돌린다).
-  - 전투맵: 전용 빈 차원 `mayhem:boss_arena`, 정의 `data/<ns>/mayhem/boss_arena/<id>.json`, 구조물은 32칸 조각(`structure/boss_arena/<맵>/<x>_<z>.nbt`). 모양은 Blender로 만들고 `mod/tools/gen_boss_arenas.py`가 블록으로 바꾼다. 맵 블록은 얇은 장식까지 부술 수 없고 놓은 블록만 부순다. 설치는 바닥 위 8칸까지(`build_height`, `Arena.canPlace`, 보스 판정 높이 `Telegraph.ABOVE` 12보다 낮게 유지). 가장자리(반지름 45)와 하늘은 배리어(`Arena.enclose`, 구조물 파일에는 없음). GameTest 서버에는 모드 차원이 없어 `Arena.testLevel`을 쓴다.
+  - 전투맵: 전용 빈 차원 `mayhem:boss_arena`, 정의 `data/<ns>/mayhem/boss_arena/<id>.json`, 구조물은 32칸 조각(`structure/boss_arena/<맵>/<x>_<z>.nbt`). 모양은 Blender로 만들고 `mod/tools/gen_boss_arenas.py`가 블록으로 바꾼다. 맵 블록은 얇은 장식까지 부술 수 없고 놓은 블록만 부순다. 설치는 바닥 위 8칸까지(`build_height`, `Arena.canPlace`, 보스 판정 높이 `Telegraph.ABOVE` 12보다 낮게 유지). 양동이(`ArenaBucketMixin`)와 블록을 세우는 스킬도 `canPlace`를 지키고, **블록을 놓는 새 스킬은 `Arena.canPlace`를 확인한다**. 가장자리(반지름 45)와 하늘, 보스 공격이 닿지 않는 높은 절벽 위는 배리어(`Arena.enclose`, 구조물 파일에는 없음). GameTest 서버에는 모드 차원이 없어 `Arena.testLevel`을 쓴다.
   - 보스 정의: `data/<ns>/mayhem/boss/<id>.json`(`BossDefinition`), 스킬은 `BossSkills`에 등록, 인원 보정 `RaidScaling`, 몸·강화 단계 `BossBody`(체력 66%·33%), 보호 `BossGuard`(때린 사람마다 따로 세는 무적 시간, 군중 제어 시간 30%·재적용 면역, 밀치기·끌기 면역). 새 군중 제어 효과는 보스에게 `BossGuard`를 거쳐야 한다.
   - **보스의 모든 공격은 예고가 먼저 뜬다**(`Telegraphs.cast`): 바닥 예고가 다 차는 순간 그 안에 발 중심이 있는 대상만 맞는다. 서버 판정과 클라이언트 그림이 같은 `Telegraph.contains`를 쓴다.
   - 보스 화면: 탑뷰(`client/raid/TopView`, 커서 조준, 화면 기준 이동), 입력은 조준 지점과 누름만 보낸다(`BossInput`). 화면 위 전용 보스바(`client/raid/BossBar`)가 바닐라 보스바를 대신하고 보스·토벌대 모두 본다: 스프라이트 `boss/<보스>_frame_<0~2>`(248×56)·`fill`·`mark`·`mark_broken`(단계가 바뀌는 지점). 보스마다 새로 그린다(Codex).

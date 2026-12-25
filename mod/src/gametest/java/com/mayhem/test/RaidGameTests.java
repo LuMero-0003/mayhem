@@ -299,6 +299,11 @@ public class RaidGameTests {
 			}
 			check(helper, atLimit > 3, "still builds up to the limit, " + atLimit);
 			level.setBlock(limit, Blocks.AIR.defaultBlockState(), 3);
+			var bucket = (net.minecraft.world.item.BucketItem) net.minecraft.world.item.Items.WATER_BUCKET;
+			check(helper, !bucket.emptyContents(player, level, limit.above(), null) && level.getBlockState(limit.above()).isAir(),
+					"no water above the limit");
+			check(helper, bucket.emptyContents(player, level, limit, null), "water at the limit");
+			level.setBlock(limit, Blocks.AIR.defaultBlockState(), 3);
 			// 보이지 않는 벽과 천장: 가장자리와 하늘로 나갈 수 없다
 			for (int i = 0; i < 360; i++) {
 				double angle = Math.toRadians(i);
@@ -333,6 +338,14 @@ public class RaidGameTests {
 		boolean[] placed = placeCanyon(helper, 109);
 		BlockPos origin = Arena.origin(109);
 		helper.startSequence().thenWaitUntil(() -> check(helper, placed[0], "placing")).thenExecute(() -> {
+			// 보스 공격이 닿지 않는 높이에는 설 곳이 없다
+			for (BlockPos pos : BlockPos.betweenClosed(origin.offset(0, def.floor() + (int) Telegraph.ABOVE, 0),
+					origin.offset(def.size()).offset(-1, -2, -1))) {
+				double away = Math.hypot(pos.getX() - origin.getX() - def.boss().getX(), pos.getZ() - origin.getZ() - def.boss().getZ());
+				boolean stand = away < BossRaid.EDGE_RADIUS && !level.getBlockState(pos).getCollisionShape(level, pos).isEmpty()
+						&& level.getBlockState(pos.above()).getCollisionShape(level, pos.above()).isEmpty();
+				check(helper, !stand, "out of reach at " + pos.subtract(origin));
+			}
 			for (BlockPos camp : def.camps()) {
 				double distance = Math.sqrt(camp.distSqr(def.boss()));
 				check(helper, distance >= 28, "camp " + camp + " is " + distance + " away");
@@ -552,6 +565,46 @@ public class RaidGameTests {
 		tickRaid(helper, 1);
 		check(helper, GameState.get(server).winners().equals(names(players.subList(1, 2))), "winners " + GameState.get(server).winners());
 		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 봉인이 시작될 때 나가 있던 토벌자도 돌아오면 시작 보상과 기본템을 한 번 받는다 */
+	@GameTest
+	public void hunterAwayAtSealGetsStart(GameTestHelper helper) {
+		MinecraftServer server = helper.getLevel().getServer();
+		List<ServerPlayer> players = startRaid(helper, 2);
+		ServerPlayer away = players.get(2);
+		var left = new net.minecraft.network.DisconnectionDetails(net.minecraft.network.chat.Component.literal("test"));
+		away.connection.onDisconnect(left);
+		check(helper, BossRaid.pickBoss(players.getFirst(), GIANT), "boss picks");
+		Arena.finishJobs();
+		int tokens = AugmentService.data(players.get(1)).tokens();
+		for (int i = 0; i < 2; i++) {
+			away = rejoin(helper, away);
+			var data = AugmentService.data(away);
+			// 이 테스트의 재접속은 저장 데이터를 읽지 않는다: 두 번째에 아무것도 없으면 다시 주지 않은 것
+			check(helper, data.tokens() == (i == 0 ? tokens : 0) && data.fragments() == (i == 0 ? 5 : 0),
+					"join " + i + " tokens " + data.tokens() + " fragments " + data.fragments());
+			check(helper, away.getInventory().countItem(net.minecraft.world.item.Items.BOW) == 1 - i, "kit once, join " + i);
+			away.connection.onDisconnect(left);
+		}
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 예고는 맞는 높이의 모든 바닥에 그려진다: 8칸 탑 위와 탑 아래 처마 밑까지 */
+	@GameTest
+	public void telegraphFindsEverySurface(GameTestHelper helper) {
+		BlockPos base = helper.absolutePos(new BlockPos(3, 1, 3));
+		for (int y = 0; y < 12; y++) {
+			helper.getLevel().setBlock(base.above(y), (y < 8 ? Blocks.STONE : Blocks.AIR).defaultBlockState(), 3);
+			helper.getLevel().setBlock(base.east().above(y), (y == 0 || y == 6 ? Blocks.STONE : Blocks.AIR).defaultBlockState(), 3);
+		}
+		Telegraph circle = new Telegraph(Telegraph.Shape.CIRCLE, Vec3.atBottomCenterOf(base.above()), 0, 5, 0, 10, Telegraph.Kind.DAMAGE);
+		var tower = circle.surfaces(helper.getLevel(), base.getX(), base.getZ());
+		check(helper, tower.equals(List.of(base.above(7))), "tower " + tower);
+		var eaves = circle.surfaces(helper.getLevel(), base.getX() + 1, base.getZ());
+		check(helper, eaves.equals(List.of(base.east().above(6), base.east())), "eaves " + eaves);
 		helper.succeed();
 	}
 

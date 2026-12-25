@@ -58,6 +58,8 @@ public final class BossRaid {
 	private static final String SPECTATING = "mayhem_raid_spectator";
 
 	private static final Set<UUID> READY = ServerMemory.set();
+	/** 이 판의 시작 보상과 기본템을 받은 토벌자. 서버가 꺼지면 판이 무효라 저장하지 않는다 */
+	private static final Set<UUID> STARTED = ServerMemory.set();
 	/** 접속이 끊긴 참가자 → 끊겨 있던 tick */
 	private static final Map<UUID, Integer> ABSENT = ServerMemory.map();
 	private static final Map<UUID, Integer> DEAD = ServerMemory.map();
@@ -92,11 +94,14 @@ public final class BossRaid {
 				onRespawn(newPlayer);
 			}
 		});
-		ServerPlayerEvents.JOIN.register(BossRaid::onJoin);
+		// 새 게임 초기화(Mayhem의 접속 처리)가 끝난 뒤에: 먼저 주면 시작 보상이 지워진다
+		ServerPlayerEvents.JOIN.addPhaseOrdering(net.fabricmc.fabric.api.event.Event.DEFAULT_PHASE, Mayhem.AFTER_COPY);
+		ServerPlayerEvents.JOIN.register(Mayhem.AFTER_COPY, BossRaid::onJoin);
 	}
 
 	private static void forget() {
 		READY.clear();
+		STARTED.clear();
 		ABSENT.clear();
 		DEAD.clear();
 		OFFERED.clear();
@@ -195,17 +200,25 @@ public final class BossRaid {
 		raid.setPhase(RaidPhase.SEAL);
 		embody(server);
 		RaidTeams.boss(server).ifPresent(BossRaid::toCentre);
-		List<ItemStack> kit = raid.kit().isEmpty() ? defaultKit() : raid.kit();
 		List<ServerPlayer> hunters = RaidTeams.hunters(server);
 		for (int i = 0; i < hunters.size(); i++) {
 			ServerPlayer hunter = hunters.get(i);
 			toCamp(hunter, i);
-			AugmentService.grantTokens(hunter, raid.settings().startTokens());
-			AugmentService.addFragments(hunter, raid.settings().startFragments());
-			BrArena.giveKit(hunter, kit);
+			grantStart(hunter);
 		}
 		announce(server, Component.translatable("mayhem.raid.sealed", raid.settings().sealSeconds()),
 				Component.translatable("mayhem.raid.sealed.title"));
+	}
+
+	/** 시작 선택권·조각·기본템. 봉인이 시작될 때 나가 있던 사람은 돌아왔을 때 받는다(판마다 한 번) */
+	private static void grantStart(ServerPlayer hunter) {
+		RaidState raid = RaidState.get(hunter.level().getServer());
+		if (!STARTED.add(hunter.getUUID())) {
+			return;
+		}
+		AugmentService.grantTokens(hunter, raid.settings().startTokens());
+		AugmentService.addFragments(hunter, raid.settings().startFragments());
+		BrArena.giveKit(hunter, raid.kit().isEmpty() ? defaultKit() : raid.kit());
 	}
 
 	/** 기본 구성(임시): 철 장비, 활, 방패, 짓는 블록, 음식 */
@@ -601,9 +614,14 @@ public final class BossRaid {
 			spectate(player);
 		} else if (raid.hunter(player.getUUID()) && raid.lives(player.getUUID()) <= 0) {
 			spectate(player);
-		} else if ((raid.phase() == RaidPhase.SEAL || raid.phase().fighting()) && player.level() != Arena.level(server)) {
-			// 이동 전에 나갔다가 돌아왔다
-			toOwnPlace(player);
+		} else if (raid.phase() == RaidPhase.SEAL || raid.phase().fighting()) {
+			if (player.level() != Arena.level(server)) {
+				// 이동 전에 나갔다가 돌아왔다
+				toOwnPlace(player);
+			}
+			if (raid.hunter(player.getUUID())) {
+				grantStart(player);
+			}
 		}
 	}
 

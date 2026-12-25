@@ -175,7 +175,7 @@ public final class Arena {
 				if (distance > WALL_OUTER) {
 					continue;
 				}
-				for (int y = distance >= WALL_INNER ? 0 : top; y <= top; y++) {
+				for (int y = distance >= WALL_INNER ? 0 : barrierFrom(placed, x, z); y <= top; y++) {
 					BlockPos pos = placed.origin().offset(x, y, z);
 					int index = placed.index(pos);
 					if (!placed.solid().get(index)) {
@@ -186,6 +186,18 @@ public final class Arena {
 				}
 			}
 		}
+	}
+
+	/** 안쪽 기둥의 배리어가 시작하는 높이: 보스 공격이 닿지 않는 높은 절벽 위는 설 수 없게 채우고, 나머지는 천장만 */
+	private static int barrierFrom(Placed placed, int x, int z) {
+		int top = placed.def().size().getY() - 1;
+		int reach = placed.def().floor() + (int) Telegraph.ABOVE;
+		for (int y = top; y >= reach; y--) {
+			if (placed.solid().get(placed.index(placed.origin().offset(x, y, z)))) {
+				return reach;
+			}
+		}
+		return top;
 	}
 
 	private static void placeChests(Placed placed) {
