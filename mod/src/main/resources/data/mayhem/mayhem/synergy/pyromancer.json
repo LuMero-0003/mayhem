@@ -20,7 +20,7 @@
       ]
     },
     {
-      "count": 5,
+      "count": 5, "boss_raid": false,
       "effects": [
         { "type": "trigger", "event": "kill", "skill": "fire_zone" }
       ],

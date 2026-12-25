@@ -1,4 +1,5 @@
 {
+  "boss_raid": false,
   "tier": "diamond",
   "mode": "battle_royale",
   "icon": "mayhem:augment_icon/bounty_hunter",

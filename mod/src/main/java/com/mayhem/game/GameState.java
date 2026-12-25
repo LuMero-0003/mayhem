@@ -39,7 +39,9 @@ public final class GameState extends SavedData {
 			Codec.INT.optionalFieldOf("game_id", 0).forGetter(s -> s.gameId),
 			Codec.unboundedMap(Codec.STRING, PlayerStats.CODEC).optionalFieldOf("stats", Map.of()).forGetter(s -> s.stats),
 			// G5: 이 필드가 없는 기존 월드는 이미 설정된 것으로 보고 서버 기본값을 덮어쓰지 않는다.
-			Codec.BOOL.optionalFieldOf("defaults_applied", true).forGetter(s -> s.defaultsApplied)
+			Codec.BOOL.optionalFieldOf("defaults_applied", true).forGetter(s -> s.defaultsApplied),
+			// 보스전(1 vs ALL) 모드. 설정·진행 상태는 별도 저장 데이터 raid/RaidState
+			Codec.BOOL.optionalFieldOf("boss_raid", false).forGetter(s -> s.bossRaid)
 	).apply(instance, GameState::new));
 
 	// DataFixTypes는 null을 허용하지 않아(로드 시 update 호출) 키 변환이 없는 범용 타입을 사용한다.
@@ -48,6 +50,7 @@ public final class GameState extends SavedData {
 
 	private GamePhase phase;
 	private boolean battleRoyale;
+	private boolean bossRaid;
 	private TierWeights tierWeights;
 	private XpRules xpRules;
 	private MonsterRules monsterRules;
@@ -71,13 +74,14 @@ public final class GameState extends SavedData {
 	public GameState() {
 		this(GamePhase.LOBBY, false, TierWeights.DEFAULT, XpRules.DEFAULT, MonsterRules.DEFAULT, 0L,
 				ClearSettings.DEFAULT, Map.of(), List.of(), BattleRoyaleSettings.DEFAULT, BattleRoyaleRun.EMPTY,
-				FragmentRules.DEFAULT, 0, Map.of(), false);
+				FragmentRules.DEFAULT, 0, Map.of(), false, false);
 	}
 
 	private GameState(GamePhase phase, boolean battleRoyale, TierWeights tierWeights, XpRules xpRules,
 			MonsterRules monsterRules, long elapsedTicks, ClearSettings clear, Map<String, List<Integer>> clearProgress,
 			List<String> winners, BattleRoyaleSettings brSettings, BattleRoyaleRun brRun, FragmentRules fragmentRules, int gameId,
-			Map<String, PlayerStats> stats, boolean defaultsApplied) {
+			Map<String, PlayerStats> stats, boolean defaultsApplied, boolean bossRaid) {
+		this.bossRaid = bossRaid;
 		this.defaultsApplied = defaultsApplied;
 		this.gameId = gameId;
 		this.stats = new HashMap<>(stats);
@@ -122,6 +126,18 @@ public final class GameState extends SavedData {
 		return battleRoyale;
 	}
 
+	public boolean bossRaid() {
+		return bossRaid;
+	}
+
+	/**
+	 * 플레이어끼리 싸우는 모드(배틀로얄·보스전)인지. 증강의 배틀로얄 전용·추가 효과와 플레이어 상대 수치가 이 값을 본다.
+	 * 자기장·목숨·미니맵처럼 배틀로얄 자체의 규칙은 {@link #battleRoyale}를 본다.
+	 */
+	public boolean duelRules() {
+		return battleRoyale || bossRaid;
+	}
+
 	public TierWeights tierWeights() {
 		return tierWeights;
 	}
@@ -164,11 +180,11 @@ public final class GameState extends SavedData {
 
 	/**
 	 * 게임 플레이(증강·경험치·스킬·상점·몬스터 강화)가 동작하는지. 진행 중이거나, 야생 모드에서 클리어로
-	 * 끝났지만 아직 대기실로 돌아가지 않은 뒤풀이(2026-12-12 결정). 배틀로얄은 우승자가 나오면 멈춘다.
+	 * 끝났지만 아직 대기실로 돌아가지 않은 뒤풀이(2026-12-12 결정). 배틀로얄·보스전은 승패가 나면 멈춘다.
 	 * 클리어 판정·결과 통계는 RUNNING만 본다.
 	 */
 	public boolean isPlaying() {
-		return phase == GamePhase.RUNNING || (phase == GamePhase.ENDED && !battleRoyale);
+		return phase == GamePhase.RUNNING || (phase == GamePhase.ENDED && !duelRules());
 	}
 
 	/**
@@ -279,6 +295,19 @@ public final class GameState extends SavedData {
 			return false;
 		}
 		battleRoyale = enabled;
+		bossRaid &= !enabled;
+		setDirty();
+		return true;
+	}
+
+	/** 켜면 배틀로얄을 끈다. @return 변경되었으면 true. LOBBY가 아니면 IllegalStateException. */
+	public boolean setBossRaid(boolean enabled) {
+		requireLobby();
+		if (bossRaid == enabled) {
+			return false;
+		}
+		bossRaid = enabled;
+		battleRoyale &= !enabled;
 		setDirty();
 		return true;
 	}

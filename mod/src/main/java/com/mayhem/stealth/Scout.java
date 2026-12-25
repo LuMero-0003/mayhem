@@ -103,7 +103,7 @@ public final class Scout {
 	private static void send(ServerPlayer player, int now) {
 		Map<Entity, Integer> marks = MARKS.getOrDefault(player.getUUID(), Map.of());
 		marks.entrySet().removeIf(e -> e.getValue() <= now || e.getKey().isRemoved() || !e.getKey().isAlive());
-		boolean battleRoyale = GameState.get(player.level().getServer()).battleRoyale();
+		boolean battleRoyale = GameState.get(player.level().getServer()).duelRules();
 		List<Integer> ids = new ArrayList<>();
 		List<Integer> red = new ArrayList<>();
 		for (Entity entity : marks.keySet()) {

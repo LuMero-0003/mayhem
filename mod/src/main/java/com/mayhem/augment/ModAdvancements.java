@@ -62,7 +62,7 @@ public final class ModAdvancements {
 	private static void checkSynergies(ServerPlayer player, PlayerAugmentData data) {
 		MinecraftServer server = player.level().getServer();
 		Map<String, Integer> counts = AugmentService.tagCounts(server, data);
-		boolean battleRoyale = GameState.get(server).battleRoyale();
+		boolean battleRoyale = GameState.get(server).duelRules();
 		int active = 0;
 		boolean finished = false;
 		for (var holder : AugmentRegistry.synergies(server).listElements().toList()) {

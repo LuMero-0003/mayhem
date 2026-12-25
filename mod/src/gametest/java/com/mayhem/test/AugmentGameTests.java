@@ -230,8 +230,8 @@ public class AugmentGameTests {
 		// 단계별 모드: 배틀로얄 전용 단계는 배틀로얄에서만, 야생 전용은 야생에서만
 		var definition = new com.mayhem.augment.SynergyDefinition(List.of(
 				new com.mayhem.augment.SynergyDefinition.Level(2, List.of()),
-				new com.mayhem.augment.SynergyDefinition.Level(3, List.of(), com.mayhem.augment.AugmentDefinition.Mode.BATTLE_ROYALE),
-				new com.mayhem.augment.SynergyDefinition.Level(3, List.of(), com.mayhem.augment.AugmentDefinition.Mode.SURVIVAL)));
+				new com.mayhem.augment.SynergyDefinition.Level(3, List.of(), com.mayhem.augment.AugmentDefinition.Mode.BATTLE_ROYALE, true),
+				new com.mayhem.augment.SynergyDefinition.Level(3, List.of(), com.mayhem.augment.AugmentDefinition.Mode.SURVIVAL, true)));
 		check(helper, definition.isActive(0, 3, false) && !definition.isActive(1, 3, false) && definition.isActive(2, 3, false),
 				"survival: br-only level off");
 		check(helper, definition.isActive(0, 3, true) && definition.isActive(1, 3, true) && !definition.isActive(2, 3, true),

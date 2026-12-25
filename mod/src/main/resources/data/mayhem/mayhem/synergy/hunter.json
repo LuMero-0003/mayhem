@@ -1,7 +1,7 @@
 {
   "levels": [
     {
-      "count": 2,
+      "count": 2, "boss_raid": false,
       "effects": [
         {
           "type": "attribute",
@@ -11,7 +11,7 @@
       ]
     },
     {
-      "count": 3,
+      "count": 3, "boss_raid": false,
       "effects": [
         {
           "type": "attribute",
@@ -21,7 +21,7 @@
       ]
     },
     {
-      "count": 4,
+      "count": 4, "boss_raid": false,
       "mode": "survival",
       "effects": [
         {
@@ -32,7 +32,7 @@
       ]
     },
     {
-      "count": 4,
+      "count": 4, "boss_raid": false,
       "mode": "battle_royale",
       "effects": [
         {

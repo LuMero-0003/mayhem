@@ -73,7 +73,7 @@ public final class AugmentNetworking {
 						AugmentRegistry.get(server, slot.augment()).flatMap(AugmentDefinition::icon), slot.tierOr(o.tier())))
 						.toList(), o.canReroll(), offerSynergies(server, data, o)));
 		ServerPlayNetworking.send(player, new AugmentStatePayload(data.tokens(), data.fragments(), data.rerolls(), offer,
-				xpView(server, data), GameState.get(server).battleRoyale(), data.netheriteTokens(),
+				xpView(server, data), GameState.get(server).duelRules(), data.netheriteTokens(),
 				com.mayhem.augment.NetheriteRewards.ingotCost(data)));
 		if (com.mayhem.augment.Graveyard.picks(player) > 0) {
 			// 보유 증강이 바뀌면 묘지 목록도 바뀐다
@@ -95,19 +95,40 @@ public final class AugmentNetworking {
 		return list;
 	}
 
+	/** 보스전 풀에 남은 그 태그의 증강 수 */
+	private static long raidTagSize(MinecraftServer server, String tag) {
+		return AugmentRegistry.lookup(server).listElements().map(net.minecraft.core.Holder::value)
+				.filter(def -> def.bossRaid() && def.mode().allows(true) && def.tags().contains(tag)).count();
+	}
+
+	/** 보스전에서 켤 수 있는 단계가 하나라도 있는 시너지인지 */
+	public static boolean raidSynergyVisible(MinecraftServer server, String tag) {
+		var synergy = AugmentRegistry.synergies(server).get(net.minecraft.resources.ResourceKey.create(
+				AugmentRegistry.SYNERGY_KEY, com.mayhem.Mayhem.id(tag)));
+		long size = raidTagSize(server, tag);
+		return synergy.isEmpty() || synergy.get().value().levels().stream()
+				.anyMatch(level -> level.bossRaid() && level.mode().allows(true) && level.count() <= size);
+	}
+
 	/** 히든 시너지(SynergyDefinition.hidden) 태그를 뺀다. shown에 든 태그(켜진 히든 시너지)는 남긴다. */
 	private static List<String> visibleTags(MinecraftServer server, List<String> tags, Set<String> shown) {
 		var registry = AugmentRegistry.synergies(server);
-		return tags.stream().filter(tag -> shown.contains(tag) || registry.get(net.minecraft.resources.ResourceKey.create(
+		boolean raid = GameState.get(server).bossRaid();
+		return tags.stream().filter(tag -> !raid || raidSynergyVisible(server, tag)).filter(tag -> shown.contains(tag) || registry.get(net.minecraft.resources.ResourceKey.create(
 				AugmentRegistry.SYNERGY_KEY, com.mayhem.Mayhem.id(tag))).map(h -> !h.value().hidden()).orElse(true)).toList();
 	}
 
 	private static AugmentRosterPayload.Synergy synergyView(MinecraftServer server, Identifier id, SynergyDefinition def, int count) {
-		boolean battleRoyale = com.mayhem.game.GameState.get(server).battleRoyale();
+		GameState state = GameState.get(server);
+		long reachable = state.bossRaid() ? raidTagSize(server, id.getPath()) : Long.MAX_VALUE;
 		List<AugmentRosterPayload.Step> steps = new ArrayList<>();
 		for (int i = 0; i < def.levels().size(); i++) {
 			SynergyDefinition.Level level = def.levels().get(i);
-			steps.add(new AugmentRosterPayload.Step(level.count(), def.isActive(i, count, battleRoyale), level.mode().ordinal()));
+			boolean active = def.isActive(i, count, state);
+			// 단계 번호가 설명 번역 키라 목록에서 빼지 않고, 보스전에서 켤 수 없는 단계는 야생 전용으로 보내 클라이언트가 숨기게 한다
+			boolean hide = !active && state.bossRaid() && (!level.bossRaid() || level.count() > reachable);
+			steps.add(new AugmentRosterPayload.Step(level.count(), active,
+					(hide ? AugmentDefinition.Mode.SURVIVAL : level.mode()).ordinal()));
 		}
 		return new AugmentRosterPayload.Synergy(id, count, steps);
 	}
@@ -131,7 +152,7 @@ public final class AugmentNetworking {
 		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
 			entries.add(rosterEntry(server, player, visibility(server, viewer, player)));
 		}
-		return new AugmentRosterPayload(entries, GameState.get(server).battleRoyale(), selfStats(viewer));
+		return new AugmentRosterPayload(entries, GameState.get(server).duelRules(), selfStats(viewer));
 	}
 
 	/** 본인 능력치(서버 속성 값). 순서는 AugmentRosterPayload.Stat. */
@@ -195,7 +216,8 @@ public final class AugmentNetworking {
 		AugmentRegistry.synergies(server).listElements().forEach(holder -> {
 			Identifier id = holder.key().identifier();
 			int count = tagCounts.getOrDefault(id.getPath(), 0);
-			if (count > 0 && (!holder.value().hidden() || shownHidden.contains(id.getPath()))) {
+			if (count > 0 && (!holder.value().hidden() || shownHidden.contains(id.getPath()))
+					&& (!GameState.get(server).bossRaid() || raidSynergyVisible(server, id.getPath()))) {
 				synergies.add(synergyView(server, id, holder.value(), count));
 			}
 		});

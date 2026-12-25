@@ -160,7 +160,7 @@ public final class SkillService {
 			return;
 		}
 		MinecraftServer server = player.level().getServer();
-		boolean battleRoyale = GameState.get(server).battleRoyale();
+		boolean battleRoyale = GameState.get(server).duelRules();
 		var data = AugmentService.data(player);
 		for (Identifier id : List.copyOf(data.owned().keySet())) {
 			AugmentDefinition definition = AugmentRegistry.get(server, id).orElse(null);
@@ -175,7 +175,7 @@ public final class SkillService {
 			var synergy = holder.value();
 			int count = tagCounts.getOrDefault(holder.key().identifier().getPath(), 0);
 			for (int level = 0; level < synergy.levels().size(); level++) {
-				if (synergy.isActive(level, count, battleRoyale)) {
+				if (synergy.isActive(level, count, GameState.get(server))) {
 					fireEffects(player, event, block, base, synergy.levels().get(level).effects(),
 							"synergy/" + holder.key().identifier() + "/" + level, battleRoyale, 1F);
 				}

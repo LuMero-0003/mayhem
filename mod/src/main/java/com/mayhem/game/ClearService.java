@@ -66,6 +66,9 @@ public final class ClearService {
 		if (state.phase() != GamePhase.RUNNING) {
 			return true;
 		}
+		if (state.bossRaid()) {
+			return com.mayhem.raid.RaidTeams.fighting(server);
+		}
 		return state.battleRoyale() ? BattleRoyale.pvpAllowed(state) : state.clearSettings().pvp();
 	}
 
@@ -84,6 +87,9 @@ public final class ClearService {
 		GameState state = GameState.get(victim.level().getServer());
 		if (state.phase() != GamePhase.RUNNING) {
 			return true;
+		}
+		if (state.bossRaid()) {
+			return com.mayhem.raid.RaidTeams.fighting(victim.level().getServer()) && !BrTeams.teammates(attacker, victim);
 		}
 		return state.battleRoyale() ? BattleRoyale.pvpAllowed(state) && !BrTeams.teammates(attacker, victim)
 				: state.clearSettings().pvp();
@@ -112,7 +118,7 @@ public final class ClearService {
 	}
 
 	private static boolean isActive(GameState state) {
-		return state.phase() == GamePhase.RUNNING && !state.battleRoyale()
+		return state.phase() == GamePhase.RUNNING && !state.duelRules()
 				&& !state.clearSettings().conditions().isEmpty();
 	}
 
@@ -236,7 +242,7 @@ public final class ClearService {
 	public static ClearProgressPayload view(MinecraftServer server, ServerPlayer player) {
 		GameState state = GameState.get(server);
 		// 배틀로얄은 클리어 조건을 쓰지 않는다
-		List<ClearCondition> conditions = state.battleRoyale() ? List.of() : state.clearSettings().conditions();
+		List<ClearCondition> conditions = state.duelRules() ? List.of() : state.clearSettings().conditions();
 		List<Integer> progress = state.clearProgress(key(state, player));
 		List<ClearProgressPayload.Entry> entries = new ArrayList<>();
 		for (int i = 0; i < conditions.size(); i++) {

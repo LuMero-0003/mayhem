@@ -131,7 +131,7 @@ public final class Races {
 		if (radius <= 0) {
 			return;
 		}
-		boolean battleRoyale = GameState.get(player.level().getServer()).battleRoyale();
+		boolean battleRoyale = GameState.get(player.level().getServer()).duelRules();
 		for (LivingEntity target : player.level().getEntitiesOfClass(LivingEntity.class,
 				new AABB(player.blockPosition()).inflate(radius), e -> e != player && e.isAlive()
 						&& e.distanceToSqr(player) <= radius * radius

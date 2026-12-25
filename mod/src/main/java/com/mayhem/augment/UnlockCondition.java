@@ -101,7 +101,7 @@ public record UnlockCondition(Type type, Identifier target, int count, java.util
 	private boolean synergiesActive(ServerPlayer player) {
 		MinecraftServer server = player.level().getServer();
 		java.util.Map<String, Integer> counts = AugmentService.tagCounts(server, AugmentService.data(player));
-		boolean battleRoyale = com.mayhem.game.GameState.get(server).battleRoyale();
+		boolean battleRoyale = com.mayhem.game.GameState.get(server).duelRules();
 		var registry = AugmentRegistry.synergies(server);
 		for (Identifier id : synergies()) {
 			var synergy = registry.get(net.minecraft.resources.ResourceKey.create(registry.key(), id));

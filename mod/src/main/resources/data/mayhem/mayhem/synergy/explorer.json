@@ -17,7 +17,7 @@
       ]
     },
     {
-      "count": 5,
+      "count": 5, "boss_raid": false,
       "effects": [
         {
           "type": "grant_item",
@@ -34,7 +34,7 @@
       ]
     },
     {
-      "count": 7,
+      "count": 7, "boss_raid": false,
       "effects": [
         {
           "type": "attribute",
@@ -60,7 +60,7 @@
       ]
     },
     {
-      "count": 9,
+      "count": 9, "boss_raid": false,
       "effects": [
         {
           "type": "scaled_attribute",

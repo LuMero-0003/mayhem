@@ -83,7 +83,7 @@ public class GoldenCrownItem extends Item {
 			if (!worn) {
 				continue;
 			}
-			int step = com.mayhem.game.GameState.get(server).battleRoyale() ? BR_STEP_TICKS : STEP_TICKS;
+			int step = com.mayhem.game.GameState.get(server).duelRules() ? BR_STEP_TICKS : STEP_TICKS;
 			int before = steps(com.mayhem.augment.AugmentMarks.get(player, WORN_SECONDS, 0), step);
 			int seconds = com.mayhem.augment.AugmentMarks.add(player, WORN_SECONDS, 1);
 			int level = steps(seconds, step);

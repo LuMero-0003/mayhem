@@ -992,7 +992,8 @@
       ],
       "battleRoyale": false,
       "description": "영구 야간투시 효과를 얻습니다.",
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "long_reach",
@@ -1015,7 +1016,8 @@
       ],
       "battleRoyale": false,
       "description": "블록 파괴 속도 +25%",
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "sea_blessing",
@@ -1028,7 +1030,8 @@
       ],
       "battleRoyale": false,
       "description": "산소 +3\n수영 속도 +30%\n수중 블록 파괴 속도 +50%",
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "spring_legs",
@@ -1187,7 +1190,8 @@
       ],
       "battleRoyale": false,
       "description": "광석이 제련된 상태로 드롭\n제련 경험치 추가 드롭",
-      "battleRoyaleExtra": "곡괭이로 타격 시 대상을 3초 동안 불태움"
+      "battleRoyaleExtra": "곡괭이로 타격 시 대상을 3초 동안 불태움",
+      "bossRaidExcluded": true
     },
     {
       "id": "leap_of_faith",
@@ -1290,7 +1294,8 @@
       ],
       "battleRoyale": false,
       "description": "파괴되지 않는 다이아몬드 곡괭이 획득\n광석을 캐면 낮은 확률로 효율·행운 상승\n효율 5·행운 3 달성 시 네더라이트로 업그레이드\n최대치 효율 8·행운 6으로 증가",
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "overdrive",
@@ -1313,7 +1318,8 @@
       ],
       "battleRoyale": false,
       "description": "주변 12칸의 다이아몬드 광석을 하이라이트해\n벽 너머에서도 볼 수 있게 됩니다.",
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "double_jump",
@@ -1381,7 +1387,8 @@
       ],
       "battleRoyale": false,
       "description": "블록 파괴 시 2% 확률로 피버 타임\n피버 타임: 5초 동안 성급함 IV",
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "ancient_core",
@@ -1403,7 +1410,8 @@
       ],
       "battleRoyale": false,
       "description": "블록 파괴 속도 +200%, 채광 행운 +2\n돌, 심층암 즉시 채굴. 곡괭이의 내구도가 닳지 않게됩니다.",
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "teleport",
@@ -1438,7 +1446,8 @@
         "explorer"
       ],
       "battleRoyale": false,
-      "battleRoyaleExtra": "플레이어도 표시합니다."
+      "battleRoyaleExtra": "플레이어도 표시합니다.",
+      "bossRaidExcluded": true
     },
     {
       "id": "kill_aura",
@@ -1497,7 +1506,8 @@
         "cheat"
       ],
       "battleRoyale": false,
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "enchant_gift_box",
@@ -1555,7 +1565,8 @@
         "gourmet"
       ],
       "battleRoyale": false,
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "glutton",
@@ -1605,7 +1616,8 @@
         "tamer"
       ],
       "battleRoyale": false,
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "ricochet_arrow",
@@ -1696,7 +1708,8 @@
         "miner"
       ],
       "battleRoyale": false,
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "alchemist_cauldron",
@@ -1707,7 +1720,8 @@
         "alchemist"
       ],
       "battleRoyale": false,
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "potion_merchant",
@@ -1719,7 +1733,8 @@
         "merchant"
       ],
       "battleRoyale": false,
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "potion_infusion",
@@ -1755,7 +1770,8 @@
       ],
       "battleRoyale": false,
       "battleRoyaleExtra": "적 플레이어의 경우 붉은색으로 하이라이트 됩니다.",
-      "unlock": "망원경 획득"
+      "unlock": "망원경 획득",
+      "bossRaidExcluded": true
     },
     {
       "id": "shadow_cloak",
@@ -1826,7 +1842,8 @@
         "blacksmith"
       ],
       "battleRoyale": false,
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "material_pouch",
@@ -1848,7 +1865,8 @@
         "miner"
       ],
       "battleRoyale": false,
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "owl",
@@ -1859,7 +1877,8 @@
         "wild"
       ],
       "battleRoyale": false,
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "potion_dice",
@@ -1882,7 +1901,8 @@
         "merchant"
       ],
       "battleRoyale": false,
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "chop_tree",
@@ -1893,7 +1913,8 @@
         "lumberjack"
       ],
       "battleRoyale": false,
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "nocturnal",
@@ -1918,7 +1939,8 @@
         "explorer"
       ],
       "battleRoyale": false,
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "porter",
@@ -1927,7 +1949,8 @@
       "description": "27칸 짜리 귀속 배낭 아이템을 얻습니다.",
       "synergies": [],
       "battleRoyale": false,
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "iron_wall",
@@ -1995,7 +2018,8 @@
         "miner"
       ],
       "battleRoyale": false,
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "snowman",
@@ -2017,7 +2041,8 @@
       "description": "처음 얻는 종류의 아이템을 획득할 때마다 증강 경험치를 얻습니다. (아이템의 희귀도에 비례)\n증강을 얻을 때 이미 가지고 있던 아이템은 제외됩니다.",
       "synergies": [],
       "battleRoyale": false,
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "blaze_human",
@@ -2190,7 +2215,8 @@
       "description": "휴대용 작업대를 획득합니다. 설치하지 않고 사용할 수 있는 작업대입니다.",
       "synergies": [],
       "battleRoyale": false,
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "all_rounder",
@@ -2404,7 +2430,8 @@
       ],
       "battleRoyale": false,
       "description": "나뭇잎 근처에 있으면 재생 I 효과를 얻습니다.",
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "boomerang_axe",
@@ -2496,7 +2523,8 @@
       ],
       "battleRoyale": false,
       "description": "물 위를 걸으면 발밑의 물이 얼음으로 변합니다.",
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "blizzard",
@@ -2590,7 +2618,8 @@
       ],
       "battleRoyale": false,
       "description": "보유한 증강 조각 10개마다 5분에 1개씩 이자를 받습니다.",
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "poison_blade",
@@ -2728,7 +2757,8 @@
       "battleRoyale": false,
       "description": "보스 처치시 얻는 모든 보상이 2배가 됩니다.",
       "battleRoyaleExtra": "",
-      "note": "적용되는 보상의 범위 경험치, 증강 경험치와 조각, 드롭 아이템, 획득하는 네더라이드 등급 증강 선택권 등)"
+      "note": "적용되는 보상의 범위 경험치, 증강 경험치와 조각, 드롭 아이템, 획득하는 네더라이드 등급 증강 선택권 등)",
+      "bossRaidExcluded": true
     },
     {
       "id": "portable_turret",
@@ -2877,7 +2907,8 @@
       "synergies": [],
       "battleRoyale": false,
       "description": "낚시 행운 +0.5, 채광 행운 +0.5, 치명타 확률 +5%",
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "fire_extinguisher",
@@ -2895,7 +2926,8 @@
       "synergies": [],
       "battleRoyale": false,
       "description": "아침에 공격 속도 +15%, 이동속도 +15%",
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "acrobat",
@@ -2928,7 +2960,8 @@
       ],
       "battleRoyale": false,
       "description": "빵 32개를 얻습니다.",
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "first_shovel",
@@ -2951,7 +2984,8 @@
       ],
       "battleRoyale": false,
       "description": "몹을 처치하면 50% 확률로 경험치 구슬이 추가로 떨어집니다.",
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "furnace_master",
@@ -2984,7 +3018,8 @@
       ],
       "battleRoyale": false,
       "description": "음식 포화도 +30%",
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "map_kit",
@@ -3094,7 +3129,8 @@
       ],
       "battleRoyale": false,
       "description": "조리된 육류를 먹으면 5초 동안 재생 I",
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "respawn_bonus",
@@ -3127,7 +3163,8 @@
       ],
       "battleRoyale": false,
       "description": "처치 시 흡수 체력 2를 얻습니다. 최대 10",
-      "battleRoyaleExtra": "최대치가 6으로 감소합니다."
+      "battleRoyaleExtra": "최대치가 6으로 감소합니다.",
+      "bossRaidExcluded": true
     },
     {
       "id": "thrill_of_hunt",
@@ -3136,7 +3173,8 @@
       "synergies": [],
       "battleRoyale": false,
       "description": "처치 시 3초 동안 공격 속도 +15% (최대 3회 중첩 가능)",
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "armor_mender",
@@ -3217,7 +3255,8 @@
       "synergies": [],
       "battleRoyale": false,
       "description": "아이템 줍는 범위 +3칸",
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "arrow_guard",
@@ -3282,7 +3321,8 @@
       ],
       "battleRoyale": false,
       "description": "허기가 6칸 이하일 때 받는 피해 -15%",
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "quick_recovery",
@@ -3494,7 +3534,8 @@
       ],
       "battleRoyale": false,
       "description": "적을 처치하면 모든 액티브 쿨다운이 2초 줄어듭니다.",
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "frozen_moment",
@@ -3561,7 +3602,8 @@
       ],
       "battleRoyale": false,
       "description": "출혈 중인 적을 처치하면 체력 4를 회복합니다.",
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "blood_magic",
@@ -3584,7 +3626,8 @@
       ],
       "battleRoyale": false,
       "description": "밤에 공격력 +20%, 근접 피해의 10%를 흡혈합니다.\n대신, 낮에 햇빛 아래 있으면 공격력 -15%",
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "gills",
@@ -3595,7 +3638,8 @@
       ],
       "battleRoyale": false,
       "description": "물속에서 숨이 줄어들지 않습니다.",
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "trident_master",
@@ -3857,7 +3901,8 @@
       ],
       "battleRoyale": false,
       "description": "좀비·스켈레톤을 처치하면 20% 확률로 30초 동안 내 편으로 되살아납니다.",
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "disco",
@@ -3879,7 +3924,8 @@
       ],
       "battleRoyale": false,
       "description": "음악을 재생하는 동안 적을 처치하면 16칸 안 아군이 체력 3을 회복합니다.",
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "drone",
@@ -3937,7 +3983,8 @@
       ],
       "battleRoyale": false,
       "description": "주변 32칸에 다른 플레이어가 없으면 공격력 +15%",
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "thread_of_fate",
@@ -3972,7 +4019,8 @@
       ],
       "battleRoyale": false,
       "description": "적을 처치할 때마다 30초 동안 싸우는 늑대 1마리를 소환합니다. (최대 3마리)",
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "camouflage",
@@ -3990,7 +4038,8 @@
       "synergies": [],
       "battleRoyale": true,
       "description": "자기장 축소가 시작될 때마다 근처에 보급 상자가 떨어집니다.",
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "bounty_hunter",
@@ -3999,7 +4048,8 @@
       "synergies": [],
       "battleRoyale": true,
       "description": "처치 수 1위 플레이어의 위치가 보이고, 그 플레이어를 처치하면 증강 조각 5개를 얻습니다.",
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "divine_grace",
@@ -4033,7 +4083,8 @@
       "description": "랩 그로운 다이아몬드를 생산할 수 있는 생산 블럭을 획득합니다. 설치해두면 1분마다 랩 그로운 다이아몬드를 1~16개 생산합니다. 랩 그로운 다이아몬드는 기존 다이아와 완전히 동일하나 이름만 다릅니다. (제작, 목표 달성 가능)",
       "battleRoyaleExtra": "",
       "note": "이름만 랩 그로운 다이아몬드인 그냥 다이아몬드를 생산하면 됨.",
-      "unlock": "다이아몬드 광석을 화로 또는 용광로에서 녹여 다이아몬드 획득"
+      "unlock": "다이아몬드 광석을 화로 또는 용광로에서 녹여 다이아몬드 획득",
+      "bossRaidExcluded": true
     },
     {
       "id": "superhero_landing",
@@ -4056,7 +4107,8 @@
       "battleRoyale": false,
       "battleRoyaleExtra": "",
       "unlock": "익사",
-      "note": "WOODZ의 Drowning이란 노래의 가사를 가져온거야. 다른 언어에서도 증강 이름하고 저 가사 부분은 영어로 표시해줘"
+      "note": "WOODZ의 Drowning이란 노래의 가사를 가져온거야. 다른 언어에서도 증강 이름하고 저 가사 부분은 영어로 표시해줘",
+      "bossRaidExcluded": true
     },
     {
       "id": "battle_rations",
@@ -4069,7 +4121,8 @@
       "battleRoyale": true,
       "description": "자기장이 줄어들 때마다 황금 당근 4개를 얻습니다.",
       "battleRoyaleExtra": "",
-      "note": "배틀로얄 정리(2026-12-14), 수치 임시"
+      "note": "배틀로얄 정리(2026-12-14), 수치 임시",
+      "bossRaidExcluded": true
     },
     {
       "id": "fertile_ground",
@@ -4081,7 +4134,8 @@
       "battleRoyale": true,
       "description": "풀·흙·경작지 위에 서 있으면 재생 I, 방어력 +3.",
       "battleRoyaleExtra": "",
-      "note": "배틀로얄 정리(2026-12-14), 수치 임시"
+      "note": "배틀로얄 정리(2026-12-14), 수치 임시",
+      "bossRaidExcluded": true
     },
     {
       "id": "vine_snare",
@@ -4105,7 +4159,8 @@
       "battleRoyale": true,
       "description": "자기장 밖에서 받는 피해 -50%, 자기장 밖에서 이동 속도 +10%.",
       "battleRoyaleExtra": "",
-      "note": "배틀로얄 정리(2026-12-14), 수치 임시"
+      "note": "배틀로얄 정리(2026-12-14), 수치 임시",
+      "bossRaidExcluded": true
     },
     {
       "id": "wanderers_hunch",
@@ -4117,7 +4172,8 @@
       "battleRoyale": true,
       "description": "혼자일 때(32칸 안에 다른 플레이어 없음) 다음 보급 위치를 떨어지기 30초 전에 나만 알 수 있습니다. 공용 보급을 처음 열면 증강 조각 +2.",
       "battleRoyaleExtra": "",
-      "note": "배틀로얄 정리(2026-12-14), 수치 임시"
+      "note": "배틀로얄 정리(2026-12-14), 수치 임시",
+      "bossRaidExcluded": true
     },
     {
       "id": "black_market",
@@ -4129,7 +4185,8 @@
       "battleRoyale": true,
       "description": "플레이어를 처치하면 상대 조각을 15%p 더 빼앗습니다. 증강 조각 상점 10% 할인.",
       "battleRoyaleExtra": "",
-      "note": "배틀로얄 정리(2026-12-14), 수치 임시"
+      "note": "배틀로얄 정리(2026-12-14), 수치 임시",
+      "bossRaidExcluded": true
     },
     {
       "id": "excalibur",
@@ -4153,7 +4210,8 @@
       ],
       "battleRoyale": false,
       "description": "적대 몹이나 플레이어를 처치하면 그 근접 무기의 내구도가 5 회복됩니다.\n같은 무기로 8번 처치할 때마다 그 무기의 공격력 +0.5 (최대 +3)",
-      "battleRoyaleExtra": "플레이어 처치는 4번으로 계산합니다."
+      "battleRoyaleExtra": "플레이어 처치는 4번으로 계산합니다.",
+      "bossRaidExcluded": true
     },
     {
       "id": "padded_armor",
@@ -4275,7 +4333,8 @@
         "blacksmith"
       ],
       "battleRoyale": true,
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "issued_vest",
@@ -4341,7 +4400,8 @@
         "wanderer"
       ],
       "battleRoyale": true,
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "burst_guard",
@@ -4375,7 +4435,8 @@
         "wanderer"
       ],
       "battleRoyale": true,
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "eyes_behind",
@@ -4455,7 +4516,8 @@
       ],
       "battleRoyale": true,
       "battleRoyaleExtra": "",
-      "note": "팀전이 아직 없잖아, 배틀로얄 팀전에서만 등장하게 해줘"
+      "note": "팀전이 아직 없잖아, 배틀로얄 팀전에서만 등장하게 해줘",
+      "bossRaidExcluded": true
     },
     {
       "id": "armor_plates",
@@ -4624,7 +4686,8 @@
       "description": "아시는구나!\n\n최대 체력 1 고정, 모든 종류의 효과 및 피해에 대해서 99%의 고정 확률로 회피합니다.\n피해를 받아 이 효과가 발동할 때마다 회피한 피해 1당 0.3%씩 감소합니다.\n\n피해를 받으면 그대로 사망합니다.",
       "synergies": [],
       "battleRoyale": false,
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "poseidon",
@@ -4659,7 +4722,8 @@
         "thunder"
       ],
       "battleRoyale": false,
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "electrocute",
@@ -4744,7 +4808,8 @@
         "alchemist"
       ],
       "battleRoyale": false,
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "poison_flask",
@@ -4822,7 +4887,8 @@
         "tamer"
       ],
       "battleRoyale": false,
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "spear_whirl",
@@ -4928,7 +4994,8 @@
         "fighter"
       ],
       "battleRoyale": false,
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "combo_flurry",

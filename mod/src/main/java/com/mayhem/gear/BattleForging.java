@@ -76,7 +76,7 @@ public final class BattleForging {
 		if (before >= MAX_LEVEL) {
 			return;
 		}
-		boolean duel = killed instanceof ServerPlayer && GameState.get(player.level().getServer()).battleRoyale();
+		boolean duel = killed instanceof ServerPlayer && GameState.get(player.level().getServer()).duelRules();
 		weapon.set(ModItems.FORGED_KILLS, weapon.getOrDefault(ModItems.FORGED_KILLS, 0) + (duel ? PLAYER_KILLS : 1));
 		int after = level(weapon);
 		if (after > before) {

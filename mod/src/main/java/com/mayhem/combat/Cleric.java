@@ -67,7 +67,7 @@ public final class Cleric {
 		if (entity == player) {
 			return true;
 		}
-		boolean battleRoyale = GameState.get(player.level().getServer()).battleRoyale();
+		boolean battleRoyale = GameState.get(player.level().getServer()).duelRules();
 		// 2026-12-14: 배틀로얄 팀전에서는 팀원과 팀원의 동물도 아군
 		if (entity instanceof Player other) {
 			return !other.isSpectator() && (!battleRoyale || com.mayhem.game.BrTeams.teammates(player, other));

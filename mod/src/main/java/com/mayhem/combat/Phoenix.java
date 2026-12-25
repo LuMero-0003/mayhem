@@ -130,7 +130,7 @@ public final class Phoenix {
 			return;
 		}
 		int now = server.getTickCount();
-		boolean battleRoyale = GameState.get(server).battleRoyale();
+		boolean battleRoyale = GameState.get(server).duelRules();
 		var iterator = EGGS.entrySet().iterator();
 		while (iterator.hasNext()) {
 			var entry = iterator.next();

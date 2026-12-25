@@ -389,7 +389,7 @@ public final class Archery {
 			return true;
 		}
 		arrow.setAttached(BOUNCES, left - 1);
-		if (GameState.get(level.getServer()).battleRoyale() && arrow.getOwner() instanceof ServerPlayer owner) {
+		if (GameState.get(level.getServer()).duelRules() && arrow.getOwner() instanceof ServerPlayer owner) {
 			ServerPlayer aim = level.getEntitiesOfClass(ServerPlayer.class, new AABB(at, at).inflate(BOUNCE_AIM_RANGE),
 					p -> p != owner && p.isAlive() && !p.isSpectator() && owner.canHarmPlayer(p)
 							&& p.getEyePosition().subtract(at).normalize().dot(mirror.normalize()) > 0.3
@@ -433,7 +433,7 @@ public final class Archery {
 						&& e != owner.getVehicle() && !isOwnedBy(e, owner) && angle(from, direction, e) < HOMING_ANGLE
 						&& (!(e instanceof ServerPlayer p) || owner.canHarmPlayer(p)));
 		Comparator<LivingEntity> byAngle = Comparator.comparingDouble(e -> angle(from, direction, e));
-		if (GameState.get(level.getServer()).battleRoyale()) {
+		if (GameState.get(level.getServer()).duelRules()) {
 			LivingEntity player = candidates.stream().filter(e -> e instanceof ServerPlayer).min(byAngle).orElse(null);
 			if (player != null) {
 				return player;

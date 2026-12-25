@@ -502,13 +502,13 @@ public final class AugmentService {
 		PersistentEffects.begin(player);
 		// 시너지를 먼저 계산한다: 종족 4단계(단점 제거·효과 강화)가 증강 효과 계산에 쓰인다
 		Map<String, Integer> tagCounts = tagCounts(server, data);
-		boolean battleRoyale = GameState.get(server).battleRoyale();
+		boolean battleRoyale = GameState.get(server).duelRules();
 		AugmentRegistry.synergies(server).listElements().forEach(holder -> {
 			Identifier id = holder.key().identifier();
 			SynergyDefinition synergy = holder.value();
 			int count = tagCounts.getOrDefault(id.getPath(), 0);
 			for (int level = 0; level < synergy.levels().size(); level++) {
-				int on = synergy.isActive(level, count, battleRoyale) ? 1 : 0;
+				int on = synergy.isActive(level, count, GameState.get(server)) ? 1 : 0;
 				List<AugmentEffect> effects = synergy.levels().get(level).effects();
 				for (int i = 0; i < effects.size(); i++) {
 					applyEffect(player, effects.get(i), modifierId("synergy", id, level + "/" + i), on, 1, deferred);
@@ -629,7 +629,7 @@ public final class AugmentService {
 
 	/** 후보 1회에 더해지는 공용 무료 리롤 수(보유 증강 중첩 × amount + 켜진 시너지 단계). */
 	public static int freeRerollBonus(MinecraftServer server, PlayerAugmentData data, int slotCount) {
-		boolean battleRoyale = GameState.get(server).battleRoyale();
+		boolean battleRoyale = GameState.get(server).duelRules();
 		int total = 0;
 		for (Map.Entry<Identifier, Integer> owned : data.owned().entrySet()) {
 			total += AugmentRegistry.get(server, owned.getKey()).map(def -> def.effects().stream()
@@ -642,7 +642,7 @@ public final class AugmentService {
 			SynergyDefinition synergy = holder.value();
 			int count = tagCounts.getOrDefault(holder.key().identifier().getPath(), 0);
 			for (int level = 0; level < synergy.levels().size(); level++) {
-				if (synergy.isActive(level, count, battleRoyale)) {
+				if (synergy.isActive(level, count, GameState.get(server))) {
 					total += synergy.levels().get(level).effects().stream()
 							.filter(e -> e instanceof com.mayhem.augment.effect.FreeRerollsEffect)
 							.mapToInt(e -> ((com.mayhem.augment.effect.FreeRerollsEffect) e).total(slotCount)).sum();
@@ -710,11 +710,12 @@ public final class AugmentService {
 	public static List<Identifier> graveyardPool(ServerPlayer player) {
 		MinecraftServer server = player.level().getServer();
 		PlayerAugmentData data = data(player);
-		boolean battleRoyale = GameState.get(server).battleRoyale();
+		boolean battleRoyale = GameState.get(server).duelRules();
 		return data.seen().stream()
 				.filter(id -> data.stacks(id) == 0 && !id.equals(NO_AUGMENT) && !AugmentBans.banned(server, id))
 				.filter(id -> AugmentRegistry.get(server, id).map(def -> def.tier() != AugmentTier.EMERALD && !def.exclusive()
-						&& def.mode().allows(battleRoyale) && (!def.teamOnly() || teamGame(server))
+						&& def.mode().allows(battleRoyale) && (def.bossRaid() || !GameState.get(server).bossRaid())
+						&& (!def.teamOnly() || teamGame(server))
 						&& def.effects().stream().noneMatch(e -> e instanceof com.mayhem.augment.effect.GraveyardEffect))
 						.orElse(false))
 				.sorted(java.util.Comparator.<Identifier, Integer>comparing(id -> AugmentRegistry.get(server, id)
@@ -767,7 +768,7 @@ public final class AugmentService {
 	/** 무작위 획득 후보: 해당 등급(없으면 네더라이트를 뺀 전체), 현재 모드, 보유하지 않음. seen은 따지지 않는다. */
 	private static List<Identifier> acquirablePool(MinecraftServer server, PlayerAugmentData data,
 			Optional<AugmentTier> tier) {
-		boolean battleRoyale = GameState.get(server).battleRoyale();
+		boolean battleRoyale = GameState.get(server).duelRules();
 		return AugmentRegistry.lookup(server).listElements()
 				// 등급을 정하지 않은 무작위 획득(증강 꾸러미)은 일반 추첨처럼 특수 등급(네더라이트)을 뺀다.
 				// 에메랄드(히든)는 조건 달성으로만 얻으므로 무작위 획득에서 항상 뺀다.
@@ -784,7 +785,8 @@ public final class AugmentService {
 	/** 추첨·무작위 획득 공통 제외: "증강이 없습니다!!!", 보유 증강이 많을 때의 폴리모프, 불운 보정이 확정됐을 때의 금 연금술. */
 	private static boolean drawable(MinecraftServer server, PlayerAugmentData data, Holder.Reference<AugmentDefinition> holder) {
 		if (holder.key().identifier().equals(NO_AUGMENT) || holder.value().exclusive()
-				|| AugmentBans.banned(server, holder.key().identifier())) {
+				|| AugmentBans.banned(server, holder.key().identifier())
+				|| GameState.get(server).bossRaid() && !holder.value().bossRaid()) {
 			return false;
 		}
 		// 초반 전용: 증강 레벨(대기만성)·게임 진행 시간(초심자의 행운)
@@ -823,7 +825,7 @@ public final class AugmentService {
 			AugmentRegistry.get(server, owned).ifPresent(def -> def.tags()
 					.forEach(tag -> counts.merge(tag, 1, Integer::sum)));
 		}
-		boolean battleRoyale = GameState.get(server).battleRoyale();
+		boolean battleRoyale = GameState.get(server).duelRules();
 		int bonus = 0;
 		// 보유 증강 자체의 synergy_bonus(신의 가호, 2026-12-14)
 		for (Identifier owned : data.owned().keySet()) {
@@ -835,7 +837,7 @@ public final class AugmentService {
 			SynergyDefinition synergy = holder.value();
 			int count = counts.getOrDefault(holder.key().identifier().getPath(), 0);
 			for (int level = 0; level < synergy.levels().size(); level++) {
-				if (synergy.isActive(level, count, battleRoyale)) {
+				if (synergy.isActive(level, count, GameState.get(server))) {
 					bonus += synergy.levels().get(level).effects().stream()
 							.filter(e -> e instanceof com.mayhem.augment.effect.SynergyBonusEffect)
 							.mapToInt(e -> ((com.mayhem.augment.effect.SynergyBonusEffect) e).amount()).sum();
@@ -851,7 +853,7 @@ public final class AugmentService {
 
 	private static void applyEffect(ServerPlayer player, AugmentEffect effect, Identifier modifierId, int multiplier,
 			double scale, List<Runnable> deferred) {
-		boolean battleRoyale = GameState.get(player.level().getServer()).battleRoyale();
+		boolean battleRoyale = GameState.get(player.level().getServer()).duelRules();
 		switch (effect) {
 			case com.mayhem.augment.effect.RandomAugmentEffect random -> {
 				if (multiplier > 0 && ItemGrants.claim(player, modifierId.toString())) {
@@ -899,7 +901,7 @@ public final class AugmentService {
 			}
 		}
 		if (effect instanceof com.mayhem.augment.effect.GrantItemEffect grant) {
-			if (multiplier > 0 && grant.mode().allows(GameState.get(player.level().getServer()).battleRoyale())) {
+			if (multiplier > 0 && grant.mode().allows(GameState.get(player.level().getServer()).duelRules())) {
 				ItemGrants.grant(player, modifierId.toString(), grant);
 			}
 			return;
@@ -909,7 +911,7 @@ public final class AugmentService {
 			if (instance == null) {
 				return;
 			}
-			if (multiplier > 0 && attribute.mode().allows(GameState.get(player.level().getServer()).battleRoyale())) {
+			if (multiplier > 0 && attribute.mode().allows(GameState.get(player.level().getServer()).duelRules())) {
 				instance.addOrUpdateTransientModifier(
 						new AttributeModifier(modifierId, attribute.amount() * multiplier * scale, attribute.operation()));
 			} else {
@@ -992,7 +994,7 @@ public final class AugmentService {
 	 */
 	private static List<Identifier> candidates(MinecraftServer server, PlayerAugmentData data, AugmentTier tier,
 			Set<Identifier> exclude) {
-		boolean battleRoyale = GameState.get(server).battleRoyale();
+		boolean battleRoyale = GameState.get(server).duelRules();
 		return AugmentRegistry.lookup(server).listElements()
 				.filter(holder -> holder.value().tier() == tier && holder.value().mode().allows(battleRoyale))
 				.filter(holder -> {

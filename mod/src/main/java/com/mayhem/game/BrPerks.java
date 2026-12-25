@@ -100,7 +100,7 @@ public final class BrPerks {
 	}
 
 	private static void tick(MinecraftServer server) {
-		boolean battleRoyale = GameState.get(server).battleRoyale() && GameState.get(server).isPlaying();
+		boolean battleRoyale = GameState.get(server).duelRules() && GameState.get(server).isPlaying();
 		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
 			trackIdle(player);
 			boolean hide = battleRoyale && ModAttributes.value(player, ModAttributes.CAMOUFLAGE) > 0

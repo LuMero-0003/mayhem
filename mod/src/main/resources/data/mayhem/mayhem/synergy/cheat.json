@@ -14,14 +14,14 @@
       "mode": "survival"
     },
     {
-      "count": 3,
+      "count": 3, "boss_raid": false,
       "effects": [
         { "type": "attribute", "attribute": "mayhem:cheat_reveal", "amount": 1 }
       ],
       "mode": "battle_royale"
     },
     {
-      "count": 4,
+      "count": 4, "boss_raid": false,
       "effects": [
         { "type": "attribute", "attribute": "mayhem:ban_wave", "amount": 1 }
       ]

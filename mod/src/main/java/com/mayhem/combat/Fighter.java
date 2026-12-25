@@ -169,7 +169,7 @@ public final class Fighter {
 			return;
 		}
 		if (target instanceof Player && target.damageCooldownTime > BR_COOLDOWN_LEFT
-				&& com.mayhem.game.GameState.get(attacker.level().getServer()).battleRoyale()) {
+				&& com.mayhem.game.GameState.get(attacker.level().getServer()).duelRules()) {
 			return;
 		}
 		target.damageCooldownTime = 0;

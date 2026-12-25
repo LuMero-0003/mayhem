@@ -34,15 +34,21 @@ public record SynergyDefinition(List<Level> levels, boolean hidden) {
 		return tagCount >= level.count() && level.mode().allows(battleRoyale);
 	}
 
-	public record Level(int count, List<AugmentEffect> effects, AugmentDefinition.Mode mode) {
+	/** 지금 게임 모드 기준. 보스전에서는 {@code boss_raid: false} 단계가 켜지지 않는다. */
+	public boolean isActive(int index, int tagCount, com.mayhem.game.GameState state) {
+		return isActive(index, tagCount, state.duelRules()) && (!state.bossRaid() || levels.get(index).bossRaid());
+	}
+
+	public record Level(int count, List<AugmentEffect> effects, AugmentDefinition.Mode mode, boolean bossRaid) {
 		public static final Codec<Level> CODEC = RecordCodecBuilder.create(instance -> instance.group(
 				Codec.intRange(1, 99).fieldOf("count").forGetter(Level::count),
 				AugmentEffect.CODEC.listOf().optionalFieldOf("effects", List.of()).forGetter(Level::effects),
-				AugmentDefinition.Mode.CODEC.optionalFieldOf("mode", AugmentDefinition.Mode.ANY).forGetter(Level::mode)
+				AugmentDefinition.Mode.CODEC.optionalFieldOf("mode", AugmentDefinition.Mode.ANY).forGetter(Level::mode),
+				Codec.BOOL.optionalFieldOf("boss_raid", true).forGetter(Level::bossRaid)
 		).apply(instance, Level::new));
 
 		public Level(int count, List<AugmentEffect> effects) {
-			this(count, effects, AugmentDefinition.Mode.ANY);
+			this(count, effects, AugmentDefinition.Mode.ANY, true);
 		}
 	}
 }

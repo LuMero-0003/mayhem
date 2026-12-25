@@ -72,7 +72,7 @@ public final class BloodArts {
 			return;
 		}
 		int gain;
-		if (GameState.get(player.level().getServer()).battleRoyale()) {
+		if (GameState.get(player.level().getServer()).duelRules()) {
 			gain = killed instanceof Player ? 20 : 0;
 		} else {
 			gain = AugmentMarks.add(player, "blood_kills", 1) % KILLS_PER_GROWTH == 0 ? 5 : 0;

@@ -27,7 +27,7 @@
       ]
     },
     {
-      "count": 4,
+      "count": 4, "boss_raid": false,
       "effects": [
         {
           "type": "trigger",

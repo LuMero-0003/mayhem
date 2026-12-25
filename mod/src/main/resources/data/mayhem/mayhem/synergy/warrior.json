@@ -45,7 +45,7 @@
       ]
     },
     {
-      "count": 7,
+      "count": 7, "boss_raid": false,
       "mode": "battle_royale",
       "effects": [
         {

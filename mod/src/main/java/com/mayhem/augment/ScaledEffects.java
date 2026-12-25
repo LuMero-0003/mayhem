@@ -54,7 +54,7 @@ public final class ScaledEffects {
 	public static void update(ServerPlayer player) {
 		MinecraftServer server = player.level().getServer();
 		PlayerAugmentData data = AugmentService.data(player);
-		boolean battleRoyale = GameState.get(server).battleRoyale();
+		boolean battleRoyale = GameState.get(server).duelRules();
 		Map<Identifier, Holder<Attribute>> previous = APPLIED.getOrDefault(player.getUUID(), Map.of());
 		Map<Identifier, Holder<Attribute>> now = new HashMap<>();
 		Set<Identifier> rampSeen = new HashSet<>();

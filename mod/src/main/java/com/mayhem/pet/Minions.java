@@ -236,7 +236,7 @@ public final class Minions {
 		if (player.getAttribute(Companions.Kind.BAT.attribute) == null || player.getAttributeValue(Companions.Kind.BAT.attribute) <= 0) {
 			return;
 		}
-		boolean battleRoyale = GameState.get(player.level().getServer()).battleRoyale();
+		boolean battleRoyale = GameState.get(player.level().getServer()).duelRules();
 		for (Bat bat : player.level().getEntitiesOfClass(Bat.class, player.getBoundingBox().inflate(Companions.LEASH),
 				b -> Companion.of(b) != null && player.getUUID().equals(Companion.of(b).owner()))) {
 			for (LivingEntity e : player.level().getEntitiesOfClass(LivingEntity.class, bat.getBoundingBox().inflate(BAT_SIGHT),

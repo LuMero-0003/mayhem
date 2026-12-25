@@ -181,7 +181,7 @@ public final class Musician {
 	private static void applyEffects(MinecraftServer server, int now) {
 		GameState state = GameState.get(server);
 		boolean active = state.allowsSkills();
-		boolean battleRoyale = state.battleRoyale();
+		boolean battleRoyale = state.duelRules();
 		Map<ServerPlayer, Double> speed = new HashMap<>();
 		Set<LivingEntity> debuffed = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
 		Map<LivingEntity, Double> debuffAmount = new HashMap<>();

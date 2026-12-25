@@ -122,7 +122,7 @@ public final class EmeraldUnlocks {
 		Set<Identifier> unlocked = new LinkedHashSet<>(progress.unlocked());
 		List<Identifier> pending = new ArrayList<>(progress.pending());
 		Map<String, Integer> base = new HashMap<>(progress.base());
-		boolean battleRoyale = GameState.get(server).battleRoyale();
+		boolean battleRoyale = GameState.get(server).duelRules();
 		boolean firstCome = firstComeOnly(server);
 		Claims claims = firstCome ? Claims.get(server) : null;
 		boolean changed = false;

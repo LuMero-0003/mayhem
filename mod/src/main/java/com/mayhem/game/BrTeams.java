@@ -97,6 +97,9 @@ public final class BrTeams {
 			return false;
 		}
 		GameState state = GameState.get(server);
+		if (state.bossRaid()) {
+			return state.phase() != GamePhase.LOBBY && com.mayhem.raid.RaidTeams.hunters(server, a, b);
+		}
 		return state.battleRoyale() && state.phase() != GamePhase.LOBBY
 				&& state.battleRoyaleRun().sameTeam(a.toString(), b.toString());
 	}

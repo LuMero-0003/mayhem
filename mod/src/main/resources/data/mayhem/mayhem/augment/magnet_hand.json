@@ -1,4 +1,5 @@
 {
+  "boss_raid": false,
   "tier": "iron",
   "icon": "mayhem:augment_icon/magnet_hand",
   "effects": [

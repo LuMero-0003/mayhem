@@ -1,4 +1,5 @@
 {
+  "boss_raid": false,
   "tier": "iron",
   "icon": "mayhem:portable_workbench",
   "effects": [
