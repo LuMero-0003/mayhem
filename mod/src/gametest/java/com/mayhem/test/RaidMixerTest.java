@@ -9,9 +9,9 @@ import com.mayhem.client.raid.RaidMixer;
 final class RaidMixerTest {
 	private static final int BAR = RaidMixer.BAR;
 	private static final int BEAT = RaidMixer.RATE / 2;
-	/** 전투 곡은 0.9배로 나온다: 1·3페이즈의 크기 */
-	private static final int FIRST = 7200;
-	private static final int THIRD = 5400;
+	/** 전투 곡은 0.81배로 나온다: 1·3페이즈의 크기 */
+	private static final int FIRST = 6480;
+	private static final int THIRD = 4860;
 	private static final int LOOP = 4 * BAR;
 	private static final int SHIFT = 141_120;
 	/** 봉인·결전 곡이 들어오는 길이 */
@@ -46,7 +46,7 @@ final class RaidMixerTest {
 	}
 
 	private static double position(long frame) {
-		return raw(frame) * 0.9;
+		return raw(frame) * 0.81;
 	}
 
 	private static short[] constant(int frames, int value) {

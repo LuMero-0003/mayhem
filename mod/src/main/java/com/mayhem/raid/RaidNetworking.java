@@ -77,9 +77,9 @@ public final class RaidNetworking {
 		if (RaidTeams.isBoss(server, player)) {
 			List<RaidStatePayload.Skill> skills = new ArrayList<>();
 			BossRaid.definition(server).ifPresent(def -> {
-				for (int i = 0; i < def.actives().size(); i++) {
-					skills.add(new RaidStatePayload.Skill(def.actives().get(i).skill(), BossInput.cooldown(i),
-							BossBody.cooldown(def.actives().get(i).cooldown())));
+				List<BossDefinition.Active> all = def.skills();
+				for (int i = 0; i < all.size(); i++) {
+					skills.add(new RaidStatePayload.Skill(all.get(i).skill(), BossInput.cooldown(i), BossBody.cooldown(all.get(i).cooldown())));
 				}
 			});
 			return new RaidStatePayload.Me(RaidStatePayload.Role.BOSS, 0, 0, false,

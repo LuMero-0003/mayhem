@@ -13,6 +13,8 @@ import net.minecraft.util.Mth;
 public final class SiegeGiantRig extends BossRig {
 	/** 모델 배율 */
 	public static final float SIZE = 2;
+	/** 도약하기 전 몸을 움츠리는 tick */
+	public static final int LEAP_CROUCH = 14;
 	/** 바위가 날아가는 tick */
 	public static final int BOULDER_FLIGHT = 12;
 	/** 내리치는 데 걸리는 tick */
@@ -129,6 +131,21 @@ public final class SiegeGiantRig extends BossRig {
 			case "giant_landing" -> {
 				charging(1 - smooth(t / 5), false, age);
 				slam(t, hit);
+			}
+			case "giant_leap" -> {
+				// 웅크렸다가 두 팔을 치켜들고 솟구쳐, 떨어지며 내려찍는다
+				float crouch = smooth(t / 7) * (1 - smooth((t - LEAP_CROUCH + 1) / 2));
+				float air = smooth((t - LEAP_CROUCH + 1) / 3) * (1 - smooth((t - hit + SWING) / SWING));
+				float land = strike(t, hit);
+				torso.xRot += 0.5F * crouch - 0.25F * air + 0.5F * land;
+				rightArm.xRot += 0.6F * crouch - 2.5F * air - 0.75F * land;
+				leftArm.xRot += 0.6F * crouch - 2.4F * air - 0.8F * land;
+				rightLeg.xRot -= 0.5F * air;
+				rightShin.xRot += 0.9F * air;
+				leftLeg.xRot += 0.2F * air;
+				leftShin.xRot += 0.5F * air;
+				hips.y += 7 * crouch + 5 * land;
+				bend(0.9F * crouch + 0.6F * land);
 			}
 			case "giant_upheaval" -> {
 				float back = windup(t, hit);

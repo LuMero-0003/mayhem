@@ -66,6 +66,14 @@ public final class AugmentKeys {
 				}
 			}
 		}
+		// 바닐라는 점프 키의 누른 횟수를 쓰지 않으므로 보스가 아닐 때도 비워 둔다
+		boolean jumped = false;
+		while (minecraft.options.keyJump.consumeClick()) {
+			jumped = true;
+		}
+		if (jumped && com.mayhem.client.raid.TopView.boss()) {
+			com.mayhem.client.raid.TopView.jump();
+		}
 		while (RAID_READY.consumeClick()) {
 			if (minecraft.player != null && minecraft.gui.screen() == null) {
 				com.mayhem.client.raid.RaidHud.ready();

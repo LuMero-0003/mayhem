@@ -77,10 +77,13 @@ public final class BossSounds {
 				|| action != null && action.holdsFacing(player.level().getGameTime())) {
 			return;
 		}
-		Identifier id = event(boss, "step");
-		if (exists(minecraft, id)) {
-			minecraft.getSoundManager().play(new SimpleSoundInstance(id, SoundSource.PLAYERS, STEP_LOUD, 1F, SoundInstance.createUnseededRandom(),
-					false, 0, SoundInstance.Attenuation.LINEAR, player.getX(), player.getY(), player.getZ(), false));
+		// 전용 음원에 바닐라의 묵직한 발소리를 겹친다
+		for (String name : new String[] {"step", "step_low"}) {
+			Identifier id = event(boss, name);
+			if (exists(minecraft, id)) {
+				minecraft.getSoundManager().play(new SimpleSoundInstance(id, SoundSource.PLAYERS, STEP_LOUD, 1F, SoundInstance.createUnseededRandom(),
+						false, 0, SoundInstance.Attenuation.LINEAR, player.getX(), player.getY(), player.getZ(), false));
+			}
 		}
 	}
 

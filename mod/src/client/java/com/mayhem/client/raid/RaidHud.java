@@ -206,8 +206,19 @@ public final class RaidHud implements HudElement {
 					x + SLOT / 2, y + 9, MayhemUi.TEXT);
 		}
 		MayhemUi.bevel(g, x, y, SLOT, SLOT, MayhemUi.withAlpha(accent, 0xC0), 0xA0000000);
-		Component key = AugmentKeys.ACTIVE[index].getTranslatedKeyMessage();
-		g.text(font, key, x + SLOT - 1 - font.width(key), y + SLOT - 9, MayhemUi.GOLD);
+		Component key = key(index);
+		// 스페이스처럼 긴 이름은 칸에 맞춰 줄인다
+		float scale = Math.min(1, (SLOT - 3F) / font.width(key));
+		var pose = g.pose();
+		pose.pushMatrix();
+		pose.translate(x + SLOT - 1 - font.width(key) * scale, y + SLOT - 1 - 8 * scale);
+		pose.scale(scale, scale);
+		g.text(font, key, 0, 0, MayhemUi.GOLD);
+		pose.popMatrix();
+	}
+
+	private static Component key(int slot) {
+		return (slot == TopView.jumpSlot() ? Minecraft.getInstance().options.keyJump : AugmentKeys.ACTIVE[slot]).getTranslatedKeyMessage();
 	}
 
 	/** 봉인 중: 고른 보스의 능력과 스킬 설명 */
@@ -217,14 +228,20 @@ public final class RaidHud implements HudElement {
 			return;
 		}
 		int width = Math.min(230, g.guiWidth() * 2 / 5 - 8);
-		int x = g.guiWidth() - width - 4;
-		int y = BossBar.HEIGHT + 8;
+		int top = BossBar.HEIGHT + 8;
 		List<FormattedCharSequence> passive = font.split(Component.translatable("boss." + id.getNamespace() + "." + id.getPath() + ".desc"), width - 12);
 		List<List<FormattedCharSequence>> texts = state.me().skills().stream()
 				.map(s -> font.split(Component.translatable("boss.skill." + s.id() + ".desc"), width - 34)).toList();
 		int height = 10 + passive.size() * 9 + texts.stream().mapToInt(t -> 16 + t.size() * 9).sum();
-		MayhemUi.accentPanel(g, x, y, width, height, MayhemUi.GOLD);
-		int row = y + 5;
+		// 설명이 길면 화면 안에 다 들어가게 창을 통째로 줄인다
+		float scale = Math.min(1, (g.guiHeight() - top - 4F) / height);
+		var pose = g.pose();
+		pose.pushMatrix();
+		pose.translate(g.guiWidth() - 4 - width * scale, top);
+		pose.scale(scale, scale);
+		int x = 0;
+		MayhemUi.accentPanel(g, x, 0, width, height, MayhemUi.GOLD);
+		int row = 5;
 		for (FormattedCharSequence line : passive) {
 			g.text(font, line, x + 7, row, MayhemUi.TEXT);
 			row += 9;
@@ -233,7 +250,7 @@ public final class RaidHud implements HudElement {
 			RaidStatePayload.Skill skill = state.me().skills().get(i);
 			row += 5;
 			MayhemUi.icon(g, skillIcon(skill.id()), x + 7, row, 16);
-			g.text(font, Component.literal("[").append(AugmentKeys.ACTIVE[i].getTranslatedKeyMessage()).append("] ").append(skillName(skill.id())),
+			g.text(font, Component.literal("[").append(key(i)).append("] ").append(skillName(skill.id())),
 					x + 27, row, MayhemUi.GOLD);
 			row += 11;
 			for (FormattedCharSequence line : texts.get(i)) {
@@ -241,5 +258,6 @@ public final class RaidHud implements HudElement {
 				row += 9;
 			}
 		}
+		pose.popMatrix();
 	}
 }

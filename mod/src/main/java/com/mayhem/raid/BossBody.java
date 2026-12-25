@@ -126,6 +126,8 @@ public final class BossBody {
 		modify(player, Attributes.MOVEMENT_SPEED, BODY, boss.speed() - 1, Operation.ADD_MULTIPLIED_BASE);
 		// 큰 몸은 한 칸 턱을 그냥 넘는다
 		modify(player, Attributes.STEP_HEIGHT, BODY, 2, Operation.ADD_VALUE);
+		// 점프 대신 점프 스킬을 쓴다
+		modify(player, Attributes.JUMP_STRENGTH, BODY, -1, Operation.ADD_MULTIPLIED_TOTAL);
 		modify(player, Attributes.KNOCKBACK_RESISTANCE, BODY, 1, Operation.ADD_VALUE);
 		modify(player, Attributes.EXPLOSION_KNOCKBACK_RESISTANCE, BODY, 1, Operation.ADD_VALUE);
 	}

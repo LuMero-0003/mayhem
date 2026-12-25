@@ -137,6 +137,14 @@ public final class ModSounds {
 	public static final Holder<SoundEvent> SKILL_GIANT_ARMOR = register("skill.giant_armor");
 	public static final Holder<SoundEvent> SKILL_GIANT_ARMOR_BREAK = register("skill.giant_armor_break");
 	public static final Holder<SoundEvent> SKILL_GIANT_WALL_BREAK = register("skill.giant_wall_break");
+	public static final Holder<SoundEvent> SKILL_GIANT_LEAP = register("skill.giant_leap");
+	// 전용 음원을 받쳐 주는 바닐라 소리(2026-12-26)
+	public static final Holder<SoundEvent> SKILL_GIANT_SLAM_LOW = register("skill.giant_slam_low");
+	public static final Holder<SoundEvent> SKILL_GIANT_CHARGE_STEP = register("skill.giant_charge_step");
+	public static final Holder<SoundEvent> SKILL_GIANT_CHARGE_HIT = register("skill.giant_charge_hit");
+	public static final Holder<SoundEvent> SKILL_GIANT_UPHEAVAL_CAST = register("skill.giant_upheaval_cast");
+	public static final Holder<SoundEvent> SKILL_GIANT_UPHEAVAL_HIT = register("skill.giant_upheaval_hit");
+	public static final Holder<SoundEvent> SKILL_GIANT_GRAVEL = register("skill.giant_gravel");
 
 	private ModSounds() {
 	}

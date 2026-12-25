@@ -129,9 +129,27 @@ public final class TopView {
 		}
 	}
 
-	/** 액티브 키(0~2) */
+	/** 액티브 키 */
 	public static void skill(int slot) {
-		if (active() && slot < com.mayhem.raid.BossDefinition.ACTIVES && ClientPlayNetworking.canSend(BossSkillPayload.TYPE)) {
+		if (slot < jumpSlot()) {
+			use(slot);
+		}
+	}
+
+	/** 점프 키: 보스는 점프하는 대신 점프 스킬을 쓴다 */
+	public static void jump() {
+		if (jumpSlot() >= 0) {
+			use(jumpSlot());
+		}
+	}
+
+	/** 점프 스킬은 언제나 마지막 칸 */
+	static int jumpSlot() {
+		return RaidHud.state().me().skills().size() - 1;
+	}
+
+	private static void use(int slot) {
+		if (active() && ClientPlayNetworking.canSend(BossSkillPayload.TYPE)) {
 			Vec3 at = cursor(Minecraft.getInstance());
 			ClientPlayNetworking.send(new BossSkillPayload(slot, at.x, at.y, at.z));
 		}

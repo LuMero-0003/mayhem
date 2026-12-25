@@ -62,12 +62,13 @@ public final class BossInput {
 	}
 
 	public static void skill(ServerPlayer player, BossSkillPayload payload) {
-		if (payload.slot() < 0 || payload.slot() >= BossDefinition.ACTIVES) {
+		BossDefinition def = BossRaid.definition(player.level().getServer()).orElse(null);
+		if (def == null || payload.slot() < 0 || payload.slot() >= def.skills().size()) {
 			Mayhem.LOGGER.debug("Ignored boss skill slot {} from {}", payload.slot(), player.getPlainTextName());
 			return;
 		}
 		if (accept(player, payload.x(), payload.y(), payload.z())) {
-			use(player, payload.slot());
+			use(player, def, payload.slot());
 		}
 	}
 
@@ -86,12 +87,11 @@ public final class BossInput {
 				&& !Telegraphs.casting(boss) && !BossSkills.busy();
 	}
 
-	private static void use(ServerPlayer boss, int slot) {
-		BossDefinition def = BossRaid.definition(boss.level().getServer()).orElse(null);
-		if (def == null || cooldown(slot) > 0 || !free(boss)) {
+	private static void use(ServerPlayer boss, BossDefinition def, int slot) {
+		if (cooldown(slot) > 0 || !free(boss)) {
 			return;
 		}
-		BossDefinition.Active active = def.actives().get(slot);
+		BossDefinition.Active active = def.skills().get(slot);
 		if (cast(boss, active.skill())) {
 			if (slot == chainSlot) {
 				chainUntil = 0;
@@ -113,7 +113,7 @@ public final class BossInput {
 		ServerPlayer boss = RaidTeams.boss(server).orElse(null);
 		BossDefinition def = BossRaid.definition(server).orElse(null);
 		if (boss != null && def != null && BossGuard.isBoss(boss) && free(boss) && cast(boss, def.basic())) {
-			nextBasic = now + def.basicInterval();
+			nextBasic = now + def.basicInterval().get(BossBody.stage(boss));
 		}
 	}
 
@@ -137,8 +137,8 @@ public final class BossInput {
 	/** ticks 안에 이 스킬을 쿨다운 없이 한 번 더 쓸 수 있게 한다. 쓰지 않으면 원래 쿨다운이 그대로 흐른다. */
 	public static void again(ServerPlayer boss, String skill, int ticks) {
 		BossRaid.definition(boss.level().getServer()).ifPresent(def -> {
-			for (int i = 0; i < def.actives().size(); i++) {
-				if (def.actives().get(i).skill().equals(skill)) {
+			for (int i = 0; i < def.skills().size(); i++) {
+				if (def.skills().get(i).skill().equals(skill)) {
 					chainSlot = i;
 					chainSkill = skill;
 					chainUntil = now + ticks;

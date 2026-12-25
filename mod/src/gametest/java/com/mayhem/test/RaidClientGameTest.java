@@ -192,8 +192,8 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		context.waitTicks(6);
 		context.takeScreenshot(TestScreenshotOptions.of("raid_part_numbers"));
 		view(context, world, "raid_model_front", 40, 20, 28, -22F, 8F);
-		String[] names = {"giant_fist", "giant_slam", "giant_upheaval", "giant_boulder", "giant_charge", "roar", "stun", "sealed"};
-		int[] ticks = {9, 12, 16, 28, 18, 10, 60, 0};
+		String[] names = {"giant_leap", "giant_fist", "giant_slam", "giant_upheaval", "giant_boulder", "giant_charge", "roar", "stun", "sealed"};
+		int[] ticks = {24, 9, 12, 16, 28, 18, 10, 60, 0};
 		for (int i = 0; i < names.length; i++) {
 			String name = names[i];
 			int hit = ticks[i];
@@ -209,7 +209,7 @@ public class RaidClientGameTest implements FabricClientGameTest {
 				context.waitTicks(13);
 				context.takeScreenshot(TestScreenshotOptions.of("raid_model_giant_boulder_0"));
 			}
-			int windup = name.equals("giant_boulder") ? 9 : name.equals("stun") || name.equals("sealed") ? 12 : hit - 4;
+			int windup = name.equals("giant_boulder") ? 9 : name.equals("giant_leap") ? 11 : name.equals("stun") || name.equals("sealed") ? 12 : hit - 4;
 			context.waitTicks(windup);
 			context.takeScreenshot(TestScreenshotOptions.of("raid_model_" + name + "_1"));
 			if (name.equals("sealed")) {
@@ -326,6 +326,7 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		double server = world.getServer().computeOnServer(s -> s.getPlayerList().getPlayers().getFirst().getX());
 		require(Math.abs(server - x[0]) < 0.5, "server agrees, " + server + " and " + x[0]);
 		gap("skill.giant_charge", "skill.giant_charge_run", 18);
+		require(audible("skill.giant_charge_step") && heard("skill.giant_charge_step").size() == 4, "pounding feet, " + HEARD);
 		HEARD.clear();
 
 		context.getInput().setCursorPos(300, 540);
@@ -333,7 +334,7 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		context.getInput().pressKey(com.mayhem.client.AugmentKeys.ACTIVE[1]);
 		context.waitTicks(30);
 		context.takeScreenshot(TestScreenshotOptions.of("raid_giant_upheaval"));
-		require(heard("skill.giant_upheaval").size() == 8, "the ground erupts 8 times, heard " + heard("skill.giant_upheaval"));
+		upheavalSounds(1);
 		// 앞에 쌓은 벽: 한 번에 부서지고, 10개가 넘으니 갑옷도 한 겹
 		world.getServer().runOnServer(s -> {
 			ServerPlayer boss = s.getPlayerList().getPlayers().getFirst();
@@ -347,12 +348,12 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		context.getInput().holdKey(options -> options.keyAttack);
 		context.waitTicks(8);
 		context.takeScreenshot(TestScreenshotOptions.of("raid_giant_fist"));
-		context.waitTicks(62);
+		context.waitTicks(98);
 		context.getInput().releaseKey(options -> options.keyAttack);
 		gap("skill.giant_swing", "skill.giant_fist", 9);
 		require(heard("skill.giant_wall_break").size() == 1 && audible("skill.giant_armor"), "one crash of the wall and a layer of armor, " + HEARD);
 		// 세 번째는 내려찍기: 준비음은 여기서도 0.45초 뒤 타격으로 이어진다
-		require(audible("skill.giant_slam"), "the third hit is the slam, " + HEARD);
+		require(audible("skill.giant_slam") && audible("skill.giant_slam_low"), "the third hit is the slam, " + HEARD);
 		long slam = heard("skill.giant_slam").getFirst().tick();
 		require(heard("skill.giant_swing").stream().anyMatch(note -> Math.abs(slam - note.tick() - 9) <= 1), "the swing leads into the slam, " + HEARD);
 		context.waitTicks(20);
@@ -361,12 +362,81 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		context.waitTicks(40);
 		gap("skill.giant_throw", "skill.giant_boulder", 28);
 		require(heard("raid.telegraph").isEmpty(), "no warning for the boss");
+		leap(context, world);
 		world.getServer().runOnServer(s -> com.mayhem.command.MayhemCommand.resetGame(s));
 		context.waitFor(mc -> !com.mayhem.client.raid.TopView.boss() && mc.player.getScale() == 1, 100);
 		world.getServer().runOnServer(s -> {
 			com.mayhem.game.GameState.get(s).setBossRaid(false);
 			s.getCommands().performPrefixedCommand(s.createCommandSourceStack(), "mayhem bot remove Hunter");
 		});
+	}
+
+	/** 갈래 수와 관계없이 한 벌만: 치켜듦, 박음, 솟는 동안 네 번 */
+	private static void upheavalSounds(int lanes) {
+		for (var expected : java.util.Map.of("skill.giant_upheaval_cast", 1, "skill.giant_upheaval_hit", 1, "skill.giant_upheaval", 4,
+				"skill.giant_gravel", 4).entrySet()) {
+			require(audible(expected.getKey()) && heard(expected.getKey()).size() == expected.getValue(),
+					lanes + " lanes, " + expected + ", heard " + heard(expected.getKey()));
+		}
+	}
+
+	/** 점프 키: 뛰는 대신 도약 스킬. 움츠리는 동안 제자리, 높이 솟아 커서 자리에 내리고, 쿨다운 중에는 꿈쩍하지 않는다 */
+	private static void leap(ClientGameTestContext context, TestSingleplayerContext world) {
+		HEARD.clear();
+		context.getInput().setCursorPos(1200, 540);
+		context.waitTicks(4);
+		var from = context.computeOnClient(mc -> mc.player.position());
+		var aim = context.computeOnClient(com.mayhem.client.raid.TopView::cursor);
+		double range = Math.min(14, Math.hypot(aim.x - from.x, aim.z - from.z));
+		context.getInput().pressKey(options -> options.keyJump);
+		double top = 0;
+		StringBuilder path = new StringBuilder();
+		for (int i = 0; i < 34; i++) {
+			context.waitTicks(1);
+			var at = context.computeOnClient(mc -> mc.player.position());
+			path.append(String.format(java.util.Locale.ROOT, "%.1f/%.1f ", at.x - from.x, at.y - from.y));
+			top = Math.max(top, at.y - from.y);
+			if (i == 12) {
+				require(at.distanceTo(from) < 0.3, "crouches first, " + path);
+				context.takeScreenshot(TestScreenshotOptions.of("raid_giant_leap_crouch"));
+			} else if (i == 20 || i == 27) {
+				context.takeScreenshot(TestScreenshotOptions.of("raid_giant_leap_" + i));
+			}
+		}
+		com.mayhem.Mayhem.LOGGER.info("Leap on the boss client: {}", path);
+		require(top > 11, "leaps high, " + path);
+		var landed = context.computeOnClient(mc -> mc.player.position());
+		require(Math.abs(landed.x - from.x - range) < 1.5 && Math.abs(landed.y - from.y) < 2.1, "lands at the cursor " + range + " away, " + path);
+		var server = world.getServer().computeOnServer(s -> s.getPlayerList().getPlayers().getFirst().position());
+		require(server.distanceTo(landed) < 0.5, "server agrees, " + server + " and " + landed);
+		gap("skill.giant_leap", "skill.giant_slam", 10);
+		context.getInput().holdKeyFor(options -> options.keyJump, 6);
+		require(context.computeOnClient(mc -> mc.player.getY()) - landed.y < 0.1, "no ordinary jump");
+	}
+
+	/** 봇 보스의 도약에 가운데에서 맞는다: 밖으로 날아가 기절하고, 풀릴 때까지 걸을 수 없다 */
+	private static void crushed(ClientGameTestContext context, TestSingleplayerContext world) {
+		double[] land = new double[2];
+		world.getServer().runOnServer(s -> {
+			var giant = s.getPlayerList().getPlayerByName("Giant");
+			var me = s.getPlayerList().getPlayers().getFirst();
+			var at = giant.position().add(9, 0, 0);
+			land[0] = at.x - 1;
+			land[1] = at.z;
+			me.teleportTo(giant.level(), at.x, at.y, at.z, Set.of(), 90F, 0F, true);
+			me.setHealth(me.getMaxHealth());
+			com.mayhem.raid.BossSkills.get("giant_leap").cast(giant, at.add(-1, 0, 0), 0);
+		});
+		context.waitTicks(10);
+		context.takeScreenshot(TestScreenshotOptions.of("raid_leap_warning"));
+		context.waitFor(mc -> mc.player.hasEffect(com.mayhem.combat.Stun.EFFECT), 30);
+		context.waitTicks(22);
+		double away = context.computeOnClient(mc -> Math.hypot(mc.player.getX() - land[0], mc.player.getZ() - land[1]));
+		com.mayhem.Mayhem.LOGGER.info("Thrown {} blocks from the landing", away);
+		require(away > 10, "thrown out of the shockwave, " + away);
+		context.takeScreenshot(TestScreenshotOptions.of("raid_leap_stunned"));
+		still(context, "stunned", () -> context.getInput().holdKeyFor(options -> options.keyUp, 10));
+		context.waitFor(mc -> !mc.player.hasEffect(com.mayhem.combat.Stun.EFFECT), 40);
 	}
 
 	/** 이번에는 봇이 보스, 나는 토벌대: 준비 키와 토벌대 화면, 관리자 보스전 탭 */
@@ -422,6 +492,7 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		});
 		context.waitTicks(15);
 		require(heard("raid.telegraph").size() == 1, "one warning, heard " + HEARD);
+		crushed(context, world);
 		int song = 0;
 		// 화면이 1.5초 멈춰도(버퍼 0.4초) 음악은 이어진다
 		context.runOnClient(mc -> {
@@ -492,7 +563,8 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		double[] z = {context.computeOnClient(mc -> mc.player.getZ())};
 		HEARD.clear();
 		context.getInput().holdKeyFor(options -> options.keyUp, 40);
-		require(audible("raid.siege_giant.step") && heard("raid.siege_giant.step").size() <= 5, "heavy steps, " + HEARD);
+		require(audible("raid.siege_giant.step") && heard("raid.siege_giant.step").size() <= 5
+				&& heard("raid.siege_giant.step_low").size() == heard("raid.siege_giant.step").size(), "heavy steps, " + HEARD);
 		require(HEARD.stream().noneMatch(note -> note.id().startsWith("block.") && note.id().endsWith(".step")), "no player footsteps, " + HEARD);
 		require(context.computeOnClient(mc -> mc.player.getZ()) < z[0] - 1, "the boss walks after the seal");
 		context.takeScreenshot(TestScreenshotOptions.of("raid_boss_walk"));
@@ -666,11 +738,13 @@ public class RaidClientGameTest implements FabricClientGameTest {
 			context.waitTicks(25);
 			float before = world.getServer().computeOnServer(s -> s.getPlayerList().getPlayerByName("Giant").getHealth());
 			context.takeScreenshot(TestScreenshotOptions.of("raid_core_melee"));
+			HEARD.clear();
 			context.getInput().pressKey(options -> options.keyAttack);
 			context.waitTicks(5);
 			world.getServer().runOnServer(s -> {
 				var giant = s.getPlayerList().getPlayerByName("Giant");
 				var last = com.mayhem.raid.BossParts.last(giant);
+				require(audible("raid.siege_giant.hurt") && heard("entity.player.hurt").isEmpty(), "the giant's own cry, " + HEARD);
 				require(giant.getHealth() < before && last != null && last.hit().part() == com.mayhem.raid.BossRig.Part.CORE,
 						"a punch from the ground hits the core, health " + before + " -> " + giant.getHealth() + ", " + last);
 			});

@@ -18,7 +18,10 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
@@ -28,6 +31,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
@@ -63,6 +67,7 @@ public final class BossGuard {
 	private static int slowedUntil;
 	private static int pulledUntil;
 	private static int shiftUntil;
+	private static int nextHurtSound;
 	private static boolean moving;
 
 	private BossGuard() {
@@ -80,6 +85,7 @@ public final class BossGuard {
 		slowedUntil = 0;
 		pulledUntil = 0;
 		shiftUntil = 0;
+		nextHurtSound = 0;
 	}
 
 	public static boolean isBoss(@Nullable Entity entity) {
@@ -88,8 +94,25 @@ public final class BossGuard {
 
 	// ---- 피해 ----
 
-	/** 보스가 맞는 동안 무적 시간을 때린 사람의 것으로 바꿔 끼운다. hurt = 원래 hurtServer */
+	/** 맞는 소리가 들리는 거리 = 16칸 × 이 값: 보스의 탑뷰 카메라에도 들리게 */
+	private static final float HURT_LOUD = 4;
+	/** 여럿이 한꺼번에 때려도 이만큼 띄운다(tick) */
+	private static final int HURT_GAP = 3;
+
+	/** 보스가 맞는 동안의 처리 전체. 다치면 보스 전용 소리를 낸다(바닐라의 사람 비명은 {@code PlayerRaidBossMixin}이 끈다) */
 	public static boolean hurt(ServerPlayer boss, DamageSource source, BooleanSupplier hurt) {
+		boolean hit = guarded(boss, source, hurt);
+		Identifier id = boss.getAttached(BossBody.BOSS);
+		if (hit && id != null && now >= nextHurtSound) {
+			nextHurtSound = now + HURT_GAP;
+			boss.level().playSound(null, boss.getX(), boss.getY() + boss.getBbHeight() / 2, boss.getZ(),
+					SoundEvent.createVariableRangeEvent(id.withPath("raid." + id.getPath() + ".hurt")), SoundSource.PLAYERS, HURT_LOUD, 1F);
+		}
+		return hit;
+	}
+
+	/** 보스가 맞는 동안 무적 시간을 때린 사람의 것으로 바꿔 끼운다. hurt = 원래 hurtServer */
+	private static boolean guarded(ServerPlayer boss, DamageSource source, BooleanSupplier hurt) {
 		if (source.is(DamageTypes.IN_WALL) || source.is(DamageTypes.CRAMMING) || source.is(DamageTypes.FALL)) {
 			// 큰 몸이 블록에 끼이거나 턱에서 내려올 때
 			return false;
@@ -257,13 +280,28 @@ public final class BossGuard {
 	}
 
 	/** from에서 바깥으로 날린다. 밀치기 저항을 보지 않고, 떨어져도 다치지 않는다 */
-	static void fling(LivingEntity target, Vec3 from, double out, double up) {
+	public static void fling(LivingEntity target, Vec3 from, double out, double up) {
 		Vec3 away = target.position().subtract(from).multiply(1, 0, 1);
 		away = away.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : away.normalize();
 		target.setDeltaMovement(away.x * out, up, away.z * out);
 		target.needsSync = true;
 		if (target instanceof ServerPlayer player) {
 			FallGuard.protect(player);
+			player.connection.send(new ClientboundSetEntityMotionPacket(player));
+		}
+	}
+
+	/** 보스의 공격에 맞아 from에서 밀려난다. 밀치기 저항만큼 줄고, 이미 더 세게 밀려나는 중이면 그대로 */
+	public static void push(LivingEntity target, Vec3 from, double out, double up) {
+		double scale = 1 - Math.clamp(target.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE), 0, 1);
+		Vec3 away = target.position().subtract(from).multiply(1, 0, 1);
+		if (scale <= 0 || away.lengthSqr() < 1e-4 || target.getDeltaMovement().horizontalDistance() >= out * scale) {
+			return;
+		}
+		away = away.normalize().scale(out * scale);
+		target.setDeltaMovement(away.x, Math.max(target.getDeltaMovement().y, up * scale), away.z);
+		target.needsSync = true;
+		if (target instanceof ServerPlayer player) {
 			player.connection.send(new ClientboundSetEntityMotionPacket(player));
 		}
 	}

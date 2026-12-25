@@ -22,7 +22,7 @@ public final class RaidMixer {
 	private static final int RISE = RATE * 3 / 2;
 	/** 다음 전환까지 */
 	private static final int SETTLE = BAR * 2;
-	private static final float PHASE_GAIN = 0.9F;
+	private static final float PHASE_GAIN = 0.81F;
 	private static final float SHIFT_GAIN = 0.66F;
 	/** 봉인·결전 곡이 들어오고 그 앞 곡이 나가는 길이 */
 	private static final int START = RATE * 3;

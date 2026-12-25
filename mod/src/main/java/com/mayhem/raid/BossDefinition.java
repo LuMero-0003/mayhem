@@ -2,20 +2,23 @@ package com.mayhem.raid;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.resources.Identifier;
 
 /**
- * 보스 증강 하나({@code data/<ns>/mayhem/boss/<id>.json}): 전투맵, 몸(크기·이동 속도 배율·받는 피해 배율), 기본 공격과 간격(tick),
- * 액티브 3개, 걸리지 않는 상태 효과·받지 않는 피해 종류(증강 스킬의 피해는 받는다)·냉기 피해 배율·부위별 받는 피해 배율(이름은 {@link BossRig.Part}),
+ * 보스 증강 하나({@code data/<ns>/mayhem/boss/<id>.json}): 전투맵, 몸(크기·이동 속도 배율·받는 피해 배율), 기본 공격과 페이즈마다의 간격(tick),
+ * 액티브 3개 이상, 점프 스킬(보스는 점프하지 못하고 점프 키로 이것을 쓴다), 걸리지 않는 상태 효과·받지 않는 피해 종류(증강 스킬의 피해는 받는다)·냉기 피해 배율·부위별 받는 피해 배율(이름은 {@link BossRig.Part}),
  * 방패로 막을 때 줄어드는 비율과 그 뒤 방패가 무력화되는 시간(초),
  * 끌어당기는 힘(중력장 등)에 끌리는 대신 느려지는 비율. 스킬 동작은 코드(BossSkills). 이름·설명은 번역 키 {@code boss.<ns>.<id>}.
  */
-public record BossDefinition(Identifier arena, float scale, float speed, float damageTaken, String basic, int basicInterval,
-		List<Active> actives, List<Identifier> immuneEffects, List<Identifier> immuneDamage, float coldTaken,
+public record BossDefinition(Identifier arena, float scale, float speed, float damageTaken, String basic, List<Integer> basicInterval,
+		List<Active> actives, Active jump, List<Identifier> immuneEffects, List<Identifier> immuneDamage, float coldTaken,
 		Map<String, Float> parts, float shieldBlock, float shieldDisable, float pullSlow) {
-	public static final int ACTIVES = 3;
+	/** 액티브 수. 위는 스킬 키의 수({@code SkillService.MAX_ACTIVE_SLOTS}) */
+	private static final int MIN_ACTIVES = 3;
+	private static final int MAX_ACTIVES = 4;
 
 	/** cooldown은 tick */
 	public record Active(String skill, int cooldown) {
@@ -30,8 +33,9 @@ public record BossDefinition(Identifier arena, float scale, float speed, float d
 			Codec.floatRange(0.1F, 5F).optionalFieldOf("speed", 1F).forGetter(BossDefinition::speed),
 			Codec.floatRange(0.1F, 5F).optionalFieldOf("damage_taken", 1F).forGetter(BossDefinition::damageTaken),
 			Codec.STRING.fieldOf("basic").forGetter(BossDefinition::basic),
-			Codec.intRange(1, 200).fieldOf("basic_interval").forGetter(BossDefinition::basicInterval),
-			Active.CODEC.listOf(ACTIVES, ACTIVES).fieldOf("actives").forGetter(BossDefinition::actives),
+			Codec.intRange(1, 200).listOf(BossBody.STAGES.length + 1, BossBody.STAGES.length + 1).fieldOf("basic_interval").forGetter(BossDefinition::basicInterval),
+			Active.CODEC.listOf(MIN_ACTIVES, MAX_ACTIVES).fieldOf("actives").forGetter(BossDefinition::actives),
+			Active.CODEC.fieldOf("jump").forGetter(BossDefinition::jump),
 			Identifier.CODEC.listOf().optionalFieldOf("immune_effects", List.of()).forGetter(BossDefinition::immuneEffects),
 			Identifier.CODEC.listOf().optionalFieldOf("immune_damage", List.of()).forGetter(BossDefinition::immuneDamage),
 			Codec.floatRange(0F, 5F).optionalFieldOf("cold_taken", 1F).forGetter(BossDefinition::coldTaken),
@@ -40,4 +44,11 @@ public record BossDefinition(Identifier arena, float scale, float speed, float d
 			Codec.floatRange(0F, 60F).optionalFieldOf("shield_disable", 0F).forGetter(BossDefinition::shieldDisable),
 			Codec.floatRange(0F, 1F).optionalFieldOf("pull_slow", 0F).forGetter(BossDefinition::pullSlow)
 	).apply(i, BossDefinition::new));
+
+	/** 스킬 칸 순서: 액티브들, 마지막이 점프 스킬 */
+	public List<Active> skills() {
+		List<Active> skills = new ArrayList<>(actives);
+		skills.add(jump);
+		return skills;
+	}
 }

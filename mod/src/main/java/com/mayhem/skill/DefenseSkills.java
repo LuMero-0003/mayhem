@@ -194,9 +194,9 @@ public final class DefenseSkills {
 		LOCKED.merge(player.getUUID(), now(player) + ticks, Math::max);
 	}
 
-	/** 얼음 껍질·위상 이동·슈퍼 히어로 랜딩 중이라 공격·아이템·스킬을 쓸 수 없는가 */
+	/** 얼음 껍질·위상 이동·슈퍼 히어로 랜딩·기절 중이라 공격·아이템·스킬을 쓸 수 없는가 */
 	public static boolean locked(ServerPlayer player) {
-		return active(LOCKED, player);
+		return active(LOCKED, player) || player.hasEffect(com.mayhem.combat.Stun.EFFECT);
 	}
 
 	private static void ring(ServerLevel level, ParticleOptions particle, Vec3 center, double radius, int points) {

@@ -1306,7 +1306,7 @@ public class RaidGameTests {
 			}
 			press(players.get(1), 0, 1, 0);
 			aimAt(players.get(1), 1, 0, true);
-			press(boss, 3, 1, 0);
+			press(boss, 4, 1, 0);
 			press(boss, -1, 1, 0);
 			tickRaid(helper, 5);
 			check(helper, casts[0] == 0 && basics[0] == 0, "nothing cast, got " + casts[0] + " and " + basics[0]);
@@ -1395,14 +1395,22 @@ public class RaidGameTests {
 	public void heldAttackRespectsInterval(GameTestHelper helper) {
 		ServerPlayer boss = fightRaid(helper, 1).getFirst();
 		counting("giant_fist", casts -> {
-			for (int i = 0; i < 60; i++) {
-				aimAt(boss, 4, 0, true);
-				tickRaid(helper, 1);
+			// 페이즈마다 44, 37, 28 tick에 한 번
+			int[] expected = {5, 5, 7};
+			float[] health = {1, 0.6F, 0.3F};
+			for (int stage = 0; stage < 3; stage++) {
+				boss.setHealth(boss.getMaxHealth() * health[stage]);
+				tickRaid(helper, 81);
+				casts[0] = 0;
+				for (int i = 0; i < 180; i++) {
+					aimAt(boss, 4, 0, true);
+					tickRaid(helper, 1);
+				}
+				check(helper, casts[0] == expected[stage], "phase " + (stage + 1) + ": " + expected[stage] + " in 180 ticks, got " + casts[0]);
+				aimAt(boss, 4, 0, false);
+				tickRaid(helper, 50);
+				check(helper, casts[0] == expected[stage], "released");
 			}
-			check(helper, casts[0] == 3, "3 in 60 ticks, got " + casts[0]);
-			aimAt(boss, 4, 0, false);
-			tickRaid(helper, 30);
-			check(helper, casts[0] == 3, "released");
 		});
 		endRaid(helper);
 		helper.succeed();
@@ -1468,7 +1476,7 @@ public class RaidGameTests {
 			aimAt(boss, 4, 0, true);
 			float[] lost = lost(helper, 9, front, back);
 			check(helper, lost[0] == 0 && lost[1] == 0, "a telegraph comes first");
-			lost = lost(helper, 13, front, back);
+			lost = lost(helper, 35, front, back);
 			check(helper, java.util.Arrays.equals(lost, swing), "expected " + java.util.Arrays.toString(swing) + ", got "
 					+ java.util.Arrays.toString(lost));
 		}
@@ -1563,7 +1571,7 @@ public class RaidGameTests {
 	@GameTest
 	public void slamCannotBeSaved(GameTestHelper helper) {
 		ServerPlayer boss = giant(helper);
-		for (int wait : new int[] {22, 22 + 61, 22}) {
+		for (int wait : new int[] {44, 22 + 61, 44}) {
 			aimAt(boss, 4, 0, true);
 			tickRaid(helper, 1);
 			aimAt(boss, 4, 0, false);
@@ -1574,7 +1582,7 @@ public class RaidGameTests {
 		tickRaid(helper, 1);
 		aimAt(boss, 4, 0, false);
 		check(helper, action(boss).equals("giant_fist 9"), "second after the pause, got " + action(boss));
-		tickRaid(helper, 22);
+		tickRaid(helper, 44);
 		aimAt(boss, 4, 0, true);
 		tickRaid(helper, 1);
 		check(helper, action(boss).equals("giant_slam 12"), "third in time, got " + action(boss));
@@ -1593,7 +1601,7 @@ public class RaidGameTests {
 		for (int i = 0; i < 3; i++) {
 			aimAt(boss, 4, 0, true);
 			check(helper, lost[0] == 0, "only the slam");
-			lost = lost(helper, 22, ring);
+			lost = lost(helper, 37, ring);
 		}
 		aimAt(boss, 4, 0, false);
 		check(helper, lost[0] == 4, "slam ring, lost " + lost[0]);
@@ -1646,7 +1654,7 @@ public class RaidGameTests {
 		helper.succeed();
 	}
 
-	/** 33% 아래: 주먹마다 7~12칸 고리에 4 */
+	/** 33% 아래: 주먹마다 9~12칸 고리에 4. 몸 가까이는 피할 자리 */
 	@GameTest
 	public void lastStageFistMakesShockwave(GameTestHelper helper) {
 		ServerPlayer boss = giant(helper);
@@ -1655,14 +1663,15 @@ public class RaidGameTests {
 		LivingEntity near = target(boss, 2, 0);
 		LivingEntity both = target(boss, 9.5, 0);
 		LivingEntity back = target(boss, -10, 0);
+		LivingEntity safe = target(boss, -8, 0);
 		aimAt(boss, 4, 0, true);
-		float[] lost = lost(helper, 20, near, both, back);
-		check(helper, lost[0] == 9 && lost[1] == 13 && lost[2] == 4, java.util.Arrays.toString(lost));
+		float[] lost = lost(helper, 20, near, both, back, safe);
+		check(helper, lost[0] == 9 && lost[1] == 13 && lost[2] == 4 && lost[3] == 0, java.util.Arrays.toString(lost));
 		endRaid(helper);
 		helper.succeed();
 	}
 
-	/** 몸이 큰 만큼 주먹도 넓다: 앞 10칸·140도, 내려찍기 8칸 */
+	/** 몸이 큰 만큼 주먹도 넓다: 앞 10칸·115도(2페이즈부터 140도), 내려찍기 8칸 */
 	@GameTest
 	public void fistReachFitsTheBody(GameTestHelper helper) {
 		ServerPlayer boss = giant(helper);
@@ -1672,12 +1681,133 @@ public class RaidGameTests {
 		LivingEntity behind = target(boss, -7.5, 0);
 		aimAt(boss, 4, 0, true);
 		float[] lost = lost(helper, 20, far, side, outside, behind);
-		check(helper, java.util.Arrays.equals(lost, new float[] {9, 9, 0, 0}), "fist " + java.util.Arrays.toString(lost));
+		check(helper, java.util.Arrays.equals(lost, new float[] {9, 0, 0, 0}), "fist " + java.util.Arrays.toString(lost));
 		aimAt(boss, 4, 0, true);
-		tickRaid(helper, 22);
+		// 두 번째 주먹이 끝나고 내려찍기까지
+		for (int i = 0; i < 90; i++) {
+			aimAt(boss, 4, 0, true);
+			lost = lost(helper, 1, far, side, outside, behind);
+			if (lost[1] == 13) {
+				break;
+			}
+		}
+		check(helper, lost[1] == 13 && lost[2] == 0 && lost[3] == 13, "slam " + java.util.Arrays.toString(lost));
+		aimAt(boss, 4, 0, false);
+		boss.setHealth(1900);
+		tickRaid(helper, 81);
 		aimAt(boss, 4, 0, true);
 		lost = lost(helper, 20, far, side, outside, behind);
-		check(helper, lost[1] == 13 && lost[2] == 0 && lost[3] == 13, "slam " + java.util.Arrays.toString(lost));
+		check(helper, java.util.Arrays.equals(lost, new float[] {9, 9, 0, 0}), "wider from the second phase " + java.util.Arrays.toString(lost));
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 기본 공격에 맞으면 보스에게서 밀려난다. 밀치기 저항만큼은 버틴다 */
+	@GameTest
+	public void fistPushesAway(GameTestHelper helper) {
+		ServerPlayer boss = giant(helper);
+		LivingEntity loose = target(boss, 5, 0);
+		loose.getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(0);
+		LivingEntity firm = target(boss, 5, 2);
+		aimAt(boss, 4, 0, true);
+		tickRaid(helper, 10);
+		Vec3 pushed = loose.getDeltaMovement();
+		check(helper, pushed.x > 0.7 && pushed.y > 0.3 && Math.abs(pushed.z) < 0.1, "pushed away, " + pushed);
+		check(helper, firm.getDeltaMovement().horizontalDistance() < 0.1, "resistance holds, " + firm.getDeltaMovement());
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/**
+	 * 보스는 점프하지 못하고, 대신 점프 스킬로 커서 쪽에 뛰어내린다. 예고가 먼저, 가운데는 피해 전부 + 밖으로 날아가 3초 기절,
+	 * 둘레의 충격파는 절반
+	 */
+	@GameTest
+	public void leapCrashesWhereItLands(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 1);
+		ServerPlayer boss = plainBoss(helper, players);
+		ServerPlayer hunter = players.get(1);
+		vulnerable(hunter);
+		check(helper, boss.getAttributeValue(Attributes.JUMP_STRENGTH) == 0, "bosses do not jump");
+		Vec3 from = boss.position();
+		LivingEntity here = target(boss, -3, 0);
+		LivingEntity centre = target(boss, 10, 3);
+		LivingEntity wave = target(boss, 10, 8);
+		LivingEntity outside = target(boss, 10, 10.6);
+		List<BlockPos> wall = planks(boss, 9, 10, 0, 5, -2, -1);
+		press(boss, 3, 10, 0);
+		check(helper, action(boss).equals("giant_leap 24") && Telegraphs.casting(boss), "leaps, got " + action(boss));
+		float[] lost = lost(helper, 23, here, centre, wave, outside);
+		check(helper, java.util.Arrays.equals(lost, new float[4]) && !centre.hasEffect(com.mayhem.combat.Stun.EFFECT),
+				"a telegraph comes first " + java.util.Arrays.toString(lost));
+		lost = lost(helper, 5, here, centre, wave, outside);
+		check(helper, java.util.Arrays.equals(lost, new float[] {0, 16, 8, 0}), "centre and shockwave " + java.util.Arrays.toString(lost));
+		check(helper, boss.position().distanceTo(from.add(10, 0, 0)) < 1.1, "landed at the cursor, moved " + boss.position().subtract(from));
+		check(helper, wall.stream().allMatch(pos -> boss.level().getBlockState(pos).isAir()), "crushes what was built there");
+		check(helper, BossInput.cooldown(3) > 0, "on cooldown");
+		var stun = centre.getEffect(com.mayhem.combat.Stun.EFFECT);
+		check(helper, stun != null && stun.getDuration() > 50 && stun.getDuration() <= 60, "stunned for 3 seconds, " + stun);
+		check(helper, centre.getDeltaMovement().z > 0.8, "thrown out, " + centre.getDeltaMovement());
+		// 크리에이티브로 고정된 모의 플레이어는 예고에 맞지 않으므로 기절만 직접 건다
+		com.mayhem.combat.Stun.apply(hunter, 60, boss);
+		check(helper, com.mayhem.skill.DefenseSkills.locked(hunter) && hunter.getAttributeValue(Attributes.MOVEMENT_SPEED) == 0
+				&& hunter.getAttributeValue(Attributes.JUMP_STRENGTH) == 0, "cannot act or walk");
+		check(helper, !wave.hasEffect(com.mayhem.combat.Stun.EFFECT), "only the centre stuns");
+		hunter.removeEffect(com.mayhem.combat.Stun.EFFECT);
+		check(helper, !com.mayhem.skill.DefenseSkills.locked(hunter) && hunter.getAttributeValue(Attributes.MOVEMENT_SPEED) > 0, "free again");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 페이즈가 오를 때마다 충격파가 5칸씩 한 겹 더 퍼진다. 도약 한 번에는 한 번만 맞는다 */
+	@GameTest
+	public void leapWavesGrowWithThePhase(GameTestHelper helper) {
+		ServerPlayer boss = giant(helper);
+		boss.setHealth(900);
+		tickRaid(helper, 81);
+		LivingEntity thrown = target(boss, 3, 0);
+		LivingEntity second = target(boss, 0, 13);
+		LivingEntity third = target(boss, 0, 18);
+		press(boss, 3, 0, 0);
+		float[] lost = lost(helper, 25, thrown, second, third);
+		check(helper, java.util.Arrays.equals(lost, new float[] {16, 0, 0}), "the centre first " + java.util.Arrays.toString(lost));
+		thrown.setPos(boss.getX() + 13, boss.getY(), boss.getZ());
+		lost = lost(helper, 8, thrown, second, third);
+		check(helper, java.util.Arrays.equals(lost, new float[] {0, 8, 0}), "then the second wave " + java.util.Arrays.toString(lost));
+		lost = lost(helper, 8, thrown, second, third);
+		check(helper, java.util.Arrays.equals(lost, new float[] {0, 0, 8}), "then the third " + java.util.Arrays.toString(lost));
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 기둥은 넘지 못하고 그 앞에 내린다. 멀리 조준해도 14칸까지 */
+	@GameTest
+	public void leapStaysOnTheFloor(GameTestHelper helper) {
+		ServerPlayer boss = giant(helper);
+		Vec3 home = boss.position();
+		BlockPos origin = Arena.origin(RaidState.get(boss.level().getServer()).slot());
+		boss.snapTo(origin.getX() + 48.5, origin.getY() + 12, origin.getZ() + 58.5, 0, 0);
+		press(boss, 3, 0, 13);
+		tickRaid(helper, 34);
+		check(helper, boss.getZ() < origin.getZ() + 68 && !BossGuard.stunned(boss), "stops before the pillar, z " + (boss.getZ() - origin.getZ()));
+		tickRaid(helper, 240);
+		boss.setPos(home);
+		press(boss, 3, -40, 0);
+		tickRaid(helper, 34);
+		check(helper, Math.abs(home.x - boss.getX() - 14) < 1.1, "at most 14 blocks, moved " + (home.x - boss.getX()));
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void stunBreaksTheLeap(GameTestHelper helper) {
+		ServerPlayer boss = giant(helper);
+		LivingEntity near = target(boss, 3, 0);
+		press(boss, 3, 0, 0);
+		tickRaid(helper, 12);
+		BossGuard.stun(boss, 5);
+		float[] lost = lost(helper, 30, near);
+		check(helper, lost[0] == 0, "a stun breaks the leap, lost " + lost[0]);
 		endRaid(helper);
 		helper.succeed();
 	}
@@ -1752,8 +1882,8 @@ public class RaidGameTests {
 		}
 		check(helper, BossGuard.stunned(boss) && SiegeGiant.armor() == 0, "stunned, armor " + SiegeGiant.armor());
 		check(helper, boss.getZ() < origin.getZ() + 68, "stopped at the pillar");
-		tickRaid(helper, 59);
-		check(helper, BossGuard.stunned(boss), "3 seconds");
+		tickRaid(helper, 119);
+		check(helper, BossGuard.stunned(boss), "6 seconds");
 		tickRaid(helper, 1);
 		check(helper, !BossGuard.stunned(boss), "then free");
 		endRaid(helper);
@@ -1920,7 +2050,8 @@ public class RaidGameTests {
 					piles++;
 					check(helper, stack.getCount() >= 10 && stack.getCount() <= 20, "blocks in chest " + i + ": " + stack);
 				} else if (stack.is(net.minecraft.world.item.Items.ARROW)) {
-					check(helper, stack.getCount() >= 12, "arrows in chest " + i + ": " + stack);
+					// 64개를 넘으면 나머지가 다른 칸에 남는다
+					check(helper, count(chest, s -> s.is(net.minecraft.world.item.Items.ARROW)) >= 12, "arrows in chest " + i + ": " + stack);
 				} else if (stack.isDamageableItem() && !stack.is(net.minecraft.world.item.Items.SHIELD)) {
 					check(helper, stack.isEnchanted(), "gear is enchanted in chest " + i + ": " + stack);
 				} else if (stack.has(net.minecraft.core.component.DataComponents.POTION_CONTENTS)) {
@@ -2203,7 +2334,7 @@ public class RaidGameTests {
 		check(helper, view.phase() == RaidPhase.FIGHT && view.boss().id().equals(Optional.of(GIANT))
 				&& view.boss().maxHealth() == boss.getMaxHealth() && view.boss().health() == boss.getHealth() && view.boss().armor() == 2,
 				"boss bar " + view);
-		check(helper, view.me().skills().size() == 3 && view.me().skills().getFirst().id().equals("giant_charge")
+		check(helper, view.me().skills().size() == 4 && view.me().skills().getLast().id().equals("giant_leap") && view.me().skills().getFirst().id().equals("giant_charge")
 				&& view.me().skills().getFirst().remaining() > 0 && view.me().skills().get(1).remaining() == 0, "cooldowns " + view.me());
 		view = com.mayhem.raid.RaidNetworking.view(hunter);
 		check(helper, view.me().role() == role[1] && view.me().lives() == 2 && view.me().skills().isEmpty(), "hunter " + view.me());
@@ -2269,7 +2400,7 @@ public class RaidGameTests {
 		for (int i = 0; i < 3; i++) {
 			tickRaid(helper, 1);
 			fists.add(action(boss));
-			for (int t = 0; t < 21; t++) {
+			for (int t = 0; t < 43; t++) {
 				aimAt(boss, 0, 5, true);
 				tickRaid(helper, 1);
 			}

@@ -1265,5 +1265,333 @@
         "preload": true
       }
     ]
+  },
+  "skill.giant_leap": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/enderdragon/wings1",
+        "volume": 0.18,
+        "pitch": 0.6,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings2",
+        "volume": 0.18,
+        "pitch": 0.6,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings3",
+        "volume": 0.18,
+        "pitch": 0.6,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings4",
+        "volume": 0.18,
+        "pitch": 0.6,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings5",
+        "volume": 0.18,
+        "pitch": 0.6,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings6",
+        "volume": 0.18,
+        "pitch": 0.6,
+        "attenuation_distance": 80
+      }
+    ],
+    "subtitle": "subtitles.mayhem.skill.giant_leap"
+  },
+  "skill.giant_slam_low": {
+    "sounds": [
+      {
+        "name": "minecraft:item/mace/smash_ground_heavy",
+        "volume": 0.12,
+        "pitch": 0.8,
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "skill.giant_charge_step": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/ravager/step1",
+        "volume": 0.12,
+        "pitch": 0.7,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/ravager/step2",
+        "volume": 0.12,
+        "pitch": 0.7,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/ravager/step3",
+        "volume": 0.12,
+        "pitch": 0.7,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/ravager/step4",
+        "volume": 0.12,
+        "pitch": 0.7,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/ravager/step5",
+        "volume": 0.12,
+        "pitch": 0.7,
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "skill.giant_charge_hit": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/warden/attack_impact_1",
+        "volume": 0.11,
+        "pitch": 0.75,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/warden/attack_impact_2",
+        "volume": 0.11,
+        "pitch": 0.75,
+        "attenuation_distance": 80
+      }
+    ],
+    "subtitle": "subtitles.mayhem.skill.giant_charge_hit"
+  },
+  "skill.giant_upheaval_cast": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/ravager/roar1",
+        "volume": 0.06,
+        "pitch": 0.7,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/ravager/roar2",
+        "volume": 0.06,
+        "pitch": 0.7,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/ravager/roar3",
+        "volume": 0.06,
+        "pitch": 0.7,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/ravager/roar4",
+        "volume": 0.06,
+        "pitch": 0.7,
+        "attenuation_distance": 80
+      }
+    ],
+    "subtitle": "subtitles.mayhem.skill.giant_upheaval_cast"
+  },
+  "skill.giant_upheaval_hit": {
+    "sounds": [
+      {
+        "name": "minecraft:item/mace/smash_ground1",
+        "volume": 0.07,
+        "pitch": 0.75,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:item/mace/smash_ground2",
+        "volume": 0.07,
+        "pitch": 0.75,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:item/mace/smash_ground3",
+        "volume": 0.07,
+        "pitch": 0.75,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:item/mace/smash_ground4",
+        "volume": 0.07,
+        "pitch": 0.75,
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "skill.giant_gravel": {
+    "sounds": [
+      {
+        "name": "minecraft:dig/gravel1",
+        "volume": 0.2,
+        "pitch": 0.75,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:dig/gravel2",
+        "volume": 0.2,
+        "pitch": 0.75,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:dig/gravel3",
+        "volume": 0.2,
+        "pitch": 0.75,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:dig/gravel4",
+        "volume": 0.2,
+        "pitch": 0.75,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:step/gravel1",
+        "volume": 0.2,
+        "pitch": 0.8,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:step/gravel2",
+        "volume": 0.2,
+        "pitch": 0.8,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:step/gravel3",
+        "volume": 0.2,
+        "pitch": 0.8,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:step/gravel4",
+        "volume": 0.2,
+        "pitch": 0.8,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:block/pointed_dripstone/land1",
+        "volume": 0.12,
+        "pitch": 0.7,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:block/pointed_dripstone/land2",
+        "volume": 0.12,
+        "pitch": 0.7,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:block/pointed_dripstone/land3",
+        "volume": 0.12,
+        "pitch": 0.7,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:block/pointed_dripstone/land4",
+        "volume": 0.12,
+        "pitch": 0.7,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:block/pointed_dripstone/land5",
+        "volume": 0.12,
+        "pitch": 0.7,
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "raid.siege_giant.step_low": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/ravager/step1",
+        "volume": 0.15,
+        "pitch": 0.7,
+        "attenuation_distance": 64
+      },
+      {
+        "name": "minecraft:mob/ravager/step2",
+        "volume": 0.15,
+        "pitch": 0.7,
+        "attenuation_distance": 64
+      },
+      {
+        "name": "minecraft:mob/ravager/step3",
+        "volume": 0.15,
+        "pitch": 0.7,
+        "attenuation_distance": 64
+      },
+      {
+        "name": "minecraft:mob/ravager/step4",
+        "volume": 0.15,
+        "pitch": 0.7,
+        "attenuation_distance": 64
+      },
+      {
+        "name": "minecraft:mob/ravager/step5",
+        "volume": 0.15,
+        "pitch": 0.7,
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "raid.siege_giant.hurt": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/irongolem/hit1",
+        "volume": 0.225,
+        "pitch": 0.7,
+        "attenuation_distance": 64
+      },
+      {
+        "name": "minecraft:mob/irongolem/hit2",
+        "volume": 0.225,
+        "pitch": 0.7,
+        "attenuation_distance": 64
+      },
+      {
+        "name": "minecraft:mob/irongolem/hit3",
+        "volume": 0.225,
+        "pitch": 0.7,
+        "attenuation_distance": 64
+      },
+      {
+        "name": "minecraft:mob/irongolem/hit4",
+        "volume": 0.225,
+        "pitch": 0.7,
+        "attenuation_distance": 64
+      },
+      {
+        "name": "minecraft:mob/irongolem/damage1",
+        "volume": 0.18,
+        "pitch": 0.75,
+        "attenuation_distance": 64
+      },
+      {
+        "name": "minecraft:mob/irongolem/damage1",
+        "volume": 0.18,
+        "pitch": 0.6,
+        "attenuation_distance": 64
+      },
+      {
+        "name": "minecraft:mob/irongolem/damage2",
+        "volume": 0.18,
+        "pitch": 0.75,
+        "attenuation_distance": 64
+      },
+      {
+        "name": "minecraft:mob/irongolem/damage2",
+        "volume": 0.18,
+        "pitch": 0.6,
+        "attenuation_distance": 64
+      }
+    ],
+    "subtitle": "subtitles.mayhem.raid.siege_giant.hurt"
   }
 }
