@@ -192,6 +192,10 @@ public final class TimeWarp {
 					FACTOR.merge(e, zone.ratio(), Math::min);
 				}
 			}
+			// 보스전의 보스: 시간이 느려지는 대신 둔화·짧은 기절
+			com.mayhem.raid.RaidTeams.boss(server).filter(boss -> boss != zone.owner() && boss.level() == zone.owner().level()
+					&& boss.distanceToSqr(zone.owner()) <= zone.radius() * zone.radius() && Targets.canHit(zone.owner(), boss))
+					.ifPresent(boss -> com.mayhem.raid.BossGuard.inTimeZone(boss, zone.mobsOnly()));
 		}
 		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
 			float factor = FACTOR.getOrDefault(player, 1F);
@@ -296,7 +300,7 @@ public final class TimeWarp {
 			return true;
 		}
 		if (e == owner || e instanceof SkillFx || e.isSpectator() || e.getType().builtInRegistryHolder().is(NetheriteRewards.BOSSES)
-				|| IMMUNE.containsKey(e.getUUID()) || accelerated(e)) {
+				|| IMMUNE.containsKey(e.getUUID()) || accelerated(e) || com.mayhem.raid.BossGuard.isBoss(e)) {
 			return false;
 		}
 		if (e instanceof LivingEntity living && !Targets.canHit(owner, living)) {

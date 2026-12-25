@@ -71,6 +71,7 @@ public final class BossRaid {
 
 	public static void register() {
 		BossRegistry.register();
+		BossBody.init();
 		ServerMemory.onStop(BossRaid::forget);
 		ServerTickEvents.END_SERVER_TICK.register(BossRaid::tick);
 		ServerLifecycleEvents.SERVER_STARTED.register(BossRaid::recover);
@@ -97,6 +98,8 @@ public final class BossRaid {
 		OFFERED.clear();
 		bossDead = false;
 		returning = 0;
+		BossBody.forget();
+		BossGuard.forget();
 	}
 
 	public static boolean running(MinecraftServer server) {
@@ -126,6 +129,7 @@ public final class BossRaid {
 		}
 		RaidState raid = RaidState.get(server);
 		clearMap(server);
+		server.getPlayerList().getPlayers().forEach(BossBody::remove);
 		forget();
 		Map<UUID, String> names = new LinkedHashMap<>();
 		players.forEach(p -> names.put(p.getUUID(), p.getPlainTextName()));
@@ -182,6 +186,7 @@ public final class BossRaid {
 	private static void seal(MinecraftServer server) {
 		RaidState raid = RaidState.get(server);
 		raid.setPhase(RaidPhase.SEAL);
+		embody(server);
 		RaidTeams.boss(server).ifPresent(BossRaid::toCentre);
 		List<ItemStack> kit = raid.kit().isEmpty() ? defaultKit() : raid.kit();
 		List<ServerPlayer> hunters = RaidTeams.hunters(server);
@@ -222,8 +227,23 @@ public final class BossRaid {
 	static void onUnseal(MinecraftServer server) {
 		RaidState raid = RaidState.get(server);
 		raid.setPhase(RaidPhase.FIGHT);
+		embody(server);
 		RaidTeams.boss(server).ifPresent(BossRaid::freeSpace);
 		announce(server, Component.translatable("mayhem.raid.unsealed"), Component.translatable("mayhem.raid.unsealed.title"));
+	}
+
+	/** 보스의 몸을 지금 토벌자 수에 맞춰 입힌다 */
+	private static void embody(MinecraftServer server) {
+		RaidScaling.Row table = RaidScaling.row(RaidTeams.hunterCount(server));
+		RaidScaling.Row row = new RaidScaling.Row(table.health() * RaidState.get(server).settings().healthPercent() / 100F,
+				table.reduction(), table.cooldownCut());
+		RaidTeams.boss(server).ifPresentOrElse(boss -> definition(server).ifPresent(def -> BossBody.apply(boss, def, row)),
+				() -> BossBody.reserve(row));
+	}
+
+	/** 이번 판의 보스 */
+	public static Optional<BossDefinition> definition(MinecraftServer server) {
+		return RaidState.get(server).boss().flatMap(id -> BossRegistry.get(server, id));
 	}
 
 	/** 봉인된 보스를 블록으로 가둬 놓았으면 걷어낸다 */
@@ -238,6 +258,7 @@ public final class BossRaid {
 
 	/** END_SERVER_TICK마다. 테스트는 직접 부른다. */
 	public static void tick(MinecraftServer server) {
+		BossGuard.tick();
 		if (returning > 0 && --returning == 0) {
 			sendHome(server);
 			clearMap(server);
@@ -279,6 +300,9 @@ public final class BossRaid {
 		}
 		if (raid.phase() == RaidPhase.SEAL || raid.phase().fighting()) {
 			keepInside(server, raid);
+			// 나갔다 돌아온 보스(접속 처리가 모두 끝난 뒤)
+			RaidTeams.boss(server).ifPresent(boss -> definition(server).ifPresent(def -> BossBody.restore(boss, def)));
+			BossBody.tick(server);
 		}
 		if (raid.phase().fighting()) {
 			tickDead(server, raid);
@@ -484,7 +508,7 @@ public final class BossRaid {
 	}
 
 	private static Optional<ArenaDefinition> arena(MinecraftServer server) {
-		return RaidState.get(server).boss().flatMap(id -> BossRegistry.get(server, id))
+		return definition(server)
 				.flatMap(boss -> ArenaDefinition.get(server, boss.arena()));
 	}
 
@@ -621,6 +645,7 @@ public final class BossRaid {
 
 	/** 이 판 때문에 전투맵에 있거나 관전 중인 사람만 되돌린다 */
 	private static void sendHome(ServerPlayer player) {
+		BossBody.remove(player);
 		MinecraftServer server = player.level().getServer();
 		RaidState raid = RaidState.get(server);
 		boolean spectating = player.removeTag(SPECTATING);

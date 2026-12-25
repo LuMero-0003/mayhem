@@ -31,6 +31,14 @@ public final class TimedModifiers {
 		if (instance == null || entity.level().getServer() == null) {
 			return;
 		}
+		if (amount < 0 && entity instanceof net.minecraft.server.level.ServerPlayer boss && com.mayhem.raid.BossGuard.isBoss(boss)) {
+			// 보스전의 보스: 덫 같은 속박도 군중 제어
+			ticks = com.mayhem.raid.BossGuard.controlTicks(boss, id + "/" + attribute.getRegisteredName(), ticks);
+			amount *= com.mayhem.raid.BossGuard.CONTROL_SCALE;
+			if (ticks <= 0) {
+				return;
+			}
+		}
 		instance.addOrUpdateTransientModifier(new AttributeModifier(id, amount, operation));
 		int end = entity.level().getServer().getTickCount() + ticks;
 		ENTRIES.removeIf(e -> e.entity() == entity && e.id().equals(id) && e.attribute().equals(attribute));

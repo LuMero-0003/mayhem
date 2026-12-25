@@ -2180,5 +2180,6 @@
 	"mayhem.raid.boss_wins": "%s wins! All hunters are down",
 	"mayhem.raid.aborted": "The boss raid was cancelled: %s",
 	"mayhem.raid.restarted": "the server restarted",
-	"boss.mayhem.siege_giant": "Siege Giant"
+	"boss.mayhem.siege_giant": "Siege Giant",
+	"mayhem.raid.stage": "The boss grows stronger! Each hunter received an augment token"
 }

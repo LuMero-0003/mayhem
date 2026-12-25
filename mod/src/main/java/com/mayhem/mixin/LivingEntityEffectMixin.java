@@ -1,6 +1,10 @@
 package com.mayhem.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.mayhem.alchemy.Alchemy;
+import com.mayhem.raid.BossGuard;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -13,6 +17,16 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 /** 연금술사: 물약 효과 지속·강화·자기 해로운 효과 면역({@link Alchemy}). */
 @Mixin(LivingEntity.class)
 public abstract class LivingEntityEffectMixin {
+	/** 보스전의 보스: 군중 제어 감소·면역 */
+	@WrapMethod(method = "addEffect(Lnet/minecraft/world/effect/MobEffectInstance;Lnet/minecraft/world/entity/Entity;)Z")
+	private boolean mayhem$raidBoss(MobEffectInstance effect, Entity source, Operation<Boolean> original) {
+		if ((Object) this instanceof ServerPlayer player && BossGuard.isBoss(player)) {
+			MobEffectInstance changed = BossGuard.effect(player, effect, source);
+			return changed != null && original.call(changed, source);
+		}
+		return original.call(effect, source);
+	}
+
 	@Inject(method = "addEffect(Lnet/minecraft/world/effect/MobEffectInstance;Lnet/minecraft/world/entity/Entity;)Z",
 			at = @At("HEAD"), cancellable = true)
 	private void mayhem$selfImmune(MobEffectInstance effect, Entity source, CallbackInfoReturnable<Boolean> cir) {

@@ -12,8 +12,12 @@ import com.mayhem.game.GameState;
 import com.mayhem.network.AugmentNetworking;
 import com.mayhem.raid.Arena;
 import com.mayhem.raid.ArenaDefinition;
+import com.mayhem.raid.BossBody;
+import com.mayhem.raid.BossGuard;
 import com.mayhem.raid.BossRaid;
 import com.mayhem.raid.RaidPhase;
+import com.mayhem.raid.RaidScaling;
+import com.mayhem.raid.RaidScaling.Row;
 import com.mayhem.raid.RaidSettings;
 import com.mayhem.raid.RaidState;
 import com.mayhem.raid.RaidTeams;
@@ -320,6 +324,7 @@ public class RaidGameTests {
 			players.add(player(helper));
 		}
 		state.start();
+		players.forEach(AugmentService::resetIfNewGame);
 		check(helper, BossRaid.start(server, players, players.getFirst().getUUID()), "raid starts");
 		check(helper, RaidState.get(server).phase() == RaidPhase.PICK, "starts with the boss pick");
 		return players;
@@ -531,6 +536,225 @@ public class RaidGameTests {
 			check(helper, p.level() == server.overworld() && !p.blockPosition().closerThan(Arena.origin(slot).offset(48, 9, 48), 100),
 					"sent home");
 		}
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	// ---- 보스의 몸 ----
+
+	private static void vulnerable(ServerPlayer player) {
+		player.getAbilities().invulnerable = false;
+		player.connection.handleAcceptPlayerLoad(new net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket());
+	}
+
+	/** 결전 중인 보스를 감소 없는 체력 3100으로 */
+	private static ServerPlayer plainBoss(GameTestHelper helper, List<ServerPlayer> players) {
+		ServerPlayer boss = players.getFirst();
+		vulnerable(boss);
+		BossBody.apply(boss, com.mayhem.raid.BossRegistry.get(helper.getLevel().getServer(), GIANT).orElseThrow(), new Row(3100, 0, 0));
+		return boss;
+	}
+
+	private static boolean hit(ServerPlayer boss, ServerPlayer hunter, float amount) {
+		return boss.hurtServer(boss.level(), hunter.damageSources().indirectMagic(hunter, hunter), amount);
+	}
+
+	@GameTest
+	public void scalingTable(GameTestHelper helper) {
+		check(helper, RaidScaling.row(1).equals(new Row(400, 0F, 0F)), "1");
+		check(helper, RaidScaling.row(4).equals(new Row(1500, 0.14F, 0.15F)), "4");
+		check(helper, RaidScaling.row(8).equals(new Row(3100, 0.30F, 0.32F)), "8");
+		check(helper, RaidScaling.row(10).equals(new Row(3900, 0.30F, 0.35F)), "10 = 3100 + 2 x 400");
+		helper.succeed();
+	}
+
+	@GameTest
+	public void bossBodyAppliesAndRemoves(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 4);
+		ServerPlayer boss = players.getFirst();
+		check(helper, boss.getMaxHealth() == 1500F && boss.getHealth() == 1500F, "health " + boss.getHealth() + "/" + boss.getMaxHealth());
+		check(helper, Math.abs(boss.getScale() - 3.2F) < 0.001F, "scale " + boss.getScale());
+		check(helper, boss.getInventory().isEmpty(), "no items");
+		check(helper, GIANT.equals(boss.getAttached(BossBody.BOSS)) && !BossGuard.isBoss(players.get(1)), "marked");
+		BossBody.remove(boss);
+		check(helper, boss.getMaxHealth() == 20F && boss.getHealth() == 20F && boss.getScale() == 1F, "back to normal");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 66%·33%에서 한 번씩만 강해지고 그때마다 토벌대가 선택권을 받는다 */
+	@GameTest
+	public void stageDoesNotGoBack(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 4);
+		ServerPlayer boss = players.getFirst();
+		int tokens = AugmentService.data(players.get(1)).tokens();
+		check(helper, BossBody.stage(boss) == 0, "starts at 0");
+		boss.setHealth(900);
+		tickRaid(helper, 1);
+		check(helper, BossBody.stage(boss) == 1, "60% is stage 1");
+		boss.setHealth(1200);
+		tickRaid(helper, 1);
+		check(helper, BossBody.stage(boss) == 1, "healing does not go back");
+		boss.setHealth(450);
+		tickRaid(helper, 2);
+		check(helper, BossBody.stage(boss) == 2, "30% is stage 2");
+		check(helper, AugmentService.data(players.get(1)).tokens() == tokens + 2, "one token per stage");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void nextGameIsClean(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 2);
+		ServerPlayer boss = players.getFirst();
+		endRaid(helper);
+		check(helper, boss.getMaxHealth() == 20F && boss.getScale() == 1F && !BossGuard.isBoss(boss), "normal player again");
+		helper.succeed();
+	}
+
+	/** 나갔다 돌아온 보스는 몸과 남은 체력이 그대로 */
+	@GameTest
+	public void bossKeepsHealthAfterRejoin(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 4);
+		ServerPlayer boss = players.getFirst();
+		boss.setHealth(500);
+		tickRaid(helper, 1);
+		boss.connection.onDisconnect(new net.minecraft.network.DisconnectionDetails(net.minecraft.network.chat.Component.literal("test")));
+		tickRaid(helper, 5);
+		ServerPlayer again = rejoin(helper, boss);
+		tickRaid(helper, 1);
+		check(helper, again.getMaxHealth() == 1500F && again.getHealth() == 500F, "health " + again.getHealth() + "/" + again.getMaxHealth());
+		check(helper, BossBody.stage(again) == 1, "stage stays");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	// ---- 보스 보호 ----
+
+	@GameTest
+	public void eachAttackerHasOwnInvulnerability(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 8);
+		ServerPlayer boss = plainBoss(helper, players);
+		players.stream().skip(1).forEach(hunter -> hit(boss, hunter, 10));
+		check(helper, boss.getHealth() == 3020F, "8 hunters x 10, health " + boss.getHealth());
+		hit(boss, players.get(1), 10);
+		check(helper, boss.getHealth() == 3020F, "the same hunter again is ignored, health " + boss.getHealth());
+		tickRaid(helper, 21);
+		hit(boss, players.get(1), 10);
+		check(helper, boss.getHealth() == 3010F, "and lands later, health " + boss.getHealth());
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void hunterCountReducesDamage(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 2);
+		ServerPlayer boss = players.getFirst();
+		vulnerable(boss);
+		hit(boss, players.get(1), 100);
+		check(helper, Math.abs(boss.getHealth() - 655F) < 0.01F, "750 - 95, health " + boss.getHealth());
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void controlIsReducedThenImmune(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 1);
+		ServerPlayer boss = plainBoss(helper, players);
+		var slowness = net.minecraft.world.effect.MobEffects.SLOWNESS;
+		java.util.function.IntSupplier slow = () -> {
+			boss.removeEffect(slowness);
+			boss.addEffect(new net.minecraft.world.effect.MobEffectInstance(slowness, 100, 4), players.get(1));
+			return boss.hasEffect(slowness) ? boss.getEffect(slowness).getDuration() : 0;
+		};
+		check(helper, slow.getAsInt() == 30, "100 -> 30");
+		check(helper, boss.getEffect(slowness).getAmplifier() == 1, "V -> II, got " + boss.getEffect(slowness).getAmplifier());
+		tickRaid(helper, 130);
+		check(helper, slow.getAsInt() == 0, "immune 100 ticks after it ended");
+		tickRaid(helper, 61);
+		check(helper, slow.getAsInt() == 30, "again after 161 ticks");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void stunIgnoresResistance(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 1);
+		ServerPlayer boss = plainBoss(helper, players);
+		BossGuard.stun(boss, 60);
+		tickRaid(helper, 59);
+		check(helper, BossGuard.stunned(boss) && boss.getAttributeValue(Attributes.MOVEMENT_SPEED) == 0, "stunned and rooted");
+		tickRaid(helper, 1);
+		check(helper, !BossGuard.stunned(boss) && boss.getAttributeValue(Attributes.MOVEMENT_SPEED) > 0, "over after 60 ticks");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void bossIsNotKnockedBack(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 1);
+		ServerPlayer boss = plainBoss(helper, players);
+		ServerPlayer hunter = players.get(1);
+		boss.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+		boss.push(1, 1, 1);
+		check(helper, boss.getDeltaMovement().equals(net.minecraft.world.phys.Vec3.ZERO), "pushed " + boss.getDeltaMovement());
+		hunter.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+		hunter.push(1, 1, 1);
+		check(helper, hunter.getDeltaMovement().x == 1, "hunters still are");
+		var packet = new net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket(boss);
+		check(helper, BossGuard.blocksMotion(boss, packet) && !BossGuard.blocksMotion(hunter, packet), "pull packets are dropped");
+		BossGuard.move(() -> check(helper, !BossGuard.blocksMotion(boss, packet), "except from the boss's own skills"));
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void ratioDamageIsCapped(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 1);
+		ServerPlayer boss = plainBoss(helper, players);
+		var bleeding = com.mayhem.combat.Bleed.BLEEDING.value();
+		bleeding.applyEffectTick(boss.level(), boss, 0);
+		check(helper, boss.getHealth() < 3100F && boss.getHealth() >= 3069F, "one bleed tick, health " + boss.getHealth());
+		BossBody.apply(boss, com.mayhem.raid.BossRegistry.get(helper.getLevel().getServer(), GIANT).orElseThrow(), new Row(200, 0, 0));
+		bleeding.applyEffectTick(boss.level(), boss, 0);
+		check(helper, boss.getHealth() < 200F && boss.getHealth() >= 198F, "1% of 200, health " + boss.getHealth());
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void sealedBossTakesNothing(GameTestHelper helper) {
+		List<ServerPlayer> players = sealRaid(helper, 1);
+		ServerPlayer boss = plainBoss(helper, players);
+		hit(boss, players.get(1), 10);
+		boss.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.POISON, 100), players.get(1));
+		check(helper, boss.getHealth() == 3100F && boss.getActiveEffects().isEmpty(), "health " + boss.getHealth());
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 시간 감속은 20% 둔화, 시간정지는 0.5초 기절로 바뀐다. 덫도 군중 제어다. */
+	@GameTest
+	public void timeZonesAndTrapsAreControl(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 1);
+		ServerPlayer boss = plainBoss(helper, players);
+		double speed = boss.getAttributeValue(Attributes.MOVEMENT_SPEED);
+		BossGuard.inTimeZone(boss, false);
+		tickRaid(helper, 1);
+		check(helper, Math.abs(boss.getAttributeValue(Attributes.MOVEMENT_SPEED) - speed * 0.8) < 1e-6, "20% slower");
+		tickRaid(helper, 2);
+		check(helper, boss.getAttributeValue(Attributes.MOVEMENT_SPEED) == speed, "back outside the zone");
+		BossGuard.inTimeZone(boss, true);
+		tickRaid(helper, 9);
+		check(helper, BossGuard.stunned(boss), "half a second");
+		BossGuard.inTimeZone(boss, true);
+		tickRaid(helper, 1);
+		check(helper, !BossGuard.stunned(boss), "a lasting zone does not keep the boss stunned");
+		var trap = com.mayhem.Mayhem.id("trap");
+		com.mayhem.combat.TimedModifiers.apply(boss, Attributes.MOVEMENT_SPEED, trap, -1,
+				net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL, 60);
+		check(helper, Math.abs(boss.getAttributeValue(Attributes.MOVEMENT_SPEED) - speed * 0.7) < 1e-6, "a trap only slows");
+		boss.getAttribute(Attributes.MOVEMENT_SPEED).removeModifier(trap);
 		endRaid(helper);
 		helper.succeed();
 	}

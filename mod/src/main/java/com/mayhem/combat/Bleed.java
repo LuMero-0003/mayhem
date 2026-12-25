@@ -50,7 +50,7 @@ public final class Bleed {
 	private Bleed() {
 	}
 
-	static boolean ticking() {
+	public static boolean ticking() {
 		return ticking;
 	}
 
@@ -95,7 +95,7 @@ public final class Bleed {
 	}
 
 	private static void tick(ServerLevel level, LivingEntity entity, int amplifier) {
-		float damage = Math.clamp(entity.getMaxHealth() * HEALTH_RATIO, MIN_DAMAGE, MAX_DAMAGE);
+		float damage = com.mayhem.raid.BossGuard.capRatio(entity, Math.clamp(entity.getMaxHealth() * HEALTH_RATIO, MIN_DAMAGE, MAX_DAMAGE));
 		ServerPlayer owner = OWNER.get(entity);
 		if (owner != null && (owner.isRemoved() || owner.level() != level)) {
 			owner = null;

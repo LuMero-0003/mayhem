@@ -1,0 +1,204 @@
+package com.mayhem.raid;
+
+import com.mayhem.ServerMemory;
+import com.mayhem.combat.AugmentDamage;
+import com.mayhem.combat.Bleed;
+import com.mayhem.combat.DamageCredit;
+import com.mayhem.combat.WaterPrison;
+import com.mayhem.mixin.LivingEntityHurtAccessor;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.BooleanSupplier;
+import net.minecraft.core.Holder;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectCategory;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * 여러 명에게 둘러싸이는 보스를 위한 보호: 때린 사람마다 따로 세는 무적 시간, 군중 제어 감소와 재적용 면역, 밀치기·끌기 면역.
+ * 시간은 보스전 tick({@link #tick})으로 센다.
+ */
+public final class BossGuard {
+	/** 군중 제어의 지속시간·세기에 곱하는 값 */
+	public static final float CONTROL_SCALE = 0.3F;
+	/** 같은 종류가 끝난 뒤 다시 걸리지 않는 시간 */
+	public static final int CONTROL_IMMUNE = 160;
+	/** 시간정지 대신 받는 기절 */
+	public static final int TIME_STOP_STUN = 10;
+	/** 시간 감속 대신 받는 둔화 */
+	public static final double TIME_SLOW = 0.2;
+	/** 체력 비율 피해의 한도(최대 체력 대비) */
+	public static final float RATIO_CAP = 0.01F;
+
+	private static final UUID NOBODY = new UUID(0, 0);
+
+	/** 때린 사람 한 명의 무적 시간 */
+	private record Slot(int endTick, float lastHurt) {
+	}
+
+	private static final Map<UUID, Slot> HITS = ServerMemory.map();
+	/** 군중 제어 종류 → 다시 걸릴 수 있는 tick */
+	private static final Map<String, Integer> CONTROL = ServerMemory.map();
+	private static int now;
+	private static int stunnedUntil;
+	private static int slowedUntil;
+	private static boolean moving;
+
+	private BossGuard() {
+	}
+
+	static void tick() {
+		now++;
+	}
+
+	static void forget() {
+		HITS.clear();
+		CONTROL.clear();
+		now = 0;
+		stunnedUntil = 0;
+		slowedUntil = 0;
+	}
+
+	public static boolean isBoss(@Nullable Entity entity) {
+		return entity instanceof Player player && player.hasAttached(BossBody.BOSS);
+	}
+
+	// ---- 피해 ----
+
+	/** 보스가 맞는 동안 무적 시간을 때린 사람의 것으로 바꿔 끼운다. hurt = 원래 hurtServer */
+	public static boolean hurt(ServerPlayer boss, DamageSource source, BooleanSupplier hurt) {
+		if (source.is(DamageTypes.IN_WALL) || source.is(DamageTypes.CRAMMING) || source.is(DamageTypes.FALL)) {
+			// 큰 몸이 블록에 끼이거나 턱에서 내려올 때
+			return false;
+		}
+		if (AugmentDamage.current() != null || Bleed.ticking()) {
+			// 증강 피해·출혈은 스스로 무적 시간을 지우고 되돌린다
+			return hurt.getAsBoolean();
+		}
+		UUID key = attacker(boss, source);
+		LivingEntityHurtAccessor access = (LivingEntityHurtAccessor) boss;
+		Slot slot = HITS.get(key);
+		boss.damageCooldownTime = slot == null ? 0 : Math.max(0, slot.endTick() - now);
+		access.mayhem$setLastHurt(slot == null ? 0 : slot.lastHurt());
+		try {
+			return hurt.getAsBoolean();
+		} finally {
+			HITS.put(key, new Slot(now + boss.damageCooldownTime, access.mayhem$getLastHurt()));
+			boss.damageCooldownTime = 0;
+			access.mayhem$setLastHurt(0);
+		}
+	}
+
+	private static UUID attacker(ServerPlayer boss, DamageSource source) {
+		if (source.getEntity() != null) {
+			return source.getEntity().getUUID();
+		}
+		ServerPlayer owner = DamageCredit.attacker(boss, source);
+		return owner == null ? NOBODY : owner.getUUID();
+	}
+
+	/** 인원 보정 */
+	public static float modify(Entity target, float amount) {
+		return isBoss(target) ? amount * BossBody.damageScale() : amount;
+	}
+
+	/** 최대 체력에 비례하는 피해의 한도 */
+	public static float capRatio(net.minecraft.world.entity.LivingEntity target, float amount) {
+		return isBoss(target) ? Math.min(amount, target.getMaxHealth() * RATIO_CAP) : amount;
+	}
+
+	// ---- 군중 제어 ----
+
+	/** 줄어든 지속시간. 걸려 있거나 끝난 지 {@link #CONTROL_IMMUNE} tick이 안 됐으면 0(걸리지 않음) */
+	public static int controlTicks(ServerPlayer boss, String kind, int ticks) {
+		if (ticks <= 0 || !RaidTeams.fighting(boss.level().getServer()) || now < CONTROL.getOrDefault(kind, 0)) {
+			return 0;
+		}
+		int reduced = Math.max(1, Math.round(ticks * CONTROL_SCALE));
+		CONTROL.put(kind, now + reduced + CONTROL_IMMUNE);
+		return reduced;
+	}
+
+	/** 약점: 저항과 면역을 무시하는 기절 */
+	public static void stun(ServerPlayer boss, int ticks) {
+		if (isBoss(boss)) {
+			stunnedUntil = Math.max(stunnedUntil, now + ticks);
+		}
+	}
+
+	public static boolean stunned(ServerPlayer boss) {
+		return isBoss(boss) && now < stunnedUntil;
+	}
+
+	static boolean timeSlowed() {
+		return now < slowedUntil;
+	}
+
+	/** 시간 감속·정지 영역 안(매 tick). 보스의 시간은 느려지지 않고 둔화·짧은 기절로 바뀐다. */
+	public static void inTimeZone(ServerPlayer boss, boolean stop) {
+		if (!stop) {
+			slowedUntil = now + 2;
+		} else if (controlTicks(boss, "time_stop", 40) > 0) {
+			stun(boss, TIME_STOP_STUN);
+		}
+	}
+
+	private static @Nullable String kind(Holder<MobEffect> effect) {
+		return effect.is(MobEffects.SLOWNESS) ? "slowness"
+				: effect.is(MobEffects.BLINDNESS) ? "blindness"
+				: effect.is(MobEffects.DARKNESS) ? "darkness"
+				: effect.is(MobEffects.NAUSEA) ? "nausea"
+				: effect.is(MobEffects.FREEZING) ? "freezing"
+				: effect.value() == WaterPrison.EFFECT.value() ? "water_prison"
+				: null;
+	}
+
+	/** 보스에게 붙을 상태 효과. 붙지 않으면 null */
+	public static @Nullable MobEffectInstance effect(ServerPlayer boss, MobEffectInstance effect, @Nullable Entity source) {
+		if (source == boss || effect.getEffect().value().getCategory() != MobEffectCategory.HARMFUL) {
+			return effect;
+		}
+		if (!RaidTeams.fighting(boss.level().getServer()) || effect.is(MobEffects.LEVITATION)) {
+			return null;
+		}
+		String kind = kind(effect.getEffect());
+		if (kind == null) {
+			return effect;
+		}
+		int ticks = controlTicks(boss, kind, effect.getDuration());
+		int level = Math.max(0, Math.round((effect.getAmplifier() + 1) * CONTROL_SCALE) - 1);
+		return ticks <= 0 ? null : new MobEffectInstance(effect.getEffect(), ticks, level, effect.isAmbient(), effect.isVisible(),
+				effect.showIcon());
+	}
+
+	// ---- 밀치기·끌기 ----
+
+	/** 보스 자신의 스킬이 보스를 움직이는 동안만 속도 패킷을 보낼 수 있다 */
+	public static void move(Runnable action) {
+		boolean before = moving;
+		moving = true;
+		try {
+			action.run();
+		} finally {
+			moving = before;
+		}
+	}
+
+	public static boolean immovable(Entity entity) {
+		return !moving && isBoss(entity);
+	}
+
+	/** 플레이어는 자기 클라이언트가 움직이므로, 남이 준 속도는 이 패킷으로만 전해진다 */
+	public static boolean blocksMotion(ServerPlayer receiver, Packet<?> packet) {
+		return packet instanceof ClientboundSetEntityMotionPacket motion && motion.id() == receiver.getId() && immovable(receiver);
+	}
+}

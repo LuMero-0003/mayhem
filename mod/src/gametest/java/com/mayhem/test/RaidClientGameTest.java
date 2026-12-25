@@ -34,7 +34,7 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		}));
 		context.waitFor(mc -> placed[0], 400);
 		require(placed[1], "canyon placed in the arena dimension");
-		context.runOnClient(mc -> mc.options.renderDistance().set(12));
+		context.runOnClient(mc -> mc.options.renderDistance().set(8));
 		view(context, world, "raid_arena_top", 48, 100, 48, 0F, 90F);
 		view(context, world, "raid_arena_angle", 48, 58, -4, 0F, 48F);
 		view(context, world, "raid_arena_camp", 74.5, 14, 74.5, 135F, 2F);

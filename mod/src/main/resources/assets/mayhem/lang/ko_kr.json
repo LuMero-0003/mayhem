@@ -2180,5 +2180,6 @@
 	"mayhem.raid.boss_wins": "보스 %s 승리! 토벌대 전멸",
 	"mayhem.raid.aborted": "보스전이 무효가 되었습니다: %s",
 	"mayhem.raid.restarted": "서버가 다시 시작됨",
-	"boss.mayhem.siege_giant": "파성거인"
+	"boss.mayhem.siege_giant": "파성거인",
+	"mayhem.raid.stage": "보스가 강해졌습니다! 토벌대는 선택권을 1장씩 받았습니다"
 }
