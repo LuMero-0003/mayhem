@@ -84,6 +84,9 @@ public class Mayhem implements ModInitializer {
 		com.mayhem.combat.StatusAttack.register();
 		com.mayhem.combat.Crits.register();
 		com.mayhem.combat.SpectatorHold.register();
+		// 모든 모드에서 사망 화면 없이 바로 부활한다(2026-12-26). 게임 규칙은 차원마다 따로 있다
+		net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STARTED.register(server -> server.getAllLevels()
+				.forEach(level -> level.getGameRules().set(net.minecraft.world.level.gamerules.GameRules.IMMEDIATE_RESPAWN, true, server)));
 		com.mayhem.combat.Phoenix.register();
 		com.mayhem.music.Musician.register();
 		com.mayhem.item.GoldenCrownItem.register();

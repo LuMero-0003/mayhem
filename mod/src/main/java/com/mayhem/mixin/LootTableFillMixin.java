@@ -22,9 +22,11 @@ public abstract class LootTableFillMixin {
 		double luck = ChestLootBonus.luckOf(params);
 		if (luck <= 0) {
 			original.call(container, params, seed);
+			com.mayhem.raid.Arena.finishSupply(container);
 		} else {
 			ChestLootBonus.withLuck(luck, () -> {
 				original.call(container, params, seed);
+				com.mayhem.raid.Arena.finishSupply(container);
 				ChestLootBonus.addExtraRolls((LootTable) (Object) this, container, params, luck);
 			});
 		}

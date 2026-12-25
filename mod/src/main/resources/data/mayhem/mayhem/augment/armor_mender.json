@@ -9,6 +9,12 @@
       "type": "attribute",
       "attribute": "mayhem:durability_saving",
       "amount": 0.4
+    },
+    {
+      "type": "attribute",
+      "attribute": "minecraft:armor",
+      "amount": 3,
+      "mode": "boss_raid"
     }
   ]
 }

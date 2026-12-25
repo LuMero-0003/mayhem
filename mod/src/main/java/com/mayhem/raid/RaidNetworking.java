@@ -2,6 +2,7 @@ package com.mayhem.raid;
 
 import com.mayhem.Mayhem;
 import com.mayhem.ServerMemory;
+import com.mayhem.combat.SpectatorHold;
 import com.mayhem.network.RaidActionPayload;
 import com.mayhem.network.RaidStatePayload;
 import com.mayhem.raid.boss.SiegeGiant;
@@ -68,10 +69,11 @@ public final class RaidNetworking {
 		return new RaidStatePayload(raid.phase(), secondsLeft(raid), RaidTeams.hunterCount(server), BossRaid.readyCount(),
 				new RaidStatePayload.Boss(raid.bossId().map(raid::name).orElse(""), raid.boss(), embodied ? Math.max(0, boss.getHealth()) : 0,
 						embodied ? boss.getMaxHealth() : 0, embodied ? BossBody.stage(boss) : 0, SiegeGiant.armor()),
-				me(server, raid, player.getUUID()));
+				me(server, raid, player));
 	}
 
-	private static RaidStatePayload.Me me(MinecraftServer server, RaidState raid, UUID player) {
+	private static RaidStatePayload.Me me(MinecraftServer server, RaidState raid, ServerPlayer viewer) {
+		UUID player = viewer.getUUID();
 		if (RaidTeams.isBoss(server, player)) {
 			List<RaidStatePayload.Skill> skills = new ArrayList<>();
 			BossRaid.definition(server).ifPresent(def -> {
@@ -80,11 +82,11 @@ public final class RaidNetworking {
 							BossBody.cooldown(def.actives().get(i).cooldown())));
 				}
 			});
-			return new RaidStatePayload.Me(RaidStatePayload.Role.BOSS, 0, false,
+			return new RaidStatePayload.Me(RaidStatePayload.Role.BOSS, 0, 0, false,
 					raid.phase() == RaidPhase.PICK ? BossRaid.offered() : List.of(), skills);
 		}
-		return raid.hunter(player) ? new RaidStatePayload.Me(RaidStatePayload.Role.HUNTER, raid.lives(player), BossRaid.isReady(player),
-				List.of(), List.of()) : RaidStatePayload.Me.WATCHER;
+		return raid.hunter(player) ? new RaidStatePayload.Me(RaidStatePayload.Role.HUNTER, raid.lives(player),
+				(SpectatorHold.remaining(viewer) + 19) / 20, BossRaid.isReady(player), List.of(), List.of()) : RaidStatePayload.Me.WATCHER;
 	}
 
 	/** 이 단계가 끝나기까지. 끝이 정해지지 않았으면 0 */

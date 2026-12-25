@@ -5,15 +5,24 @@ import java.util.List;
 
 /**
  * 보스전 BGM을 한 줄기로 섞는다. 곡마다 소리를 따로 틀면 시작이 tick(0.05초) 단위로 어긋나므로, 전환을 샘플 단위로 직접 계산한다.
- * 규격: design/music/siege_giant/v2/README.md (120 BPM, 한 마디 = 2초, 전투 곡은 모두 같은 길이·화성).
+ * 규격: design/music/siege_giant/v2/README.md (120 BPM, 한 마디 = 2초).
  * 요청은 게임 스레드, {@link #mix}는 소리 스레드에서 부른다.
  */
 public final class RaidMixer {
 	public static final int RATE = 44100;
 	/** 한 마디의 프레임 수 */
 	public static final int BAR = RATE * 2;
-	/** 페이즈가 바뀔 때 두 곡이 겹치는 길이(두 마디). 사용자 요청으로 규격의 0.5초보다 길다(2026-12-26) */
-	private static final int CROSSFADE = BAR * 2;
+	private static final int BEAT = RATE / 2;
+	/**
+	 * 페이즈가 바뀔 때(2026-12-26 사용자가 들어 보고 고름): 앞 곡은 전환음 아래로 OUT 동안 사라지고, 새 곡은 ENTER 뒤에 곡의 끝자락부터
+	 * RISE 동안 커지며 들어와 한 마디 뒤 언제나 첫 마디가 된다. 앞 곡의 위치에서 이으면 자리에 따라 전환음과 화음이 부딪혔다.
+	 */
+	private static final int OUT = BAR;
+	private static final int ENTER = RATE;
+	private static final int RISE = RATE * 3 / 2;
+	/** 다음 전환까지 */
+	private static final int SETTLE = BAR * 2;
+	private static final float PHASE_GAIN = 0.9F;
 	private static final float SHIFT_GAIN = 0.66F;
 	/** 봉인·결전 곡이 들어오고 그 앞 곡이 나가는 길이 */
 	private static final int START = RATE * 3;
@@ -64,7 +73,7 @@ public final class RaidMixer {
 	private final Songs songs;
 	private final List<Voice> voices = new ArrayList<>();
 	private Mode mode = Mode.IDLE;
-	/** 결전이 시작된 뒤 섞은 프레임. 전투 곡은 모두 이 시계의 자리에서 재생한다 */
+	/** 결전이 시작된 뒤 섞은 프레임(박자를 센다) */
 	private long clock;
 	private int phase = -1;
 	private int target = -1;
@@ -80,11 +89,11 @@ public final class RaidMixer {
 		if (mode != Mode.SEAL) {
 			mode = Mode.SEAL;
 			phase = target = -1;
-			replace(songs.seal(), true, START, START);
+			replace(songs.seal(), true, 1F, START, START);
 		}
 	}
 
-	/** 단계는 올라가기만 한다. 진행 중이면 다음 마디 경계에서 바뀐다. */
+	/** 단계는 올라가기만 한다. 진행 중이면 다음 박자에서 바뀐다. */
 	public synchronized void fight(int stage) {
 		int wanted = Math.clamp(stage, 0, songs.phases().length - 1);
 		if (mode == Mode.FIGHT) {
@@ -94,7 +103,7 @@ public final class RaidMixer {
 			clock = 0;
 			busyUntil = START;
 			phase = target = wanted;
-			song = replace(songs.phases()[wanted], true, START, START);
+			song = replace(songs.phases()[wanted], true, PHASE_GAIN, START, START);
 		}
 	}
 
@@ -102,7 +111,7 @@ public final class RaidMixer {
 	public synchronized void ending(boolean huntersWin) {
 		if (mode != Mode.END) {
 			mode = Mode.END;
-			replace(huntersWin ? songs.victory() : songs.defeat(), false, LEAVE, ENDING_IN);
+			replace(huntersWin ? songs.victory() : songs.defeat(), false, 1F, LEAVE, ENDING_IN);
 		}
 	}
 
@@ -122,9 +131,9 @@ public final class RaidMixer {
 		return mode == Mode.END && voices.isEmpty();
 	}
 
-	private Voice replace(short[] pcm, boolean loop, int out, int in) {
+	private Voice replace(short[] pcm, boolean loop, float gain, int out, int in) {
 		fadeAll(out);
-		Voice voice = new Voice(pcm, loop, 0, age -> rise(age, in));
+		Voice voice = new Voice(pcm, loop, 0, age -> gain * rise(age, in));
 		voices.add(voice);
 		return voice;
 	}
@@ -136,18 +145,16 @@ public final class RaidMixer {
 		}
 	}
 
-	private void bar() {
+	private void beat() {
 		if (target <= phase || clock < busyUntil) {
 			return;
 		}
-		int at = (int) (clock % (songs.phases()[target].length / 2));
-		if (target == phase + 1) {
-			voices.add(new Voice(songs.shifts()[phase], false, 0, age -> SHIFT_GAIN));
-		}
-		song.fade(CROSSFADE, age -> fall(age, CROSSFADE));
-		song = new Voice(songs.phases()[target], true, at, age -> rise(age, CROSSFADE));
+		short[] next = songs.phases()[target];
+		voices.add(new Voice(songs.shifts()[target - 1], false, 0, age -> SHIFT_GAIN));
+		song.fade(OUT, age -> PHASE_GAIN * fall(age, OUT));
+		song = new Voice(next, true, next.length / 2 - BAR, age -> PHASE_GAIN * rise(Math.max(0, age - ENTER), RISE));
 		voices.add(song);
-		busyUntil = clock + CROSSFADE;
+		busyUntil = clock + SETTLE;
 		phase = target;
 	}
 
@@ -168,8 +175,8 @@ public final class RaidMixer {
 	public synchronized void mix(short[] out) {
 		for (int i = 0; i < out.length; i += 2) {
 			if (mode == Mode.FIGHT) {
-				if (clock % BAR == 0) {
-					bar();
+				if (clock % BEAT == 0) {
+					beat();
 				}
 				clock++;
 			}

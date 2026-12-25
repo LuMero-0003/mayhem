@@ -54,6 +54,12 @@ public final class SpectatorHold {
 		return HOLDS.containsKey(player.getUUID());
 	}
 
+	/** 풀리기까지 남은 tick. 묶여 있지 않으면 0 */
+	public static int remaining(ServerPlayer player) {
+		Hold hold = HOLDS.get(player.getUUID());
+		return hold == null ? 0 : Math.max(0, hold.until() - player.level().getServer().getTickCount());
+	}
+
 	/** pos에 ticks 동안 묶는다. 끝나거나 접속을 끊으면 원래 모드로 돌린 뒤 onEnd를 부른다({@link #cancel}이면 부르지 않음). */
 	public static void start(ServerPlayer player, Vec3 pos, int ticks, Consumer<ServerPlayer> onEnd) {
 		if (!player.hasAttached(ATTACHMENT)) {

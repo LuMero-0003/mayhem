@@ -8,6 +8,10 @@ import com.mayhem.client.raid.RaidMixer;
  */
 final class RaidMixerTest {
 	private static final int BAR = RaidMixer.BAR;
+	private static final int BEAT = RaidMixer.RATE / 2;
+	/** 전투 곡은 0.9배로 나온다: 1·3페이즈의 크기 */
+	private static final int FIRST = 7200;
+	private static final int THIRD = 5400;
 	private static final int LOOP = 4 * BAR;
 	private static final int SHIFT = 141_120;
 	/** 봉인·결전 곡이 들어오는 길이 */
@@ -19,10 +23,10 @@ final class RaidMixerTest {
 
 	static void run() {
 		loops();
-		shiftsOnTheBar();
+		shiftsOnTheBeat();
 		requestsDuringAShiftWait();
 		waitsForTheIntro();
-		skipsCrossfadeWithoutTheShiftSound();
+		skipsToTheLastSong();
 		neverGoesBack();
 		endings();
 		stops();
@@ -31,14 +35,18 @@ final class RaidMixerTest {
 	private static RaidMixer mixer() {
 		short[] second = new short[LOOP * 2];
 		for (int i = 0; i < LOOP; i++) {
-			second[2 * i] = second[2 * i + 1] = position(i);
+			second[2 * i] = second[2 * i + 1] = raw(i);
 		}
 		return new RaidMixer(new RaidMixer.Songs(constant(2 * BAR, 500), new short[][] {constant(LOOP, 8000), second, constant(LOOP, 6000)},
 				new short[][] {constant(SHIFT, 3000), constant(SHIFT, 2000)}, constant(BAR, 700), constant(BAR, 900)));
 	}
 
-	private static short position(long frame) {
+	private static short raw(long frame) {
 		return (short) (10000 + frame % LOOP / 100);
+	}
+
+	private static double position(long frame) {
+		return raw(frame) * 0.9;
 	}
 
 	private static short[] constant(int frames, int value) {
@@ -74,49 +82,53 @@ final class RaidMixerTest {
 		int[] first = play(mixer, 2 * LOOP);
 		// 봉인 곡은 줄고 1페이즈 곡은 커진다
 		near(first[0], 500, 2, "the fight starts quietly");
-		near(first[START / 2], (500 + 8000) * HALF, 3, "half way both songs");
+		near(first[START / 2], (500 + FIRST) * HALF, 3, "half way both songs");
 		smooth(first, START, "seal to phase 1");
 		for (int i = START; i < first.length; i++) {
-			near(first[i], 8000, 0, "phase 1 alone, without a gap at " + i);
+			near(first[i], FIRST, 0, "phase 1 alone, without a gap at " + i);
 		}
 	}
 
-	private static void shiftsOnTheBar() {
-		RaidMixer mixer = mixer();
-		mixer.fight(0);
-		play(mixer, 3 * BAR + 1000);
-		mixer.fight(1);
-		near(mixer.phase(), 0, 0, "waits for the bar");
-		int[] before = play(mixer, BAR - 1000);
-		near(before[before.length - 1], 8000, 0, "nothing changes before the bar");
-		int[] at = play(mixer, 3 * BAR);
-		near(mixer.phase(), 1, 0, "phase after the shift");
-		// 두 마디 동안 겹친다 + 전환음 0.66
-		near(at[0], 8000 + 1980, 2, "shift starts on the bar");
-		near(at[BAR], (8000 + position(BAR)) * HALF + 1980, 3, "one bar later both songs, in step");
-		near(at[2 * BAR], position(2 * BAR), 0, "two bars later only the new song");
-		smooth(java.util.Arrays.copyOf(at, SHIFT), SHIFT, "phase 1 to 2");
-		int[] on = play(mixer, 2 * LOOP);
-		for (int i = 0; i < on.length; i++) {
-			near(on[i], position(3L * BAR + i), 0, "the new song keeps the clock at " + i);
+	/** 박자마다 바뀔 수 있고, 새 곡은 언제나 전환 한 마디 뒤에 첫 마디로 들어온다 */
+	private static void shiftsOnTheBeat() {
+		int[] reference = null;
+		for (int trigger : new int[] {2 * BAR + 1000, 3 * BAR + BEAT + 1, 5 * BAR + 3 * BEAT + 9000}) {
+			RaidMixer mixer = mixer();
+			mixer.fight(0);
+			play(mixer, trigger);
+			mixer.fight(1);
+			near(mixer.phase(), 0, 0, "waits for the beat");
+			int[] before = play(mixer, BEAT - trigger % BEAT);
+			near(before[before.length - 1], FIRST, 0, "nothing changes before the beat");
+			int[] at = play(mixer, 2 * LOOP);
+			near(mixer.phase(), 1, 0, "phase after the shift");
+			near(at[0], FIRST + 1980, 2, "the shift starts on the beat");
+			near(at[BEAT], at[0], FIRST * 0.12, "the old song leaves gently");
+			smooth(at, BAR, "phase 1 to 2");
+			require(at[BAR] - 1980 > position(0) * 0.85 && at[BAR] - 1980 < position(0), "the first bar of the new song comes in nearly full");
+			for (int i = SHIFT; i < at.length; i++) {
+				near(at[i], position(i - BAR), 1, "only the new song, from its first bar, at " + i);
+			}
+			if (reference == null) {
+				reference = at;
+			}
+			require(java.util.Arrays.equals(at, reference), "every shift sounds the same");
 		}
 	}
 
-	/** 전환 중에 온 요청은 버려지지 않고, 앞 전환이 끝난 뒤의 마디에서 한 번만 이어진다 */
+	/** 전환 중에 온 요청은 버려지지 않고, 앞 전환이 끝난 뒤 한 번만 이어진다 */
 	private static void requestsDuringAShiftWait() {
 		RaidMixer mixer = mixer();
 		mixer.fight(0);
-		play(mixer, LOOP + 100);
+		play(mixer, LOOP);
 		mixer.fight(1);
 		play(mixer, BAR);
 		mixer.fight(2);
 		mixer.fight(2);
 		int[] on = play(mixer, 4 * BAR);
-		// 앞 전환은 LOOP + BAR에서 시작: on[i]는 전환 시작 뒤 i + 100
-		near(on[BAR - 100], (8000 + position(2 * BAR)) * HALF + 1980, 3, "first shift goes on undisturbed");
-		near(on[2 * BAR - 101], position(3 * BAR - 1), 2, "second waits for the first");
-		near(on[2 * BAR - 100], position(3 * BAR) + 1320, 2, "second shift on the next bar with its own sound");
-		near(on[4 * BAR - 101], 6000, 2, "phase 3");
+		near(on[BAR - 1], position(BAR - 1), 2, "second waits for the first");
+		near(on[BAR], position(BAR) + 1320, 2, "then its own sound");
+		near(on[3 * BAR], THIRD, 2, "phase 3");
 		near(mixer.phase(), 2, 0, "phase 3 reached");
 	}
 
@@ -125,22 +137,23 @@ final class RaidMixerTest {
 		RaidMixer mixer = mixer();
 		mixer.fight(0);
 		mixer.fight(1);
-		int[] on = play(mixer, 2 * BAR);
-		near(on[START], 8000, 0, "phase 1 comes in first");
+		int[] on = play(mixer, START);
+		near(on[START - 1], FIRST, 1, "phase 1 comes in first");
 		near(mixer.phase(), 0, 0, "still phase 1");
 		play(mixer, 10);
 		near(mixer.phase(), 1, 0, "then phase 2");
 	}
 
-	private static void skipsCrossfadeWithoutTheShiftSound() {
+	/** 한 단계를 건너뛰면 도착하는 곡으로 이어지는 전환음 하나만 */
+	private static void skipsToTheLastSong() {
 		RaidMixer mixer = mixer();
 		mixer.fight(0);
-		play(mixer, LOOP + 100);
+		play(mixer, LOOP);
 		mixer.fight(2);
-		int[] on = play(mixer, 4 * BAR);
-		int bar = BAR - 100;
-		near(on[bar + BAR], (8000 + 6000) * HALF, 3, "equal power crossfade");
-		near(on[bar + 2 * BAR], 6000, 0, "two bars later only phase 3");
+		int[] on = play(mixer, 3 * BAR);
+		near(on[0], FIRST + 1320, 2, "the sound that leads to phase 3");
+		near(on[SHIFT], THIRD, 1, "only phase 3");
+		near(mixer.phase(), 2, 0, "phase 3");
 	}
 
 	private static void neverGoesBack() {
@@ -162,7 +175,7 @@ final class RaidMixerTest {
 			mixer.fight(1);
 			mixer.stop();
 			int[] end = play(mixer, 2 * BAR);
-			near(end[0], 8000, 2, "no jump at the end");
+			near(end[0], FIRST, 2, "no jump at the end");
 			smooth(end, BAR, "into the ending");
 			near(end[BAR - 1], win ? 700 : 900, 1, "ending plays once, alone");
 			require(mixer.finished(), "finished after the ending");

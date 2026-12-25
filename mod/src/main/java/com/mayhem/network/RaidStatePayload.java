@@ -45,12 +45,13 @@ public record RaidStatePayload(RaidPhase phase, int seconds, int hunters, int re
 		WATCHER, HUNTER, BOSS
 	}
 
-	/** offered는 고르는 중인 보스에게만, skills는 보스에게만 */
-	public record Me(Role role, int lives, boolean ready, List<Identifier> offered, List<Skill> skills) {
-		public static final Me WATCHER = new Me(Role.WATCHER, 0, false, List.of(), List.of());
+	/** offered는 고르는 중인 보스에게만, skills는 보스에게만. respawn = 부활까지 남은 초(기다리는 중이 아니면 0) */
+	public record Me(Role role, int lives, int respawn, boolean ready, List<Identifier> offered, List<Skill> skills) {
+		public static final Me WATCHER = new Me(Role.WATCHER, 0, 0, false, List.of(), List.of());
 		static final StreamCodec<ByteBuf, Me> CODEC = StreamCodec.composite(
 				ByteBufCodecs.VAR_INT.map(i -> Role.values()[Math.floorMod(i, Role.values().length)], Role::ordinal), Me::role,
 				ByteBufCodecs.VAR_INT, Me::lives,
+				ByteBufCodecs.VAR_INT, Me::respawn,
 				ByteBufCodecs.BOOL, Me::ready,
 				Identifier.STREAM_CODEC.apply(ByteBufCodecs.list(16)), Me::offered,
 				Skill.CODEC.apply(ByteBufCodecs.list(8)), Me::skills,

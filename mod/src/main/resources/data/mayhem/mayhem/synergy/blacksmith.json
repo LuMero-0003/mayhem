@@ -7,6 +7,12 @@
           "type": "attribute",
           "attribute": "mayhem:durability_saving",
           "amount": 0.3
+        },
+        {
+          "type": "attribute",
+          "attribute": "minecraft:armor_toughness",
+          "amount": 3,
+          "mode": "boss_raid"
         }
       ]
     },
@@ -22,6 +28,12 @@
           "type": "attribute",
           "attribute": "mayhem:anvil_repair_discount",
           "amount": 0.5
+        },
+        {
+          "type": "attribute",
+          "attribute": "mayhem:damage_dealt",
+          "amount": 0.08,
+          "mode": "boss_raid"
         }
       ]
     },
@@ -32,6 +44,12 @@
           "type": "attribute",
           "attribute": "mayhem:auto_repair",
           "amount": 1
+        },
+        {
+          "type": "attribute",
+          "attribute": "minecraft:max_health",
+          "amount": 6,
+          "mode": "boss_raid"
         }
       ]
     }

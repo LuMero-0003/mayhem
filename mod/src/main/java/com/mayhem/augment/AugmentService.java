@@ -909,7 +909,7 @@ public final class AugmentService {
 			}
 		}
 		if (effect instanceof com.mayhem.augment.effect.GrantItemEffect grant) {
-			if (multiplier > 0 && grant.mode().allows(GameState.get(player.level().getServer()).duelRules())) {
+			if (multiplier > 0 && grant.mode().allows(GameState.get(player.level().getServer()))) {
 				ItemGrants.grant(player, modifierId.toString(), grant);
 			}
 			return;
@@ -919,7 +919,7 @@ public final class AugmentService {
 			if (instance == null) {
 				return;
 			}
-			if (multiplier > 0 && attribute.mode().allows(GameState.get(player.level().getServer()).duelRules())) {
+			if (multiplier > 0 && attribute.mode().allows(GameState.get(player.level().getServer()))) {
 				instance.addOrUpdateTransientModifier(
 						new AttributeModifier(modifierId, attribute.amount() * multiplier * scale, attribute.operation()));
 			} else {

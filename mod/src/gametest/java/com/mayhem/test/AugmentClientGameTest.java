@@ -400,9 +400,11 @@ public class AugmentClientGameTest implements FabricClientGameTest {
 
 			for (int death = 1; death <= 2; death++) {
 				world.getServer().runCommand("kill @a");
-				context.waitForScreen(net.minecraft.client.gui.screens.DeathScreen.class);
-				context.waitTicks(30);
-				context.clickScreenButton("Respawn");
+				for (int i = 0; i < 30; i++) {
+					require(context.computeOnClient(mc -> !(mc.gui.screen() instanceof net.minecraft.client.gui.screens.DeathScreen)),
+							"respawns without the death screen");
+					context.waitTicks(1);
+				}
 				if (death == 2) {
 					// 마지막 사망으로 끝나면 결과 화면은 부활 뒤에 열린다
 					context.waitForScreen(com.mayhem.client.screen.GameResultScreen.class);

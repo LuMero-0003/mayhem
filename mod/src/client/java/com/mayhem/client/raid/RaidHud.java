@@ -107,6 +107,9 @@ public final class RaidHud implements HudElement {
 		Font font = minecraft.font;
 		boolean boss = TopView.boss();
 		top(graphics, font);
+		if (state.me().respawn() > 0) {
+			respawn(graphics, font, state.me().respawn());
+		}
 		if (boss) {
 			bossPanel(graphics, font);
 			if (state.phase() == RaidPhase.SEAL) {
@@ -158,6 +161,22 @@ public final class RaidHud implements HudElement {
 			line = line.copy().append(" · ").append(Component.translatable("mayhem.raid.hud.lives", me.lives()).withColor(0xFFFF8080));
 		}
 		g.text(font, line, right, y + 41, MayhemUi.TEXT);
+	}
+
+	/** 부활을 기다리는 동안 화면 가운데 위: 남은 시간 */
+	private static void respawn(GuiGraphicsExtractor g, Font font, int seconds) {
+		Component label = Component.translatable("mayhem.raid.hud.respawn");
+		int width = Math.max(90, font.width(label) + 24);
+		int x = (g.guiWidth() - width) / 2;
+		int y = g.guiHeight() / 2 - 62;
+		MayhemUi.accentPanel(g, x, y, width, 46, MayhemUi.DANGER);
+		g.centeredText(font, label, g.guiWidth() / 2, y + 6, MayhemUi.TEXT);
+		var pose = g.pose();
+		pose.pushMatrix();
+		pose.translate(g.guiWidth() / 2F, y + 19);
+		pose.scale(2.5F, 2.5F);
+		g.centeredText(font, String.valueOf(seconds), 0, 0, MayhemUi.GOLD);
+		pose.popMatrix();
 	}
 
 	private static boolean showsBar() {

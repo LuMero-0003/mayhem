@@ -1644,12 +1644,145 @@ public class RaidGameTests {
 				new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.SHIELD));
 		hunter.getAttribute(com.mayhem.augment.ModAttributes.SHIELD_TRAINING).setBaseValue(1);
 		hunter.startUsingItem(net.minecraft.world.InteractionHand.MAIN_HAND);
-		SiegeGiant.melee(boss, hunter, "giant_fist", 9);
-		check(helper, hunter.getHealth() == hunter.getMaxHealth(), "blocked, health " + hunter.getHealth());
-		hunter.stopUsingItem();
-		SiegeGiant.melee(boss, hunter, "giant_fist", 9);
-		check(helper, hunter.getHealth() < hunter.getMaxHealth(), "hits without the shield");
+		// 절반만 막고, 방패는 5초(방패 수련은 절반) 동안 쓸 수 없다
+		SiegeGiant.melee(boss, hunter, "giant_fist", 8);
+		float blocked = hunter.getMaxHealth() - hunter.getHealth();
+		check(helper, !hunter.isUsingItem(), "the shield drops");
+		int disabled = 0;
+		while (hunter.getCooldowns().isOnCooldown(hunter.getMainHandItem()) && disabled < 200) {
+			hunter.getCooldowns().tick();
+			disabled++;
+		}
+		check(helper, disabled == 50, "disabled for " + disabled + " ticks");
+		hunter.setHealth(hunter.getMaxHealth());
+		SiegeGiant.melee(boss, hunter, "giant_fist", 8);
+		float open = hunter.getMaxHealth() - hunter.getHealth();
+		check(helper, open > 0 && Math.abs(blocked * 2 - open) < 0.01F, "blocked " + blocked + ", open " + open);
+		// 방패가 무력화되지 않는 증강(수호자)은 그대로 지킨다
+		hunter.setHealth(hunter.getMaxHealth());
+		hunter.getAttribute(com.mayhem.augment.ModAttributes.SHIELD_UNBREAKABLE).setBaseValue(1);
+		hunter.startUsingItem(net.minecraft.world.InteractionHand.MAIN_HAND);
+		SiegeGiant.melee(boss, hunter, "giant_fist", 8);
+		check(helper, !hunter.getCooldowns().isOnCooldown(hunter.getMainHandItem()), "guardians keep the shield");
+		check(helper, Math.abs(hunter.getMaxHealth() - hunter.getHealth() - blocked) < 0.01F, "still half");
 		endRaid(helper);
+		helper.succeed();
+	}
+
+	private static net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity supply(GameTestHelper helper, int index) {
+		MinecraftServer server = helper.getLevel().getServer();
+		BlockPos at = Arena.origin(RaidState.get(server).slot()).offset(ArenaDefinition.get(server, CANYON).orElseThrow().chests().get(index));
+		return (net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity) helper.getLevel().getBlockEntity(at);
+	}
+
+	private static int count(net.minecraft.world.Container container, java.util.function.Predicate<net.minecraft.world.item.ItemStack> filter) {
+		int count = 0;
+		for (int i = 0; i < container.getContainerSize(); i++) {
+			count += filter.test(container.getItem(i)) ? container.getItem(i).getCount() : 0;
+		}
+		return count;
+	}
+
+	/** 보급품마다 음식이 토벌대 인원 × 1~3개, 블록은 나오면 10개부터 */
+	@GameTest
+	public void suppliesFeedEveryHunter(GameTestHelper helper) {
+		List<ServerPlayer> players = sealRaid(helper, 3);
+		for (int i = 0; i < 8; i++) {
+			var chest = supply(helper, i);
+			chest.unpackLootTable(players.get(1));
+			int food = count(chest, s -> s.has(net.minecraft.core.component.DataComponents.FOOD));
+			check(helper, food >= 3 && food <= 9, "food in chest " + i + ": " + food);
+			int piles = 0;
+			for (int slot = 0; slot < chest.getContainerSize(); slot++) {
+				var stack = chest.getItem(slot);
+				if (stack.is(net.minecraft.world.item.Items.COBBLESTONE) || stack.is(net.minecraft.world.item.Items.OAK_PLANKS)) {
+					piles++;
+					check(helper, stack.getCount() >= 10 && stack.getCount() <= 20, "blocks in chest " + i + ": " + stack);
+				} else if (stack.is(net.minecraft.world.item.Items.ARROW)) {
+					check(helper, stack.getCount() >= 12, "arrows in chest " + i + ": " + stack);
+				} else if (stack.isDamageableItem() && !stack.is(net.minecraft.world.item.Items.SHIELD)) {
+					check(helper, stack.isEnchanted(), "gear is enchanted in chest " + i + ": " + stack);
+				} else if (stack.has(net.minecraft.core.component.DataComponents.POTION_CONTENTS)) {
+					check(helper, stack.get(net.minecraft.core.component.DataComponents.POTION_CONTENTS).potion().isPresent(), "potion in chest " + i + ": " + stack);
+				}
+			}
+			check(helper, piles <= 1, piles + " piles of blocks in chest " + i);
+		}
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 페이즈가 바뀌면 이미 턴 보급품도 새로 채워진다 */
+	@GameTest
+	public void suppliesRefillOnEachPhase(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 1);
+		ServerPlayer boss = plainBoss(helper, players);
+		for (float health : new float[] {0.6F, 0.3F}) {
+			var chest = supply(helper, 0);
+			chest.unpackLootTable(players.get(1));
+			chest.clearContent();
+			chest.setItem(0, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIRT));
+			tickRaid(helper, 1);
+			check(helper, chest.getLootTable() == null, "nothing changes within a phase");
+			boss.setHealth(boss.getMaxHealth() * health);
+			tickRaid(helper, 1);
+			chest = supply(helper, 0);
+			check(helper, Arena.LOOT.equals(chest.getLootTable()), "refilled at " + health);
+			check(helper, count(chest, s -> s.is(net.minecraft.world.item.Items.DIRT)) == 0, "old items are gone");
+		}
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 보스전에서는 장비가 닳지 않는다. 내구도 증강은 방어력으로 바뀐다 */
+	@GameTest
+	public void gearDoesNotWearInARaid(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 1);
+		ServerPlayer hunter = players.get(1);
+		var sword = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_SWORD);
+		hunter.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, sword);
+		sword.hurtAndBreak(5, hunter, net.minecraft.world.entity.EquipmentSlot.MAINHAND);
+		check(helper, sword.getDamageValue() == 0, "worn by " + sword.getDamageValue());
+		double armor = hunter.getAttributeValue(Attributes.ARMOR);
+		AugmentService.giveAugment(hunter, com.mayhem.Mayhem.id("armor_mender"), 1);
+		check(helper, hunter.getAttributeValue(Attributes.ARMOR) == armor + 3, "armor " + armor + " -> " + hunter.getAttributeValue(Attributes.ARMOR));
+		endRaid(helper);
+		AugmentService.applyEffects(hunter);
+		check(helper, hunter.getAttribute(Attributes.ARMOR).getModifiers().stream().noneMatch(m -> m.id().getPath().contains("armor_mender")),
+				"only in a raid");
+		hunter.getAttribute(com.mayhem.gear.Blacksmith.DURABILITY_SAVING).removeModifiers();
+		sword.hurtAndBreak(5, hunter, net.minecraft.world.entity.EquipmentSlot.MAINHAND);
+		check(helper, sword.getDamageValue() == 5, "wears outside, " + sword.getDamageValue());
+		helper.succeed();
+	}
+
+	/** 부활을 기다리는 동안 죽은 자리에 관전으로 묶인다 */
+	@GameTest
+	public void waitsWhereItDied(GameTestHelper helper) {
+		MinecraftServer server = helper.getLevel().getServer();
+		List<ServerPlayer> players = fightRaid(helper, 1);
+		RaidSettings f = FAST;
+		RaidState.get(server).setSettings(new RaidSettings(f.pickSeconds(), f.sealSeconds(), f.fightSeconds(), f.collapseSeconds(), f.lives(), 10,
+				f.startTokens(), f.startFragments(), 100, 100));
+		ServerPlayer hunter = players.get(1);
+		Vec3 spot = BossRaid.centre(server).add(12, 0, 7);
+		hunter.setPos(spot);
+		hunter.setYRot(77);
+		die(hunter);
+		net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents.AFTER_RESPAWN.invoker().afterRespawn(hunter, hunter, false);
+		check(helper, hunter.gameMode.getGameModeForPlayer() == GameType.SPECTATOR && com.mayhem.combat.SpectatorHold.active(hunter), "held");
+		check(helper, hunter.position().closerThan(spot, 0.1) && Math.abs(hunter.getYRot() - 77) < 0.1, "at " + hunter.position() + ", died at " + spot);
+		int left = com.mayhem.raid.RaidNetworking.view(hunter).me().respawn();
+		check(helper, left == 10, "shows the time left, " + left);
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void respawnsWithoutTheDeathScreen(GameTestHelper helper) {
+		for (var level : helper.getLevel().getServer().getAllLevels()) {
+			check(helper, level.getGameRules().get(net.minecraft.world.level.gamerules.GameRules.IMMEDIATE_RESPAWN), "in " + level.dimension());
+		}
 		helper.succeed();
 	}
 

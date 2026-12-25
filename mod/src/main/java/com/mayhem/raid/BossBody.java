@@ -235,6 +235,7 @@ public final class BossBody {
 					AugmentService.grantTokens(hunter, 1);
 				}
 			}
+			Arena.restock(RaidState.get(server).slot());
 			BossRaid.announce(server, Component.translatable("mayhem.raid.stage"), null);
 		}
 	}

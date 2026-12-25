@@ -11,8 +11,10 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
@@ -21,7 +23,9 @@ import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -121,8 +125,23 @@ public final class BossGuard {
 		return amount * BossBody.damageScale() * BossParts.multiplier(boss, source) * (def != null && Frost.cold(source) ? def.coldTaken() : 1);
 	}
 
+	/** 보스의 공격을 방패로 막을 때 줄어드는 비율 */
+	public static float shieldBlock(DamageSource source) {
+		BossDefinition def = isBoss(source.getEntity()) ? BossBody.definition() : null;
+		return def == null ? 1 : def.shieldBlock();
+	}
+
+	/** 보스의 공격을 막은 방패는 잠시 쓸 수 없다. 무력화를 막거나 줄이는 증강은 그대로 적용된다({@code mixin/BlocksAttacksMixin}) */
+	public static void onShielded(LivingEntity blocker, DamageSource source) {
+		BossDefinition def = isBoss(source.getEntity()) ? BossBody.definition() : null;
+		ItemStack shield = blocker.getItemBlockingWith();
+		if (def != null && def.shieldDisable() > 0 && shield != null && blocker.level() instanceof ServerLevel level) {
+			shield.get(DataComponents.BLOCKS_ATTACKS).disable(level, blocker, def.shieldDisable(), shield);
+		}
+	}
+
 	/** 최대 체력에 비례하는 피해의 한도 */
-	public static float capRatio(net.minecraft.world.entity.LivingEntity target, float amount) {
+	public static float capRatio(LivingEntity target, float amount) {
 		return isBoss(target) ? Math.min(amount, target.getMaxHealth() * RATIO_CAP) : amount;
 	}
 

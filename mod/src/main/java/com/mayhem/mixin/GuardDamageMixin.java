@@ -1,8 +1,12 @@
 package com.mayhem.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.mayhem.combat.Guards;
+import com.mayhem.raid.BossGuard;
+import java.util.Optional;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
@@ -36,6 +40,13 @@ public abstract class GuardDamageMixin {
 			index = 2)
 	private double mayhem$allDirections(double angle) {
 		return Guards.perfectGuard((LivingEntity) (Object) this) ? 0 : angle;
+	}
+
+	/** 보스전의 보스 공격은 방패로 다 막지 못한다 */
+	@ModifyExpressionValue(method = "applyItemBlocking", at = @At(value = "INVOKE",
+			target = "Lnet/minecraft/world/item/component/BlocksAttacks;resolveBlockedDamage(Lnet/minecraft/world/damagesource/DamageSource;FD)Ljava/util/Optional;"))
+	private Optional<Float> mayhem$bossBreaksThrough(Optional<Float> blocked, ServerLevel level, DamageSource source, float damage) {
+		return blocked.map(amount -> amount * BossGuard.shieldBlock(source));
 	}
 
 	@ModifyReturnValue(method = "checkTotemDeathProtection", at = @At("RETURN"))

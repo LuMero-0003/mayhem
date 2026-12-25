@@ -64,6 +64,12 @@ public final class BossRaid {
 	private static final Map<UUID, Integer> ABSENT = ServerMemory.map();
 	private static final Map<UUID, Integer> DEAD = ServerMemory.map();
 	private static final List<Identifier> OFFERED = ServerMemory.list();
+
+	private record Fallen(Vec3 at, float yRot, float xRot) {
+	}
+
+	/** 부활을 기다리는 동안 머물 자리: 죽은 곳과 보던 방향 */
+	private static final Map<UUID, Fallen> FALLEN = ServerMemory.map();
 	private static boolean bossDead;
 	/** 결과가 나온 뒤 원래 월드로 돌아가기까지 남은 tick. 0이면 없음 */
 	private static int returning;
@@ -104,6 +110,7 @@ public final class BossRaid {
 		STARTED.clear();
 		ABSENT.clear();
 		DEAD.clear();
+		FALLEN.clear();
 		OFFERED.clear();
 		bossDead = false;
 		returning = 0;
@@ -471,6 +478,7 @@ public final class BossRaid {
 			return;
 		}
 		raid.setLives(id, left);
+		FALLEN.put(id, new Fallen(player.position(), player.getYRot(), player.getXRot()));
 		if (left > 0) {
 			player.sendSystemMessage(Component.translatable("mayhem.br.lives_left", left));
 			return;
@@ -487,6 +495,11 @@ public final class BossRaid {
 
 	/** 사망해도 인벤토리를 잃지 않는 참가자인지 */
 	public static boolean keepsInventory(ServerPlayer player) {
+		return participating(player);
+	}
+
+	/** 진행 중인 판의 보스이거나 토벌자인지(장비가 닳지 않음) */
+	public static boolean participating(ServerPlayer player) {
 		RaidState raid = RaidState.get(player.level().getServer());
 		return raid.phase() != RaidPhase.NONE && raid.participant(player.getUUID());
 	}
@@ -505,8 +518,15 @@ public final class BossRaid {
 			} else if (raid.settings().respawnSeconds() <= 0) {
 				comeBack(player);
 			} else {
-				toCamp(player, farthestCamp(server));
-				SpectatorHold.start(player, player.position().add(0, 6, 0), raid.settings().respawnSeconds() * 20, BossRaid::comeBack);
+				Fallen fallen = FALLEN.remove(player.getUUID());
+				if (fallen == null) {
+					toCamp(player, farthestCamp(server));
+				} else {
+					player.setYRot(fallen.yRot());
+					player.setXRot(fallen.xRot());
+					teleport(player, Arena.level(server), fallen.at());
+				}
+				SpectatorHold.start(player, player.position(), raid.settings().respawnSeconds() * 20, BossRaid::comeBack);
 			}
 		}
 	}
@@ -582,7 +602,11 @@ public final class BossRaid {
 
 	static void teleport(ServerPlayer player, ServerLevel level, Vec3 to) {
 		player.stopRiding();
-		player.teleportTo(level, to.x, to.y, to.z, Set.of(), player.getYRot(), player.getXRot(), true);
+		float yRot = player.getYRot();
+		float xRot = player.getXRot();
+		player.teleportTo(level, to.x, to.y, to.z, Set.of(), yRot, xRot, true);
+		// 부활 이벤트 때는 연결이 아직 옛 플레이어를 가리켜 위 호출이 이 플레이어의 좌표를 바꾸지 않는다
+		player.snapTo(to.x, to.y, to.z, yRot, xRot);
 		player.setDeltaMovement(Vec3.ZERO);
 		player.resetFallDistance();
 	}

@@ -373,12 +373,25 @@ public class RaidClientGameTest implements FabricClientGameTest {
 			context.waitTicks(25);
 			context.takeScreenshot(TestScreenshotOptions.of("raid_bar_" + Math.round(health * 100)));
 			int next = ++song;
-			// 마디 하나(2초), 앞 전환이 막 시작됐으면 두 마디 더
+			// 박자 하나(0.5초), 앞 전환이 막 시작됐으면 두 마디 더
 			music(context, "phase " + (next + 1) + " music", 8, mc -> com.mayhem.client.raid.RaidMusic.phase() == next);
 			require(context.computeOnClient(mc -> com.mayhem.client.raid.RaidMusic.audible(mc) && com.mayhem.client.raid.RaidMusic.interruptions() == 0),
 					"the sound never stops through a freeze and the shifts");
 		}
 		core(context, world);
+		// 죽으면 사망 화면 없이 그 자리에서 남은 시간을 보며 기다린다
+		var died = context.computeOnClient(mc -> mc.player.position());
+		world.getServer().runOnServer(s -> s.getPlayerList().getPlayers().getFirst().kill(s.getPlayerList().getPlayers().getFirst().level()));
+		for (int i = 0; i < 100 && context.computeOnClient(mc -> com.mayhem.client.raid.RaidHud.state().me().respawn()) == 0; i++) {
+			require(context.computeOnClient(mc -> !(mc.gui.screen() instanceof net.minecraft.client.gui.screens.DeathScreen)), "no death screen");
+			context.waitTicks(1);
+		}
+		// 원래 월드에서 부활한 뒤 죽은 자리로 옮겨진다
+		context.waitFor(mc -> mc.player != null && mc.player.isSpectator() && mc.player.position().closerThan(died, 1) && mc.gui.screen() == null, 60);
+		context.waitTicks(20);
+		require(context.computeOnClient(mc -> mc.player.isSpectator() && mc.player.position().closerThan(died, 1)
+				&& com.mayhem.client.raid.RaidHud.state().me().respawn() > 0), "stays where it died with the timer");
+		context.takeScreenshot(TestScreenshotOptions.of("raid_respawn"));
 		world.getServer().runOnServer(s -> com.mayhem.command.MayhemCommand.resetGame(s));
 		context.waitFor(mc -> !com.mayhem.client.raid.RaidHud.state().active(), 100);
 		music(context, "music fades after a reset", 4, mc -> !com.mayhem.client.raid.RaidMusic.playing());

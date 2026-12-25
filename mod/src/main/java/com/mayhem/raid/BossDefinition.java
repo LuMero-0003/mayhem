@@ -8,11 +8,12 @@ import net.minecraft.resources.Identifier;
 
 /**
  * 보스 증강 하나({@code data/<ns>/mayhem/boss/<id>.json}): 전투맵, 몸(크기·이동 속도 배율·받는 피해 배율), 기본 공격과 간격(tick),
- * 액티브 3개, 걸리지 않는 상태 효과·받지 않는 피해 종류(증강 스킬의 피해는 받는다)·냉기 피해 배율·부위별 받는 피해 배율(이름은 {@link BossRig.Part}). 스킬 동작은 코드(BossSkills). 이름·설명은 번역 키 {@code boss.<ns>.<id>}.
+ * 액티브 3개, 걸리지 않는 상태 효과·받지 않는 피해 종류(증강 스킬의 피해는 받는다)·냉기 피해 배율·부위별 받는 피해 배율(이름은 {@link BossRig.Part}),
+ * 방패로 막을 때 줄어드는 비율과 그 뒤 방패가 무력화되는 시간(초). 스킬 동작은 코드(BossSkills). 이름·설명은 번역 키 {@code boss.<ns>.<id>}.
  */
 public record BossDefinition(Identifier arena, float scale, float speed, float damageTaken, String basic, int basicInterval,
 		List<Active> actives, List<Identifier> immuneEffects, List<Identifier> immuneDamage, float coldTaken,
-		Map<String, Float> parts) {
+		Map<String, Float> parts, float shieldBlock, float shieldDisable) {
 	public static final int ACTIVES = 3;
 
 	/** cooldown은 tick */
@@ -33,6 +34,8 @@ public record BossDefinition(Identifier arena, float scale, float speed, float d
 			Identifier.CODEC.listOf().optionalFieldOf("immune_effects", List.of()).forGetter(BossDefinition::immuneEffects),
 			Identifier.CODEC.listOf().optionalFieldOf("immune_damage", List.of()).forGetter(BossDefinition::immuneDamage),
 			Codec.floatRange(0F, 5F).optionalFieldOf("cold_taken", 1F).forGetter(BossDefinition::coldTaken),
-			Codec.unboundedMap(Codec.STRING, Codec.floatRange(0F, 5F)).optionalFieldOf("parts", Map.of()).forGetter(BossDefinition::parts)
+			Codec.unboundedMap(Codec.STRING, Codec.floatRange(0F, 5F)).optionalFieldOf("parts", Map.of()).forGetter(BossDefinition::parts),
+			Codec.floatRange(0F, 1F).optionalFieldOf("shield_block", 1F).forGetter(BossDefinition::shieldBlock),
+			Codec.floatRange(0F, 60F).optionalFieldOf("shield_disable", 0F).forGetter(BossDefinition::shieldDisable)
 	).apply(i, BossDefinition::new));
 }

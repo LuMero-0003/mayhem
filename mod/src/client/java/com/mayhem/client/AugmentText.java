@@ -11,6 +11,7 @@ import net.minecraft.resources.Identifier;
 /**
  * 증강·시너지 설명 문구. 증강 설명은 {@code augment.<ns>.<id>.desc}(줄바꿈 \n), 배틀로얄 추가 효과는
  * {@code .desc.br}(배틀로얄 모드에서만 표시). 시너지 단계는 {@code synergy.<ns>.<id>.step.<i>}.
+ * 보스전에서 달라지는 효과는 {@code .desc.raid}·{@code .step.<i>.raid}가 있으면 그 문구로 바꿔 보인다.
  */
 public final class AugmentText {
 	/** 불이익 시너지(치트): 카드 태그·현황에서 붉게 표시 */
@@ -58,10 +59,14 @@ public final class AugmentText {
 		return "augment." + id.getNamespace() + "." + id.getPath();
 	}
 
+	private static String raid(String key) {
+		return com.mayhem.client.raid.RaidHud.state().active() && Language.getInstance().has(key + ".raid") ? key + ".raid" : key;
+	}
+
 	/** 설명 줄 목록(색 포함). */
 	public static List<Component> descriptionLines(Identifier id, boolean battleRoyale) {
 		List<Component> lines = new ArrayList<>();
-		for (String line : Component.translatable(key(id) + ".desc").getString().split("\n")) {
+		for (String line : Component.translatable(raid(key(id) + ".desc")).getString().split("\n")) {
 			lines.add(Component.literal(line).withColor(DESC));
 		}
 		String br = key(id) + ".desc.br";
@@ -94,7 +99,7 @@ public final class AugmentText {
 				continue;
 			}
 			Component text = Component.translatableWithFallback(
-					"synergy." + id.getNamespace() + "." + id.getPath() + ".step." + i, "");
+					raid("synergy." + id.getNamespace() + "." + id.getPath() + ".step." + i), "");
 			lines.add(Component.translatable("mayhem.synergy.step", step.count(), text)
 					.withColor(step.active() ? STEP_ACTIVE : STEP_INACTIVE));
 		}

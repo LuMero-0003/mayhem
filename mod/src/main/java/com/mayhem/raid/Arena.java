@@ -4,6 +4,7 @@ import com.mayhem.Mayhem;
 import com.mayhem.ServerMemory;
 import java.util.BitSet;
 import java.util.Deque;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -11,13 +12,25 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
+import net.minecraft.util.Util;
+import net.minecraft.world.Container;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -47,6 +60,9 @@ public final class Arena {
 	private static final int QUIET = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS
 			| Block.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS;
 	public static final ResourceKey<LootTable> LOOT = ResourceKey.create(Registries.LOOT_TABLE, Mayhem.id("chests/raid_camp"));
+
+	private static final List<Item> FOODS = List.of(Items.COOKED_BEEF, Items.GOLDEN_CARROT, Items.BREAD);
+	private static final float GOLDEN_APPLE_CHANCE = 0.5F;
 
 	/** GameTest 서버에는 전용 차원이 없어 테스트 월드를 대신 쓴다. */
 	public static @Nullable ServerLevel testLevel;
@@ -206,11 +222,83 @@ public final class Arena {
 			BlockPos pos = placed.origin().offset(chest);
 			Direction facing = Direction.getApproximateNearest(boss.getX() - chest.getX(), 0, boss.getZ() - chest.getZ());
 			placed.level().setBlock(pos, Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, facing), Block.UPDATE_ALL);
-			if (placed.level().getBlockEntity(pos) instanceof RandomizableContainerBlockEntity container) {
-				container.setLootTable(LOOT);
-				container.setLootTableSeed(placed.level().getRandom().nextLong());
-			}
+			stock(placed.level(), pos);
 			placed.solid().set(placed.index(pos));
+		}
+	}
+
+	private static void stock(ServerLevel level, BlockPos pos) {
+		if (level.getBlockEntity(pos) instanceof RandomizableContainerBlockEntity container) {
+			container.clearContent();
+			container.setLootTable(LOOT);
+			container.setLootTableSeed(level.getRandom().nextLong());
+			container.setChanged();
+		}
+	}
+
+	/** 남은 보급품을 비우고 새로 채운다(붕괴로 사라진 것은 빼고). 열어 보던 사람은 닫힌다 */
+	public static void restock(int slot) {
+		Placed placed = PLACED.get(slot);
+		if (placed == null) {
+			return;
+		}
+		for (BlockPos chest : placed.def().chests()) {
+			BlockPos pos = placed.origin().offset(chest);
+			if (!(placed.level().getBlockEntity(pos) instanceof RandomizableContainerBlockEntity container)) {
+				continue;
+			}
+			for (ServerPlayer player : List.copyOf(placed.level().players())) {
+				if (player.containerMenu instanceof ChestMenu menu && menu.getContainer() == container) {
+					player.closeContainer();
+				}
+			}
+			stock(placed.level(), pos);
+			placed.level().sendParticles(ParticleTypes.HAPPY_VILLAGER, pos.getX() + 0.5, pos.getY() + 1, pos.getZ() + 0.5, 20, 0.5, 0.4, 0.5, 0);
+			placed.level().playSound(null, pos, SoundEvents.CHEST_LOCKED, SoundSource.BLOCKS, 1F, 1.3F);
+		}
+	}
+
+	/** 보급품이 채워진 직후: 바닐라가 잘게 나눈 묶음을 합치고, 음식을 토벌대 인원 × 1~3개 넣는다({@code mixin/LootTableFillMixin}) */
+	public static void finishSupply(Container container) {
+		if (!(container instanceof RandomizableContainerBlockEntity chest) || !(chest.getLevel() instanceof ServerLevel level)) {
+			return;
+		}
+		Placed placed = at(level, chest.getBlockPos());
+		if (placed == null || !placed.def().chests().contains(chest.getBlockPos().subtract(placed.origin()))) {
+			return;
+		}
+		RandomSource random = level.getRandom();
+		merge(container);
+		int hunters = Math.max(1, RaidTeams.hunterCount(level.getServer()));
+		int food = Mth.nextInt(random, hunters, hunters * 3);
+		int apples = random.nextFloat() < GOLDEN_APPLE_CHANCE ? Mth.nextInt(random, 1, Math.min(2, food)) : 0;
+		put(container, new ItemStack(Items.GOLDEN_APPLE, apples), random);
+		put(container, new ItemStack(Util.getRandom(FOODS, random), food - apples), random);
+	}
+
+	private static void merge(Container container) {
+		for (int to = 0; to < container.getContainerSize(); to++) {
+			ItemStack stack = container.getItem(to);
+			for (int from = to + 1; from < container.getContainerSize() && !stack.isEmpty(); from++) {
+				ItemStack other = container.getItem(from);
+				if (ItemStack.isSameItemSameComponents(stack, other)) {
+					stack.grow(other.split(stack.getMaxStackSize() - stack.getCount()).getCount());
+				}
+			}
+		}
+	}
+
+	private static void put(Container container, ItemStack stack, RandomSource random) {
+		if (stack.isEmpty()) {
+			return;
+		}
+		int size = container.getContainerSize();
+		int from = random.nextInt(size);
+		for (int i = 0; i < size; i++) {
+			if (container.getItem((from + i) % size).isEmpty()) {
+				container.setItem((from + i) % size, stack);
+				return;
+			}
 		}
 	}
 

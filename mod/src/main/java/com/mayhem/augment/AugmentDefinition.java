@@ -49,11 +49,15 @@ public record AugmentDefinition(AugmentTier tier, List<String> tags, int maxStac
 		this(tier, tags, maxStacks, effects, Mode.ANY, Optional.empty(), Optional.empty(), List.of(), Optional.empty(), 0, 1.0, false, false, List.of(), true);
 	}
 
-	/** 등장하는 게임 모드. battle_royale이면 배틀로얄 전용 증강. */
+	/**
+	 * 등장하는 게임 모드. battle_royale이면 배틀로얄 전용 증강(보스전도 배틀로얄 규칙을 따른다).
+	 * boss_raid는 {@code attribute}·{@code grant_item} 효과에만 쓴다: 보스전에서 쓸모없는 효과를 대신한다.
+	 */
 	public enum Mode implements StringRepresentable {
 		ANY,
 		SURVIVAL,
-		BATTLE_ROYALE;
+		BATTLE_ROYALE,
+		BOSS_RAID;
 
 		public static final Codec<Mode> CODEC = StringRepresentable.fromEnum(Mode::values);
 
@@ -63,7 +67,11 @@ public record AugmentDefinition(AugmentTier tier, List<String> tags, int maxStac
 		}
 
 		public boolean allows(boolean battleRoyale) {
-			return this == ANY || (this == BATTLE_ROYALE) == battleRoyale;
+			return this == ANY || this != BOSS_RAID && (this == BATTLE_ROYALE) == battleRoyale;
+		}
+
+		public boolean allows(com.mayhem.game.GameState state) {
+			return this == BOSS_RAID ? state.bossRaid() : allows(state.duelRules());
 		}
 	}
 
