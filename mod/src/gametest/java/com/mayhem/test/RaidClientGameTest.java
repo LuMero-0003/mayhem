@@ -144,6 +144,32 @@ public class RaidClientGameTest implements FabricClientGameTest {
 			context.waitTicks(5);
 			context.takeScreenshot(TestScreenshotOptions.of("raid_model_phase" + (stage + 1)));
 		}
+		// 부위 판정과 모델이 같은 뼈대를 쓰는지, 등의 약점과 피해 숫자
+		context.runOnClient(mc -> {
+			var model = (com.mayhem.client.raid.SiegeGiantModel) ((com.mayhem.client.raid.BossRenderer) renderer(mc)).getModel();
+			require(model.mismatched().isEmpty(), "the rig matches the geometry: " + model.mismatched());
+			var bot = mc.level.players().stream().filter(p -> p != mc.player).findFirst().orElseThrow();
+			var facing = net.minecraft.world.phys.Vec3.directionFromRotation(0, bot.yBodyRot);
+			var side = new net.minecraft.world.phys.Vec3(facing.z, 0, -facing.x).scale(3.4).add(bot.position()).add(0, 4.5, 0);
+			var hit = net.minecraft.world.entity.projectile.ProjectileUtil.getEntityHitResult(mc.player, side.add(facing.scale(8)), side,
+					new net.minecraft.world.phys.AABB(side, side), e -> true, 100);
+			require(hit != null && hit.getEntity() == bot, "the crosshair finds the arm");
+		});
+		for (int stage : new int[] {0, 2}) {
+			world.getServer().runOnServer(s -> s.getPlayerList().getPlayerByName("Model").setAttached(com.mayhem.raid.BossBody.STAGE, stage));
+			view(context, world, "raid_model_back" + (stage + 1), 53, 20, 64, 163F, 8F);
+		}
+		context.runOnClient(mc -> {
+			var bot = mc.level.players().stream().filter(p -> p != mc.player).findFirst().orElseThrow();
+			float[] parts = {1.3F, 1, 0.6F};
+			for (int i = 0; i < 3; i++) {
+				com.mayhem.client.fx.DamageNumbers.accept(new com.mayhem.network.DamageNumberPayload(bot.getId(),
+						(float) bot.getX() - 3 + 3 * i, (float) bot.getY() + 6, (float) bot.getZ() + 3, 10 * parts[i], (byte) 0, 1, false, parts[i]));
+			}
+		});
+		context.waitTicks(6);
+		context.takeScreenshot(TestScreenshotOptions.of("raid_part_numbers"));
+		view(context, world, "raid_model_front", 40, 20, 28, -22F, 8F);
 		String[] names = {"giant_fist", "giant_slam", "giant_upheaval", "giant_boulder", "giant_charge", "roar", "stun", "sealed"};
 		int[] ticks = {9, 12, 16, 28, 18, 10, 60, 0};
 		for (int i = 0; i < names.length; i++) {

@@ -355,12 +355,19 @@ public final class DamageCredit {
 
 	private static void sendNumber(Hit hit) {
 		ServerPlayer attacker = hit.attacker();
+		com.mayhem.raid.BossParts.Impact impact = com.mayhem.raid.BossParts.last(hit.target());
+		if (impact != null && impact.multiplier() > 1) {
+			net.minecraft.world.phys.Vec3 weak = impact.hit().at();
+			attacker.level().playSound(null, weak.x, weak.y, weak.z, com.mayhem.skill.ModSounds.EVENT_WEAK_HIT,
+					net.minecraft.sounds.SoundSource.PLAYERS, 1F, 0.9F + attacker.getRandom().nextFloat() * 0.2F);
+		}
 		if (!ServerPlayNetworking.canSend(attacker, DamageNumberPayload.TYPE)) {
 			return;
 		}
 		LivingEntity target = hit.target();
-		ServerPlayNetworking.send(attacker, new DamageNumberPayload(target.getId(), (float) target.getX(),
-				(float) (target.getY() + target.getBbHeight()), (float) target.getZ(), hit.amount(),
-				(byte) hit.kind().ordinal(), hit.critMultiplier(), hit.vanillaCrit()));
+		// 큰 보스는 머리 위가 화면 밖이라 맞은 부위에 띄운다
+		net.minecraft.world.phys.Vec3 at = impact == null ? target.position().add(0, target.getBbHeight(), 0) : impact.hit().at();
+		ServerPlayNetworking.send(attacker, new DamageNumberPayload(target.getId(), (float) at.x, (float) at.y, (float) at.z, hit.amount(),
+				(byte) hit.kind().ordinal(), hit.critMultiplier(), hit.vanillaCrit(), impact == null ? 1 : impact.multiplier()));
 	}
 }

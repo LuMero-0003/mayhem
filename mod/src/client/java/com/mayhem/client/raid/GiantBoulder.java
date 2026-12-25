@@ -18,7 +18,7 @@ import org.jspecify.annotations.Nullable;
 /** 낙석 투척의 바위: 땅에서 뽑아 머리 위로 들었다가 던져, 예고가 다 차는 순간 떨어진다. 원점 = 떨어지는 지점 */
 public final class GiantBoulder {
 	/** 손을 떠나 떨어지기까지 */
-	static final int FLIGHT = 12;
+	static final int FLIGHT = com.mayhem.raid.boss.SiegeGiantRig.BOULDER_FLIGHT;
 	private static final int LIFT = 10;
 	private static final float SIZE = 2.2F;
 	private static final Identifier STONE = Identifier.withDefaultNamespace("textures/block/mossy_cobblestone.png");

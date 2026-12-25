@@ -338,6 +338,24 @@ def texture(stage):
             if stage==2 and key=='ironHead' and top:
                 line((11,h),(11,0))
 
+            # 등의 약점: 어깨 사이에서 허리까지 갈라진 틈(가운데 옥빛, 둘레는 검은 바위)
+            wound = {}
+            rows = {'back': range(3,h), 'waist': range(h), 'jointHip': range(h-2)}.get(key,()) if face=='B' else ()
+            for y in rows:
+                jag = (0,1,2,1,-1,-2,-1,1)[(y//2)%8]
+                half = {'back': 1+min(4,y//5), 'waist': 4-y//5, 'jointHip': 2-y//4}[key]
+                for x in range(w):
+                    off = abs(x+.5-w/2-jag)
+                    if off < half+2.5:
+                        wound[x,y] = off < half
+                if key=='back' and y%8==5:
+                    for x in range(half+2, 6+half+y//6):
+                        for side in (-1,1):
+                            px = int(w/2+jag+side*x)
+                            py = y-(x-half)//2
+                            if 0<=px<w and 0<=py<h:
+                                wound[px,py] = True
+
             for y in range(h):
                 for x in range(w):
                     row = y//6
@@ -413,6 +431,8 @@ def texture(stage):
                         pal,val = green,3
                     if (x,y) in lines:
                         pal,val = green,2+(n(x//3,y//3)%3)
+                    if (x,y) in wound:
+                        pal,val = (green,3+n(x//2,y//2)%3) if wound[x,y] else (rock,0)
                     if pal is not green and face=='D':
                         val -= 2
                     color = bytes((*pal[min(5,max(0,val))],255))

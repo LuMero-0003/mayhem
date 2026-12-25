@@ -112,13 +112,13 @@ public final class BossGuard {
 		return owner == null ? NOBODY : owner.getUUID();
 	}
 
-	/** 인원 보정과 냉기 약점 */
+	/** 인원 보정, 냉기 약점, 맞은 부위 */
 	public static float modify(Entity target, DamageSource source, float amount) {
-		if (!isBoss(target)) {
+		if (!(target instanceof ServerPlayer boss) || !isBoss(boss)) {
 			return amount;
 		}
 		BossDefinition def = BossBody.definition();
-		return amount * BossBody.damageScale() * (def != null && Frost.cold(source) ? def.coldTaken() : 1);
+		return amount * BossBody.damageScale() * BossParts.multiplier(boss, source) * (def != null && Frost.cold(source) ? def.coldTaken() : 1);
 	}
 
 	/** 최대 체력에 비례하는 피해의 한도 */

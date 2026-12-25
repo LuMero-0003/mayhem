@@ -17,7 +17,8 @@ import net.minecraft.world.phys.Vec3;
  * <li>일반: 주황 숫자만.</li>
  * <li>증강 치명타: 치명타 연출(후처리 {@code crit})과 같은 붉은 숫자(치명타음은 서버가 대상 위치에서 재생).</li>
  * <li>바닐라 낙하 치명타만: 일반 피해처럼 주황 숫자(연출·효과음 없음).</li>
- * <li>배율이 1보다 크면 위에 작은 흰 글씨로 최종 배율(둘 다면 곱한 값).</li>
+ * <li>보스전 보스의 부위: 약점(배율 1 초과)은 크고 노란 숫자, 단단한 부위(1 미만)는 회색 숫자. 배율에도 곱한다.</li>
+ * <li>배율이 1이 아니면 위에 작은 흰 글씨로 최종 배율(둘 다면 곱한 값).</li>
  * </ul>
  */
 public final class DamageNumbers {
@@ -26,12 +27,19 @@ public final class DamageNumbers {
 	private static final double RISE = 0.75;
 	private static final int ORANGE = 0xFFFF9A2E;
 	private static final int CRIT = 0xFFFF3A28;
+	private static final int WEAK = 0xFFFFE84A;
+	private static final int TOUGH = 0xFFA8A8B0;
 	private static final int WHITE = 0xFFFFFFFF;
 	private static final float NUMBER_SCALE = 0.4F;
 	private static final float CRIT_SCALE = 0.5F;
 	private static final float MULTIPLIER_SCALE = 0.22F;
+	/** 보스전의 보스: 이보다 멀면 거리에 비례해 키워 화면에서 같은 크기로 보인다(칸) */
+	private static final double BOSS_NEAR = 7;
 
-	private record Entry(Vec3 at, String text, float multiplier, boolean crit, double drift) {
+	private record Entry(Vec3 at, String text, float multiplier, boolean crit, float part, boolean boss, double drift) {
+		int color() {
+			return crit ? CRIT : part > 1 ? WEAK : part < 1 ? TOUGH : ORANGE;
+		}
 	}
 
 	private static final class Live {
@@ -50,7 +58,7 @@ public final class DamageNumbers {
 
 	public static void accept(DamageNumberPayload payload) {
 		Minecraft minecraft = Minecraft.getInstance();
-		float multiplier = payload.critMultiplier() * (payload.vanillaCrit() ? 1.5F : 1F);
+		float multiplier = payload.critMultiplier() * (payload.vanillaCrit() ? 1.5F : 1F) * payload.part();
 		// 아수라장 치명타만 치명타로 꾸민다(바닐라 낙하 치명타는 배율 표시만)
 		boolean crit = payload.critMultiplier() > 1.0001F;
 		double drift = (minecraft.level != null ? minecraft.level.getRandom().nextDouble() - 0.5 : 0) * 0.6;
@@ -58,7 +66,8 @@ public final class DamageNumbers {
 			LIVE.removeFirst();
 		}
 		LIVE.add(new Live(new Entry(new Vec3(payload.x(), payload.y() + 0.3, payload.z()), format(payload.amount()),
-				multiplier, crit, drift)));
+				multiplier, crit, payload.part(),
+				minecraft.level != null && com.mayhem.raid.BossGuard.isBoss(minecraft.level.getEntity(payload.entityId())), drift)));
 		if (crit) {
 			VisualCueManager.play("crit", 6);
 			// 치명타음은 서버가 대상 위치에서 skill.crit(전용 효과음)으로 재생한다. 본인 전용 바닐라 소리는 겹쳐서 뺐다(2026-12-12)
@@ -94,13 +103,15 @@ public final class DamageNumbers {
 				float alpha = Math.clamp((1F - t) * 2.2F, 0F, 1F);
 				// 처음엔 빠르게, 점점 느리게 떠오른다
 				Vec3 at = e.at().add(e.drift() * t, RISE * (1 - Math.pow(1 - t, 1.8)), 0);
-				float pop = e.crit() ? CRIT_SCALE * (1F + 0.35F * Math.max(0F, 1F - live.age / 4F)) : NUMBER_SCALE;
+				float pop = e.crit() ? CRIT_SCALE * (1F + 0.35F * Math.max(0F, 1F - live.age / 4F)) : e.part() > 1 ? CRIT_SCALE : NUMBER_SCALE;
+				float far = e.boss() && minecraft.player != null
+						? (float) Math.max(1, minecraft.player.getEyePosition().distanceTo(at) / BOSS_NEAR) : 1F;
 				Gizmos.billboardText(e.text(), at,
-						TextGizmo.Style.forColorAndCentered(ARGB.multiplyAlpha(e.crit() ? CRIT : ORANGE, alpha)).withScale(pop))
+						TextGizmo.Style.forColorAndCentered(ARGB.multiplyAlpha(e.color(), alpha)).withScale(pop * far))
 						.setAlwaysOnTop();
-				if (e.multiplier() > 1.0001F) {
-					Gizmos.billboardText("x" + multiplier(e.multiplier()), at.add(0, 0.26, 0),
-							TextGizmo.Style.forColorAndCentered(ARGB.multiplyAlpha(WHITE, alpha)).withScale(MULTIPLIER_SCALE))
+				if (Math.abs(e.multiplier() - 1F) > 0.0001F) {
+					Gizmos.billboardText("x" + multiplier(e.multiplier()), at.add(0, 0.26 * far, 0),
+							TextGizmo.Style.forColorAndCentered(ARGB.multiplyAlpha(e.part() < 1 ? TOUGH : WHITE, alpha)).withScale(MULTIPLIER_SCALE * far))
 							.setAlwaysOnTop();
 				}
 			}

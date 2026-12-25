@@ -1,0 +1,162 @@
+package com.mayhem.raid;
+
+import com.mayhem.Mayhem;
+import com.mayhem.combat.AugmentDamage;
+import com.mayhem.raid.BossRig.Part;
+import com.mayhem.raid.boss.SiegeGiantRig;
+import com.mayhem.skill.SkillService;
+import java.util.Map;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.util.Mth;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * 보스의 부위 판정(양쪽 사이드). 근접은 조준선, 투사체는 날아온 길이 처음 닿는 부위로 정하고 배율은 보스 정의의 {@code parts}.
+ * 범위 스킬·지속 피해에는 부위가 없다. 플레이어 히트박스 밖의 부위도 조준·투사체에 맞는다({@link #pick}).
+ */
+public final class BossParts {
+	private static final Map<Identifier, Supplier<BossRig>> RIGS = Map.of(Mayhem.id("siege_giant"), SiegeGiantRig::new);
+	private static final double REACH = 12;
+	/** 살짝 빗나간 조준을 받아 주는 폭(칸) */
+	private static final double MARGIN = 0.4;
+
+	/** 맞은 부위와 곳(월드 좌표) */
+	public record Hit(Part part, Vec3 at) {
+	}
+
+	/** 마지막 피해의 부위와 배율(피해량 표시용). 부위가 없는 피해면 null */
+	public record Impact(Hit hit, float multiplier) {
+	}
+
+	private static @Nullable Impact last;
+
+	private BossParts() {
+	}
+
+	/** 한 순간의 자세를 잡은 뼈대와 월드 좌표 변환 */
+	private record Posed(BossRig rig, int stage, Vec3 feet, Vec3 left, Vec3 front, double pixel) {
+		Vec3 toModel(Vec3 at) {
+			Vec3 d = at.subtract(feet);
+			return new Vec3(d.dot(left) / pixel, BossRig.FLOOR - d.y / pixel, -d.dot(front) / pixel);
+		}
+
+		Vec3 toWorld(Vec3 at) {
+			return feet.add(left.scale(at.x * pixel)).add(front.scale(-at.z * pixel)).add(0, (BossRig.FLOOR - at.y) * pixel, 0);
+		}
+
+		@Nullable Hit clip(Vec3 from, Vec3 to, double margin) {
+			BossRig.Touch touch = rig.clip(toModel(from), toModel(to), stage, margin / pixel);
+			return touch == null ? null : new Hit(touch.part(), toWorld(touch.at()));
+		}
+	}
+
+	private static @Nullable Posed posed(Player boss) {
+		Identifier id = boss.getAttached(BossBody.BOSS);
+		Supplier<BossRig> supplier = id == null ? null : RIGS.get(id);
+		if (supplier == null) {
+			return null;
+		}
+		BossRig rig = supplier.get();
+		int stage = Math.clamp(boss.getAttachedOrElse(BossBody.STAGE, 0), 0, 2);
+		BossAction action = boss.getAttached(BossBody.ACTION);
+		rig.pose(new BossRig.Pose(boss.tickCount, stage, Mth.wrapDegrees(boss.getYHeadRot() - boss.yBodyRot),
+				boss.walkAnimation.position(), boss.walkAnimation.speed(), boss.deathTime, action,
+				action == null ? 0 : Math.max(0, boss.level().getGameTime() - action.start())));
+		double yaw = boss.yBodyRot * Mth.DEG_TO_RAD;
+		return new Posed(rig, stage, boss.position(), new Vec3(Math.cos(yaw), 0, Math.sin(yaw)),
+				new Vec3(-Math.sin(yaw), 0, Math.cos(yaw)), rig.pixel());
+	}
+
+	/** 선분이 처음 닿는 부위. 없으면 null */
+	public static @Nullable Hit clip(Player boss, Vec3 from, Vec3 to, double margin) {
+		Posed posed = posed(boss);
+		return posed == null ? null : posed.clip(from, to, margin);
+	}
+
+	/** 사거리 검사용: 뻗은 팔까지 포함한 몸 */
+	public static AABB bounds(Entity entity) {
+		AABB box = entity.getBoundingBox();
+		Posed posed = BossGuard.isBoss(entity) ? posed((Player) entity) : null;
+		if (posed != null) {
+			for (Vec3 corner : posed.rig().corners(posed.stage())) {
+				Vec3 at = posed.toWorld(corner);
+				box = box.minmax(new AABB(at, at));
+			}
+		}
+		return box;
+	}
+
+	/** 히트박스로는 맞지 않았지만 부위에 닿는 보스. 없으면 null */
+	public static @Nullable EntityHitResult pick(Level level, Entity self, Vec3 from, Vec3 to, Predicate<Entity> filter, double margin) {
+		for (Player player : level.players()) {
+			if (player != self && BossGuard.isBoss(player) && filter.test(player)) {
+				Hit hit = clip(player, from, to, margin);
+				if (hit != null) {
+					return new EntityHitResult(player, hit.at());
+				}
+			}
+		}
+		return null;
+	}
+
+	/** 이 피해가 맞은 부위의 배율. 부위가 없으면 1 */
+	static float multiplier(ServerPlayer boss, DamageSource source) {
+		last = null;
+		BossDefinition def = BossBody.definition();
+		Hit hit = def == null ? null : find(boss, source);
+		if (hit == null) {
+			return 1;
+		}
+		float multiplier = def.parts().getOrDefault(hit.part().id(), 1F);
+		last = new Impact(hit, multiplier);
+		return multiplier;
+	}
+
+	public static @Nullable Impact last(Entity target) {
+		return BossGuard.isBoss(target) ? last : null;
+	}
+
+	private static @Nullable Hit find(ServerPlayer boss, DamageSource source) {
+		AugmentDamage.Hit augment = AugmentDamage.current();
+		if (augment != null && !augment.normalAttack()) {
+			return null;
+		}
+		Posed posed = posed(boss);
+		if (posed == null) {
+			return null;
+		}
+		if (source.is(DamageTypeTags.IS_PROJECTILE) && source.getDirectEntity() instanceof Projectile projectile) {
+			Vec3 way = projectile.getDeltaMovement().normalize();
+			Vec3 from = projectile.position().subtract(way.scale(2));
+			return trace(posed, from, from.add(way.scale(REACH)));
+		}
+		if (SkillService.isMeleeHit(source) && source.getDirectEntity() instanceof ServerPlayer attacker) {
+			Vec3 eye = attacker.getEyePosition();
+			Hit hit = trace(posed, eye, eye.add(attacker.getViewVector(1).scale(REACH)));
+			if (hit != null && (hit.part() == Part.TORSO || hit.part() == Part.BACK)) {
+				// 근접의 앞뒤는 때린 사람이 선 자리로
+				Vec3 at = posed.toModel(attacker.position());
+				hit = new Hit(BossRig.behind(at.x, at.z) ? Part.BACK : Part.TORSO, hit.at());
+			}
+			return hit;
+		}
+		return null;
+	}
+
+	private static @Nullable Hit trace(Posed posed, Vec3 from, Vec3 to) {
+		Hit hit = posed.clip(from, to, 0);
+		return hit == null ? posed.clip(from, to, MARGIN) : hit;
+	}
+}

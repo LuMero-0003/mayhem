@@ -8,10 +8,11 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 /**
  * S2C: 내가 준 피해(피해량 표시, {@link com.mayhem.combat.DamageCredit}). 때린 본인에게만 보낸다.
- * kind = DamageCredit.Kind 순번, critMultiplier = 증강 치명타 배율(없으면 1), vanillaCrit = 바닐라 낙하 치명타.
+ * kind = DamageCredit.Kind 순번, critMultiplier = 증강 치명타 배율(없으면 1), vanillaCrit = 바닐라 낙하 치명타,
+ * part = 보스전 보스의 맞은 부위 배율(부위가 없으면 1).
  */
 public record DamageNumberPayload(int entityId, float x, float y, float z, float amount, byte kind,
-		float critMultiplier, boolean vanillaCrit) implements CustomPacketPayload {
+		float critMultiplier, boolean vanillaCrit, float part) implements CustomPacketPayload {
 	public static final Type<DamageNumberPayload> TYPE = new Type<>(Mayhem.id("damage_number"));
 
 	public static final StreamCodec<ByteBuf, DamageNumberPayload> CODEC = StreamCodec.composite(
@@ -23,6 +24,7 @@ public record DamageNumberPayload(int entityId, float x, float y, float z, float
 			ByteBufCodecs.BYTE, DamageNumberPayload::kind,
 			ByteBufCodecs.FLOAT, DamageNumberPayload::critMultiplier,
 			ByteBufCodecs.BOOL, DamageNumberPayload::vanillaCrit,
+			ByteBufCodecs.FLOAT, DamageNumberPayload::part,
 			DamageNumberPayload::new);
 
 	@Override

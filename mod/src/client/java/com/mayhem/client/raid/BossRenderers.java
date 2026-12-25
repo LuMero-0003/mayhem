@@ -23,7 +23,8 @@ public final class BossRenderers {
 	public static void register() {
 		ModelLayerRegistry.registerModelLayer(SiegeGiantModel.LAYER, SiegeGiantGeometry::create);
 		Identifier giant = Mayhem.id("siege_giant");
-		PROVIDERS.put(giant, context -> new BossRenderer(context, giant, new SiegeGiantModel(context.bakeLayer(SiegeGiantModel.LAYER)), 2, 3.2F));
+		PROVIDERS.put(giant, context -> new BossRenderer(context, giant, new SiegeGiantModel(context.bakeLayer(SiegeGiantModel.LAYER)),
+				com.mayhem.raid.boss.SiegeGiantRig.SIZE, 3.2F));
 	}
 
 	public static void reload(EntityRendererProvider.Context context) {

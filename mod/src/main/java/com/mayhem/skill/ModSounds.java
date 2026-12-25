@@ -126,6 +126,8 @@ public final class ModSounds {
 	public static final Holder<SoundEvent> EVENT_BOSS_ROAR = register("event.boss_roar");
 	public static final Holder<SoundEvent> EVENT_BOSS_SEAL = register("event.boss_seal");
 	public static final Holder<SoundEvent> EVENT_SEAL_BREAK = register("event.seal_break");
+	/** 보스의 약점 부위에 맞음 */
+	public static final Holder<SoundEvent> EVENT_WEAK_HIT = register("event.weak_hit");
 	public static final Holder<SoundEvent> SKILL_GIANT_FIST = register("skill.giant_fist");
 	public static final Holder<SoundEvent> SKILL_GIANT_CHARGE = register("skill.giant_charge");
 	public static final Holder<SoundEvent> SKILL_GIANT_CRASH = register("skill.giant_crash");

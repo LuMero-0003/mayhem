@@ -913,6 +913,126 @@ public class RaidGameTests {
 		helper.succeed();
 	}
 
+	/** 남쪽(+z)을 보고 가만히 선 거인. 모델 1픽셀 = 0.125칸 */
+	private static ServerPlayer standingGiant(GameTestHelper helper, List<ServerPlayer> players, int stage) {
+		ServerPlayer boss = plainBoss(helper, players);
+		boss.removeAttached(BossBody.ACTION);
+		boss.setAttached(BossBody.STAGE, stage);
+		boss.setYRot(0);
+		boss.setYHeadRot(0);
+		boss.setYBodyRot(0);
+		return boss;
+	}
+
+	/** at = 보스 발밑 기준. 눈이 from에 오도록 서서 at을 본다 */
+	private static void aim(ServerPlayer hunter, ServerPlayer boss, Vec3 from, Vec3 at) {
+		Vec3 eye = boss.position().add(from);
+		hunter.setPos(eye.x, eye.y - hunter.getEyeHeight(), eye.z);
+		hunter.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, boss.position().add(at));
+		hunter.getAttribute(com.mayhem.augment.ModAttributes.CRIT_CHANCE).setBaseValue(0);
+		hunter.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.ItemStack.EMPTY);
+	}
+
+	/** 10의 피해로 잃은 체력 */
+	private static float lost(GameTestHelper helper, ServerPlayer boss, net.minecraft.world.damagesource.DamageSource source) {
+		tickRaid(helper, 20);
+		boss.setHealth(3100F);
+		boss.hurtServer(boss.level(), source, 10);
+		return Math.round((3100F - boss.getHealth()) * 100) / 100F;
+	}
+
+	/** 근접은 조준한 부위: 머리 1.2, 등 1.3, 다리 0.8, 팔 0.6, 몸통 앞 1, 드러난 핵 1.5 */
+	@GameTest
+	public void meleeDependsOnThePart(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 1);
+		ServerPlayer hunter = players.get(1);
+		record Case(String name, int stage, Vec3 from, Vec3 at, float lost) {
+		}
+		Vec3 front = new Vec3(0, 6, 8);
+		Vec3 behind = new Vec3(0, 6, -8);
+		for (Case c : List.of(
+				new Case("head", 0, new Vec3(0, 9, 8), new Vec3(0, 9.2, 1.9), 12F),
+				new Case("chest", 0, front, new Vec3(0, 6.2, 1), 10F),
+				new Case("core", 2, front, new Vec3(0, 6.2, 1), 15F),
+				new Case("back", 0, behind, new Vec3(0, 7, 0), 13F),
+				new Case("rump from the ground", 0, new Vec3(0, 1.62, -3), new Vec3(0, 3.8, -0.8), 13F),
+				new Case("side", 0, new Vec3(-8, 7.6, 0.2), new Vec3(0, 7.6, 0.2), 6F),
+				new Case("leg", 0, new Vec3(1.5, 1.62, 5), new Vec3(1.6, 1.62, 0), 8F),
+				new Case("arm", 0, new Vec3(3.4, 4.5, 6), new Vec3(3.4, 4.5, 0), 6F),
+				new Case("sky", 0, front, new Vec3(0, 40, 9), 10F))) {
+			ServerPlayer boss = standingGiant(helper, players, c.stage());
+			tickRaid(helper, 1);
+			boss.removeAttached(BossBody.ACTION);
+			boss.setAttached(BossBody.STAGE, c.stage());
+			aim(hunter, boss, c.from(), c.at());
+			float lost = lost(helper, boss, hunter.damageSources().playerAttack(hunter));
+			check(helper, lost == c.lost(), c.name() + ": 10 -> " + c.lost() + ", got " + lost);
+		}
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 뒤에서 쏜 화살은 등, 범위 스킬은 어디서 써도 그대로 */
+	@GameTest
+	public void arrowsHitThePartAndAreasDoNot(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 1);
+		ServerPlayer hunter = players.get(1);
+		ServerPlayer boss = standingGiant(helper, players, 0);
+		aim(hunter, boss, new Vec3(0, 6, -8), new Vec3(0, 7, 0));
+		var arrow = new net.minecraft.world.entity.projectile.arrow.Arrow(boss.level(), hunter,
+				new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ARROW), null);
+		arrow.setPos(boss.position().add(0, 7, -1.95));
+		arrow.setDeltaMovement(0, 0, 2);
+		float lost = lost(helper, boss, hunter.damageSources().arrow(arrow, hunter));
+		check(helper, lost == 13F, "arrow in the back, got " + lost);
+		arrow.setPos(boss.position().add(0, 7, 1.95));
+		arrow.setDeltaMovement(0, 0, -2);
+		lost = lost(helper, boss, hunter.damageSources().arrow(arrow, hunter));
+		check(helper, lost == 10F, "arrow in the chest, got " + lost);
+		lost = lost(helper, boss, hunter.damageSources().indirectMagic(hunter, hunter));
+		check(helper, lost == 10F, "magic from behind, got " + lost);
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 팔은 플레이어 히트박스 밖에 있어도 화살에 맞는다. 몸 옆 빈 곳은 지나간다 */
+	@GameTest
+	public void arrowsHitTheArms(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 1);
+		ServerPlayer boss = standingGiant(helper, players, 0);
+		ServerPlayer hunter = players.get(1);
+		var arrow = new net.minecraft.world.entity.projectile.arrow.Arrow(boss.level(), hunter,
+				new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ARROW), null);
+		for (double x : new double[] {3.4, 7}) {
+			Vec3 from = boss.position().add(x, 4.5, 6);
+			Vec3 to = from.add(0, 0, -12);
+			arrow.setPos(from);
+			var hit = net.minecraft.world.entity.projectile.ProjectileUtil.getEntityHitResult(boss.level(), arrow, from, to,
+					new net.minecraft.world.phys.AABB(from, to).inflate(1), e -> e == boss);
+			check(helper, (hit != null) == (x < 5), "arrow at x " + x + ": " + hit);
+		}
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 앞으로 뻗은 공성추는 몸에서 멀어도 때릴 수 있다(서버의 사거리 검사) */
+	@GameTest
+	public void reachCountsFromTheArm(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 1);
+		ServerPlayer boss = standingGiant(helper, players, 0);
+		ServerPlayer hunter = players.get(1);
+		hunter.connection.handleAcceptPlayerLoad(new net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket());
+		aim(hunter, boss, new Vec3(-2, 5, 10.5), new Vec3(-2, 5, 0));
+		boss.setHealth(3100F);
+		hunter.connection.handleAttack(new net.minecraft.network.protocol.game.ServerboundAttackPacket(boss.getId()));
+		check(helper, boss.getHealth() == 3100F, "too far from a standing giant");
+		boss.setAttached(BossBody.ACTION, new com.mayhem.raid.BossAction("giant_charge", 18, 100, boss.level().getGameTime() - 20));
+		hunter.connection.handleAttack(new net.minecraft.network.protocol.game.ServerboundAttackPacket(boss.getId()));
+		check(helper, boss.getHealth() < 3100F, "the ram is in reach");
+		endRaid(helper);
+		helper.succeed();
+	}
+
 	/** 물살과 낚싯줄은 보스 자신의 화면에서 움직이므로 따로 막는다 */
 	@GameTest
 	public void waterAndHooksDoNotMoveTheBoss(GameTestHelper helper) {
