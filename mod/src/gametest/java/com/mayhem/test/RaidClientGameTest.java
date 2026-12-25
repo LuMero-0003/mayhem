@@ -150,6 +150,24 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		context.runOnClient(mc -> {
 			var model = (com.mayhem.client.raid.SiegeGiantModel) ((com.mayhem.client.raid.BossRenderer) renderer(mc)).getModel();
 			require(model.mismatched().isEmpty(), "the rig matches the geometry: " + model.mismatched());
+			// 핵은 크기가 그대로이고 초록 결정의 밝기만 변한다
+			var state = ((com.mayhem.client.raid.BossRenderer) renderer(mc)).createRenderState();
+			float dim = 1;
+			float bright = 0;
+			for (int age = 0; age < 80; age++) {
+				state.ageInTicks = age;
+				model.setupAnim(state);
+				var core = model.root().getChild("hips").getChild("torso").getChild("core");
+				require(core.xScale == 1 && core.yScale == 1 && core.zScale == 1, "the core keeps its size, " + core.xScale);
+				float light = com.mayhem.client.raid.BossRenderer.coreBrightness(state);
+				dim = Math.min(dim, light);
+				bright = Math.max(bright, light);
+			}
+			require(dim < 0.6F && bright > 0.95F && bright <= 1, "the core pulses, " + dim + " to " + bright);
+			for (int stage = 0; stage < 3; stage++) {
+				require(mc.getResourceManager().getResource(com.mayhem.Mayhem.id("textures/entity/boss/siege_giant_core_" + stage + ".png")).isPresent(),
+						"core light of stage " + stage);
+			}
 			var bot = mc.level.players().stream().filter(p -> p != mc.player).findFirst().orElseThrow();
 			var facing = net.minecraft.world.phys.Vec3.directionFromRotation(0, bot.yBodyRot);
 			var side = new net.minecraft.world.phys.Vec3(facing.z, 0, -facing.x).scale(3.4).add(bot.position()).add(0, 4.5, 0);

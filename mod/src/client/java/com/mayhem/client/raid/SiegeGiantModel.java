@@ -12,7 +12,7 @@ import net.minecraft.util.Mth;
 
 /**
  * 파성거인(시안 B)의 모델. 모양은 생성된 {@link SiegeGiantGeometry}, 자세는 부위 판정과 같이 쓰는 {@link SiegeGiantRig}.
- * 여기서는 단계별 부위와 판정에 없는 작은 움직임(핵·문짝·잔해)만.
+ * 여기서는 단계별 부위와 판정에 없는 작은 움직임(문짝·잔해)만.
  */
 public class SiegeGiantModel extends EntityModel<BossRenderState> {
 	public static final ModelLayerLocation LAYER = new ModelLayerLocation(Mayhem.id("siege_giant"), "main");
@@ -24,7 +24,6 @@ public class SiegeGiantModel extends EntityModel<BossRenderState> {
 	private final ModelPart[] debris = new ModelPart[4];
 	private final ModelPart root;
 	private final ModelPart gate;
-	private final ModelPart core;
 	private final SiegeGiantRig rig = new SiegeGiantRig();
 
 	public SiegeGiantModel(ModelPart root) {
@@ -35,7 +34,6 @@ public class SiegeGiantModel extends EntityModel<BossRenderState> {
 			debris[i] = root.getChild("debris_" + (i + 1));
 		}
 		gate = find(root, "hips/torso/gate");
-		core = find(root, "hips/torso/core");
 	}
 
 	private static ModelPart find(ModelPart root, String path) {
@@ -63,10 +61,6 @@ public class SiegeGiantModel extends EntityModel<BossRenderState> {
 	}
 
 	private void decorate(float age, int stage) {
-		float pulse = 1 + 0.05F * Mth.sin(age * 0.24F);
-		core.xScale = pulse;
-		core.yScale = pulse;
-		core.zScale = pulse;
 		if (stage == 2) {
 			gate.zRot += 0.03F * Mth.sin(age * 0.13F);
 			for (int i = 0; i < debris.length; i++) {

@@ -17,7 +17,8 @@ import net.minecraft.world.phys.AABB;
 
 /**
  * 보스가 된 플레이어를 스킨 대신 보스 모델로 그린다(이름표·갑옷·든 아이템 없음). 모델 크기는 size로 정하고 크기 속성은 되돌린다.
- * 텍스처는 {@code textures/entity/boss/<보스>_<단계>.png}, 빛나는 층은 {@code <보스>_glow_<단계>.png}.
+ * 텍스처는 {@code textures/entity/boss/<보스>_<단계>.png}, 빛나는 층은 {@code <보스>_glow_<단계>.png},
+ * 그 위에서 따로 맥동하는 핵의 빛은 {@code <보스>_core_<단계>.png}.
  */
 public class BossRenderer extends LivingEntityRenderer<AbstractClientPlayer, BossRenderState, EntityModel<BossRenderState>> {
 	private static final int STAGES = 3;
@@ -29,15 +30,23 @@ public class BossRenderer extends LivingEntityRenderer<AbstractClientPlayer, Bos
 		super(context, model, shadow);
 		this.size = size;
 		Identifier[] glow = new Identifier[STAGES];
+		Identifier[] core = new Identifier[STAGES];
 		for (int i = 0; i < STAGES; i++) {
 			textures[i] = boss.withPath("textures/entity/boss/" + boss.getPath() + "_" + i + ".png");
 			glow[i] = boss.withPath("textures/entity/boss/" + boss.getPath() + "_glow_" + i + ".png");
+			core[i] = boss.withPath("textures/entity/boss/" + boss.getPath() + "_core_" + i + ".png");
 		}
 		addLayer(new RenderLayer<>(this) {
 			@Override
 			public void submit(PoseStack poseStack, SubmitNodeCollector collector, int light, BossRenderState state, float yRot, float xRot) {
-				int shade = Math.round(255 * brightness(state));
-				collector.order(1).submitModel(getParentModel(), state, poseStack, RenderTypes.eyes(glow[state.stage]), light,
+				light(poseStack, collector, 1, glow[state.stage], light, state, brightness(state));
+				light(poseStack, collector, 2, core[state.stage], light, state, coreBrightness(state));
+			}
+
+			private void light(PoseStack poseStack, SubmitNodeCollector collector, int order, Identifier texture, int light, BossRenderState state,
+					float brightness) {
+				int shade = Math.round(255 * brightness);
+				collector.order(order).submitModel(getParentModel(), state, poseStack, RenderTypes.eyes(texture), light,
 						OverlayTexture.NO_OVERLAY, 0xFF000000 | shade << 16 | shade << 8 | shade, null, state.outlineColor);
 			}
 		});
@@ -49,6 +58,14 @@ public class BossRenderer extends LivingEntityRenderer<AbstractClientPlayer, Bos
 			return 0.35F + 0.1F * (float) Math.sin(state.ageInTicks * 0.05F);
 		}
 		return 0.88F + 0.12F * (float) Math.sin(state.ageInTicks * (0.08F + 0.08F * state.stage));
+	}
+
+	/** 핵은 크기가 아니라 빛으로 뛴다 */
+	public static float coreBrightness(BossRenderState state) {
+		if (state.acting(BossAction.SEALED)) {
+			return brightness(state);
+		}
+		return 0.75F + 0.25F * (float) Math.sin(state.ageInTicks * (0.12F + 0.06F * state.stage));
 	}
 
 	@Override

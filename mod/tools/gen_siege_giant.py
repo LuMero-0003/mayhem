@@ -394,6 +394,7 @@ def fissure(key,stage):
 def texture(stage):
     base = bytearray(256*256*4)
     glow = bytearray(len(base))
+    core = bytearray(len(base))
     rand = random.Random(563)
     noise = [rand.randrange(256) for _ in range(8192)]
 
@@ -563,10 +564,12 @@ def texture(stage):
                     base[i:i+4] = color
                     if tuple(color[:3]) in emissive:
                         glow[i:i+4] = color
+                        if key.startswith('jade') or key=='light':
+                            core[i:i+4] = color
     for i in range(0,len(base),4):
         assert bool(glow[i+3]) == (tuple(base[i:i+3]) in emissive)
     folder = MOD/'src/main/resources/assets/mayhem/textures/entity/boss'
-    for label,data in [('',base),('glow_',glow)]:
+    for label,data in [('',base),('glow_',glow),('core_',core)]:
         png(folder/f'siege_giant_{label}{stage}.png',256,256,data)
     return base
 
