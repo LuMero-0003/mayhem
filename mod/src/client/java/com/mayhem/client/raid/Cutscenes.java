@@ -2,6 +2,7 @@ package com.mayhem.client.raid;
 
 import com.mayhem.client.ui.MayhemUi;
 import com.mayhem.network.RaidCutscenePayload;
+import com.mayhem.raid.BossBody;
 import com.mayhem.raid.RaidCutscenes.Kind;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
@@ -73,6 +74,7 @@ public final class Cutscenes {
 		pending = null;
 		scene = null;
 		level = null;
+		BossSounds.stopScene(Minecraft.getInstance());
 	}
 
 	public static boolean playing() {
@@ -109,6 +111,9 @@ public final class Cutscenes {
 			return;
 		}
 		if (scene != null && (++age >= scene.kind().ticks || minecraft.level != level || minecraft.player == null)) {
+			if (minecraft.level != level) {
+				BossSounds.stopScene(minecraft);
+			}
 			scene = null;
 		}
 		if (pending != null) {
@@ -130,6 +135,18 @@ public final class Cutscenes {
 		level = minecraft.level;
 		age = 0;
 		turn = clearTurn();
+		BossSounds.scene(minecraft, scene.boss(), sound(minecraft.level));
+	}
+
+	private static String sound(ClientLevel level) {
+		return switch (scene.kind()) {
+			case INTRO -> "scene_intro";
+			case UNSEAL -> "scene_unseal";
+			// 단계는 컷씬보다 먼저 동기화된다
+			case SHIFT -> "scene_shift_" + (1 + level.players().stream().mapToInt(player -> player.getAttachedOrElse(BossBody.STAGE, 0)).max().orElse(1));
+			case HUNTERS_WIN -> "scene_boss_defeat";
+			case BOSS_WIN -> "scene_boss_win";
+		};
 	}
 
 	/** 장면 내내 보스가 가려지지 않는 방향. 없으면 가장 덜 가리는 방향 */

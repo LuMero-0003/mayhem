@@ -1077,35 +1077,56 @@
     ],
     "subtitle": "subtitles.mayhem.event.weak_hit"
   },
+  "skill.giant_swing": {
+    "sounds": [
+      {
+        "name": "mayhem:ai/raid/siege_giant/giant_swing"
+      }
+    ],
+    "subtitle": "subtitles.mayhem.skill.giant_swing"
+  },
   "skill.giant_fist": {
     "sounds": [
       {
-        "name": "minecraft:item.mace.smash_ground",
-        "type": "event",
-        "volume": 1.0,
-        "pitch": 0.8
+        "name": "mayhem:ai/raid/siege_giant/giant_fist_1"
+      },
+      {
+        "name": "mayhem:ai/raid/siege_giant/giant_fist_2"
+      },
+      {
+        "name": "mayhem:ai/raid/siege_giant/giant_fist_3"
       }
     ],
     "subtitle": "subtitles.mayhem.skill.giant_fist"
   },
+  "skill.giant_slam": {
+    "sounds": [
+      {
+        "name": "mayhem:ai/raid/siege_giant/giant_slam"
+      }
+    ],
+    "subtitle": "subtitles.mayhem.skill.giant_slam"
+  },
   "skill.giant_charge": {
     "sounds": [
       {
-        "name": "minecraft:entity.ravager.roar",
-        "type": "event",
-        "volume": 1.0,
-        "pitch": 0.7
+        "name": "mayhem:ai/raid/siege_giant/giant_charge"
       }
     ],
     "subtitle": "subtitles.mayhem.skill.giant_charge"
   },
+  "skill.giant_charge_run": {
+    "sounds": [
+      {
+        "name": "mayhem:ai/raid/siege_giant/giant_charge_run"
+      }
+    ],
+    "subtitle": "subtitles.mayhem.skill.giant_charge_run"
+  },
   "skill.giant_crash": {
     "sounds": [
       {
-        "name": "minecraft:entity.ravager.stunned",
-        "type": "event",
-        "volume": 1.0,
-        "pitch": 0.8
+        "name": "mayhem:ai/raid/siege_giant/giant_crash"
       }
     ],
     "subtitle": "subtitles.mayhem.skill.giant_crash"
@@ -1113,10 +1134,13 @@
   "skill.giant_upheaval": {
     "sounds": [
       {
-        "name": "minecraft:entity.warden.attack_impact",
-        "type": "event",
-        "volume": 1.0,
-        "pitch": 0.7
+        "name": "mayhem:ai/raid/siege_giant/giant_upheaval_1"
+      },
+      {
+        "name": "mayhem:ai/raid/siege_giant/giant_upheaval_2"
+      },
+      {
+        "name": "mayhem:ai/raid/siege_giant/giant_upheaval_3"
       }
     ],
     "subtitle": "subtitles.mayhem.skill.giant_upheaval"
@@ -1124,10 +1148,7 @@
   "skill.giant_throw": {
     "sounds": [
       {
-        "name": "minecraft:entity.iron_golem.attack",
-        "type": "event",
-        "volume": 1.0,
-        "pitch": 0.6
+        "name": "mayhem:ai/raid/siege_giant/giant_throw"
       }
     ],
     "subtitle": "subtitles.mayhem.skill.giant_throw"
@@ -1135,10 +1156,7 @@
   "skill.giant_boulder": {
     "sounds": [
       {
-        "name": "minecraft:item.mace.smash_ground_heavy",
-        "type": "event",
-        "volume": 1.0,
-        "pitch": 0.7
+        "name": "mayhem:ai/raid/siege_giant/giant_boulder"
       }
     ],
     "subtitle": "subtitles.mayhem.skill.giant_boulder"
@@ -1146,10 +1164,7 @@
   "skill.giant_armor": {
     "sounds": [
       {
-        "name": "minecraft:item.armor.equip_iron",
-        "type": "event",
-        "volume": 1.0,
-        "pitch": 0.7
+        "name": "mayhem:ai/raid/siege_giant/giant_armor"
       }
     ],
     "subtitle": "subtitles.mayhem.skill.giant_armor"
@@ -1157,12 +1172,98 @@
   "skill.giant_armor_break": {
     "sounds": [
       {
-        "name": "minecraft:entity.iron_golem.damage",
-        "type": "event",
-        "volume": 1.0,
-        "pitch": 0.8
+        "name": "mayhem:ai/raid/siege_giant/giant_armor_break"
       }
     ],
     "subtitle": "subtitles.mayhem.skill.giant_armor_break"
+  },
+  "skill.giant_wall_break": {
+    "sounds": [
+      {
+        "name": "mayhem:ai/raid/siege_giant/giant_wall_break"
+      }
+    ],
+    "subtitle": "subtitles.mayhem.skill.giant_wall_break"
+  },
+  "raid.telegraph": {
+    "sounds": [
+      {
+        "name": "mayhem:ai/raid/siege_giant/raid_telegraph"
+      }
+    ],
+    "subtitle": "subtitles.mayhem.raid.telegraph"
+  },
+  "raid.siege_giant.step": {
+    "sounds": [
+      {
+        "name": "mayhem:ai/raid/siege_giant/giant_step_1"
+      },
+      {
+        "name": "mayhem:ai/raid/siege_giant/giant_step_2"
+      },
+      {
+        "name": "mayhem:ai/raid/siege_giant/giant_step_3"
+      },
+      {
+        "name": "mayhem:ai/raid/siege_giant/giant_step_4"
+      }
+    ],
+    "subtitle": "subtitles.mayhem.raid.siege_giant.step"
+  },
+  "raid.siege_giant.core_hum": {
+    "sounds": [
+      {
+        "name": "mayhem:ai/raid/siege_giant/boss_core_hum",
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "raid.siege_giant.scene_intro": {
+    "sounds": [
+      {
+        "name": "mayhem:ai/raid/siege_giant/scene_intro",
+        "preload": true
+      }
+    ]
+  },
+  "raid.siege_giant.scene_unseal": {
+    "sounds": [
+      {
+        "name": "mayhem:ai/raid/siege_giant/scene_unseal",
+        "preload": true
+      }
+    ]
+  },
+  "raid.siege_giant.scene_shift_2": {
+    "sounds": [
+      {
+        "name": "mayhem:ai/raid/siege_giant/scene_shift_2",
+        "preload": true
+      }
+    ]
+  },
+  "raid.siege_giant.scene_shift_3": {
+    "sounds": [
+      {
+        "name": "mayhem:ai/raid/siege_giant/scene_shift_3",
+        "preload": true
+      }
+    ]
+  },
+  "raid.siege_giant.scene_boss_defeat": {
+    "sounds": [
+      {
+        "name": "mayhem:ai/raid/siege_giant/scene_boss_defeat",
+        "preload": true
+      }
+    ]
+  },
+  "raid.siege_giant.scene_boss_win": {
+    "sounds": [
+      {
+        "name": "mayhem:ai/raid/siege_giant/scene_boss_win",
+        "preload": true
+      }
+    ]
   }
 }

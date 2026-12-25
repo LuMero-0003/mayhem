@@ -104,10 +104,18 @@ public final class SiegeGiant {
 	private static final double LAUNCH = 0.8;
 	private static final BlockState WALL = Blocks.TUFF.defaultBlockState();
 
+	/** 들리는 거리 = 16칸 × 음량. 보스의 탑뷰 카메라가 약 34칸 떨어져 있고 투기장이 넓어 80칸까지 들리게 한다(가까이서도 1배를 넘지 않음) */
+	private static final float LOUD = 5;
+	/** 휘두르는 준비음의 길이: 끝나는 순간이 타격 */
+	private static final int SWING_SOUND = 9;
+	/** 벽을 부수는 소리는 돌진처럼 매 tick 부숴도 이만큼 띄운다 */
+	private static final int WALL_SOUND_GAP = 8;
+
 	private static int swings;
 	private static int lastSwing;
 	private static int broken;
 	private static int armor;
+	private static int nextWallSound;
 	/** 지금 솟아 있는 돌 → 원래 블록 */
 	private static final Map<BlockPos, BlockState> WALLS = ServerMemory.map();
 
@@ -126,6 +134,7 @@ public final class SiegeGiant {
 		lastSwing = 0;
 		broken = 0;
 		armor = 0;
+		nextWallSound = 0;
 		WALLS.clear();
 	}
 
@@ -140,12 +149,13 @@ public final class SiegeGiant {
 		Vec3 at = boss.position();
 		int ticks = slam ? 12 : 9;
 		BossBody.act(boss, slam ? SLAM : FIST, ticks, REST);
+		swingSound(boss, at, ticks - SWING_SOUND);
 		Telegraph shape = slam ? new Telegraph(Telegraph.Shape.CIRCLE, at, 0, SLAM_RADIUS, 0, ticks, Telegraph.Kind.DAMAGE)
 				: new Telegraph(Telegraph.Shape.CONE, at, yaw(boss, aim), FIST_REACH, FIST_ANGLE, ticks, Telegraph.Kind.DAMAGE);
 		Telegraphs.cast(boss, shape, targets -> {
 			breakPlaced(boss, shape);
 			targets.forEach(target -> melee(boss, target, FIST, slam ? 13 : 9));
-			sound(boss, at, ModSounds.SKILL_GIANT_FIST, slam ? 0.8F : 1.1F);
+			sound(boss, at, slam ? ModSounds.SKILL_GIANT_SLAM : ModSounds.SKILL_GIANT_FIST);
 			if (slam) {
 				SkillFx.spawn(boss.level(), at, "shockwave", SLAM_RADIUS, 24, null);
 			} else {
@@ -169,7 +179,7 @@ public final class SiegeGiant {
 		Vec3 at = boss.position();
 		float yaw = yaw(boss, aim);
 		Telegraph line = new Telegraph(Telegraph.Shape.LINE, at, yaw, CHARGE_LENGTH, CHARGE_WIDTH, 18, Telegraph.Kind.DAMAGE);
-		sound(boss, at, ModSounds.SKILL_GIANT_CHARGE, 0.8F);
+		sound(boss, at, ModSounds.SKILL_GIANT_CHARGE);
 		// 달리는 동안도 방향을 바꾸지 못한다. 끝나면 endAct가 먼저 푼다
 		BossBody.act(boss, CHARGE, line.ticks(), (int) (CHARGE_LENGTH / CHARGE_STEP) + SETTLE_TICKS + 2);
 		Telegraphs.cast(boss, line, targets -> run(boss, line, stage >= 1 && !again, stage >= 2));
@@ -237,6 +247,8 @@ public final class SiegeGiant {
 		Vec3 drift = line.at().subtract(boss.position()).multiply(1, 0, 1).scale(1.0 / path.feet().size());
 		Set<LivingEntity> hit = new HashSet<>();
 		int[] tick = new int[1];
+		// 달리는 몸을 따라간다
+		level.playSound(null, boss, ModSounds.SKILL_GIANT_CHARGE_RUN, SoundSource.PLAYERS, LOUD, 1F);
 		BossSkills.start(boss, true, () -> {
 			if (tick[0] >= path.feet().size()) {
 				// 마지막 걸음이 보스 클라이언트에 닿은 뒤에 세우고, 어긋났으면 자리를 맞춘다
@@ -287,7 +299,7 @@ public final class SiegeGiant {
 		Telegraphs.cast(boss, circle, targets -> {
 			breakPlaced(boss, circle);
 			targets.forEach(target -> melee(boss, target, CHARGE, 8));
-			sound(boss, circle.at(), ModSounds.SKILL_GIANT_FIST, 0.7F);
+			sound(boss, circle.at(), ModSounds.SKILL_GIANT_SLAM);
 			SkillFx.spawn(boss.level(), circle.at(), "shockwave", LANDING_RADIUS, 24, null);
 		});
 	}
@@ -314,7 +326,7 @@ public final class SiegeGiant {
 		armor = 0;
 		broken = 0;
 		BossGuard.stun(boss, PILLAR_STUN);
-		sound(boss, at, ModSounds.SKILL_GIANT_CRASH, 0.8F);
+		sound(boss, at, ModSounds.SKILL_GIANT_CRASH);
 		boss.level().sendParticles(ParticleTypes.EXPLOSION, at.x, at.y + 6, at.z, 12, 2, 3, 2, 0);
 		breakPillar(boss.level(), at);
 		BossRaid.announce(boss.level().getServer(), net.minecraft.network.chat.Component.translatable("mayhem.raid.giant.crash"), null);
@@ -371,7 +383,7 @@ public final class SiegeGiant {
 			raise(boss, line, from, to, raised);
 			if (loud) {
 				Vec3 at = line.at().add(Vec3.directionFromRotation(0, line.yaw()).scale(to * line.length()));
-				sound(boss, at, ModSounds.SKILL_GIANT_UPHEAVAL, 0.7F + (float) to * 0.3F);
+				sound(boss, at, ModSounds.SKILL_GIANT_UPHEAVAL);
 			}
 			if (last) {
 				BossSkills.after(WALL_TICKS, () -> lower(boss.level(), raised));
@@ -431,7 +443,7 @@ public final class SiegeGiant {
 
 	private static boolean boulder(ServerPlayer boss, Vec3 aim, int stage) {
 		Vec3 to = BossInput.within(boss, aim, 26);
-		sound(boss, boss.position(), ModSounds.SKILL_GIANT_THROW, 0.6F);
+		sound(boss, boss.position(), ModSounds.SKILL_GIANT_THROW);
 		BossBody.act(boss, BOULDER, BOULDER_TICKS, REST + 2 * stage * ROCKFALL_DELAY);
 		drop(boss, to, BOULDER_TICKS, true);
 		// 2페이즈: 좌우로 둘, 3페이즈: 앞뒤로 둘 더
@@ -457,7 +469,7 @@ public final class SiegeGiant {
 			targets.forEach(target -> hurt(boss, target, BOULDER, 16, boss.damageSources().thrown(boss, boss)));
 			SkillFx.spawn(boss.level(), at, "shockwave", 5, 34, null);
 			dust(boss.level(), at, 2.5);
-			sound(boss, at, ModSounds.SKILL_GIANT_BOULDER, 0.8F);
+			sound(boss, at, ModSounds.SKILL_GIANT_BOULDER);
 		});
 	}
 
@@ -491,7 +503,7 @@ public final class SiegeGiant {
 		armor += layers;
 		broken = armor >= MAX_ARMOR ? 0 : broken - layers * BLOCKS_PER_ARMOR;
 		if (layers > 0) {
-			sound(boss, boss.position(), ModSounds.SKILL_GIANT_ARMOR, 0.6F);
+			sound(boss, boss.position(), ModSounds.SKILL_GIANT_ARMOR);
 		}
 	}
 
@@ -502,7 +514,7 @@ public final class SiegeGiant {
 		}
 		armor--;
 		boss.level().sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, WALL), boss.getX(), boss.getY() + 6, boss.getZ(), 60, 2, 3, 2, 0.1);
-		sound(boss, boss.position(), ModSounds.SKILL_GIANT_ARMOR_BREAK, 0.7F);
+		sound(boss, boss.position(), ModSounds.SKILL_GIANT_ARMOR_BREAK);
 		return amount * ARMOR_SCALE;
 	}
 
@@ -510,6 +522,7 @@ public final class SiegeGiant {
 	private static void breakPlaced(ServerPlayer boss, Telegraph shape) {
 		ServerLevel level = boss.level();
 		int count = 0;
+		Vec3 wall = null;
 		int feet = Mth.floor(shape.at().y + 0.01);
 		for (BlockPos column : columns(shape)) {
 			for (int i = 0; i <= BREAK_HEIGHT; i++) {
@@ -522,10 +535,15 @@ public final class SiegeGiant {
 				boolean own = state == WALL && WALLS.containsKey(pos);
 				if (level.destroyBlock(pos, false, boss) && !own) {
 					count++;
+					wall = Vec3.atCenterOf(pos);
 				}
 			}
 		}
 		if (count > 0) {
+			if (BossInput.now() >= nextWallSound) {
+				nextWallSound = BossInput.now() + WALL_SOUND_GAP;
+				sound(boss, wall, ModSounds.SKILL_GIANT_WALL_BREAK);
+			}
 			broke(boss, count);
 		}
 	}
@@ -569,8 +587,28 @@ public final class SiegeGiant {
 		return dx * dx + dz * dz < 0.01 ? boss.getYRot() : (float) Math.toDegrees(Math.atan2(-dx, dz));
 	}
 
-	private static void sound(ServerPlayer boss, Vec3 at, Holder<SoundEvent> sound, float pitch) {
-		boss.level().playSound(null, at.x, at.y, at.z, sound, SoundSource.PLAYERS, 1.5F, pitch);
+	/** 음원의 타격 시점이 게임 시간에 맞춰져 있으므로 음높이(재생 속도)를 바꾸지 않는다 */
+	private static void sound(ServerPlayer boss, Vec3 at, Holder<SoundEvent> sound) {
+		boss.level().playSound(null, at.x, at.y, at.z, sound, SoundSource.PLAYERS, LOUD, 1F);
+	}
+
+	/** 휘두르는 준비음을 wait tick 뒤에. 그 전에 끊기면 내지 않는다 */
+	private static void swingSound(ServerPlayer boss, Vec3 at, int wait) {
+		if (wait <= 0) {
+			sound(boss, at, ModSounds.SKILL_GIANT_SWING);
+			return;
+		}
+		int[] left = {wait};
+		BossSkills.start(boss, false, () -> {
+			if (BossGuard.halted(boss)) {
+				return true;
+			}
+			if (--left[0] > 0) {
+				return false;
+			}
+			sound(boss, at, ModSounds.SKILL_GIANT_SWING);
+			return true;
+		});
 	}
 
 	private static void dust(ServerLevel level, Vec3 at, double spread) {

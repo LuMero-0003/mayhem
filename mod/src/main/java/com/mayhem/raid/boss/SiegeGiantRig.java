@@ -19,6 +19,8 @@ public final class SiegeGiantRig extends BossRig {
 	private static final float SWING = 3;
 	private static final float RECOVER = 9;
 	private static final int ALWAYS = 7;
+	/** 걸음 위치 → 다리 각도. π마다 한 발을 딛는다(발소리도 이것으로 맞춘다) */
+	public static final float STRIDE = 0.3F;
 
 	private final Joint hips = joint(null, "hips", 0, -8, 0, 0, 0, 0);
 	private final Joint torso = joint(hips, "torso", 0, -13, 0, 5, 0, 0);
@@ -74,7 +76,7 @@ public final class SiegeGiantRig extends BossRig {
 			return;
 		}
 		head.yRot += Math.clamp(pose.headYaw(), -35F, 35F) * Mth.DEG_TO_RAD;
-		walk(pose.walkPos() * 0.3F, Math.min(1F, pose.walkSpeed()));
+		walk(pose.walkPos() * STRIDE, Math.min(1F, pose.walkSpeed()));
 		if (pose.action() != null) {
 			act(pose.action(), pose.actionAge(), age);
 		}

@@ -18,9 +18,12 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -36,6 +39,9 @@ public final class TelegraphRenderer {
 	private static final double CELL = 0.25;
 	/** 타격 순간 번쩍인 뒤 사라지는 시간 */
 	private static final float AFTER = 4;
+	/** 들리는 거리 = 16칸 × 음량, 한꺼번에 뜬 여러 예고는 한 번만 */
+	private static final float WARN_LOUD = 3;
+	private static final int WARN_GAP = 4;
 
 	private record Cell(float x, float y, float z, float progress, boolean edge) {
 	}
@@ -45,6 +51,7 @@ public final class TelegraphRenderer {
 
 	private static final Map<Integer, Shown> SHOWN = new HashMap<>();
 	private static long ticks;
+	private static long warned = -WARN_GAP;
 
 	private TelegraphRenderer() {
 	}
@@ -74,6 +81,18 @@ public final class TelegraphRenderer {
 		}
 		Telegraph telegraph = payload.telegraph().get();
 		SHOWN.put(payload.id(), new Shown(telegraph, cells(level, telegraph), ticks));
+		warn(telegraph.at());
+	}
+
+	/** 맞을 수 있는 토벌대에게만 */
+	private static void warn(Vec3 at) {
+		Minecraft minecraft = Minecraft.getInstance();
+		if (minecraft.player == null || minecraft.player.isSpectator() || TopView.boss() || ticks - warned < WARN_GAP) {
+			return;
+		}
+		warned = ticks;
+		minecraft.getSoundManager().play(new SimpleSoundInstance(Mayhem.id("raid.telegraph"), SoundSource.PLAYERS, WARN_LOUD, 1F,
+				SoundInstance.createUnseededRandom(), false, 0, SoundInstance.Attenuation.LINEAR, at.x, at.y, at.z, false));
 	}
 
 	private static List<Cell> cells(ClientLevel level, Telegraph t) {

@@ -122,17 +122,21 @@ public final class ModSounds {
 	public static final Holder<SoundEvent> SKILL_KARMA = register("skill.karma");
 	public static final Holder<SoundEvent> SKILL_KARMA_RELEASE = register("skill.karma_release");
 
-	// 2026-12-25 보스전 파성거인(바닐라 소리를 가리킴)
+	// 2026-12-25 보스전 파성거인(2026-12-26 전용 음원 sounds/ai/raid/siege_giant)
 	/** 보스의 약점 부위에 맞음 */
 	public static final Holder<SoundEvent> EVENT_WEAK_HIT = register("event.weak_hit");
+	public static final Holder<SoundEvent> SKILL_GIANT_SWING = register("skill.giant_swing");
 	public static final Holder<SoundEvent> SKILL_GIANT_FIST = register("skill.giant_fist");
+	public static final Holder<SoundEvent> SKILL_GIANT_SLAM = register("skill.giant_slam");
 	public static final Holder<SoundEvent> SKILL_GIANT_CHARGE = register("skill.giant_charge");
+	public static final Holder<SoundEvent> SKILL_GIANT_CHARGE_RUN = register("skill.giant_charge_run");
 	public static final Holder<SoundEvent> SKILL_GIANT_CRASH = register("skill.giant_crash");
 	public static final Holder<SoundEvent> SKILL_GIANT_UPHEAVAL = register("skill.giant_upheaval");
 	public static final Holder<SoundEvent> SKILL_GIANT_THROW = register("skill.giant_throw");
 	public static final Holder<SoundEvent> SKILL_GIANT_BOULDER = register("skill.giant_boulder");
 	public static final Holder<SoundEvent> SKILL_GIANT_ARMOR = register("skill.giant_armor");
 	public static final Holder<SoundEvent> SKILL_GIANT_ARMOR_BREAK = register("skill.giant_armor_break");
+	public static final Holder<SoundEvent> SKILL_GIANT_WALL_BREAK = register("skill.giant_wall_break");
 
 	private ModSounds() {
 	}

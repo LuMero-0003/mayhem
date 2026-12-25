@@ -18,6 +18,7 @@ public class RaidClientGameTest implements FabricClientGameTest {
 	public void runTest(ClientGameTestContext context) {
 		RaidMixerTest.run();
 		context.runOnClient(RaidClientGameTest::songs);
+		context.runOnClient(RaidClientGameTest::sounds);
 		try (TestSingleplayerContext world = context.worldBuilder().create()) {
 			require(world.getServer().computeOnServer(s -> RaidDimension.level(s) != null), "arena dimension exists");
 			require(world.getServer().computeOnServer(s -> RaidDimension.level(s).getBlockState(new BlockPos(0, 64, 0)).isAir()),
@@ -307,6 +308,7 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		context.waitTicks(4);
 		double[] x = {context.computeOnClient(mc -> mc.player.getX())};
 		double start = x[0];
+		HEARD.clear();
 		context.getInput().pressKey(com.mayhem.client.AugmentKeys.ACTIVE[0]);
 		context.waitTicks(10);
 		context.takeScreenshot(TestScreenshotOptions.of("raid_giant_charge"));
@@ -323,17 +325,42 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		require(Math.abs(x[0] - start - 20) < 1.5, "charged 20 blocks, moved " + (x[0] - start) + ": " + steps);
 		double server = world.getServer().computeOnServer(s -> s.getPlayerList().getPlayers().getFirst().getX());
 		require(Math.abs(server - x[0]) < 0.5, "server agrees, " + server + " and " + x[0]);
+		gap("skill.giant_charge", "skill.giant_charge_run", 18);
+		HEARD.clear();
 
 		context.getInput().setCursorPos(300, 540);
 		context.waitTicks(4);
 		context.getInput().pressKey(com.mayhem.client.AugmentKeys.ACTIVE[1]);
 		context.waitTicks(30);
 		context.takeScreenshot(TestScreenshotOptions.of("raid_giant_upheaval"));
+		require(heard("skill.giant_upheaval").size() == 8, "the ground erupts 8 times, heard " + heard("skill.giant_upheaval"));
+		// 앞에 쌓은 벽: 한 번에 부서지고, 10개가 넘으니 갑옷도 한 겹
+		world.getServer().runOnServer(s -> {
+			ServerPlayer boss = s.getPlayerList().getPlayers().getFirst();
+			BlockPos.betweenClosed(boss.blockPosition().offset(-7, 1, -1), boss.blockPosition().offset(-5, 3, 1)).forEach(pos -> {
+				if (boss.level().getBlockState(pos).canBeReplaced()) {
+					boss.level().setBlockAndUpdate(pos, net.minecraft.world.level.block.Blocks.OAK_PLANKS.defaultBlockState());
+				}
+			});
+		});
+		HEARD.clear();
 		context.getInput().holdKey(options -> options.keyAttack);
 		context.waitTicks(8);
 		context.takeScreenshot(TestScreenshotOptions.of("raid_giant_fist"));
-		context.waitTicks(50);
+		context.waitTicks(62);
 		context.getInput().releaseKey(options -> options.keyAttack);
+		gap("skill.giant_swing", "skill.giant_fist", 9);
+		require(heard("skill.giant_wall_break").size() == 1 && audible("skill.giant_armor"), "one crash of the wall and a layer of armor, " + HEARD);
+		// 세 번째는 내려찍기: 준비음은 여기서도 0.45초 뒤 타격으로 이어진다
+		require(audible("skill.giant_slam"), "the third hit is the slam, " + HEARD);
+		long slam = heard("skill.giant_slam").getFirst().tick();
+		require(heard("skill.giant_swing").stream().anyMatch(note -> Math.abs(slam - note.tick() - 9) <= 1), "the swing leads into the slam, " + HEARD);
+		context.waitTicks(20);
+		HEARD.clear();
+		context.getInput().pressKey(com.mayhem.client.AugmentKeys.ACTIVE[2]);
+		context.waitTicks(40);
+		gap("skill.giant_throw", "skill.giant_boulder", 28);
+		require(heard("raid.telegraph").isEmpty(), "no warning for the boss");
 		world.getServer().runOnServer(s -> com.mayhem.command.MayhemCommand.resetGame(s));
 		context.waitFor(mc -> !com.mayhem.client.raid.TopView.boss() && mc.player.getScale() == 1, 100);
 		world.getServer().runOnServer(s -> {
@@ -383,6 +410,18 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		music(context, "phase 1 music", 2, mc -> com.mayhem.client.raid.RaidMusic.phase() == 0);
 		sceneOver(context);
 		context.takeScreenshot(TestScreenshotOptions.of("raid_fight_hunter"));
+		// 예고: 토벌대에게만, 한꺼번에 여러 개가 떠도 한 번
+		HEARD.clear();
+		world.getServer().runOnServer(s -> {
+			var giant = s.getPlayerList().getPlayerByName("Giant");
+			for (int i = 0; i < 3; i++) {
+				com.mayhem.raid.Telegraphs.cast(giant, new com.mayhem.raid.Telegraph(com.mayhem.raid.Telegraph.Shape.CIRCLE,
+						giant.position().add(4 * i, 0, 0), 0, 1, 0, 10, com.mayhem.raid.Telegraph.Kind.DAMAGE), targets -> {
+				});
+			}
+		});
+		context.waitTicks(15);
+		require(heard("raid.telegraph").size() == 1, "one warning, heard " + HEARD);
 		int song = 0;
 		// 화면이 1.5초 멈춰도(버퍼 0.4초) 음악은 이어진다
 		context.runOnClient(mc -> {
@@ -398,6 +437,7 @@ public class RaidClientGameTest implements FabricClientGameTest {
 				var giant = s.getPlayerList().getPlayerByName("Giant");
 				giant.setHealth(giant.getMaxHealth() * health);
 			});
+			require(heard(HUM).isEmpty(), "no core hum before the last phase");
 			int next = ++song;
 			// 박자 하나(0.5초), 앞 전환이 막 시작됐으면 두 마디 더
 			music(context, "phase " + (next + 1) + " music", 8, mc -> com.mayhem.client.raid.RaidMusic.phase() == next);
@@ -406,6 +446,8 @@ public class RaidClientGameTest implements FabricClientGameTest {
 			sceneOver(context);
 			context.takeScreenshot(TestScreenshotOptions.of("raid_bar_" + Math.round(health * 100)));
 		}
+		context.waitTicks(5);
+		require(heard(HUM).size() == 1, "the bare core hums once and loops, " + heard(HUM));
 		core(context, world);
 		// 죽으면 사망 화면 없이 그 자리에서 남은 시간을 보며 기다린다
 		var died = context.computeOnClient(mc -> mc.player.position());
@@ -448,7 +490,10 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		phase(context, world, com.mayhem.raid.RaidPhase.FIGHT);
 		context.waitFor(mc -> com.mayhem.client.raid.TopView.active(), 200);
 		double[] z = {context.computeOnClient(mc -> mc.player.getZ())};
-		context.getInput().holdKeyFor(options -> options.keyUp, 15);
+		HEARD.clear();
+		context.getInput().holdKeyFor(options -> options.keyUp, 40);
+		require(audible("raid.siege_giant.step") && heard("raid.siege_giant.step").size() <= 5, "heavy steps, " + HEARD);
+		require(HEARD.stream().noneMatch(note -> note.id().startsWith("block.") && note.id().endsWith(".step")), "no player footsteps, " + HEARD);
 		require(context.computeOnClient(mc -> mc.player.getZ()) < z[0] - 1, "the boss walks after the seal");
 		context.takeScreenshot(TestScreenshotOptions.of("raid_boss_walk"));
 		// 봇을 거인 앞에 세우고 기본 공격
@@ -541,6 +586,7 @@ public class RaidClientGameTest implements FabricClientGameTest {
 	/** 토벌대가 보는 컷씬: 시작 → 봉인 해제 → 페이즈 전환 → 보스 패배, 다음 판의 보스 승리 */
 	static void cutscenes(ClientGameTestContext context, TestSingleplayerContext world) {
 		world.getServer().runOnServer(s -> s.getCommands().performPrefixedCommand(s.createCommandSourceStack(), "mayhem bot add Giant"));
+		HEARD.clear();
 		botRaid(context, world);
 		scene(context, com.mayhem.raid.RaidCutscenes.Kind.INTRO, 20, 44, 62, 90);
 		sceneOver(context);
@@ -575,16 +621,19 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		scene(context, com.mayhem.raid.RaidCutscenes.Kind.HUNTERS_WIN, 20, 48, 64, 100);
 		require(context.computeOnClient(mc -> mc.gui.screen() == null), "the result waits for the scene");
 		context.waitForScreen(com.mayhem.client.screen.GameResultScreen.class);
+		scenes("scene_intro", "scene_unseal", "scene_shift_2", "scene_shift_3", "scene_boss_defeat");
 		context.runOnClient(mc -> mc.gui.setScreen(null));
 		world.getServer().runOnServer(s -> com.mayhem.command.MayhemCommand.resetGame(s));
 		context.waitFor(mc -> mc.level.dimension() == net.minecraft.world.level.Level.OVERWORLD, 100);
 		context.waitTicks(20);
+		HEARD.clear();
 		botRaid(context, world);
 		context.waitFor(mc -> com.mayhem.client.raid.Cutscenes.playing(), 200);
 		sceneOver(context);
 		world.getServer().runOnServer(s -> com.mayhem.raid.BossRaid.finish(s, false));
 		scene(context, com.mayhem.raid.RaidCutscenes.Kind.BOSS_WIN, 30, 70);
 		context.waitForScreen(com.mayhem.client.screen.GameResultScreen.class);
+		scenes("scene_intro", "scene_boss_win");
 		context.runOnClient(mc -> mc.gui.setScreen(null));
 		world.getServer().runOnServer(s -> {
 			com.mayhem.command.MayhemCommand.resetGame(s);
@@ -626,6 +675,55 @@ public class RaidClientGameTest implements FabricClientGameTest {
 						"a punch from the ground hits the core, health " + before + " -> " + giant.getHealth() + ", " + last);
 			});
 		}
+	}
+
+	/** 소리 엔진이 재생하려 한 모드·발소리: 들리는 거리와 그때 카메라에서의 거리 */
+	private record Note(String id, float range, double distance, long tick) {
+	}
+
+	private static final String HUM = "raid.siege_giant.core_hum";
+	private static final java.util.List<Note> HEARD = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+	private static java.util.List<Note> heard(String id) {
+		return HEARD.stream().filter(note -> note.id().equals(id)).toList();
+	}
+
+	private static boolean audible(String id) {
+		return !heard(id).isEmpty() && heard(id).stream().allMatch(note -> note.distance() < note.range() * 0.75);
+	}
+
+	/** 두 소리가 모두 카메라까지 들리고, 처음 난 때의 간격이 ticks인지 */
+	private static void gap(String first, String second, int ticks) {
+		require(audible(first) && audible(second), first + " and " + second + " reach the camera, " + HEARD);
+		long between = heard(second).getFirst().tick() - heard(first).getFirst().tick();
+		require(Math.abs(between - ticks) <= 1, second + " comes " + between + " ticks after " + first + ", expected " + ticks);
+	}
+
+	private static void scenes(String... names) {
+		var played = HEARD.stream().map(Note::id).filter(id -> id.contains(".scene_")).toList();
+		require(played.equals(java.util.Arrays.stream(names).map(name -> "raid.siege_giant." + name).toList()), "scene sounds, heard " + played);
+	}
+
+	/** 소리마다 전용 파일이 있는지 보고, 지금부터 나는 소리를 적는다 */
+	private static void sounds(net.minecraft.client.Minecraft minecraft) {
+		var random = net.minecraft.util.RandomSource.create();
+		for (String name : new String[] {"skill.giant_swing", "skill.giant_fist", "skill.giant_slam", "skill.giant_charge", "skill.giant_charge_run",
+				"skill.giant_crash", "skill.giant_upheaval", "skill.giant_throw", "skill.giant_boulder", "skill.giant_armor",
+				"skill.giant_armor_break", "skill.giant_wall_break", "raid.telegraph", "raid.siege_giant.step", HUM, "raid.siege_giant.scene_intro",
+				"raid.siege_giant.scene_unseal", "raid.siege_giant.scene_shift_2", "raid.siege_giant.scene_shift_3",
+				"raid.siege_giant.scene_boss_defeat", "raid.siege_giant.scene_boss_win"}) {
+			var event = minecraft.getSoundManager().getSoundEvent(com.mayhem.Mayhem.id(name));
+			require(event != null, "sound event " + name);
+			for (int i = 0; i < 12; i++) {
+				var file = event.getSound(random).getPath();
+				require(file.getNamespace().equals("mayhem") && minecraft.getResourceManager().getResource(file).isPresent(), name + " has its own file, " + file);
+			}
+		}
+		minecraft.getSoundManager().addListener((sound, event, range, loaded) -> {
+			var camera = minecraft.gameRenderer.mainCamera().position();
+			double distance = sound.isRelative() ? 0 : camera.distanceTo(new net.minecraft.world.phys.Vec3(sound.getX(), sound.getY(), sound.getZ()));
+			HEARD.add(new Note(sound.getIdentifier().getPath(), range, distance, minecraft.level == null ? 0 : minecraft.level.getGameTime()));
+		});
 	}
 
 	/** 음악은 tick이 아니라 실제 시간으로 흐른다 */

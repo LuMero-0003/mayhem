@@ -133,6 +133,7 @@ public class MayhemClient implements ClientModInitializer {
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			MinimapHud.tick(client);
 			com.mayhem.client.raid.RaidHud.tick(client);
+			com.mayhem.client.raid.BossSounds.tick(client);
 			AugmentKeys.tick(client);
 			VisualCueManager.tick();
 			ClientSkillState.tick();
