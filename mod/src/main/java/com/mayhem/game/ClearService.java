@@ -232,9 +232,12 @@ public final class ClearService {
 					Component.translatable("mayhem.clear.continue").withStyle(net.minecraft.ChatFormatting.GRAY), false);
 		}
 		GameResults.broadcast(server, message);
-		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-			player.level().playSound(null, player.blockPosition(), SoundEvents.UI_TOAST_CHALLENGE_COMPLETE,
-					SoundSource.MASTER, 1F, 1F);
+		// 보스전은 승리·패배 음악이 나온다
+		if (!GameState.get(server).bossRaid()) {
+			for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+				player.level().playSound(null, player.blockPosition(), SoundEvents.UI_TOAST_CHALLENGE_COMPLETE,
+						SoundSource.MASTER, 1F, 1F);
+			}
 		}
 		syncAll(server);
 	}

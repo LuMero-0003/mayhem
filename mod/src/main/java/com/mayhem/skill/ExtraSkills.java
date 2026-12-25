@@ -3,6 +3,7 @@ package com.mayhem.skill;
 import com.mayhem.Mayhem;
 import com.mayhem.ServerMemory;
 import com.mayhem.combat.Targets;
+import com.mayhem.raid.BossGuard;
 import com.mayhem.combat.TimedModifiers;
 import java.util.HashMap;
 import java.util.List;
@@ -179,11 +180,13 @@ public final class ExtraSkills {
 				double reach = GRAVITY_HOLE + Math.max(e.getBbWidth(), e.getBbHeight()) * 0.5;
 				if (distance <= reach) {
 					// 블랙홀 안: 붙잡아 두고 처음 닿은 한 번만 피해
-					e.setDeltaMovement(pull.scale(0.5));
+					BossGuard.drag(e, pull.scale(0.5));
 					if (well.hit().add(e.getUUID())) {
 						SkillService.runGuarded(() -> com.mayhem.combat.AugmentDamage.dealAs("gravity_well", owner, e,
 								owner.damageSources().indirectMagic(owner, owner), well.damage(), false));
-						e.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, GRAVITY_SLOW_TICKS, 2), owner);
+						if (!BossGuard.isBoss(e)) {
+							e.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, GRAVITY_SLOW_TICKS, 2), owner);
+						}
 						level.sendParticles(ParticleTypes.REVERSE_PORTAL, body.x, body.y, body.z, 24, 0.3, 0.3, 0.3, 0.3);
 						hitAny = true;
 					} else if ((age - GRAVITY_FORM_TICKS) % GRAVITY_TICK_PERIOD == 0) {
@@ -194,7 +197,7 @@ public final class ExtraSkills {
 				} else {
 					// 가까울수록 빨라진다(0.3 → 0.9칸/tick), 중력은 상쇄
 					double speed = Math.min(distance, 0.3 + 0.6 * (1 - distance / GRAVITY_RADIUS));
-					e.setDeltaMovement(pull.normalize().scale(speed));
+					BossGuard.drag(e, pull.normalize().scale(speed));
 				}
 				e.fallDistance = 0;
 				e.needsSync = true;

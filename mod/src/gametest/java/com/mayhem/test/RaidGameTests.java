@@ -1425,12 +1425,182 @@ public class RaidGameTests {
 		helper.succeed();
 	}
 
-	/** 33% 아래: 주먹마다 8~13칸 고리에 4 */
+	/** 페이즈가 바뀌면: 디버프·기절 해제, 쿨다운 초기화, 2초 무적(행동 불가), 저항을 무시하고 주변을 날린다(피해 없음) */
+	@GameTest
+	public void phaseShiftBlowsHuntersAway(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 1);
+		ServerPlayer boss = plainBoss(helper, players);
+		ServerPlayer hunter = players.get(1);
+		// 밀치기 저항 100%
+		LivingEntity near = target(boss, 5, 0);
+		LivingEntity far = target(boss, 25, 0);
+		press(boss, 1, 0, 8);
+		check(helper, BossInput.cooldown(1) > 0, "on cooldown");
+		boss.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.WEAKNESS, 400), hunter);
+		boss.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.SLOWNESS, 400, 4), hunter);
+		boss.igniteForSeconds(10);
+		BossGuard.stun(boss, 100);
+		boss.setHealth(1900);
+		float health = near.getHealth();
+		tickRaid(helper, 1);
+		check(helper, boss.getActiveEffects().isEmpty() && !boss.isOnFire() && !BossGuard.stunned(boss), "debuffs gone, " + boss.getActiveEffects());
+		for (int slot = 0; slot < 3; slot++) {
+			check(helper, BossInput.cooldown(slot) == 0, "slot " + slot + " ready again");
+		}
+		Vec3 motion = near.getDeltaMovement();
+		check(helper, motion.x > 1.5 && motion.y > 0.5 && near.getHealth() == health, "blown away unhurt, " + motion);
+		check(helper, far.getDeltaMovement().equals(Vec3.ZERO), "too far away");
+		for (int tick : new int[] {0, 39}) {
+			tickRaid(helper, tick);
+			hit(boss, hunter, 50);
+			boss.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.WEAKNESS, 400), hunter);
+			press(boss, 0, 0, 8);
+			aimAt(boss, 0, 5, true);
+			check(helper, boss.getHealth() == 1900 && boss.getActiveEffects().isEmpty(), "invulnerable after " + tick);
+			check(helper, rooted(boss) && !Telegraphs.casting(boss), "cannot act after " + tick);
+		}
+		aimAt(boss, 0, 5, false);
+		tickRaid(helper, 1);
+		hit(boss, hunter, 50);
+		press(boss, 1, 0, 8);
+		check(helper, boss.getHealth() < 1900 && Telegraphs.casting(boss), "over after 2 seconds");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 중력장 같은 끌기: 보스는 끌리지 않고 범위 안에서 50% 느려지기만 한다 */
+	@GameTest
+	public void pullsOnlySlowTheGiant(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 1);
+		ServerPlayer boss = plainBoss(helper, players);
+		double speed = boss.getAttributeValue(Attributes.MOVEMENT_SPEED);
+		for (ServerPlayer player : players) {
+			player.setDeltaMovement(Vec3.ZERO);
+			BossGuard.drag(player, new Vec3(1, 0, 0));
+			check(helper, player.getDeltaMovement().x == (player == boss ? 0 : 1), "pulled " + player.getDeltaMovement());
+		}
+		tickRaid(helper, 1);
+		check(helper, Math.abs(boss.getAttributeValue(Attributes.MOVEMENT_SPEED) - speed * 0.5) < 1e-6, "half speed");
+		tickRaid(helper, 2);
+		check(helper, boss.getAttributeValue(Attributes.MOVEMENT_SPEED) == speed, "back outside the pull");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 봉인 중에는 사슬 안으로 들어갈 수 없다. 저항이 있어도 밀려나고, 그래도 남아 있으면 진지로 돌려보낸다 */
+	@GameTest
+	public void sealKeepsHuntersOut(GameTestHelper helper) {
+		List<ServerPlayer> players = sealRaid(helper, 2);
+		ServerPlayer boss = players.getFirst();
+		ServerPlayer inside = players.get(1);
+		ServerPlayer outside = players.get(2);
+		for (ServerPlayer hunter : List.of(inside, outside)) {
+			hunter.setPos(boss.getX() + (hunter == inside ? 6 : 10), boss.getY(), boss.getZ());
+			hunter.getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(1);
+			hunter.setDeltaMovement(Vec3.ZERO);
+		}
+		tickRaid(helper, 4);
+		check(helper, inside.getDeltaMovement().x > 0.5, "pushed out, " + inside.getDeltaMovement());
+		check(helper, outside.getDeltaMovement().equals(Vec3.ZERO), "free outside the chains");
+		tickRaid(helper, 44);
+		check(helper, inside.distanceTo(boss) > 12, "sent back to the camp, " + inside.distanceTo(boss));
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 세 번째 내려찍기를 아껴 둘 수 없다: 3초 동안 치지 않으면 처음부터 */
+	@GameTest
+	public void slamCannotBeSaved(GameTestHelper helper) {
+		ServerPlayer boss = giant(helper);
+		for (int wait : new int[] {22, 22 + 61, 22}) {
+			aimAt(boss, 4, 0, true);
+			tickRaid(helper, 1);
+			aimAt(boss, 4, 0, false);
+			check(helper, action(boss).equals("giant_fist 9"), "a normal punch, got " + action(boss));
+			tickRaid(helper, wait);
+		}
+		aimAt(boss, 4, 0, true);
+		tickRaid(helper, 1);
+		aimAt(boss, 4, 0, false);
+		check(helper, action(boss).equals("giant_fist 9"), "second after the pause, got " + action(boss));
+		tickRaid(helper, 22);
+		aimAt(boss, 4, 0, true);
+		tickRaid(helper, 1);
+		check(helper, action(boss).equals("giant_slam 12"), "third in time, got " + action(boss));
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 2페이즈: 내려찍기에 충격파, 지각 뒤집기 세 갈래, 낙석 셋 */
+	@GameTest
+	public void secondPhaseIsStronger(GameTestHelper helper) {
+		ServerPlayer boss = giant(helper);
+		boss.setHealth(1900);
+		tickRaid(helper, 41);
+		LivingEntity ring = target(boss, -10, 0);
+		float[] lost = new float[1];
+		for (int i = 0; i < 3; i++) {
+			aimAt(boss, 4, 0, true);
+			check(helper, lost[0] == 0, "only the slam");
+			lost = lost(helper, 22, ring);
+		}
+		aimAt(boss, 4, 0, false);
+		check(helper, lost[0] == 4, "slam ring, lost " + lost[0]);
+		tickRaid(helper, 22);
+		ring.discard();
+		double side = Math.toRadians(35);
+		LivingEntity lane = target(boss, 12 * Math.cos(side), 12 * Math.sin(side));
+		LivingEntity gap = target(boss, 13 * Math.cos(side / 2), 13 * Math.sin(side / 2));
+		press(boss, 1, 10, 0);
+		lost = lost(helper, 30, lane, gap);
+		check(helper, lost[0] == 10 && lost[1] == 0, "three lanes " + java.util.Arrays.toString(lost));
+		tickRaid(helper, 130);
+		lane.discard();
+		gap.discard();
+		LivingEntity left = target(boss, 14, 10);
+		LivingEntity back = target(boss, 4, 0);
+		press(boss, 2, 14, 0);
+		lost = lost(helper, 45, left, back);
+		check(helper, lost[0] == 16 && lost[1] == 0, "three boulders " + java.util.Arrays.toString(lost));
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 3페이즈: 돌진이 끝난 자리를 내려찍고, 지각 뒤집기 다섯 갈래, 낙석 다섯 */
+	@GameTest
+	public void thirdPhaseIsStronger(GameTestHelper helper) {
+		ServerPlayer boss = giant(helper);
+		Vec3 home = boss.position();
+		boss.setHealth(900);
+		tickRaid(helper, 41);
+		LivingEntity landing = target(boss, 20, 5);
+		press(boss, 0, 10, 0);
+		float[] lost = lost(helper, 55, landing);
+		check(helper, lost[0] == 8, "landing slam, lost " + lost[0]);
+		landing.discard();
+		boss.setPos(home);
+		tickRaid(helper, 40);
+		double side = Math.toRadians(70);
+		LivingEntity lane = target(boss, 12 * Math.cos(side), 12 * Math.sin(side));
+		press(boss, 1, 10, 0);
+		lost = lost(helper, 30, lane);
+		check(helper, lost[0] == 10, "five lanes, lost " + lost[0]);
+		tickRaid(helper, 130);
+		lane.discard();
+		LivingEntity beyond = target(boss, 24, 0);
+		press(boss, 2, 14, 0);
+		lost = lost(helper, 55, beyond);
+		check(helper, lost[0] == 16, "five boulders, lost " + lost[0]);
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 33% 아래: 주먹마다 7~12칸 고리에 4 */
 	@GameTest
 	public void lastStageFistMakesShockwave(GameTestHelper helper) {
 		ServerPlayer boss = giant(helper);
 		boss.setHealth(900);
-		tickRaid(helper, 1);
+		tickRaid(helper, 41);
 		LivingEntity near = target(boss, 2, 0);
 		LivingEntity both = target(boss, 9.5, 0);
 		LivingEntity back = target(boss, -10, 0);
@@ -1441,14 +1611,14 @@ public class RaidGameTests {
 		helper.succeed();
 	}
 
-	/** 몸이 큰 만큼 주먹도 넓다: 앞 11칸·140도, 내려찍기 9칸 */
+	/** 몸이 큰 만큼 주먹도 넓다: 앞 10칸·140도, 내려찍기 8칸 */
 	@GameTest
 	public void fistReachFitsTheBody(GameTestHelper helper) {
 		ServerPlayer boss = giant(helper);
-		LivingEntity far = target(boss, 10.5, 0);
+		LivingEntity far = target(boss, 9.5, 0);
 		LivingEntity side = target(boss, 3, 7);
-		LivingEntity outside = target(boss, 12, 0);
-		LivingEntity behind = target(boss, -8, 0);
+		LivingEntity outside = target(boss, 10.6, 0);
+		LivingEntity behind = target(boss, -7.5, 0);
 		aimAt(boss, 4, 0, true);
 		float[] lost = lost(helper, 20, far, side, outside, behind);
 		check(helper, java.util.Arrays.equals(lost, new float[] {9, 9, 0, 0}), "fist " + java.util.Arrays.toString(lost));
@@ -1563,7 +1733,7 @@ public class RaidGameTests {
 		check(helper, BossInput.cooldown(0) > 0, "no chain at full health");
 		tickRaid(helper, 240);
 		boss.setHealth(1900);
-		tickRaid(helper, 1);
+		tickRaid(helper, 41);
 		double x = boss.getX();
 		press(boss, 0, -10, 0);
 		tickRaid(helper, 33);
@@ -2075,7 +2245,7 @@ public class RaidGameTests {
 		helper.succeed();
 	}
 
-	/** 페이즈가 바뀌면 모두에게 보이고, 포효는 공격 동작을 끊지 않는다. 다시 접속해도 모습이 남는다. */
+	/** 페이즈가 바뀌면 모두에게 보이고, 하던 공격은 끊긴다. 다시 접속해도 모습이 남는다. */
 	@GameTest
 	public void bossStageIsVisible(GameTestHelper helper) {
 		ServerPlayer boss = giant(helper);
@@ -2084,14 +2254,15 @@ public class RaidGameTests {
 		BossBody.endAct(boss, "roar");
 		boss.setHealth(boss.getMaxHealth() * 0.6F);
 		tickRaid(helper, 1);
-		check(helper, boss.getAttachedOrElse(BossBody.STAGE, 0) == 1 && action(boss).startsWith("roar"),
+		check(helper, boss.getAttachedOrElse(BossBody.STAGE, 0) == 1 && action(boss).equals("phase 40"),
 				"second phase with a roar, got " + boss.getAttached(BossBody.STAGE) + " " + action(boss));
-		tickRaid(helper, 30);
+		tickRaid(helper, 40);
 		press(boss, 1, 0, 8);
+		check(helper, Telegraphs.casting(boss), "attacking");
 		boss.setHealth(boss.getMaxHealth() * 0.3F);
 		tickRaid(helper, 1);
-		check(helper, boss.getAttachedOrElse(BossBody.STAGE, 0) == 2 && action(boss).equals("giant_upheaval 16"),
-				"third phase, the attack goes on, got " + action(boss));
+		check(helper, boss.getAttachedOrElse(BossBody.STAGE, 0) == 2 && action(boss).equals("phase 40") && !Telegraphs.casting(boss),
+				"third phase cuts the attack, got " + action(boss));
 		boss.connection.onDisconnect(new net.minecraft.network.DisconnectionDetails(net.minecraft.network.chat.Component.literal("test")));
 		ServerPlayer back = rejoin(helper, boss);
 		tickRaid(helper, 1);

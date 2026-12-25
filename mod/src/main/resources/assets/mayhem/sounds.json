@@ -1058,17 +1058,6 @@
     ],
     "subtitle": "subtitles.mayhem.skill.finishing_blow"
   },
-  "event.boss_seal": {
-    "sounds": [
-      {
-        "name": "minecraft:block.chain.place",
-        "type": "event",
-        "volume": 1.0,
-        "pitch": 0.6
-      }
-    ],
-    "subtitle": "subtitles.mayhem.event.boss_seal"
-  },
   "music.raid": {
     "sounds": [
       {
@@ -1087,28 +1076,6 @@
       }
     ],
     "subtitle": "subtitles.mayhem.event.weak_hit"
-  },
-  "event.seal_break": {
-    "sounds": [
-      {
-        "name": "minecraft:block.chain.break",
-        "type": "event",
-        "volume": 1.0,
-        "pitch": 0.6
-      }
-    ],
-    "subtitle": "subtitles.mayhem.event.seal_break"
-  },
-  "event.boss_roar": {
-    "sounds": [
-      {
-        "name": "minecraft:entity.ender_dragon.growl",
-        "type": "event",
-        "volume": 1.0,
-        "pitch": 0.7
-      }
-    ],
-    "subtitle": "subtitles.mayhem.event.boss_roar"
   },
   "skill.giant_fist": {
     "sounds": [

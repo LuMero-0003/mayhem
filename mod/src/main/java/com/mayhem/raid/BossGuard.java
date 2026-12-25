@@ -5,8 +5,11 @@ import com.mayhem.combat.AugmentDamage;
 import com.mayhem.combat.Bleed;
 import com.mayhem.combat.DamageCredit;
 import com.mayhem.combat.Frost;
+import com.mayhem.combat.TimedModifiers;
 import com.mayhem.combat.WaterPrison;
 import com.mayhem.mixin.LivingEntityHurtAccessor;
+import com.mayhem.skill.FallGuard;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
@@ -16,6 +19,7 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.effect.MobEffect;
@@ -26,6 +30,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -56,6 +61,8 @@ public final class BossGuard {
 	private static int now;
 	private static int stunnedUntil;
 	private static int slowedUntil;
+	private static int pulledUntil;
+	private static int shiftUntil;
 	private static boolean moving;
 
 	private BossGuard() {
@@ -71,6 +78,8 @@ public final class BossGuard {
 		now = 0;
 		stunnedUntil = 0;
 		slowedUntil = 0;
+		pulledUntil = 0;
+		shiftUntil = 0;
 	}
 
 	public static boolean isBoss(@Nullable Entity entity) {
@@ -83,6 +92,9 @@ public final class BossGuard {
 	public static boolean hurt(ServerPlayer boss, DamageSource source, BooleanSupplier hurt) {
 		if (source.is(DamageTypes.IN_WALL) || source.is(DamageTypes.CRAMMING) || source.is(DamageTypes.FALL)) {
 			// 큰 몸이 블록에 끼이거나 턱에서 내려올 때
+			return false;
+		}
+		if (shifting(boss) && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
 			return false;
 		}
 		BossDefinition def = BossBody.definition();
@@ -149,7 +161,7 @@ public final class BossGuard {
 
 	/** 줄어든 지속시간. 걸려 있거나 끝난 지 {@link #CONTROL_IMMUNE} tick이 안 됐으면 0(걸리지 않음) */
 	public static int controlTicks(ServerPlayer boss, String kind, int ticks) {
-		if (ticks <= 0 || !RaidTeams.fighting(boss.level().getServer()) || now < CONTROL.getOrDefault(kind, 0)) {
+		if (ticks <= 0 || shifting(boss) || !RaidTeams.fighting(boss.level().getServer()) || now < CONTROL.getOrDefault(kind, 0)) {
 			return 0;
 		}
 		int reduced = Math.max(1, Math.round(ticks * CONTROL_SCALE));
@@ -159,7 +171,7 @@ public final class BossGuard {
 
 	/** 약점: 저항과 면역을 무시하는 기절 */
 	public static void stun(ServerPlayer boss, int ticks) {
-		if (isBoss(boss)) {
+		if (isBoss(boss) && !shifting(boss)) {
 			if (now + ticks > stunnedUntil) {
 				stunnedUntil = now + ticks;
 				BossBody.act(boss, BossAction.STUN, ticks);
@@ -204,7 +216,7 @@ public final class BossGuard {
 		if (source == boss || effect.getEffect().value().getCategory() != MobEffectCategory.HARMFUL) {
 			return effect;
 		}
-		if (!RaidTeams.fighting(boss.level().getServer()) || effect.is(MobEffects.LEVITATION)) {
+		if (shifting(boss) || !RaidTeams.fighting(boss.level().getServer()) || effect.is(MobEffects.LEVITATION)) {
 			return null;
 		}
 		String kind = kind(effect.getEffect());
@@ -228,6 +240,60 @@ public final class BossGuard {
 		} finally {
 			moving = before;
 		}
+	}
+
+	/** 중력장처럼 끌어당기는 힘(매 tick). 보스는 끌리지 않고 그동안 느려지기만 한다({@link BossDefinition#pullSlow}) */
+	public static void drag(LivingEntity target, Vec3 motion) {
+		if (isBoss(target)) {
+			pulledUntil = now + 2;
+			return;
+		}
+		target.setDeltaMovement(motion);
+		target.needsSync = true;
+	}
+
+	static boolean pulled() {
+		return now < pulledUntil && now >= shiftUntil;
+	}
+
+	/** from에서 바깥으로 날린다. 밀치기 저항을 보지 않고, 떨어져도 다치지 않는다 */
+	static void fling(LivingEntity target, Vec3 from, double out, double up) {
+		Vec3 away = target.position().subtract(from).multiply(1, 0, 1);
+		away = away.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : away.normalize();
+		target.setDeltaMovement(away.x * out, up, away.z * out);
+		target.needsSync = true;
+		if (target instanceof ServerPlayer player) {
+			FallGuard.protect(player);
+			player.connection.send(new ClientboundSetEntityMotionPacket(player));
+		}
+	}
+
+	// ---- 페이즈 전환 ----
+
+	/** 하던 공격과 걸려 있던 디버프를 모두 지우고 ticks 동안 무적. 그동안 아무 행동도 할 수 없다 */
+	static void shift(ServerPlayer boss, int ticks) {
+		stunnedUntil = 0;
+		slowedUntil = 0;
+		pulledUntil = 0;
+		shiftUntil = now + ticks;
+		Telegraphs.cancel(boss);
+		for (MobEffectInstance effect : List.copyOf(boss.getActiveEffects())) {
+			if (effect.getEffect().value().getCategory() == MobEffectCategory.HARMFUL) {
+				boss.removeEffect(effect.getEffect());
+			}
+		}
+		TimedModifiers.clearHarmful(boss);
+		boss.clearFire();
+		boss.setTicksFrozen(0);
+	}
+
+	public static boolean shifting(@Nullable Entity entity) {
+		return now < shiftUntil && isBoss(entity);
+	}
+
+	/** 기절했거나 페이즈가 바뀌는 중: 새 공격을 할 수 없고 하던 공격도 멈춘다 */
+	public static boolean halted(ServerPlayer boss) {
+		return stunned(boss) || shifting(boss);
 	}
 
 	public static boolean immovable(Entity entity) {

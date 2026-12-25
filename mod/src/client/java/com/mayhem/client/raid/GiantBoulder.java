@@ -27,16 +27,20 @@ public final class GiantBoulder {
 	private GiantBoulder() {
 	}
 
-	/** head = 보스 눈 위치(원점 기준), origin = 떨어지는 지점(월드 좌표) */
+	/** head = 보스 눈 위치(원점 기준, null이면 하늘에서), origin = 떨어지는 지점(월드 좌표) */
 	public static void submit(PoseStack poseStack, SubmitNodeCollector collector, @Nullable Vec3 head, float time, int lifetime,
 			Vec3 origin) {
-		if (head == null) {
+		float release = lifetime - FLIGHT;
+		if (head == null && time < release) {
 			return;
 		}
-		Vec3 held = head.add(0, 4.4, 0);
-		float release = lifetime - FLIGHT;
+		// 던진 사람이 없으면 하늘에서 곧장 떨어진다
+		Vec3 held = head == null ? new Vec3(0, 34, 0) : head.add(0, 4.4, 0);
 		Vec3 at;
-		if (time < release) {
+		if (head == null) {
+			float u = Math.min(1F, (time - release) / FLIGHT);
+			at = held.lerp(new Vec3(0, 1.4, 0), u);
+		} else if (time < release) {
 			float k = Math.clamp(time / LIFT, 0F, 1F);
 			at = held.add(0, -13 * (1 - k) * (1 - k), 0);
 		} else {

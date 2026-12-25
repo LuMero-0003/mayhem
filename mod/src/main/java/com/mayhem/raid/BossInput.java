@@ -82,7 +82,7 @@ public final class BossInput {
 	}
 
 	private static boolean free(ServerPlayer boss) {
-		return RaidTeams.fighting(boss.level().getServer()) && !boss.isDeadOrDying() && !boss.isSpectator() && !BossGuard.stunned(boss)
+		return RaidTeams.fighting(boss.level().getServer()) && !boss.isDeadOrDying() && !boss.isSpectator() && !BossGuard.halted(boss)
 				&& !Telegraphs.casting(boss) && !BossSkills.busy();
 	}
 
@@ -115,6 +115,18 @@ public final class BossInput {
 		if (boss != null && def != null && BossGuard.isBoss(boss) && free(boss) && cast(boss, def.basic())) {
 			nextBasic = now + def.basicInterval();
 		}
+	}
+
+	/** 페이즈가 바뀌었다: 모든 쿨다운 초기화 */
+	static void refresh() {
+		READY.clear();
+		chainUntil = 0;
+		nextBasic = 0;
+	}
+
+	/** 결전이 시작된 뒤 지난 보스전 tick */
+	public static int now() {
+		return now;
 	}
 
 	/** 남은 쿨다운(tick) */

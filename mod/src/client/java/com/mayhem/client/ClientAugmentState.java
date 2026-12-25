@@ -100,7 +100,8 @@ public final class ClientAugmentState {
 		battleRoyale = payload.battleRoyale();
 		boolean newOffer = payload.offer().isPresent() && offer.isEmpty();
 		// 접속 직후 첫 상태는 소리 없이 받는다
-		if (synced) {
+		if (synced && !com.mayhem.client.raid.RaidMusic.playing()) {
+			// 보스전 음악이 나오는 동안에도 소리 없이 받는다(페이즈가 바뀔 때 전환음과 겹친다)
 			if (payload.tokens() > tokens || payload.netheriteTokens() > netheriteTokens) {
 				MayhemSounds.tokenGained();
 			} else if (payload.fragments() > fragments) {

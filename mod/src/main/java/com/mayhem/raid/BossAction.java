@@ -16,6 +16,8 @@ public record BossAction(String name, int ticks, int rest, long start) {
 	public static final String SEALED = "sealed";
 	public static final String ROAR = "roar";
 	public static final String STUN = "stun";
+	/** 페이즈가 바뀌는 동안(무적) */
+	public static final String SHIFT = "phase";
 	/** 여러 tick 이어지는 동작이 끝나면 이름 뒤에 붙는다(자세를 부드럽게 되돌린다) */
 	public static final String END = "_end";
 

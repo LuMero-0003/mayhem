@@ -45,6 +45,19 @@ public final class TimedModifiers {
 		ENTRIES.add(new Entry(entity, attribute, id, end));
 	}
 
+	/** 나쁜(깎는) 모디파이어를 바로 뗀다 */
+	public static void clearHarmful(LivingEntity entity) {
+		ENTRIES.removeIf(e -> {
+			AttributeInstance instance = e.entity() == entity ? entity.getAttribute(e.attribute()) : null;
+			AttributeModifier modifier = instance == null ? null : instance.getModifier(e.id());
+			if (modifier == null || modifier.amount() >= 0) {
+				return false;
+			}
+			instance.removeModifier(e.id());
+			return true;
+		});
+	}
+
 	private static void tick(MinecraftServer server) {
 		if (ENTRIES.isEmpty()) {
 			return;

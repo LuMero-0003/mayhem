@@ -218,8 +218,7 @@ public final class Voidwalker {
 			Vec3 to = well.center().subtract(e.getBoundingBox().getCenter());
 			double distance = to.length();
 			if (distance > 0.3) {
-				e.setDeltaMovement(e.getDeltaMovement().scale(0.5).add(to.normalize().scale(Math.min(distance, 0.45))));
-				e.needsSync = true;
+				com.mayhem.raid.BossGuard.drag(e, e.getDeltaMovement().scale(0.5).add(to.normalize().scale(Math.min(distance, 0.45))));
 			}
 		}
 		well.level().sendParticles(ParticleTypes.REVERSE_PORTAL, well.center().x, well.center().y, well.center().z, 8, 0.6, 0.6, 0.6, 0.05);

@@ -222,7 +222,32 @@ public class RaidClientGameTest implements FabricClientGameTest {
 			context.takeScreenshot(TestScreenshotOptions.of("raid_model_" + name + "_2"));
 			context.waitTicks(15);
 		}
+		effects(context, world);
 		world.getServer().runOnServer(s -> s.getCommands().performPrefixedCommand(s.createCommandSourceStack(), "mayhem bot remove Model"));
+	}
+
+	/** 페이즈 전환과 기둥 충돌: 터지는 순간, 퍼진 뒤, 끝날 때 */
+	static void effects(ClientGameTestContext context, TestSingleplayerContext world) {
+		view(context, world, "raid_fx_before", 34, 26, 18, -25F, 18F);
+		world.getServer().runOnServer(s -> {
+			ServerPlayer bot = s.getPlayerList().getPlayerByName("Model");
+			com.mayhem.raid.BossBody.act(bot, com.mayhem.raid.BossAction.SHIFT, 40);
+			com.mayhem.fx.SkillFx.spawn(bot.level(), bot.position(), "boss_phase", 16, 40, bot);
+		});
+		shots(context, "raid_fx_phase_", 5, 9, 24);
+		context.waitTicks(20);
+		view(context, world, "raid_fx_pillar", 38, 20, 48, -32F, 12F);
+		world.getServer().runOnServer(s -> com.mayhem.raid.boss.SiegeGiant.breakPillar(Arena.level(s),
+				net.minecraft.world.phys.Vec3.atBottomCenterOf(Arena.origin(1).offset(48, 12, 67))));
+		shots(context, "raid_fx_pillar_", 4, 8, 16);
+		context.waitTicks(20);
+	}
+
+	private static void shots(ClientGameTestContext context, String name, int... waits) {
+		for (int i = 0; i < waits.length; i++) {
+			context.waitTicks(waits[i]);
+			context.takeScreenshot(TestScreenshotOptions.of(name + i));
+		}
 	}
 
 	private static Object renderer(net.minecraft.client.Minecraft mc) {

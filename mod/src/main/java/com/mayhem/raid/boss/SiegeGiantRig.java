@@ -100,6 +100,7 @@ public final class SiegeGiantRig extends BossRig {
 		switch (action.name()) {
 			case BossAction.SEALED -> kneel(1, age);
 			case BossAction.ROAR -> roar(bell(t, hit, 14), age);
+			case BossAction.SHIFT -> roar(smooth(t / 4) * (1 - smooth((t - hit + 9) / 9)), age);
 			case BossAction.STUN -> stunned(smooth(t / 4) * (1 - smooth((t - hit + 6) / 6)), age);
 			case "giant_fist" -> {
 				float back = windup(t, hit);
@@ -111,14 +112,10 @@ public final class SiegeGiantRig extends BossRig {
 				leftForearm.xRot += -0.9F * back - 0.1F * punch;
 				hips.y += 2 * punch;
 			}
-			case "giant_slam" -> {
-				float back = windup(t, hit);
-				float slam = strike(t, hit);
-				torso.xRot += -0.3F * back + 0.5F * slam;
-				rightArm.xRot += -2.5F * back - 0.75F * slam;
-				leftArm.xRot += -2.4F * back - 0.8F * slam;
-				hips.y += -1.5F * back + 5 * slam;
-				bend(0.55F * slam);
+			case "giant_slam" -> slam(t, hit);
+			case "giant_landing" -> {
+				charging(1 - smooth(t / 5), false, age);
+				slam(t, hit);
 			}
 			case "giant_upheaval" -> {
 				float back = windup(t, hit);
@@ -150,6 +147,16 @@ public final class SiegeGiantRig extends BossRig {
 			default -> {
 			}
 		}
+	}
+
+	private void slam(float t, float hit) {
+		float back = windup(t, hit);
+		float slam = strike(t, hit);
+		torso.xRot += -0.3F * back + 0.5F * slam;
+		rightArm.xRot += -2.5F * back - 0.75F * slam;
+		leftArm.xRot += -2.4F * back - 0.8F * slam;
+		hips.y += -1.5F * back + 5 * slam;
+		bend(0.55F * slam);
 	}
 
 	private void charging(float k, boolean running, float age) {

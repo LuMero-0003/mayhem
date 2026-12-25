@@ -27,8 +27,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.util.Mth;
 import net.minecraft.util.Util;
@@ -70,6 +68,12 @@ public final class BossRaid {
 
 	/** 부활을 기다리는 동안 머물 자리: 죽은 곳과 보던 방향 */
 	private static final Map<UUID, Fallen> FALLEN = ServerMemory.map();
+	/** 봉인 사슬(클라이언트 SealChains, 7.6칸) 안에는 들어갈 수 없다 */
+	private static final double SEAL_RADIUS = 8.5;
+	private static final int REPEL_TICKS = 4;
+	/** 이만큼 밀어도 나가지 못하면 진지로 */
+	private static final int REPEL_LIMIT = 40;
+	private static final Map<UUID, Integer> REPELLED = ServerMemory.map();
 	private static boolean bossDead;
 	/** 결과가 나온 뒤 원래 월드로 돌아가기까지 남은 tick. 0이면 없음 */
 	private static int returning;
@@ -111,6 +115,7 @@ public final class BossRaid {
 		ABSENT.clear();
 		DEAD.clear();
 		FALLEN.clear();
+		REPELLED.clear();
 		OFFERED.clear();
 		bossDead = false;
 		returning = 0;
@@ -313,6 +318,9 @@ public final class BossRaid {
 			}
 			case SEAL -> {
 				holdBoss(server);
+				if (ticks % REPEL_TICKS == 0) {
+					repel(server);
+				}
 				List<ServerPlayer> hunters = RaidTeams.hunters(server);
 				if (ticks >= settings.sealSeconds() * 20L
 						|| !hunters.isEmpty() && hunters.stream().allMatch(h -> READY.contains(h.getUUID()))) {
@@ -341,6 +349,27 @@ public final class BossRaid {
 			BossInput.tick(server);
 			tickDead(server, raid);
 			decide(server, raid);
+		}
+	}
+
+	/** 봉인된 보스를 묶은 사슬 안의 토벌자를 밀어낸다. 갇혀서 나가지 못하면 진지로 돌려보낸다 */
+	private static void repel(MinecraftServer server) {
+		Vec3 centre = centre(server);
+		for (ServerPlayer hunter : RaidTeams.hunters(server)) {
+			boolean inside = centre != null && hunter.level() == Arena.level(server) && !hunter.isSpectator() && !hunter.isDeadOrDying()
+					&& Math.hypot(hunter.getX() - centre.x, hunter.getZ() - centre.z) < SEAL_RADIUS;
+			if (!inside) {
+				REPELLED.remove(hunter.getUUID());
+			} else if (REPELLED.merge(hunter.getUUID(), REPEL_TICKS, Integer::sum) > REPEL_LIMIT) {
+				REPELLED.remove(hunter.getUUID());
+				hunter.stopRiding();
+				toOwnPlace(hunter);
+			} else {
+				hunter.stopRiding();
+				BossGuard.fling(hunter, centre, 0.9, 0.3);
+				hunter.level().sendParticles(net.minecraft.core.particles.ParticleTypes.WAX_ON, hunter.getX(), hunter.getY() + 1, hunter.getZ(),
+						12, 0.4, 0.6, 0.4, 2);
+			}
 		}
 	}
 
@@ -724,7 +753,7 @@ public final class BossRaid {
 		}
 	}
 
-	/** 채팅 + 화면 가운데 제목(title이 있으면) */
+	/** 채팅 + 화면 가운데 제목(title이 있으면). 음악과 겹치므로 효과음은 내지 않는다 */
 	public static void announce(MinecraftServer server, Component text, @Nullable Component title) {
 		server.getPlayerList().broadcastSystemMessage(text, false);
 		if (title == null) {
@@ -733,7 +762,6 @@ public final class BossRaid {
 		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
 			player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket(10, 50, 15));
 			player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket(title));
-			player.level().playSound(null, player.blockPosition(), SoundEvents.RAID_HORN.value(), SoundSource.MASTER, 0.7F, 0.9F);
 		}
 	}
 }

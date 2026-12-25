@@ -2,8 +2,8 @@ package com.mayhem.raid;
 
 import com.mayhem.Mayhem;
 import com.mayhem.augment.AugmentService;
+import com.mayhem.combat.Targets;
 import com.mayhem.fx.SkillFx;
-import com.mayhem.skill.ModSounds;
 import java.util.List;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
@@ -16,7 +16,7 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
@@ -44,6 +44,11 @@ public final class BossBody {
 			.buildAndRegister(Mayhem.id("raid_boss_action"));
 	/** 강화 단계가 오르는 체력 비율 */
 	public static final float[] STAGES = {0.66F, 0.33F};
+	/** 페이즈가 바뀔 때: 무적으로 멈춰 있는 시간, 밀쳐내는 거리와 속도(칸/tick) */
+	private static final int SHIFT_TICKS = 40;
+	private static final float SHIFT_RADIUS = 16;
+	private static final double SHIFT_PUSH = 2;
+	private static final double SHIFT_LIFT = 0.8;
 	/** 허기 회복도 배고픔 피해도 없는 값 */
 	private static final int FOOD = 17;
 
@@ -51,6 +56,7 @@ public final class BossBody {
 	private static final Identifier STUN = Mayhem.id("raid_boss_stun");
 	private static final Identifier SLOW = Mayhem.id("raid_boss_slow");
 	private static final Identifier CAST = Mayhem.id("raid_boss_cast");
+	private static final Identifier PULL = Mayhem.id("raid_boss_pull");
 	private static final List<Holder<Attribute>> CHANGED = List.of(Attributes.MAX_HEALTH, Attributes.SCALE, Attributes.MOVEMENT_SPEED,
 			Attributes.STEP_HEIGHT, Attributes.KNOCKBACK_RESISTANCE, Attributes.EXPLOSION_KNOCKBACK_RESISTANCE, Attributes.JUMP_STRENGTH);
 
@@ -84,11 +90,9 @@ public final class BossBody {
 		body(player, boss, scaling);
 		if (RaidState.get(player.level().getServer()).phase() == RaidPhase.SEAL) {
 			act(player, BossAction.SEALED, 0);
-			sound(player, ModSounds.EVENT_BOSS_SEAL);
 		} else {
 			roar(player);
 			SkillFx.spawn(player.level(), player.position(), "seal_break", 8, 26, null);
-			sound(player, ModSounds.EVENT_SEAL_BREAK);
 		}
 		player.setHealth(player.getMaxHealth());
 		lastHealth = player.getHealth();
@@ -139,6 +143,7 @@ public final class BossBody {
 			instance.removeModifier(STUN);
 			instance.removeModifier(SLOW);
 			instance.removeModifier(CAST);
+			instance.removeModifier(PULL);
 		}
 		player.setHealth(Math.min(player.getHealth(), player.getMaxHealth()));
 	}
@@ -176,18 +181,22 @@ public final class BossBody {
 
 	private static void roar(ServerPlayer boss) {
 		act(boss, BossAction.ROAR, 10);
-		sound(boss, ModSounds.EVENT_BOSS_ROAR);
 	}
 
-	private static void sound(ServerPlayer boss, Holder<net.minecraft.sounds.SoundEvent> sound) {
-		boss.level().playSound(null, boss.blockPosition(), sound.value(), SoundSource.PLAYERS, 2F, 0.8F);
-	}
-
-	/** 단계가 올랐다: 겉이 부서져 떨어진다 */
-	private static void shatter(ServerPlayer boss) {
+	/**
+	 * 단계가 올랐다: 하던 공격을 끊고, 디버프와 쿨다운을 지우고, 주변을 날려 보낸 뒤 {@link #SHIFT_TICKS} 동안 무적으로 멈춰 있다.
+	 * 겉은 부서져 떨어진다. 소리는 음악의 전환음뿐이다.
+	 */
+	private static void shift(ServerPlayer boss) {
 		boss.setAttached(STAGE, stage);
-		if (!Telegraphs.casting(boss) && !BossSkills.busy()) {
-			roar(boss);
+		BossGuard.shift(boss, SHIFT_TICKS);
+		BossInput.refresh();
+		act(boss, BossAction.SHIFT, SHIFT_TICKS);
+		SkillFx.spawn(boss.level(), boss.position(), "boss_phase", SHIFT_RADIUS, SHIFT_TICKS, boss);
+		for (LivingEntity target : boss.level().getEntitiesOfClass(LivingEntity.class, boss.getBoundingBox().inflate(SHIFT_RADIUS),
+				e -> Targets.canHit(boss, e) && Math.hypot(e.getX() - boss.getX(), e.getZ() - boss.getZ()) <= SHIFT_RADIUS)) {
+			target.stopRiding();
+			BossGuard.fling(target, boss.position(), SHIFT_PUSH, SHIFT_LIFT);
 		}
 		for (var block : List.of(Blocks.SMOOTH_SANDSTONE, Blocks.DEEPSLATE)) {
 			boss.level().sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, block.defaultBlockState()), boss.getX(), boss.getY() + 7,
@@ -222,6 +231,7 @@ public final class BossBody {
 		toggle(boss, Attributes.MOVEMENT_SPEED, STUN, -1, stunned);
 		toggle(boss, Attributes.JUMP_STRENGTH, STUN, -1, stunned);
 		toggle(boss, Attributes.MOVEMENT_SPEED, SLOW, -BossGuard.TIME_SLOW, BossGuard.timeSlowed());
+		toggle(boss, Attributes.MOVEMENT_SPEED, PULL, definition == null ? 0 : -definition.pullSlow(), BossGuard.pulled());
 		rooted = Math.max(0, rooted - 1);
 		root(boss);
 		// 돌진은 두 칸 턱도 그대로 넘는다
@@ -229,7 +239,7 @@ public final class BossBody {
 		lastHealth = boss.getHealth();
 		while (RaidTeams.fighting(server) && stage < STAGES.length && lastHealth <= boss.getMaxHealth() * STAGES[stage]) {
 			stage++;
-			shatter(boss);
+			shift(boss);
 			for (ServerPlayer hunter : RaidTeams.hunters(server)) {
 				if (RaidState.get(server).lives(hunter.getUUID()) > 0) {
 					AugmentService.grantTokens(hunter, 1);

@@ -60,12 +60,14 @@ public final class SiegeGiant {
 	private static final int BREAK_HEIGHT = 12;
 
 	/** 주먹: 앞쪽 부채꼴 */
-	private static final float FIST_REACH = 11;
+	private static final float FIST_REACH = 10;
 	private static final float FIST_ANGLE = 140;
-	private static final float SLAM_RADIUS = 9;
-	/** 마지막 단계의 충격파 고리 */
-	private static final float RING_INNER = 8;
-	private static final float RING_OUTER = 13;
+	private static final float SLAM_RADIUS = 8;
+	/** 이만큼 치지 않으면 내려찍기까지 세던 수를 잊는다 */
+	private static final int COMBO_TICKS = 60;
+	/** 충격파 고리: 2페이즈는 내려찍기, 3페이즈는 주먹마다 */
+	private static final float RING_INNER = 7;
+	private static final float RING_OUTER = 12;
 
 	private static final float CHARGE_LENGTH = 20;
 	private static final float CHARGE_WIDTH = 7;
@@ -83,16 +85,27 @@ public final class SiegeGiant {
 	/** 타격 뒤에도 제자리에 멈춰 있는 시간 */
 	private static final int REST = 6;
 
+	/** 3페이즈: 돌진이 끝난 자리를 내려찍는다 */
+	private static final String LANDING = "giant_landing";
+	private static final float LANDING_RADIUS = 7;
+	private static final int LANDING_TICKS = 10;
+
 	private static final float UPHEAVAL_LENGTH = 16;
 	private static final float UPHEAVAL_WIDTH = 5;
+	/** 2페이즈 세 갈래, 3페이즈 다섯 갈래 사이의 각도 */
+	private static final float UPHEAVAL_FAN = 35;
 	/** tick마다 솟는 길이 */
 	private static final int UPHEAVAL_STEP = 2;
 	private static final int WALL_TICKS = 120;
 	private static final int BOULDER_TICKS = 28;
+	/** 2페이즈부터 하늘에서 더 떨어지는 바위: 던진 바위에서의 거리와 하나마다 늦어지는 시간 */
+	private static final double ROCKFALL_GAP = 10;
+	private static final int ROCKFALL_DELAY = 5;
 	private static final double LAUNCH = 0.8;
 	private static final BlockState WALL = Blocks.TUFF.defaultBlockState();
 
 	private static int swings;
+	private static int lastSwing;
 	private static int broken;
 	private static int armor;
 	/** 지금 솟아 있는 돌 → 원래 블록 */
@@ -110,6 +123,7 @@ public final class SiegeGiant {
 
 	public static void forget() {
 		swings = 0;
+		lastSwing = 0;
 		broken = 0;
 		armor = 0;
 		WALLS.clear();
@@ -118,6 +132,10 @@ public final class SiegeGiant {
 	// ---- 바위 주먹 ----
 
 	private static boolean fist(ServerPlayer boss, Vec3 aim, int stage) {
+		if (BossInput.now() - lastSwing > COMBO_TICKS) {
+			swings = 0;
+		}
+		lastSwing = BossInput.now();
 		boolean slam = ++swings % 3 == 0;
 		Vec3 at = boss.position();
 		int ticks = slam ? 12 : 9;
@@ -134,7 +152,7 @@ public final class SiegeGiant {
 				dust(boss.level(), at.add(Vec3.directionFromRotation(0, shape.yaw()).scale(7)), 2.4);
 			}
 		});
-		if (stage >= 2) {
+		if (stage >= 2 || stage == 1 && slam) {
 			Telegraph ring = new Telegraph(Telegraph.Shape.RING, at, 0, RING_OUTER, RING_INNER, ticks, Telegraph.Kind.DAMAGE);
 			Telegraphs.cast(boss, ring, targets -> {
 				targets.forEach(target -> melee(boss, target, FIST, 4));
@@ -154,7 +172,7 @@ public final class SiegeGiant {
 		sound(boss, at, ModSounds.SKILL_GIANT_CHARGE, 0.8F);
 		// 달리는 동안도 방향을 바꾸지 못한다. 끝나면 endAct가 먼저 푼다
 		BossBody.act(boss, CHARGE, line.ticks(), (int) (CHARGE_LENGTH / CHARGE_STEP) + SETTLE_TICKS + 2);
-		Telegraphs.cast(boss, line, targets -> run(boss, line, stage >= 1 && !again));
+		Telegraphs.cast(boss, line, targets -> run(boss, line, stage >= 1 && !again, stage >= 2));
 		return true;
 	}
 
@@ -211,7 +229,7 @@ public final class SiegeGiant {
 				.orElse(List.of()).stream().map(origin::offset).filter(pos -> Arena.isProtected(level, pos)).map(Vec3::atBottomCenterOf).toList();
 	}
 
-	private static void run(ServerPlayer boss, Telegraph line, boolean chain) {
+	private static void run(ServerPlayer boss, Telegraph line, boolean chain, boolean landing) {
 		Path path = path(boss, line);
 		ServerLevel level = boss.level();
 		Vec3 forward = Vec3.directionFromRotation(0, line.yaw());
@@ -228,12 +246,15 @@ public final class SiegeGiant {
 				}
 				settle(boss, path.feet().getLast());
 				BossBody.endAct(boss, CHARGE);
+				if (landing && !path.pillar()) {
+					land(boss);
+				}
 				if (chain && !path.pillar()) {
 					BossInput.again(boss, CHARGE, CHAIN_TICKS);
 				}
 				return true;
 			}
-			if (BossGuard.stunned(boss)) {
+			if (BossGuard.halted(boss)) {
 				push(boss, Vec3.ZERO);
 				return true;
 			}
@@ -260,12 +281,42 @@ public final class SiegeGiant {
 		});
 	}
 
+	private static void land(ServerPlayer boss) {
+		Telegraph circle = new Telegraph(Telegraph.Shape.CIRCLE, boss.position(), 0, LANDING_RADIUS, 0, LANDING_TICKS, Telegraph.Kind.DAMAGE);
+		BossBody.act(boss, LANDING, LANDING_TICKS, REST);
+		Telegraphs.cast(boss, circle, targets -> {
+			breakPlaced(boss, circle);
+			targets.forEach(target -> melee(boss, target, CHARGE, 8));
+			sound(boss, circle.at(), ModSounds.SKILL_GIANT_FIST, 0.7F);
+			SkillFx.spawn(boss.level(), circle.at(), "shockwave", LANDING_RADIUS, 24, null);
+		});
+	}
+
+	/** 기둥 겉면이 깨져 튄다. 맵 블록이라 부서지지는 않고 금만 갔다가 사라진다 */
+	public static void breakPillar(ServerLevel level, Vec3 at) {
+		SkillFx.spawn(level, at, "pillar_break", 6, 44, null);
+		BlockPos centre = BlockPos.containing(at.x, at.y + 5, at.z);
+		int id = -1000;
+		for (BlockPos pos : BlockPos.betweenClosed(centre.offset(-5, -4, -5), centre.offset(5, 5, 5))) {
+			double distance = Math.sqrt(pos.distSqr(centre));
+			if (distance > 5.5 || !Arena.isProtected(level, pos)) {
+				continue;
+			}
+			level.destroyBlockProgress(id--, pos.immutable(), Math.clamp((int) (10 - distance * 1.4), 2, 9));
+			if (level.getRandom().nextInt(3) == 0) {
+				level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, level.getBlockState(pos)), pos.getX() + 0.5, pos.getY() + 0.5,
+						pos.getZ() + 0.5, 12, 0.7, 0.7, 0.7, 0.3);
+			}
+		}
+	}
+
 	private static void crash(ServerPlayer boss, Vec3 at) {
 		armor = 0;
 		broken = 0;
 		BossGuard.stun(boss, PILLAR_STUN);
 		sound(boss, at, ModSounds.SKILL_GIANT_CRASH, 0.8F);
 		boss.level().sendParticles(ParticleTypes.EXPLOSION, at.x, at.y + 6, at.z, 12, 2, 3, 2, 0);
+		breakPillar(boss.level(), at);
 		BossRaid.announce(boss.level().getServer(), net.minecraft.network.chat.Component.translatable("mayhem.raid.giant.crash"), null);
 	}
 
@@ -283,15 +334,22 @@ public final class SiegeGiant {
 	// ---- 지각 뒤집기 ----
 
 	private static boolean upheaval(ServerPlayer boss, Vec3 aim, int stage) {
-		Telegraph line = new Telegraph(Telegraph.Shape.LINE, boss.position(), yaw(boss, aim), UPHEAVAL_LENGTH, UPHEAVAL_WIDTH, 16,
-				Telegraph.Kind.DAMAGE);
-		BossBody.act(boss, UPHEAVAL, line.ticks(), (int) UPHEAVAL_LENGTH / UPHEAVAL_STEP);
-		Telegraphs.cast(boss, line, targets -> erupt(boss, line, new ArrayList<>(targets)));
+		int ticks = 16;
+		float yaw = yaw(boss, aim);
+		BossBody.act(boss, UPHEAVAL, ticks, (int) UPHEAVAL_LENGTH / UPHEAVAL_STEP);
+		// 갈래가 겹치는 곳에 있어도 한 번만 맞는다
+		Set<LivingEntity> hit = new HashSet<>();
+		for (int lane = -stage; lane <= stage; lane++) {
+			boolean middle = lane == 0;
+			Telegraph line = new Telegraph(Telegraph.Shape.LINE, boss.position(), yaw + lane * UPHEAVAL_FAN, UPHEAVAL_LENGTH, UPHEAVAL_WIDTH, ticks,
+					Telegraph.Kind.DAMAGE);
+			Telegraphs.cast(boss, line, targets -> erupt(boss, line, new ArrayList<>(targets), hit, middle));
+		}
 		return true;
 	}
 
 	/** 앞에서부터 차례로 솟는다. 다 찼을 때 안에 있던 대상 중, 차례가 왔을 때도 안에 있는 대상만 맞는다. */
-	private static void erupt(ServerPlayer boss, Telegraph line, List<LivingEntity> targets) {
+	private static void erupt(ServerPlayer boss, Telegraph line, List<LivingEntity> targets, Set<LivingEntity> hit, boolean loud) {
 		Map<BlockPos, BlockState> raised = new LinkedHashMap<>();
 		int[] row = new int[1];
 		BossSkills.start(boss, false, () -> {
@@ -303,12 +361,18 @@ public final class SiegeGiant {
 				if (!last && line.progress(target.getX(), target.getZ()) >= to) {
 					return false;
 				}
-				if (target.isAlive() && Telegraphs.targets(boss, line).contains(target) && melee(boss, target, UPHEAVAL, 10)) {
+				if (target.isAlive() && !hit.contains(target) && Telegraphs.targets(boss, line).contains(target)
+						&& melee(boss, target, UPHEAVAL, 10)) {
+					hit.add(target);
 					launch(target);
 				}
 				return true;
 			});
 			raise(boss, line, from, to, raised);
+			if (loud) {
+				Vec3 at = line.at().add(Vec3.directionFromRotation(0, line.yaw()).scale(to * line.length()));
+				sound(boss, at, ModSounds.SKILL_GIANT_UPHEAVAL, 0.7F + (float) to * 0.3F);
+			}
 			if (last) {
 				BossSkills.after(WALL_TICKS, () -> lower(boss.level(), raised));
 			}
@@ -352,8 +416,6 @@ public final class SiegeGiant {
 			}
 			level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, WALL), x, base.getY() + 1, z, 8, 0.4, 0.8, 0.4, 0.1);
 		}
-		Vec3 at = line.at().add(Vec3.directionFromRotation(0, line.yaw()).scale(to * line.length()));
-		sound(boss, at, ModSounds.SKILL_GIANT_UPHEAVAL, 0.7F + (float) to * 0.3F);
 	}
 
 	/** 아직 남아 있는 돌만 원래 블록으로 */
@@ -369,23 +431,34 @@ public final class SiegeGiant {
 
 	private static boolean boulder(ServerPlayer boss, Vec3 aim, int stage) {
 		Vec3 to = BossInput.within(boss, aim, 26);
-		Vec3 at = new Vec3(to.x, ground(boss.level(), to.x, to.y, to.z), to.z);
 		sound(boss, boss.position(), ModSounds.SKILL_GIANT_THROW, 0.6F);
-		BossBody.act(boss, BOULDER, BOULDER_TICKS, REST);
-		SkillFx rock = SkillFx.spawn(boss.level(), at, "giant_boulder", 5, BOULDER_TICKS, boss);
+		BossBody.act(boss, BOULDER, BOULDER_TICKS, REST + 2 * stage * ROCKFALL_DELAY);
+		drop(boss, to, BOULDER_TICKS, true);
+		// 2페이즈: 좌우로 둘, 3페이즈: 앞뒤로 둘 더
+		float yaw = yaw(boss, to);
+		for (int i = 0; i < 2 * stage; i++) {
+			Vec3 side = Vec3.directionFromRotation(0, yaw + new int[] {90, -90, 0, 180}[i]);
+			drop(boss, to.add(side.scale(ROCKFALL_GAP)), BOULDER_TICKS + (i + 1) * ROCKFALL_DELAY, false);
+		}
+		return true;
+	}
+
+	/** thrown = 보스가 던진 바위. 아니면 하늘에서 떨어진다 */
+	private static void drop(ServerPlayer boss, Vec3 to, int ticks, boolean thrown) {
+		Vec3 at = new Vec3(to.x, ground(boss.level(), to.x, to.y, to.z), to.z);
+		SkillFx rock = SkillFx.spawn(boss.level(), at, "giant_boulder", 5, ticks, thrown ? boss : null);
 		BossSkills.start(boss, false, () -> {
-			if (BossGuard.stunned(boss)) {
+			if (BossGuard.halted(boss)) {
 				rock.discard();
 			}
 			return rock.isRemoved();
 		});
-		Telegraphs.cast(boss, new Telegraph(Telegraph.Shape.CIRCLE, at, 0, 5, 0, BOULDER_TICKS, Telegraph.Kind.DAMAGE), targets -> {
+		Telegraphs.cast(boss, new Telegraph(Telegraph.Shape.CIRCLE, at, 0, 5, 0, ticks, Telegraph.Kind.DAMAGE), targets -> {
 			targets.forEach(target -> hurt(boss, target, BOULDER, 16, boss.damageSources().thrown(boss, boss)));
 			SkillFx.spawn(boss.level(), at, "shockwave", 5, 34, null);
 			dust(boss.level(), at, 2.5);
 			sound(boss, at, ModSounds.SKILL_GIANT_BOULDER, 0.8F);
 		});
-		return true;
 	}
 
 	// ---- 피해 ----
