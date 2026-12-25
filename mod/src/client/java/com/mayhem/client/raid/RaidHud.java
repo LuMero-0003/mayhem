@@ -63,11 +63,13 @@ public final class RaidHud implements HudElement {
 
 	public static void reset() {
 		apply(RaidStatePayload.INACTIVE);
+		RaidMusic.reset();
 	}
 
 	public static void tick(Minecraft minecraft) {
 		age++;
 		BossBar.tick(state.boss());
+		RaidMusic.tick(minecraft, state);
 		if (!state.me().offered().isEmpty() && minecraft.gui.screen() == null) {
 			minecraft.gui.setScreen(new BossPickScreen());
 		}

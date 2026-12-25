@@ -16,6 +16,8 @@ import net.minecraft.world.level.GameType;
 public class RaidClientGameTest implements FabricClientGameTest {
 	@Override
 	public void runTest(ClientGameTestContext context) {
+		RaidMixerTest.run();
+		context.runOnClient(RaidClientGameTest::songs);
 		try (TestSingleplayerContext world = context.worldBuilder().create()) {
 			require(world.getServer().computeOnServer(s -> RaidDimension.level(s) != null), "arena dimension exists");
 			require(world.getServer().computeOnServer(s -> RaidDimension.level(s).getBlockState(new BlockPos(0, 64, 0)).isAir()),
@@ -329,10 +331,22 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		context.waitTicks(30);
 		require(context.computeOnClient(mc -> !com.mayhem.client.raid.TopView.boss()), "a hunter keeps the normal view");
 		context.takeScreenshot(TestScreenshotOptions.of("raid_seal_hunter"));
+		music(context, "seal music", 10, mc -> com.mayhem.client.raid.RaidMusic.audible(mc) && com.mayhem.client.raid.RaidMusic.phase() == -1);
 		context.getInput().pressKey(com.mayhem.client.AugmentKeys.RAID_READY);
 		phase(context, world, com.mayhem.raid.RaidPhase.FIGHT);
 		context.waitTicks(20);
 		context.takeScreenshot(TestScreenshotOptions.of("raid_fight_hunter"));
+		music(context, "phase 1 music", 2, mc -> com.mayhem.client.raid.RaidMusic.phase() == 0);
+		int song = 0;
+		// 화면이 1.5초 멈춰도(버퍼 0.4초) 음악은 이어진다
+		context.runOnClient(mc -> {
+			try {
+				Thread.sleep(1500);
+			} catch (InterruptedException e) {
+				throw new IllegalStateException(e);
+			}
+		});
+		context.waitTicks(5);
 		for (float health : new float[] {0.6F, 0.25F}) {
 			world.getServer().runOnServer(s -> {
 				var giant = s.getPlayerList().getPlayerByName("Giant");
@@ -340,9 +354,15 @@ public class RaidClientGameTest implements FabricClientGameTest {
 			});
 			context.waitTicks(25);
 			context.takeScreenshot(TestScreenshotOptions.of("raid_bar_" + Math.round(health * 100)));
+			int next = ++song;
+			// 마디 하나(2초), 앞 전환이 막 시작됐으면 두 마디 더
+			music(context, "phase " + (next + 1) + " music", 8, mc -> com.mayhem.client.raid.RaidMusic.phase() == next);
+			require(context.computeOnClient(mc -> com.mayhem.client.raid.RaidMusic.audible(mc) && com.mayhem.client.raid.RaidMusic.interruptions() == 0),
+					"the sound never stops through a freeze and the shifts");
 		}
 		world.getServer().runOnServer(s -> com.mayhem.command.MayhemCommand.resetGame(s));
 		context.waitFor(mc -> !com.mayhem.client.raid.RaidHud.state().active(), 100);
+		music(context, "music fades after a reset", 4, mc -> !com.mayhem.client.raid.RaidMusic.playing());
 		world.getServer().runOnServer(s -> {
 			com.mayhem.game.GameState.get(s).setBossRaid(false);
 			s.getCommands().performPrefixedCommand(s.createCommandSourceStack(), "mayhem bot remove Giant");
@@ -405,6 +425,8 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		require(context.computeOnClient(mc -> mc.gui.screen() instanceof com.mayhem.client.screen.GameResultScreen), "result screen opens");
 		context.waitTicks(5);
 		context.takeScreenshot(TestScreenshotOptions.of("raid_result"));
+		require(context.computeOnClient(mc -> com.mayhem.client.raid.RaidMusic.playing()), "the ending song plays");
+		music(context, "the ending song ends", 12, mc -> !com.mayhem.client.raid.RaidMusic.playing());
 		context.runOnClient(mc -> mc.gui.setScreen(null));
 		context.waitFor(mc -> mc.level.dimension() == net.minecraft.world.level.Level.OVERWORLD, 400);
 		require(context.computeOnClient(mc -> !com.mayhem.client.raid.TopView.boss() && mc.player.getScale() == 1), "a normal player again");
@@ -422,6 +444,31 @@ public class RaidClientGameTest implements FabricClientGameTest {
 			com.mayhem.command.MayhemCommand.resetGame(s);
 			com.mayhem.game.GameState.get(s).setBattleRoyale(false);
 			s.getCommands().performPrefixedCommand(s.createCommandSourceStack(), "mayhem bot remove Hunter");
+		});
+	}
+
+	/** 음악은 tick이 아니라 실제 시간으로 흐른다 */
+	private static void music(ClientGameTestContext context, String what, int seconds,
+			java.util.function.Predicate<net.minecraft.client.Minecraft> done) {
+		long start = System.nanoTime();
+		while (!context.computeOnClient(done::test)) {
+			require(System.nanoTime() - start < seconds * 1_000_000_000L, what + " within " + seconds + " s");
+			context.waitTicks(1);
+		}
+	}
+
+	/** 바닐라 디코더로 풀어도 곡의 길이가 마디에 딱 맞는지(반복 이음새) */
+	private static void songs(net.minecraft.client.Minecraft minecraft) {
+		int bar = com.mayhem.client.raid.RaidMixer.BAR;
+		java.util.Map.of("seal", 24 * bar, "phase_1", 48 * bar, "phase_2", 48 * bar, "phase_3", 48 * bar,
+				"shift_12", 141_120, "shift_23", 141_120, "victory", 4 * bar, "defeat", 4 * bar).forEach((name, frames) -> {
+			try {
+				int actual = com.mayhem.client.raid.RaidMusic.decode(minecraft.getResourceManager(),
+						com.mayhem.client.raid.RaidMusic.file(com.mayhem.Mayhem.id("siege_giant"), name)).length / 2;
+				require(actual == frames, name + " has " + actual + " frames, expected " + frames);
+			} catch (java.io.IOException e) {
+				throw new java.io.UncheckedIOException(e);
+			}
 		});
 	}
 

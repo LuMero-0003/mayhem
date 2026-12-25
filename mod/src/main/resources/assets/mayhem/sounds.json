@@ -1069,6 +1069,14 @@
     ],
     "subtitle": "subtitles.mayhem.event.boss_seal"
   },
+  "music.raid": {
+    "sounds": [
+      {
+        "name": "mayhem:music/raid/siege_giant/seal",
+        "stream": true
+      }
+    ]
+  },
   "event.weak_hit": {
     "sounds": [
       {

@@ -13,6 +13,7 @@ public final class ClientGameResult {
 	}
 
 	public static void receive(Minecraft minecraft, GameResultPayload payload) {
+		com.mayhem.client.raid.RaidMusic.result(payload);
 		pending = payload;
 		tick(minecraft);
 	}
