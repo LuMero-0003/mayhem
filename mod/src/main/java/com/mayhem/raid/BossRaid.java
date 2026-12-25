@@ -72,6 +72,8 @@ public final class BossRaid {
 	public static void register() {
 		BossRegistry.register();
 		BossBody.init();
+		Telegraphs.register();
+		BossInput.register();
 		ServerMemory.onStop(BossRaid::forget);
 		ServerTickEvents.END_SERVER_TICK.register(BossRaid::tick);
 		ServerLifecycleEvents.SERVER_STARTED.register(BossRaid::recover);
@@ -98,8 +100,10 @@ public final class BossRaid {
 		OFFERED.clear();
 		bossDead = false;
 		returning = 0;
+		Telegraphs.cancelAll();
 		BossBody.forget();
 		BossGuard.forget();
+		BossInput.forget();
 	}
 
 	public static boolean running(MinecraftServer server) {
@@ -305,6 +309,8 @@ public final class BossRaid {
 			BossBody.tick(server);
 		}
 		if (raid.phase().fighting()) {
+			Telegraphs.tick();
+			BossInput.tick(server);
 			tickDead(server, raid);
 			decide(server, raid);
 		}
@@ -436,6 +442,7 @@ public final class BossRaid {
 		}
 		if (RaidTeams.isBoss(server, id)) {
 			bossDead = true;
+			Telegraphs.cancel(player);
 			return;
 		}
 		int left = raid.lives(id) - 1;
@@ -600,6 +607,7 @@ public final class BossRaid {
 		winners.stream().map(raid::name).forEach(state::addWinner);
 		String boss = raid.bossId().map(raid::name).orElse("?");
 		raid.setPhase(RaidPhase.NONE);
+		Telegraphs.cancelAll();
 		returning = RETURN_TICKS;
 		ClearService.finish(server, Component.translatable(huntersWin ? "mayhem.raid.hunters_win" : "mayhem.raid.boss_wins", boss));
 	}

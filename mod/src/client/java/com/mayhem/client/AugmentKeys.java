@@ -54,7 +54,11 @@ public final class AugmentKeys {
 		for (int i = 0; i < ACTIVE.length; i++) {
 			while (ACTIVE[i].consumeClick()) {
 				if (minecraft.player != null && minecraft.gui.screen() == null) {
-					ClientSkillState.use(i);
+					if (com.mayhem.client.raid.TopView.boss()) {
+						com.mayhem.client.raid.TopView.skill(i);
+					} else {
+						ClientSkillState.use(i);
+					}
 				}
 			}
 		}

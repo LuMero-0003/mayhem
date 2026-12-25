@@ -1,0 +1,24 @@
+package com.mayhem.client.mixin;
+
+import com.mayhem.client.raid.TopView;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.ClientInput;
+import net.minecraft.client.player.KeyboardInput;
+import net.minecraft.world.entity.player.Input;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+/** 탑뷰 이동은 보는 방향이 아니라 화면 기준. 웅크리기·달리기는 쓰지 않는다. */
+@Mixin(KeyboardInput.class)
+public abstract class KeyboardInputTopViewMixin extends ClientInput {
+	@Inject(method = "tick", at = @At("TAIL"))
+	private void mayhem$screenRelative(CallbackInfo ci) {
+		if (TopView.boss()) {
+			keyPresses = new Input(keyPresses.forward(), keyPresses.backward(), keyPresses.left(), keyPresses.right(), keyPresses.jump(),
+					false, false);
+			moveVector = TopView.turn(moveVector, Minecraft.getInstance().player.getYRot());
+		}
+	}
+}

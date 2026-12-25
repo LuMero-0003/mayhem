@@ -35,6 +35,9 @@ public final class BossBody {
 	private static final Identifier BODY = Mayhem.id("raid_boss_body");
 	private static final Identifier STUN = Mayhem.id("raid_boss_stun");
 	private static final Identifier SLOW = Mayhem.id("raid_boss_slow");
+	private static final Identifier CAST = Mayhem.id("raid_boss_cast");
+	/** 예고 중 이동 속도 감소 */
+	private static final double CAST_SLOW = 0.5;
 	private static final List<Holder<Attribute>> CHANGED = List.of(Attributes.MAX_HEALTH, Attributes.SCALE, Attributes.MOVEMENT_SPEED,
 			Attributes.STEP_HEIGHT, Attributes.KNOCKBACK_RESISTANCE, Attributes.EXPLOSION_KNOCKBACK_RESISTANCE, Attributes.JUMP_STRENGTH);
 
@@ -102,6 +105,7 @@ public final class BossBody {
 			instance.removeModifier(BODY);
 			instance.removeModifier(STUN);
 			instance.removeModifier(SLOW);
+			instance.removeModifier(CAST);
 		}
 		player.setHealth(Math.min(player.getHealth(), player.getMaxHealth()));
 	}
@@ -133,6 +137,7 @@ public final class BossBody {
 		toggle(boss, Attributes.MOVEMENT_SPEED, STUN, -1, stunned);
 		toggle(boss, Attributes.JUMP_STRENGTH, STUN, -1, stunned);
 		toggle(boss, Attributes.MOVEMENT_SPEED, SLOW, -BossGuard.TIME_SLOW, BossGuard.timeSlowed());
+		toggle(boss, Attributes.MOVEMENT_SPEED, CAST, -CAST_SLOW, Telegraphs.casting(boss));
 		lastHealth = boss.getHealth();
 		while (RaidTeams.fighting(server) && stage < STAGES.length && lastHealth <= boss.getMaxHealth() * STAGES[stage]) {
 			stage++;

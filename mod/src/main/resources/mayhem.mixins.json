@@ -48,6 +48,7 @@
     "FurnaceSteelMixin",
     "GuardDamageMixin",
     "ItemDurabilityMixin",
+    "ItemEntityRaidBossMixin",
     "ItemStackUseDurationMixin",
     "LingeringPotionMixin",
     "LivingEntityBedMixin",

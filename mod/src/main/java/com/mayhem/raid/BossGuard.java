@@ -132,6 +132,7 @@ public final class BossGuard {
 	public static void stun(ServerPlayer boss, int ticks) {
 		if (isBoss(boss)) {
 			stunnedUntil = Math.max(stunnedUntil, now + ticks);
+			Telegraphs.cancel(boss);
 		}
 	}
 

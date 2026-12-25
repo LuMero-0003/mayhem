@@ -1,0 +1,186 @@
+package com.mayhem.client.raid;
+
+import com.mayhem.network.BossInputPayload;
+import com.mayhem.network.BossSkillPayload;
+import com.mayhem.raid.BossGuard;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.Camera;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec2;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3fc;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * 보스가 된 플레이어의 탑뷰: 방향이 고정된 카메라, 풀린 커서, 화면 기준 이동.
+ * 서버로는 커서가 가리키는 지점과 누름만 보낸다.
+ */
+public final class TopView {
+	/** 카메라가 보는 방향(북쪽이 화면 위) */
+	public static final float YAW = 180;
+	public static final float PITCH = 60;
+	private static final double MIN_HEIGHT = 14;
+	private static final double MAX_HEIGHT = 26;
+	private static final double START_HEIGHT = 20;
+	/** 커서 광선은 보스 머리 위 이 높이부터 살핀다(카메라가 절벽 속에 있을 때) */
+	private static final double RAY_TOP = 9;
+
+	private static double height = START_HEIGHT;
+	private static double shownHeight = START_HEIGHT;
+	private static boolean on;
+	private static CameraType before = CameraType.FIRST_PERSON;
+	private static boolean sentAttacking;
+	private static int ticks;
+
+	private TopView() {
+	}
+
+	public static void register() {
+		ClientTickEvents.START_CLIENT_TICK.register(TopView::tick);
+		ClientPlayConnectionEvents.DISCONNECT.register((listener, minecraft) -> minecraft.execute(() -> leave(minecraft)));
+	}
+
+	/** 내가 보스인가(화면이 열려 있어도 카메라는 탑뷰 그대로) */
+	public static boolean boss() {
+		LocalPlayer player = Minecraft.getInstance().player;
+		return player != null && BossGuard.isBoss(player) && !player.isSpectator();
+	}
+
+	/** 보스로 조작 중인가: 화면(채팅·메뉴)이 열려 있지 않다 */
+	public static boolean active() {
+		return boss() && Minecraft.getInstance().gui.screen() == null;
+	}
+
+	private static void enter(Minecraft minecraft) {
+		on = true;
+		before = minecraft.options.getCameraType();
+		height = START_HEIGHT;
+		shownHeight = START_HEIGHT;
+		if (minecraft.gui.screen() == null) {
+			minecraft.mouseHandler.releaseMouse();
+		}
+	}
+
+	private static void leave(Minecraft minecraft) {
+		if (!on) {
+			return;
+		}
+		on = false;
+		sentAttacking = false;
+		minecraft.options.setCameraType(before);
+		if (minecraft.player != null && minecraft.gui.screen() == null) {
+			minecraft.mouseHandler.grabMouse();
+		}
+	}
+
+	private static void tick(Minecraft minecraft) {
+		if (!boss()) {
+			leave(minecraft);
+			return;
+		}
+		if (!on) {
+			enter(minecraft);
+		}
+		// F5로 바꿔도 되돌린다: 3인칭이라야 자기 몸이 보이고 손·조준점이 사라진다
+		minecraft.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+		shownHeight += (height - shownHeight) * 0.4;
+		ticks++;
+		LocalPlayer player = minecraft.player;
+		boolean attacking = active() && minecraft.isWindowActive() && minecraft.options.keyAttack.isDown();
+		if (active()) {
+			player.setSprinting(false);
+			Vec3 cursor = cursor(minecraft);
+			face(player, cursor);
+			if (ticks % 2 == 0 || attacking != sentAttacking) {
+				send(cursor, attacking);
+			}
+		} else if (sentAttacking) {
+			send(player.position(), false);
+		}
+	}
+
+	private static void send(Vec3 at, boolean attacking) {
+		sentAttacking = attacking;
+		if (ClientPlayNetworking.canSend(BossInputPayload.TYPE)) {
+			ClientPlayNetworking.send(new BossInputPayload(at.x, at.y, at.z, attacking));
+		}
+	}
+
+	/** 액티브 키(0~2) */
+	public static void skill(int slot) {
+		if (active() && slot < com.mayhem.raid.BossDefinition.ACTIVES && ClientPlayNetworking.canSend(BossSkillPayload.TYPE)) {
+			Vec3 at = cursor(Minecraft.getInstance());
+			ClientPlayNetworking.send(new BossSkillPayload(slot, at.x, at.y, at.z));
+		}
+	}
+
+	public static void zoom(double scroll) {
+		height = Math.clamp(height - Math.signum(scroll) * 2, MIN_HEIGHT, MAX_HEIGHT);
+	}
+
+	/** 마지막으로 보낸 누름 상태(테스트용) */
+	public static boolean attacking() {
+		return sentAttacking;
+	}
+
+	private static void face(LocalPlayer player, Vec3 cursor) {
+		double dx = cursor.x - player.getX();
+		double dz = cursor.z - player.getZ();
+		if (dx * dx + dz * dz > 0.25) {
+			float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+			player.setYRot(player.getYRot() + Mth.wrapDegrees(yaw - player.getYRot()));
+		}
+		player.setXRot(0);
+	}
+
+	/** 카메라가 있을 곳. 벽에 막혀 당겨지지 않는다. */
+	public static Vec3 cameraAt(Vec3 feet) {
+		double rad = Math.toRadians(PITCH);
+		return feet.add(0, shownHeight, shownHeight / Math.tan(rad));
+	}
+
+	/** 화면 기준 입력(왼쪽, 앞)을 보스가 보는 방향 기준으로 바꾼다 */
+	public static Vec2 turn(Vec2 input, float bodyYaw) {
+		double rad = Math.toRadians(YAW - bodyYaw);
+		float cos = (float) Math.cos(rad);
+		float sin = (float) Math.sin(rad);
+		return new Vec2(input.x * cos - input.y * sin, input.y * cos + input.x * sin);
+	}
+
+	/** 커서가 가리키는 지점: 전투맵 블록과 만나는 곳, 없으면 보스 발 높이의 평면 */
+	public static Vec3 cursor(Minecraft minecraft) {
+		LocalPlayer player = minecraft.player;
+		Camera camera = minecraft.gameRenderer.mainCamera();
+		double x = 2 * minecraft.mouseHandler.getScaledXPos(minecraft.getWindow()) / minecraft.getWindow().getGuiScaledWidth() - 1;
+		double y = 1 - 2 * minecraft.mouseHandler.getScaledYPos(minecraft.getWindow()) / minecraft.getWindow().getGuiScaledHeight();
+		double tan = Math.tan(Math.toRadians(camera.getFov()) / 2);
+		double aspect = (double) minecraft.getWindow().getWidth() / minecraft.getWindow().getHeight();
+		Vec3 ray = vec(camera.forwardVector()).add(vec(camera.leftVector()).scale(-x * tan * aspect)).add(vec(camera.upVector()).scale(y * tan));
+		Vec3 from = camera.position();
+		Vec3 plane = atHeight(from, ray, player.getY());
+		if (plane == null) {
+			return player.position();
+		}
+		Vec3 top = from.y > player.getY() + RAY_TOP ? atHeight(from, ray, player.getY() + RAY_TOP) : from;
+		Vec3 end = atHeight(from, ray, player.getY() - RAY_TOP);
+		BlockHitResult hit = minecraft.level.clip(new ClipContext(top, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
+		return hit.getType() == HitResult.Type.BLOCK && !hit.isInside() ? hit.getLocation() : plane;
+	}
+
+	private static @Nullable Vec3 atHeight(Vec3 from, Vec3 ray, double y) {
+		double t = (y - from.y) / ray.y;
+		return ray.y < -1e-3 && t >= 0 && t < 400 ? from.add(ray.scale(t)) : null;
+	}
+
+	private static Vec3 vec(Vector3fc v) {
+		return new Vec3(v.x(), v.y(), v.z());
+	}
+}

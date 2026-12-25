@@ -34,11 +34,12 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		}));
 		context.waitFor(mc -> placed[0], 400);
 		require(placed[1], "canyon placed in the arena dimension");
-		context.runOnClient(mc -> mc.options.renderDistance().set(8));
-		view(context, world, "raid_arena_top", 48, 100, 48, 0F, 90F);
+		view(context, world, "raid_arena_top", 48, 74, 48, 0F, 90F);
 		view(context, world, "raid_arena_angle", 48, 58, -4, 0F, 48F);
 		view(context, world, "raid_arena_camp", 74.5, 14, 74.5, 135F, 2F);
 		view(context, world, "raid_arena_stands", 56, 13, 40, 180F, -4F);
+		telegraphs(context, world);
+		topView(context, world);
 		boolean[] cleared = new boolean[1];
 		world.getServer().runOnServer(s -> {
 			ServerPlayer player = s.getPlayerList().getPlayers().getFirst();
@@ -46,6 +47,76 @@ public class RaidClientGameTest implements FabricClientGameTest {
 			Arena.clear(s, 1, () -> cleared[0] = true);
 		});
 		context.waitFor(mc -> cleared[0], 400);
+	}
+
+	/** 예고: 구덩이 계단 위에 네 모양을 띄우고 찍는다. 끝나면 스스로 사라진다. */
+	private static void telegraphs(ClientGameTestContext context, TestSingleplayerContext world) {
+		view(context, world, "raid_telegraph_ground", 48, 30, 30, 0F, 55F);
+		world.getServer().runOnServer(s -> {
+			var level = Arena.level(s);
+			var at = net.minecraft.world.phys.Vec3.atBottomCenterOf(Arena.origin(1).offset(48, 12, 48));
+			var damage = com.mayhem.raid.Telegraph.Kind.DAMAGE;
+			show(level, com.mayhem.raid.Telegraph.Shape.CIRCLE, at.add(-10, 0, 0), 0, 5, 0, damage);
+			show(level, com.mayhem.raid.Telegraph.Shape.RING, at.add(10, 0, 0), 0, 6, 3, com.mayhem.raid.Telegraph.Kind.SPECIAL);
+			show(level, com.mayhem.raid.Telegraph.Shape.CONE, at, 180, 6, 100, damage);
+			show(level, com.mayhem.raid.Telegraph.Shape.LINE, at.add(-8, 0, 8), -90, 16, 3, com.mayhem.raid.Telegraph.Kind.TASK);
+		});
+		context.waitFor(mc -> com.mayhem.client.raid.TelegraphRenderer.count() == 4, 40);
+		context.waitTicks(20);
+		context.takeScreenshot(TestScreenshotOptions.of("raid_telegraphs"));
+		context.waitFor(mc -> com.mayhem.client.raid.TelegraphRenderer.count() == 0, 60);
+	}
+
+	/** 탑뷰: 보스가 되면 커서가 풀리고 카메라가 위로, 화면을 열면 누름이 멈추고, 끝나면 1인칭으로 */
+	private static void topView(ClientGameTestContext context, TestSingleplayerContext world) {
+		world.getServer().runOnServer(s -> {
+			ServerPlayer player = s.getPlayerList().getPlayers().getFirst();
+			player.setGameMode(GameType.SURVIVAL);
+			player.setAttached(com.mayhem.raid.BossBody.BOSS, com.mayhem.Mayhem.id("siege_giant"));
+			var at = Arena.ground(Arena.level(s), Arena.origin(1).offset(48, 12, 48));
+			player.teleportTo(Arena.level(s), at.x, at.y, at.z, Set.of(), 0F, 0F, true);
+		});
+		context.waitFor(mc -> com.mayhem.client.raid.TopView.active() && !mc.mouseHandler.isMouseGrabbed(), 60);
+		context.waitTicks(25);
+		context.runOnClient(mc -> {
+			var camera = mc.gameRenderer.mainCamera();
+			require(Math.abs(camera.position().y - mc.player.getY() - 20) < 0.2, "camera 20 above, got " + (camera.position().y - mc.player.getY()));
+			require(Math.abs(camera.xRot() - 60) < 0.01 && camera.isDetached(), "looks down 60 degrees");
+		});
+		// 화면 위쪽(북쪽)을 가리키면 그쪽을 보고, W는 화면 위로 간다
+		context.getInput().setCursorPos(960, 300);
+		context.waitTicks(4);
+		double[] start = new double[3];
+		context.runOnClient(mc -> {
+			var cursor = com.mayhem.client.raid.TopView.cursor(mc);
+			require(cursor.z < mc.player.getZ() - 3 && Math.abs(cursor.x - mc.player.getX()) < 0.5, "cursor to the north, got " + cursor);
+			require(Math.abs(net.minecraft.util.Mth.wrapDegrees(mc.player.getYRot() - 180)) < 10, "faces the cursor, got " + mc.player.getYRot());
+			start[0] = mc.player.getX();
+			start[1] = mc.player.getZ();
+		});
+		context.getInput().setCursorPos(1500, 540);
+		context.waitTicks(3);
+		context.getInput().holdKeyFor(options -> options.keyUp, 10);
+		context.runOnClient(mc -> require(mc.player.getZ() < start[1] - 1 && Math.abs(mc.player.getX() - start[0]) < 0.6,
+				"W goes up the screen while facing east, moved " + (mc.player.getX() - start[0]) + ", " + (mc.player.getZ() - start[1])));
+		context.takeScreenshot(TestScreenshotOptions.of("raid_top_view"));
+		context.getInput().holdKey(options -> options.keyAttack);
+		context.waitTicks(3);
+		require(context.computeOnClient(mc -> com.mayhem.client.raid.TopView.attacking()), "attack held");
+		context.runOnClient(mc -> mc.gui.setScreen(new net.minecraft.client.gui.screens.ChatScreen("", false)));
+		context.waitTicks(3);
+		require(!context.computeOnClient(mc -> com.mayhem.client.raid.TopView.attacking()), "a screen stops the attack");
+		context.getInput().releaseKey(options -> options.keyAttack);
+		context.runOnClient(mc -> mc.gui.setScreen(null));
+		context.waitTicks(2);
+		require(context.computeOnClient(mc -> !mc.mouseHandler.isMouseGrabbed()), "cursor still free after closing a screen");
+		world.getServer().runOnServer(s -> s.getPlayerList().getPlayers().getFirst().removeAttached(com.mayhem.raid.BossBody.BOSS));
+		context.waitFor(mc -> !com.mayhem.client.raid.TopView.boss() && mc.options.getCameraType().isFirstPerson(), 60);
+	}
+
+	private static void show(net.minecraft.server.level.ServerLevel level, com.mayhem.raid.Telegraph.Shape shape,
+			net.minecraft.world.phys.Vec3 at, float yaw, float length, float width, com.mayhem.raid.Telegraph.Kind kind) {
+		com.mayhem.raid.Telegraphs.show(level, new com.mayhem.raid.Telegraph(shape, at, yaw, length, width, 40, kind));
 	}
 
 	private static void view(ClientGameTestContext context, TestSingleplayerContext world, String name, double x, double y, double z,

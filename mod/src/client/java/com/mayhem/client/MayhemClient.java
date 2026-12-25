@@ -45,6 +45,8 @@ public class MayhemClient implements ClientModInitializer {
 		net.fabricmc.fabric.api.client.networking.v1.ClientConfigurationNetworking.registerGlobalReceiver(
 				com.mayhem.network.VersionCheckPayload.TYPE, (payload, context) -> context.responseSender()
 						.sendPacket(new com.mayhem.network.VersionReplyPayload(com.mayhem.network.VersionCheck.clientVersion())));
+		com.mayhem.client.raid.TelegraphRenderer.register();
+		com.mayhem.client.raid.TopView.register();
 		ClientPlayNetworking.registerGlobalReceiver(AugmentStatePayload.TYPE,
 				(payload, context) -> ClientAugmentState.apply(payload));
 		ClientPlayNetworking.registerGlobalReceiver(com.mayhem.network.GraveyardPayloads.State.TYPE,

@@ -2,6 +2,7 @@ package com.mayhem.skill;
 
 import com.mayhem.Mayhem;
 import com.mayhem.ServerMemory;
+import com.mayhem.raid.BossGuard;
 import com.mayhem.combat.AugmentDamage;
 import com.mayhem.combat.Cleric;
 import com.mayhem.combat.Frost;
@@ -183,7 +184,8 @@ public final class DefenseSkills {
 	}
 
 	private static InteractionResult gate(Player player, Level level) {
-		return !level.isClientSide() && player instanceof ServerPlayer server && locked(server) ? InteractionResult.FAIL
+		return !level.isClientSide() && player instanceof ServerPlayer server && (locked(server) || BossGuard.isBoss(server))
+				? InteractionResult.FAIL
 				: InteractionResult.PASS;
 	}
 

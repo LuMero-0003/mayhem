@@ -10,17 +10,24 @@ import com.mayhem.combat.Targets;
 import com.mayhem.game.BrTeams;
 import com.mayhem.game.GameState;
 import com.mayhem.network.AugmentNetworking;
+import com.mayhem.network.BossInputPayload;
+import com.mayhem.network.BossSkillPayload;
 import com.mayhem.raid.Arena;
 import com.mayhem.raid.ArenaDefinition;
 import com.mayhem.raid.BossBody;
 import com.mayhem.raid.BossGuard;
+import com.mayhem.raid.BossInput;
 import com.mayhem.raid.BossRaid;
+import com.mayhem.raid.BossSkill;
+import com.mayhem.raid.BossSkills;
 import com.mayhem.raid.RaidPhase;
 import com.mayhem.raid.RaidScaling;
 import com.mayhem.raid.RaidScaling.Row;
 import com.mayhem.raid.RaidSettings;
 import com.mayhem.raid.RaidState;
 import com.mayhem.raid.RaidTeams;
+import com.mayhem.raid.Telegraph;
+import com.mayhem.raid.Telegraphs;
 import java.util.List;
 import java.util.Optional;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
@@ -30,11 +37,13 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.phys.Vec3;
 
 /** 보스전(1 vs ALL): 전용 차원, 모드 분리, 증강 풀, 전투맵, 단계, 보스 규칙. */
 public class RaidGameTests {
@@ -755,6 +764,254 @@ public class RaidGameTests {
 				net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL, 60);
 		check(helper, Math.abs(boss.getAttributeValue(Attributes.MOVEMENT_SPEED) - speed * 0.7) < 1e-6, "a trap only slows");
 		boss.getAttribute(Attributes.MOVEMENT_SPEED).removeModifier(trap);
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	// ---- 예고 ----
+
+	private static Telegraph shape(Telegraph.Shape shape, float yaw, float length, float width) {
+		return new Telegraph(shape, Vec3.ZERO, yaw, length, width, 10, Telegraph.Kind.DAMAGE);
+	}
+
+	@GameTest
+	public void telegraphShapes(GameTestHelper helper) {
+		Telegraph circle = shape(Telegraph.Shape.CIRCLE, 0, 4, 0);
+		check(helper, circle.contains(new Vec3(0, 0, 3.9)) && !circle.contains(new Vec3(0, 0, 4.1)), "circle");
+		check(helper, circle.contains(new Vec3(0, 6, 0)) && !circle.contains(new Vec3(0, 7, 0)) && !circle.contains(new Vec3(0, -4, 0)),
+				"a tall column");
+		Telegraph ring = shape(Telegraph.Shape.RING, 0, 6, 3);
+		check(helper, !ring.contains(new Vec3(2, 0, 0)) && ring.contains(new Vec3(5, 0, 0)), "ring");
+		Telegraph cone = shape(Telegraph.Shape.CONE, 0, 5, 90);
+		check(helper, cone.contains(new Vec3(1, 0, 3)) && !cone.contains(new Vec3(3, 0, 1)) && !cone.contains(new Vec3(0, 0, -2)), "cone");
+		Telegraph line = shape(Telegraph.Shape.LINE, -90, 16, 3);
+		check(helper, line.contains(new Vec3(15, 0, 1.4)) && !line.contains(new Vec3(-1, 0, 0)) && !line.contains(new Vec3(15, 0, 1.6)),
+				"line to +x");
+		helper.succeed();
+	}
+
+	/**
+	 * 보스 앞 3칸에 표적을 세우고 원형 4칸 예고(9 tick, 피해 6)를 띄운다. calls = onHit이 불린 수.
+	 * mock 플레이어는 크리에이티브로 보여 대상에서 빠지므로 표적은 몹이다.
+	 */
+	private static LivingEntity castAt(ServerPlayer boss, int[] calls) {
+		LivingEntity target = dummy(boss, 3, 0);
+		Telegraphs.cast(boss, new Telegraph(Telegraph.Shape.CIRCLE, boss.position(), 0, 4, 0, 9, Telegraph.Kind.DAMAGE), hit -> {
+			calls[0]++;
+			hit.forEach(e -> e.hurtServer(boss.level(), boss.damageSources().indirectMagic(boss, boss), 6));
+		});
+		return target;
+	}
+
+	/** 보스에서 (x, z)만큼 떨어진 곳의 움직이지 않는 몹. 맵을 지울 때 같이 사라진다. */
+	private static LivingEntity dummy(ServerPlayer boss, double x, double z) {
+		var husk = net.minecraft.world.entity.EntityTypes.HUSK.create(boss.level(), net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+		husk.setNoAi(true);
+		husk.snapTo(boss.getX() + x, boss.getY(), boss.getZ() + z, 0, 0);
+		boss.level().addFreshEntity(husk);
+		return husk;
+	}
+
+	@GameTest
+	public void hitsOnlyWhenFull(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 1);
+		int[] calls = new int[1];
+		LivingEntity target = castAt(players.getFirst(), calls);
+		float health = target.getHealth();
+		tickRaid(helper, 8);
+		check(helper, calls[0] == 0 && target.getHealth() == health && Telegraphs.casting(players.getFirst()), "nothing at 8 ticks");
+		tickRaid(helper, 2);
+		check(helper, calls[0] == 1 && target.getHealth() < health, "hit when full, health " + target.getHealth());
+		check(helper, !Telegraphs.casting(players.getFirst()), "done");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void leavingAvoidsTheHit(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 1);
+		int[] calls = new int[1];
+		LivingEntity target = castAt(players.getFirst(), calls);
+		float health = target.getHealth();
+		tickRaid(helper, 5);
+		target.snapTo(players.getFirst().getX() + 4.2, target.getY(), players.getFirst().getZ(), 0, 0);
+		tickRaid(helper, 5);
+		check(helper, calls[0] == 1 && target.getHealth() == health, "missed");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void deathOrStunCancels(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 1);
+		ServerPlayer boss = players.getFirst();
+		int[] calls = new int[1];
+		castAt(boss, calls);
+		tickRaid(helper, 3);
+		BossGuard.stun(boss, 5);
+		check(helper, !Telegraphs.casting(boss), "a stun cancels");
+		tickRaid(helper, 10);
+		castAt(boss, calls);
+		die(boss);
+		check(helper, !Telegraphs.casting(boss), "death cancels");
+		tickRaid(helper, 10);
+		check(helper, calls[0] == 0, "no hit after either");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 예고는 띄운 자리에 고정되고, 그동안 보스는 반으로 느려진다 */
+	@GameTest
+	public void aimIsLocked(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 1);
+		ServerPlayer boss = players.getFirst();
+		double speed = boss.getAttributeValue(Attributes.MOVEMENT_SPEED);
+		int[] calls = new int[1];
+		LivingEntity target = castAt(players.getFirst(), calls);
+		float health = target.getHealth();
+		boss.snapTo(boss.getX() - 6, boss.getY(), boss.getZ(), 90, 0);
+		tickRaid(helper, 1);
+		check(helper, Math.abs(boss.getAttributeValue(Attributes.MOVEMENT_SPEED) - speed / 2) < 1e-6, "half speed while casting");
+		tickRaid(helper, 9);
+		check(helper, target.getHealth() < health, "still hits where it was shown");
+		tickRaid(helper, 1);
+		check(helper, boss.getAttributeValue(Attributes.MOVEMENT_SPEED) == speed, "full speed again");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	// ---- 보스 입력 ----
+
+	/** 보스가 (dx, dz)쪽을 조준한다 */
+	private static void aimAt(ServerPlayer boss, double dx, double dz, boolean attacking) {
+		BossInput.input(boss, new BossInputPayload(boss.getX() + dx, boss.getY(), boss.getZ() + dz, attacking));
+	}
+
+	private static void press(ServerPlayer boss, int slot, double dx, double dz) {
+		BossInput.skill(boss, new BossSkillPayload(slot, boss.getX() + dx, boss.getY(), boss.getZ() + dz));
+	}
+
+	/** 스킬 id의 동작을 횟수만 세는 것으로 잠시 바꾼다 */
+	private static void counting(String id, java.util.function.Consumer<int[]> body) {
+		int[] casts = new int[1];
+		BossSkill before = BossSkills.register(id, (boss, aim, stage) -> {
+			casts[0]++;
+			return true;
+		});
+		try {
+			body.accept(casts);
+		} finally {
+			BossSkills.register(id, before);
+		}
+	}
+
+	@GameTest
+	public void badInputIsIgnored(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 1);
+		ServerPlayer boss = players.getFirst();
+		aimAt(boss, 4, 0, false);
+		Vec3 aim = BossInput.aim(boss, 10);
+		counting("giant_fist", basics -> counting("giant_charge", casts -> {
+			for (double bad : new double[] {Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY}) {
+				BossInput.input(boss, new BossInputPayload(bad, 0, 0, true));
+				BossInput.input(boss, new BossInputPayload(0, bad, 0, true));
+				BossInput.skill(boss, new BossSkillPayload(0, 0, 0, bad));
+			}
+			press(players.get(1), 0, 1, 0);
+			aimAt(players.get(1), 1, 0, true);
+			press(boss, 3, 1, 0);
+			press(boss, -1, 1, 0);
+			tickRaid(helper, 5);
+			check(helper, casts[0] == 0 && basics[0] == 0, "nothing cast, got " + casts[0] + " and " + basics[0]);
+		}));
+		check(helper, BossInput.aim(boss, 10).equals(aim), "aim unchanged");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void farAimIsClamped(GameTestHelper helper) {
+		ServerPlayer boss = fightRaid(helper, 1).getFirst();
+		aimAt(boss, 600, 800, false);
+		Vec3 aim = BossInput.aim(boss, 10).subtract(boss.position());
+		check(helper, Math.abs(aim.x - 6) < 1e-4 && Math.abs(aim.z - 8) < 1e-4 && aim.y == 0, "10 blocks the same way, got " + aim);
+		aimAt(boss, 3, 0, false);
+		check(helper, Math.abs(BossInput.aim(boss, 10).x - boss.getX() - 3) < 1e-6, "near aim stays");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void cooldownIsServerSide(GameTestHelper helper) {
+		ServerPlayer boss = fightRaid(helper, 1).getFirst();
+		counting("giant_charge", casts -> {
+			press(boss, 0, 5, 0);
+			press(boss, 0, 5, 0);
+			check(helper, casts[0] == 1, "once, got " + casts[0]);
+			int cooldown = BossBody.cooldown(240);
+			check(helper, BossInput.cooldown(0) == cooldown, "full cooldown, got " + BossInput.cooldown(0));
+			tickRaid(helper, 3);
+			check(helper, BossInput.cooldown(0) == cooldown - 3, "counts down");
+			BossInput.refresh(boss, "giant_charge");
+			press(boss, 0, 5, 0);
+			check(helper, casts[0] == 2, "again after a refresh");
+		});
+		BossGuard.stun(boss, 40);
+		counting("giant_upheaval", casts -> {
+			press(boss, 1, 5, 0);
+			check(helper, casts[0] == 0 && BossInput.cooldown(1) == 0, "not while stunned");
+		});
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void bossCannotUseVanillaActions(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 1);
+		ServerPlayer boss = players.getFirst();
+		ServerPlayer hunter = players.get(1);
+		for (ServerPlayer player : List.of(boss, hunter)) {
+			var level = player.level();
+			var hand = net.minecraft.world.InteractionHand.MAIN_HAND;
+			var up = net.minecraft.core.Direction.UP;
+			var pos = player.blockPosition();
+			boolean allowed = player == hunter;
+			var none = net.minecraft.world.InteractionResult.PASS;
+			check(helper, allowed == (net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.invoker()
+					.interact(player, level, hand, allowed ? boss : hunter, null) == none), "attack " + allowed);
+			check(helper, allowed == (net.fabricmc.fabric.api.event.player.UseItemCallback.EVENT.invoker().interact(player, level, hand) == none),
+					"use item " + allowed);
+			if (!allowed) {
+				check(helper, net.fabricmc.fabric.api.event.player.AttackBlockCallback.EVENT.invoker().interact(player, level, hand, pos, up)
+						!= none, "mine");
+				check(helper, net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.invoker().interact(player, level, hand,
+						new net.minecraft.world.phys.BlockHitResult(Vec3.atCenterOf(pos), up, pos, false)) != none, "place");
+			}
+		}
+		var drop = new net.minecraft.world.entity.item.ItemEntity(boss.level(), boss.getX(), boss.getY(), boss.getZ(),
+				new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_CHESTPLATE));
+		drop.playerTouch(boss);
+		check(helper, boss.getInventory().isEmpty(), "the boss picks nothing up");
+		drop.playerTouch(hunter);
+		check(helper, hunter.getInventory().contains(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_CHESTPLATE)),
+				"a hunter does");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void heldAttackRespectsInterval(GameTestHelper helper) {
+		ServerPlayer boss = fightRaid(helper, 1).getFirst();
+		counting("giant_fist", casts -> {
+			for (int i = 0; i < 60; i++) {
+				aimAt(boss, 4, 0, true);
+				tickRaid(helper, 1);
+			}
+			check(helper, casts[0] == 3, "3 in 60 ticks, got " + casts[0]);
+			aimAt(boss, 4, 0, false);
+			tickRaid(helper, 30);
+			check(helper, casts[0] == 3, "released");
+		});
 		endRaid(helper);
 		helper.succeed();
 	}
