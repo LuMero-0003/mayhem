@@ -67,7 +67,7 @@ public final class SiegeGiant {
 	private static final float RING_INNER = 8;
 	private static final float RING_OUTER = 13;
 
-	private static final float CHARGE_LENGTH = 18;
+	private static final float CHARGE_LENGTH = 20;
 	private static final float CHARGE_WIDTH = 7;
 	/** tick마다 나아가는 거리 */
 	private static final double CHARGE_STEP = 2;
@@ -80,6 +80,8 @@ public final class SiegeGiant {
 	private static final int PILLAR_STUN = 60;
 	private static final int CHAIN_TICKS = 40;
 	private static final int SETTLE_TICKS = 2;
+	/** 타격 뒤에도 제자리에 멈춰 있는 시간 */
+	private static final int REST = 6;
 
 	private static final float UPHEAVAL_LENGTH = 16;
 	private static final float UPHEAVAL_WIDTH = 5;
@@ -119,7 +121,7 @@ public final class SiegeGiant {
 		boolean slam = ++swings % 3 == 0;
 		Vec3 at = boss.position();
 		int ticks = slam ? 12 : 9;
-		BossBody.act(boss, slam ? SLAM : FIST, ticks);
+		BossBody.act(boss, slam ? SLAM : FIST, ticks, REST);
 		Telegraph shape = slam ? new Telegraph(Telegraph.Shape.CIRCLE, at, 0, SLAM_RADIUS, 0, ticks, Telegraph.Kind.DAMAGE)
 				: new Telegraph(Telegraph.Shape.CONE, at, yaw(boss, aim), FIST_REACH, FIST_ANGLE, ticks, Telegraph.Kind.DAMAGE);
 		Telegraphs.cast(boss, shape, targets -> {
@@ -150,7 +152,8 @@ public final class SiegeGiant {
 		float yaw = yaw(boss, aim);
 		Telegraph line = new Telegraph(Telegraph.Shape.LINE, at, yaw, CHARGE_LENGTH, CHARGE_WIDTH, 18, Telegraph.Kind.DAMAGE);
 		sound(boss, at, ModSounds.SKILL_GIANT_CHARGE, 0.8F);
-		BossBody.act(boss, CHARGE, line.ticks());
+		// 달리는 동안도 방향을 바꾸지 못한다. 끝나면 endAct가 먼저 푼다
+		BossBody.act(boss, CHARGE, line.ticks(), (int) (CHARGE_LENGTH / CHARGE_STEP) + SETTLE_TICKS + 2);
 		Telegraphs.cast(boss, line, targets -> run(boss, line, stage >= 1 && !again));
 		return true;
 	}
@@ -282,7 +285,7 @@ public final class SiegeGiant {
 	private static boolean upheaval(ServerPlayer boss, Vec3 aim, int stage) {
 		Telegraph line = new Telegraph(Telegraph.Shape.LINE, boss.position(), yaw(boss, aim), UPHEAVAL_LENGTH, UPHEAVAL_WIDTH, 16,
 				Telegraph.Kind.DAMAGE);
-		BossBody.act(boss, UPHEAVAL, line.ticks());
+		BossBody.act(boss, UPHEAVAL, line.ticks(), (int) UPHEAVAL_LENGTH / UPHEAVAL_STEP);
 		Telegraphs.cast(boss, line, targets -> erupt(boss, line, new ArrayList<>(targets)));
 		return true;
 	}
@@ -368,7 +371,7 @@ public final class SiegeGiant {
 		Vec3 to = BossInput.within(boss, aim, 26);
 		Vec3 at = new Vec3(to.x, ground(boss.level(), to.x, to.y, to.z), to.z);
 		sound(boss, boss.position(), ModSounds.SKILL_GIANT_THROW, 0.6F);
-		BossBody.act(boss, BOULDER, BOULDER_TICKS);
+		BossBody.act(boss, BOULDER, BOULDER_TICKS, REST);
 		SkillFx rock = SkillFx.spawn(boss.level(), at, "giant_boulder", 5, BOULDER_TICKS, boss);
 		BossSkills.start(boss, false, () -> {
 			if (BossGuard.stunned(boss)) {

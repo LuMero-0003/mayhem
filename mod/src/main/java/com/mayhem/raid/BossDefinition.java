@@ -7,10 +7,10 @@ import net.minecraft.resources.Identifier;
 
 /**
  * 보스 증강 하나({@code data/<ns>/mayhem/boss/<id>.json}): 전투맵, 몸(크기·이동 속도 배율·받는 피해 배율), 기본 공격과 간격(tick),
- * 액티브 3개. 스킬 동작은 코드(BossSkills). 이름·설명은 번역 키 {@code boss.<ns>.<id>}.
+ * 액티브 3개, 걸리지 않는 상태 효과·받지 않는 피해 종류(증강 스킬의 피해는 받는다)·냉기 피해 배율. 스킬 동작은 코드(BossSkills). 이름·설명은 번역 키 {@code boss.<ns>.<id>}.
  */
 public record BossDefinition(Identifier arena, float scale, float speed, float damageTaken, String basic, int basicInterval,
-		List<Active> actives) {
+		List<Active> actives, List<Identifier> immuneEffects, List<Identifier> immuneDamage, float coldTaken) {
 	public static final int ACTIVES = 3;
 
 	/** cooldown은 tick */
@@ -27,6 +27,9 @@ public record BossDefinition(Identifier arena, float scale, float speed, float d
 			Codec.floatRange(0.1F, 5F).optionalFieldOf("damage_taken", 1F).forGetter(BossDefinition::damageTaken),
 			Codec.STRING.fieldOf("basic").forGetter(BossDefinition::basic),
 			Codec.intRange(1, 200).fieldOf("basic_interval").forGetter(BossDefinition::basicInterval),
-			Active.CODEC.listOf(ACTIVES, ACTIVES).fieldOf("actives").forGetter(BossDefinition::actives)
+			Active.CODEC.listOf(ACTIVES, ACTIVES).fieldOf("actives").forGetter(BossDefinition::actives),
+			Identifier.CODEC.listOf().optionalFieldOf("immune_effects", List.of()).forGetter(BossDefinition::immuneEffects),
+			Identifier.CODEC.listOf().optionalFieldOf("immune_damage", List.of()).forGetter(BossDefinition::immuneDamage),
+			Codec.floatRange(0F, 5F).optionalFieldOf("cold_taken", 1F).forGetter(BossDefinition::coldTaken)
 	).apply(i, BossDefinition::new));
 }

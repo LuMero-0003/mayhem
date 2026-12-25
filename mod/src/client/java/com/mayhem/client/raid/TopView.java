@@ -39,6 +39,8 @@ public final class TopView {
 	private static CameraType before = CameraType.FIRST_PERSON;
 	private static boolean sentAttacking;
 	private static int ticks;
+	private static com.mayhem.raid.@Nullable BossAction lastAction;
+	private static boolean held;
 
 	private TopView() {
 	}
@@ -74,6 +76,7 @@ public final class TopView {
 			return;
 		}
 		on = false;
+		held = false;
 		sentAttacking = false;
 		minecraft.options.setCameraType(before);
 		if (minecraft.player != null && minecraft.gui.screen() == null) {
@@ -94,13 +97,21 @@ public final class TopView {
 		shownHeight += (height - shownHeight) * 0.4;
 		ticks++;
 		LocalPlayer player = minecraft.player;
+		com.mayhem.raid.BossAction action = player.getAttached(com.mayhem.raid.BossBody.ACTION);
+		held = action != null && action.holdsFacing(player.level().getGameTime());
+		if (action != lastAction) {
+			lastAction = action;
+			if (held) {
+				// 걷거나 뛰던 힘으로 미끄러지지 않고 바로 멈춘다
+				player.setDeltaMovement(0, player.getDeltaMovement().y, 0);
+			}
+		}
 		boolean attacking = active() && minecraft.isWindowActive() && minecraft.options.keyAttack.isDown();
 		if (active()) {
 			player.setSprinting(false);
 			Vec3 cursor = cursor(minecraft);
-			com.mayhem.raid.BossAction action = player.getAttached(com.mayhem.raid.BossBody.ACTION);
-			// 공격 방향은 시전할 때 정해지므로 타격까지 몸을 돌리지 않는다
-			if (action == null || !action.holdsFacing(player.level().getGameTime())) {
+			// 공격 방향은 시전할 때 정해지므로 끝날 때까지 몸을 돌리지 않는다. 봉인 중에는 아예
+			if (!held) {
 				face(player, cursor);
 			}
 			if (ticks % 2 == 0 || attacking != sentAttacking) {
@@ -124,6 +135,11 @@ public final class TopView {
 			Vec3 at = cursor(Minecraft.getInstance());
 			ClientPlayNetworking.send(new BossSkillPayload(slot, at.x, at.y, at.z));
 		}
+	}
+
+	/** 봉인·공격 중이라 움직이는 키를 무시한다 */
+	public static boolean held() {
+		return held && boss();
 	}
 
 	public static void zoom(double scroll) {

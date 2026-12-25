@@ -10,6 +10,7 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.AABB;
@@ -48,6 +49,14 @@ public class BossRenderer extends LivingEntityRenderer<AbstractClientPlayer, Bos
 			return 0.35F + 0.1F * (float) Math.sin(state.ageInTicks * 0.05F);
 		}
 		return 0.88F + 0.12F * (float) Math.sin(state.ageInTicks * (0.08F + 0.08F * state.stage));
+	}
+
+	@Override
+	public void submit(BossRenderState state, PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState camera) {
+		super.submit(state, poseStack, collector, camera);
+		if (state.acting(BossAction.SEALED)) {
+			SealChains.submit(poseStack, collector, state.ageInTicks, -1, state.lightCoords);
+		}
 	}
 
 	@Override
@@ -94,6 +103,6 @@ public class BossRenderer extends LivingEntityRenderer<AbstractClientPlayer, Bos
 
 	@Override
 	protected AABB getBoundingBoxForCulling(AbstractClientPlayer player, float partialTick) {
-		return super.getBoundingBoxForCulling(player, partialTick).inflate(6, 3, 6);
+		return super.getBoundingBoxForCulling(player, partialTick).inflate(7, 3, 7);
 	}
 }

@@ -4,6 +4,7 @@ import com.mayhem.ServerMemory;
 import com.mayhem.combat.AugmentDamage;
 import com.mayhem.combat.Bleed;
 import com.mayhem.combat.DamageCredit;
+import com.mayhem.combat.Frost;
 import com.mayhem.combat.WaterPrison;
 import com.mayhem.mixin.LivingEntityHurtAccessor;
 import java.util.Map;
@@ -80,6 +81,11 @@ public final class BossGuard {
 			// 큰 몸이 블록에 끼이거나 턱에서 내려올 때
 			return false;
 		}
+		BossDefinition def = BossBody.definition();
+		if (def != null && AugmentDamage.current() == null
+				&& source.typeHolder().unwrapKey().filter(key -> def.immuneDamage().contains(key.identifier())).isPresent()) {
+			return false;
+		}
 		if (AugmentDamage.current() != null || Bleed.ticking()) {
 			// 증강 피해·출혈은 스스로 무적 시간을 지우고 되돌린다
 			return hurt.getAsBoolean();
@@ -106,9 +112,13 @@ public final class BossGuard {
 		return owner == null ? NOBODY : owner.getUUID();
 	}
 
-	/** 인원 보정 */
-	public static float modify(Entity target, float amount) {
-		return isBoss(target) ? amount * BossBody.damageScale() : amount;
+	/** 인원 보정과 냉기 약점 */
+	public static float modify(Entity target, DamageSource source, float amount) {
+		if (!isBoss(target)) {
+			return amount;
+		}
+		BossDefinition def = BossBody.definition();
+		return amount * BossBody.damageScale() * (def != null && Frost.cold(source) ? def.coldTaken() : 1);
 	}
 
 	/** 최대 체력에 비례하는 피해의 한도 */
@@ -168,6 +178,10 @@ public final class BossGuard {
 
 	/** 보스에게 붙을 상태 효과. 붙지 않으면 null */
 	public static @Nullable MobEffectInstance effect(ServerPlayer boss, MobEffectInstance effect, @Nullable Entity source) {
+		BossDefinition def = BossBody.definition();
+		if (def != null && effect.getEffect().unwrapKey().filter(key -> def.immuneEffects().contains(key.identifier())).isPresent()) {
+			return null;
+		}
 		if (source == boss || effect.getEffect().value().getCategory() != MobEffectCategory.HARMFUL) {
 			return effect;
 		}

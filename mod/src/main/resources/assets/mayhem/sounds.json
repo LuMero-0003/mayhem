@@ -1058,6 +1058,28 @@
     ],
     "subtitle": "subtitles.mayhem.skill.finishing_blow"
   },
+  "event.boss_seal": {
+    "sounds": [
+      {
+        "name": "minecraft:block.chain.place",
+        "type": "event",
+        "volume": 1.0,
+        "pitch": 0.6
+      }
+    ],
+    "subtitle": "subtitles.mayhem.event.boss_seal"
+  },
+  "event.seal_break": {
+    "sounds": [
+      {
+        "name": "minecraft:block.chain.break",
+        "type": "event",
+        "volume": 1.0,
+        "pitch": 0.6
+      }
+    ],
+    "subtitle": "subtitles.mayhem.event.seal_break"
+  },
   "event.boss_roar": {
     "sounds": [
       {

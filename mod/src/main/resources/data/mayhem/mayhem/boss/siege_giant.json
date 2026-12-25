@@ -3,6 +3,9 @@
   "scale": 6.4,
   "speed": 0.9,
   "damage_taken": 1.0,
+  "immune_effects": ["minecraft:poison", "mayhem:water_prison"],
+  "immune_damage": ["minecraft:drown"],
+  "cold_taken": 2.0,
   "basic": "giant_fist",
   "basic_interval": 22,
   "actives": [

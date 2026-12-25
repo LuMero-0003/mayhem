@@ -2,6 +2,7 @@ package com.mayhem.raid;
 
 import com.mayhem.Mayhem;
 import com.mayhem.augment.AugmentService;
+import com.mayhem.fx.SkillFx;
 import com.mayhem.skill.ModSounds;
 import java.util.List;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
@@ -50,8 +51,6 @@ public final class BossBody {
 	private static final Identifier STUN = Mayhem.id("raid_boss_stun");
 	private static final Identifier SLOW = Mayhem.id("raid_boss_slow");
 	private static final Identifier CAST = Mayhem.id("raid_boss_cast");
-	/** 예고 중 이동 속도 감소 */
-	private static final double CAST_SLOW = 0.5;
 	private static final List<Holder<Attribute>> CHANGED = List.of(Attributes.MAX_HEALTH, Attributes.SCALE, Attributes.MOVEMENT_SPEED,
 			Attributes.STEP_HEIGHT, Attributes.KNOCKBACK_RESISTANCE, Attributes.EXPLOSION_KNOCKBACK_RESISTANCE, Attributes.JUMP_STRENGTH);
 
@@ -59,6 +58,9 @@ public final class BossBody {
 	private static float damageTaken = 1;
 	private static int stage;
 	private static float lastHealth;
+	/** 공격이 끝나 다시 걸을 수 있을 때까지 남은 tick */
+	private static int rooted;
+	private static @Nullable BossDefinition definition;
 
 	private BossBody() {
 	}
@@ -71,6 +73,8 @@ public final class BossBody {
 		damageTaken = 1;
 		stage = 0;
 		lastHealth = 0;
+		rooted = 0;
+		definition = null;
 	}
 
 	/** 보스의 몸을 입히고 체력을 가득 채운다. 단계는 0부터. */
@@ -80,8 +84,11 @@ public final class BossBody {
 		body(player, boss, scaling);
 		if (RaidState.get(player.level().getServer()).phase() == RaidPhase.SEAL) {
 			act(player, BossAction.SEALED, 0);
+			sound(player, ModSounds.EVENT_BOSS_SEAL);
 		} else {
 			roar(player);
+			SkillFx.spawn(player.level(), player.position(), "seal_break", 8, 26, null);
+			sound(player, ModSounds.EVENT_SEAL_BREAK);
 		}
 		player.setHealth(player.getMaxHealth());
 		lastHealth = player.getHealth();
@@ -105,6 +112,7 @@ public final class BossBody {
 	private static void body(ServerPlayer player, BossDefinition boss, RaidScaling.Row scaling) {
 		row = scaling;
 		damageTaken = boss.damageTaken();
+		definition = boss;
 		RaidState.get(player.level().getServer()).boss().ifPresent(id -> player.setAttached(BOSS, id));
 		if (stage > 0) {
 			player.setAttached(STAGE, stage);
@@ -137,9 +145,25 @@ public final class BossBody {
 
 	/** 동작을 시작한다. ticks = 타격까지 */
 	public static void act(ServerPlayer boss, String name, int ticks) {
+		act(boss, name, ticks, 0);
+	}
+
+	/** 공격 동작: 타격까지 ticks, 그 뒤 rest tick 동안도 움직이지 못한다 */
+	public static void act(ServerPlayer boss, String name, int ticks, int rest) {
 		if (boss.hasAttached(BOSS)) {
-			boss.setAttached(ACTION, new BossAction(name, ticks, boss.level().getGameTime()));
+			BossAction action = new BossAction(name, ticks, rest, boss.level().getGameTime());
+			boss.setAttached(ACTION, action);
+			rooted = action.holdsFacing(action.start()) ? ticks + rest : 0;
+			root(boss);
 		}
+	}
+
+	/** 봉인·예고·공격 중에는 걷지도 뛰지도 못한다. 돌진은 서버가 보내는 속도로 움직인다. */
+	private static void root(ServerPlayer boss) {
+		BossAction action = boss.getAttached(ACTION);
+		boolean on = rooted > 0 || action != null && action.name().equals(BossAction.SEALED) || Telegraphs.casting(boss) || BossSkills.busy();
+		toggle(boss, Attributes.MOVEMENT_SPEED, CAST, -1, on);
+		toggle(boss, Attributes.JUMP_STRENGTH, CAST, -1, on);
 	}
 
 	/** 하던 동작을 끝낸다. 그사이 다른 동작으로 바뀌었으면 그대로 둔다. */
@@ -152,7 +176,11 @@ public final class BossBody {
 
 	private static void roar(ServerPlayer boss) {
 		act(boss, BossAction.ROAR, 10);
-		boss.level().playSound(null, boss.blockPosition(), ModSounds.EVENT_BOSS_ROAR.value(), SoundSource.PLAYERS, 2F, 0.8F);
+		sound(boss, ModSounds.EVENT_BOSS_ROAR);
+	}
+
+	private static void sound(ServerPlayer boss, Holder<net.minecraft.sounds.SoundEvent> sound) {
+		boss.level().playSound(null, boss.blockPosition(), sound.value(), SoundSource.PLAYERS, 2F, 0.8F);
 	}
 
 	/** 단계가 올랐다: 겉이 부서져 떨어진다 */
@@ -194,7 +222,8 @@ public final class BossBody {
 		toggle(boss, Attributes.MOVEMENT_SPEED, STUN, -1, stunned);
 		toggle(boss, Attributes.JUMP_STRENGTH, STUN, -1, stunned);
 		toggle(boss, Attributes.MOVEMENT_SPEED, SLOW, -BossGuard.TIME_SLOW, BossGuard.timeSlowed());
-		toggle(boss, Attributes.MOVEMENT_SPEED, CAST, -CAST_SLOW, Telegraphs.casting(boss));
+		rooted = Math.max(0, rooted - 1);
+		root(boss);
 		// 돌진은 두 칸 턱도 그대로 넘는다
 		toggle(boss, Attributes.STEP_HEIGHT, CAST, 1, BossSkills.busy());
 		lastHealth = boss.getHealth();
@@ -218,6 +247,11 @@ public final class BossBody {
 	/** 보스가 받는 피해 배율(보스 고유 × 인원 보정) */
 	static float damageScale() {
 		return damageTaken * (1 - (row == null ? 0 : row.reduction()));
+	}
+
+	/** 보스 고유의 면역과 약점. 보스가 없으면 null */
+	static @Nullable BossDefinition definition() {
+		return definition;
 	}
 
 	/** 인원 보정을 적용한 액티브 쿨다운(tick) */

@@ -829,6 +829,109 @@ public class RaidGameTests {
 		helper.succeed();
 	}
 
+	private static boolean rooted(ServerPlayer boss) {
+		return boss.getAttributeValue(Attributes.MOVEMENT_SPEED) == 0 && boss.getAttributeValue(Attributes.JUMP_STRENGTH) == 0;
+	}
+
+	/** 봉인 중에는 걷지도 뛰지도 돌아보지도 못한다 */
+	@GameTest
+	public void sealedBossCannotMove(GameTestHelper helper) {
+		List<ServerPlayer> players = sealRaid(helper, 1);
+		ServerPlayer boss = players.getFirst();
+		check(helper, rooted(boss), "rooted at once");
+		tickRaid(helper, 20);
+		check(helper, rooted(boss) && boss.getAttached(BossBody.ACTION).holdsFacing(boss.level().getGameTime() + 1000), "rooted and facing one way");
+		BossRaid.ready(players.get(1));
+		tickRaid(helper, 2);
+		check(helper, !rooted(boss), "free after the seal");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 공격은 예고부터 휘두르기가 끝날 때까지 제자리. 끝나면 다음 공격 전에 걸을 틈이 있다. */
+	@GameTest
+	public void attacksRootTheBoss(GameTestHelper helper) {
+		ServerPlayer boss = giant(helper);
+		aimAt(boss, 0, 5, true);
+		tickRaid(helper, 1);
+		aimAt(boss, 0, 5, false);
+		check(helper, rooted(boss), "rooted at once");
+		tickRaid(helper, 12);
+		check(helper, !Telegraphs.casting(boss) && rooted(boss), "still following through");
+		tickRaid(helper, 6);
+		check(helper, !rooted(boss), "free before the next punch");
+		press(boss, 1, 0, 8);
+		tickRaid(helper, 20);
+		check(helper, rooted(boss), "rooted while the ground rises");
+		tickRaid(helper, 10);
+		check(helper, !rooted(boss), "free again");
+		press(boss, 2, 0, 8);
+		tickRaid(helper, 27);
+		check(helper, rooted(boss), "rooted while throwing");
+		tickRaid(helper, 10);
+		check(helper, !rooted(boss), "free after the throw");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 파성거인: 독·물 감옥·익사 면역, 물 기술의 피해는 받는다 */
+	@GameTest
+	public void giantIgnoresPoisonAndDrowning(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 1);
+		ServerPlayer boss = plainBoss(helper, players);
+		ServerPlayer hunter = players.get(1);
+		boss.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.POISON, 100), hunter);
+		check(helper, !com.mayhem.combat.WaterPrison.apply(boss, 100, 2, hunter), "no water prison");
+		check(helper, boss.getActiveEffects().isEmpty(), "no poison, got " + boss.getActiveEffects());
+		boss.hurtServer(boss.level(), boss.damageSources().drown(), 10);
+		check(helper, boss.getHealth() == 3100F, "no drowning, health " + boss.getHealth());
+		com.mayhem.combat.AugmentDamage.deal(hunter, boss, boss.damageSources().drown(), 10, false);
+		check(helper, boss.getHealth() < 3100F, "a tidal wave still hurts");
+		hunter.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.POISON, 100));
+		check(helper, hunter.hasEffect(net.minecraft.world.effect.MobEffects.POISON), "hunters are not immune");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 약점: 얼어붙음·냉기 스킬 피해 2배 */
+	@GameTest
+	public void giantIsWeakToCold(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 1);
+		ServerPlayer boss = plainBoss(helper, players);
+		ServerPlayer hunter = players.get(1);
+		boss.hurtServer(boss.level(), boss.damageSources().freeze(), 10);
+		check(helper, boss.getHealth() == 3080F, "freezing 10 -> 20, health " + boss.getHealth());
+		for (String cold : List.of("blizzard", "frost_zone")) {
+			boss.setHealth(3100F);
+			com.mayhem.combat.AugmentDamage.dealOverTimeAs(cold, hunter, boss, hunter.damageSources().indirectMagic(hunter, hunter), 10);
+			check(helper, boss.getHealth() == 3080F, cold + " 10 -> 20, health " + boss.getHealth());
+		}
+		boss.setHealth(3100F);
+		com.mayhem.combat.AugmentDamage.dealOverTimeAs("meteor", hunter, boss, hunter.damageSources().indirectMagic(hunter, hunter), 10);
+		check(helper, boss.getHealth() == 3090F, "others stay, health " + boss.getHealth());
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 물살과 낚싯줄은 보스 자신의 화면에서 움직이므로 따로 막는다 */
+	@GameTest
+	public void waterAndHooksDoNotMoveTheBoss(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 1);
+		ServerPlayer boss = plainBoss(helper, players);
+		ServerPlayer hunter = players.get(1);
+		check(helper, !boss.isPushedByFluid() && hunter.isPushedByFluid(), "currents");
+		var hook = new net.minecraft.world.entity.projectile.FishingHook(hunter, hunter.level(), 0, 0);
+		for (ServerPlayer player : List.of(boss, hunter)) {
+			player.setDeltaMovement(Vec3.ZERO);
+			hook.setPos(player.position().add(3, 0, 0));
+			((com.mayhem.mixin.FishingHookPullAccessor) hook).mayhem$pullEntity(player);
+			check(helper, player.getDeltaMovement().equals(Vec3.ZERO) == (player == boss), "hook moved " + player.getDeltaMovement());
+		}
+		hook.discard();
+		endRaid(helper);
+		helper.succeed();
+	}
+
 	@GameTest
 	public void ratioDamageIsCapped(GameTestHelper helper) {
 		List<ServerPlayer> players = fightRaid(helper, 1);
@@ -972,7 +1075,7 @@ public class RaidGameTests {
 		helper.succeed();
 	}
 
-	/** 예고는 띄운 자리에 고정되고, 그동안 보스는 반으로 느려진다 */
+	/** 예고는 띄운 자리에 고정되고, 그동안 보스는 움직이지 못한다 */
 	@GameTest
 	public void aimIsLocked(GameTestHelper helper) {
 		List<ServerPlayer> players = fightRaid(helper, 1);
@@ -983,7 +1086,8 @@ public class RaidGameTests {
 		float health = target.getHealth();
 		boss.snapTo(boss.getX() - 6, boss.getY(), boss.getZ(), 90, 0);
 		tickRaid(helper, 1);
-		check(helper, Math.abs(boss.getAttributeValue(Attributes.MOVEMENT_SPEED) - speed / 2) < 1e-6, "half speed while casting");
+		check(helper, boss.getAttributeValue(Attributes.MOVEMENT_SPEED) == 0 && boss.getAttributeValue(Attributes.JUMP_STRENGTH) == 0,
+				"rooted while casting");
 		tickRaid(helper, 9);
 		check(helper, target.getHealth() < health, "still hits where it was shown");
 		tickRaid(helper, 1);
@@ -1280,9 +1384,9 @@ public class RaidGameTests {
 		press(boss, 0, 10, 0);
 		float[] lost = lost(helper, 18, hit, missed);
 		check(helper, lost[0] == 0 && boss.getX() == x, "a telegraph comes first");
-		lost = lost(helper, 12, hit, missed);
+		lost = lost(helper, 13, hit, missed);
 		check(helper, lost[0] == 14 && lost[1] == 0, "14 once, got " + java.util.Arrays.toString(lost));
-		check(helper, Math.abs(boss.getX() - x - 18) < 0.6, "moved 18, got " + (boss.getX() - x));
+		check(helper, Math.abs(boss.getX() - x - 20) < 0.6, "moved 20, got " + (boss.getX() - x));
 		check(helper, inside.stream().allMatch(p -> boss.level().getBlockState(p).isAir()), "placed blocks in the way are gone");
 		check(helper, outside.stream().allMatch(p -> boss.level().getBlockState(p).is(Blocks.OAK_PLANKS)), "others stay");
 		map.forEach((pos, state) -> check(helper, state.isAir() || boss.level().getBlockState(pos) == state, "map block changed at " + pos));
@@ -1321,11 +1425,11 @@ public class RaidGameTests {
 		planks(boss, 5, 7, 0, 7, -4, 4);
 		double x = boss.getX();
 		press(boss, 0, 10, 0);
-		for (int i = 0; i < 32; i++) {
+		for (int i = 0; i < 33; i++) {
 			tickRaid(helper, 1);
 			check(helper, !BossGuard.stunned(boss), "stunned at tick " + i);
 		}
-		check(helper, Math.abs(boss.getX() - x - 18) < 0.6, "went through, moved " + (boss.getX() - x));
+		check(helper, Math.abs(boss.getX() - x - 20) < 0.6, "went through, moved " + (boss.getX() - x));
 		endRaid(helper);
 		helper.succeed();
 	}
@@ -1342,10 +1446,10 @@ public class RaidGameTests {
 		tickRaid(helper, 1);
 		double x = boss.getX();
 		press(boss, 0, -10, 0);
-		tickRaid(helper, 32);
+		tickRaid(helper, 33);
 		check(helper, BossInput.cooldown(0) == 0, "ready again");
 		press(boss, 0, -10, 0);
-		tickRaid(helper, 32);
+		tickRaid(helper, 33);
 		check(helper, x - boss.getX() > 30, "two charges, moved " + (x - boss.getX()));
 		check(helper, BossInput.cooldown(0) > 0, "only once more");
 		endRaid(helper);

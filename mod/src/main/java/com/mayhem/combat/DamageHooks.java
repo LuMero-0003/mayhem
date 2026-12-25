@@ -145,7 +145,7 @@ public final class DamageHooks {
 		amount = Hunter.modify(target, source, amount);
 		amount = com.mayhem.engineer.Engineer.modify(target, source, amount);
 		amount = DamageMods.modify(target, source, amount);
-		amount = com.mayhem.raid.BossGuard.modify(target, amount);
+		amount = com.mayhem.raid.BossGuard.modify(target, source, amount);
 		return amount;
 	}
 

@@ -9,9 +9,10 @@ import net.minecraft.network.codec.StreamCodec;
  *
  * @param name  동작 이름
  * @param ticks 타격까지(예고 시간). 기절은 기절 시간
+ * @param rest  타격 뒤에도 제자리에 멈춰 있는 시간
  * @param start 시작한 때(gameTime)
  */
-public record BossAction(String name, int ticks, long start) {
+public record BossAction(String name, int ticks, int rest, long start) {
 	public static final String SEALED = "sealed";
 	public static final String ROAR = "roar";
 	public static final String STUN = "stun";
@@ -21,11 +22,12 @@ public record BossAction(String name, int ticks, long start) {
 	public static final StreamCodec<ByteBuf, BossAction> CODEC = StreamCodec.composite(
 			ByteBufCodecs.stringUtf8(32), BossAction::name,
 			ByteBufCodecs.VAR_INT, BossAction::ticks,
+			ByteBufCodecs.VAR_INT, BossAction::rest,
 			ByteBufCodecs.VAR_LONG, BossAction::start,
 			BossAction::new);
 
-	/** 타격(기절은 풀릴 때)까지 몸을 돌리지 않는다 */
+	/** 봉인 중이거나 공격(기절)이 끝나지 않아 몸을 돌리지도 움직이지도 못한다 */
 	public boolean holdsFacing(long now) {
-		return !name.equals(SEALED) && !name.equals(ROAR) && now - start < ticks;
+		return name.equals(SEALED) || !name.equals(ROAR) && now - start < ticks + rest;
 	}
 }

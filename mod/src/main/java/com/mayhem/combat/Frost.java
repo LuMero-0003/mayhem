@@ -122,6 +122,12 @@ public final class Frost {
 		return entity.hasEffect(MobEffects.FREEZING) || entity.isFullyFrozen();
 	}
 
+	/** 냉기 피해: 얼어붙음·케르베로스의 한기, 눈보라·빙결 지대 */
+	public static boolean cold(DamageSource source) {
+		AugmentDamage.Hit hit = AugmentDamage.current();
+		return source.is(DamageTypeTags.IS_FREEZING) || hit != null && (hit.label().equals("blizzard") || hit.label().equals("frost_zone"));
+	}
+
 	/** DamageHooks.modify: 동결 피해 저항, 내가 붙인 불 피해 증가 */
 	public static float modify(LivingEntity target, DamageSource source, float amount) {
 		if (source.is(DamageTypeTags.IS_FREEZING)) {

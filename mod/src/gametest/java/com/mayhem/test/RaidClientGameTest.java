@@ -164,6 +164,14 @@ public class RaidClientGameTest implements FabricClientGameTest {
 			int windup = name.equals("giant_boulder") ? 9 : name.equals("stun") || name.equals("sealed") ? 12 : hit - 4;
 			context.waitTicks(windup);
 			context.takeScreenshot(TestScreenshotOptions.of("raid_model_" + name + "_1"));
+			if (name.equals("sealed")) {
+				// 봉인이 풀리는 순간
+				world.getServer().runOnServer(s -> {
+					ServerPlayer bot = s.getPlayerList().getPlayerByName("Model");
+					com.mayhem.raid.BossBody.act(bot, com.mayhem.raid.BossAction.ROAR, 10);
+					com.mayhem.fx.SkillFx.spawn(bot.level(), bot.position(), "seal_break", 8, 26, null);
+				});
+			}
 			context.waitTicks(5);
 			context.takeScreenshot(TestScreenshotOptions.of("raid_model_" + name + "_2"));
 			context.waitTicks(15);
@@ -192,10 +200,34 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		phase(context, world, com.mayhem.raid.RaidPhase.SEAL);
 		context.waitFor(mc -> mc.gui.screen() == null && com.mayhem.client.raid.RaidHud.state().phase() == com.mayhem.raid.RaidPhase.SEAL, 60);
 		context.waitTicks(30);
+		// 봉인: 키를 누르고 커서를 돌려도 꼼짝하지 않는다
+		float[] yaw = {context.computeOnClient(mc -> mc.player.getYRot())};
+		float fov = context.computeOnClient(mc -> mc.gameRenderer.mainCamera().getFov());
+		still(context, "sealed", () -> {
+			context.getInput().setCursorPos(1700, 900);
+			context.getInput().holdKeyFor(options -> options.keyUp, 8);
+			context.getInput().setCursorPos(200, 200);
+			context.getInput().holdKeyFor(options -> options.keyJump, 8);
+		});
+		require(context.computeOnClient(mc -> mc.player.getYRot()) == yaw[0], "the sealed boss does not turn");
 		context.takeScreenshot(TestScreenshotOptions.of("raid_seal_boss"));
 		world.getServer().runOnServer(s -> com.mayhem.raid.BossRaid.ready(s.getPlayerList().getPlayerByName("Hunter")));
 		phase(context, world, com.mayhem.raid.RaidPhase.FIGHT);
+		context.waitTicks(5);
+		context.takeScreenshot(TestScreenshotOptions.of("raid_seal_break"));
 		context.waitFor(mc -> com.mayhem.client.raid.TopView.active() && mc.player.getScale() > 6, 60);
+		context.waitTicks(20);
+		// 주먹: 걷다가 때려도 휘두르는 동안 제자리이고 화면이 당겨지지 않는다
+		context.getInput().setCursorPos(960, 300);
+		context.getInput().holdKey(options -> options.keyRight);
+		context.waitTicks(4);
+		context.getInput().holdKey(options -> options.keyAttack);
+		context.waitFor(mc -> com.mayhem.client.raid.TopView.held(), 20);
+		context.getInput().releaseKey(options -> options.keyAttack);
+		context.waitTicks(1);
+		still(context, "punching", () -> context.waitTicks(6));
+		require(Math.abs(context.computeOnClient(mc -> mc.gameRenderer.mainCamera().getFov()) - fov) < 0.01, "same field of view while rooted");
+		context.getInput().releaseKey(options -> options.keyRight);
 		context.waitTicks(20);
 
 		context.getInput().setCursorPos(1700, 540);
@@ -215,7 +247,7 @@ public class RaidClientGameTest implements FabricClientGameTest {
 			x[0] = now;
 		}
 		com.mayhem.Mayhem.LOGGER.info("Charge steps on the boss client: {}", steps);
-		require(Math.abs(x[0] - start - 18) < 1.5, "charged 18 blocks, moved " + (x[0] - start) + ": " + steps);
+		require(Math.abs(x[0] - start - 20) < 1.5, "charged 20 blocks, moved " + (x[0] - start) + ": " + steps);
 		double server = world.getServer().computeOnServer(s -> s.getPlayerList().getPlayers().getFirst().getX());
 		require(Math.abs(server - x[0]) < 0.5, "server agrees, " + server + " and " + x[0]);
 
@@ -365,6 +397,14 @@ public class RaidClientGameTest implements FabricClientGameTest {
 			com.mayhem.game.GameState.get(s).setBattleRoyale(false);
 			s.getCommands().performPrefixedCommand(s.createCommandSourceStack(), "mayhem bot remove Hunter");
 		});
+	}
+
+	/** action 동안 보스 화면에서 몸이 움직이지 않는지 */
+	private static void still(ClientGameTestContext context, String what, Runnable action) {
+		var before = context.computeOnClient(mc -> mc.player.position());
+		action.run();
+		var after = context.computeOnClient(mc -> mc.player.position());
+		require(before.distanceTo(after) < 0.05, what + " boss moved from " + before + " to " + after);
 	}
 
 	private static void phase(ClientGameTestContext context, TestSingleplayerContext world, com.mayhem.raid.RaidPhase phase) {
