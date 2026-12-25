@@ -55,6 +55,35 @@ public class LootGameTests {
 		helper.succeed();
 	}
 
+	/** 26.4는 옛 형식의 아이템 함수를 오류 없이 무시한다: 모드 상자마다 개수·마법 부여·물약이 실제로 적용되는지 */
+	@GameTest
+	public void modChestsApplyItemModifiers(GameTestHelper helper) {
+		LootParams params = new LootParams.Builder(helper.getLevel()).withParameter(LootContextParams.ORIGIN, Vec3.ZERO)
+				.create(LootContextParamSets.CHEST);
+		RandomSource random = RandomSource.create(SEED);
+		for (String name : new String[] {"br_supply", "br_supply_late", "supply_drop", "raid_camp"}) {
+			LootTable table = helper.getLevel().getServer().reloadableRegistries()
+					.getLootTable(ResourceKey.create(Registries.LOOT_TABLE, Mayhem.id("chests/" + name)));
+			int arrows = 0;
+			int gear = 0;
+			for (int i = 0; i < 200; i++) {
+				for (ItemStack stack : table.getRandomItems(params, random)) {
+					if (stack.is(Items.ARROW)) {
+						arrows++;
+						check(helper, stack.getCount() >= 8, name + ": " + stack);
+					} else if (stack.isDamageableItem() && !stack.is(Items.SHIELD)) {
+						gear++;
+						check(helper, stack.isEnchanted(), name + " has plain " + stack);
+					} else if (stack.has(net.minecraft.core.component.DataComponents.POTION_CONTENTS)) {
+						check(helper, stack.get(net.minecraft.core.component.DataComponents.POTION_CONTENTS).potion().isPresent(), name + " has an empty potion");
+					}
+				}
+			}
+			check(helper, arrows > 0 && gear > 0, name + " gave " + arrows + " arrows, " + gear + " gear");
+		}
+		helper.succeed();
+	}
+
 	@GameTest
 	public void chestLootLuckRaisesRareItemsButNotExcluded(GameTestHelper helper) {
 		var apple = BuiltInRegistries.ITEM.wrapAsHolder(Items.ENCHANTED_GOLDEN_APPLE);
