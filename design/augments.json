@@ -2835,6 +2835,7 @@
       "synergies": [],
       "battleRoyale": false,
       "description": "지금부터 증강 레벨이 오를 때마다 최대 체력 +0.5 (최대 +10)",
+      "bossRaidExcluded": true,
       "battleRoyaleExtra": "",
       "note": "증강 레벨 3 이하에서만 등장하며, 등장 확률이 다른 증강에 비해 아주 약간 높게 보정"
     },

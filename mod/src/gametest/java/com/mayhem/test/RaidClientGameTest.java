@@ -21,6 +21,7 @@ public class RaidClientGameTest implements FabricClientGameTest {
 			require(world.getServer().computeOnServer(s -> RaidDimension.level(s).getBlockState(new BlockPos(0, 64, 0)).isAir()),
 					"arena dimension is empty");
 			showArena(context, world);
+			raid(context, world);
 		}
 	}
 
@@ -112,6 +113,70 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		require(context.computeOnClient(mc -> !mc.mouseHandler.isMouseGrabbed()), "cursor still free after closing a screen");
 		world.getServer().runOnServer(s -> s.getPlayerList().getPlayers().getFirst().removeAttached(com.mayhem.raid.BossBody.BOSS));
 		context.waitFor(mc -> !com.mayhem.client.raid.TopView.boss() && mc.options.getCameraType().isFirstPerson(), 60);
+	}
+
+	/** 봇 한 명을 상대로 한 진짜 판: 보스 클라이언트에서 스킬을 쓰고, 돌진이 끊기거나 되돌아가지 않는지 본다 */
+	private static void raid(ClientGameTestContext context, TestSingleplayerContext world) {
+		world.getServer().runOnServer(s -> {
+			s.getCommands().performPrefixedCommand(s.createCommandSourceStack(), "mayhem bot add Hunter");
+			com.mayhem.game.GameState.get(s).setBossRaid(true);
+			com.mayhem.raid.RaidState.get(s).setChosenBoss(java.util.Optional.of(s.getPlayerList().getPlayers().getFirst().getUUID()));
+			require(com.mayhem.command.MayhemCommand.doStartGame(s), "raid starts");
+			require(com.mayhem.raid.BossRaid.pickBoss(s.getPlayerList().getPlayers().getFirst(), com.mayhem.Mayhem.id("siege_giant")), "boss picked");
+		});
+		phase(context, world, com.mayhem.raid.RaidPhase.SEAL);
+		world.getServer().runOnServer(s -> com.mayhem.raid.BossRaid.ready(s.getPlayerList().getPlayerByName("Hunter")));
+		phase(context, world, com.mayhem.raid.RaidPhase.FIGHT);
+		context.waitFor(mc -> com.mayhem.client.raid.TopView.active() && mc.player.getScale() > 3, 60);
+		context.waitTicks(20);
+
+		context.getInput().setCursorPos(1700, 540);
+		context.waitTicks(4);
+		double[] x = {context.computeOnClient(mc -> mc.player.getX())};
+		double start = x[0];
+		context.getInput().pressKey(com.mayhem.client.AugmentKeys.ACTIVE[0]);
+		context.waitTicks(10);
+		context.takeScreenshot(TestScreenshotOptions.of("raid_giant_charge"));
+		StringBuilder steps = new StringBuilder();
+		for (int i = 0; i < 26; i++) {
+			context.waitTicks(1);
+			double now = context.computeOnClient(mc -> mc.player.getX());
+			double step = now - x[0];
+			steps.append(String.format(java.util.Locale.ROOT, "%.2f ", step));
+			require(step > -0.6 && step < 3, "charge steps " + steps);
+			x[0] = now;
+		}
+		com.mayhem.Mayhem.LOGGER.info("Charge steps on the boss client: {}", steps);
+		require(Math.abs(x[0] - start - 18) < 1.5, "charged 18 blocks, moved " + (x[0] - start) + ": " + steps);
+		double server = world.getServer().computeOnServer(s -> s.getPlayerList().getPlayers().getFirst().getX());
+		require(Math.abs(server - x[0]) < 0.5, "server agrees, " + server + " and " + x[0]);
+
+		context.getInput().setCursorPos(300, 540);
+		context.waitTicks(4);
+		context.getInput().pressKey(com.mayhem.client.AugmentKeys.ACTIVE[1]);
+		context.waitTicks(30);
+		context.takeScreenshot(TestScreenshotOptions.of("raid_giant_upheaval"));
+		context.getInput().holdKey(options -> options.keyAttack);
+		context.waitTicks(8);
+		context.takeScreenshot(TestScreenshotOptions.of("raid_giant_fist"));
+		context.waitTicks(50);
+		context.getInput().releaseKey(options -> options.keyAttack);
+		world.getServer().runOnServer(s -> com.mayhem.command.MayhemCommand.resetGame(s));
+		context.waitFor(mc -> !com.mayhem.client.raid.TopView.boss() && mc.player.getScale() == 1, 100);
+		world.getServer().runOnServer(s -> {
+			com.mayhem.game.GameState.get(s).setBossRaid(false);
+			s.getCommands().performPrefixedCommand(s.createCommandSourceStack(), "mayhem bot remove Hunter");
+		});
+	}
+
+	private static void phase(ClientGameTestContext context, TestSingleplayerContext world, com.mayhem.raid.RaidPhase phase) {
+		for (int i = 0; i < 200; i++) {
+			if (world.getServer().computeOnServer(s -> com.mayhem.raid.RaidState.get(s).phase() == phase)) {
+				return;
+			}
+			context.waitTicks(1);
+		}
+		throw new AssertionError("raid phase " + phase + " not reached");
 	}
 
 	private static void show(net.minecraft.server.level.ServerLevel level, com.mayhem.raid.Telegraph.Shape shape,

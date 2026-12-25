@@ -1057,5 +1057,93 @@
       }
     ],
     "subtitle": "subtitles.mayhem.skill.finishing_blow"
+  },
+  "skill.giant_fist": {
+    "sounds": [
+      {
+        "name": "minecraft:item.mace.smash_ground",
+        "type": "event",
+        "volume": 1.0,
+        "pitch": 0.8
+      }
+    ],
+    "subtitle": "subtitles.mayhem.skill.giant_fist"
+  },
+  "skill.giant_charge": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.ravager.roar",
+        "type": "event",
+        "volume": 1.0,
+        "pitch": 0.7
+      }
+    ],
+    "subtitle": "subtitles.mayhem.skill.giant_charge"
+  },
+  "skill.giant_crash": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.ravager.stunned",
+        "type": "event",
+        "volume": 1.0,
+        "pitch": 0.8
+      }
+    ],
+    "subtitle": "subtitles.mayhem.skill.giant_crash"
+  },
+  "skill.giant_upheaval": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.warden.attack_impact",
+        "type": "event",
+        "volume": 1.0,
+        "pitch": 0.7
+      }
+    ],
+    "subtitle": "subtitles.mayhem.skill.giant_upheaval"
+  },
+  "skill.giant_throw": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.iron_golem.attack",
+        "type": "event",
+        "volume": 1.0,
+        "pitch": 0.6
+      }
+    ],
+    "subtitle": "subtitles.mayhem.skill.giant_throw"
+  },
+  "skill.giant_boulder": {
+    "sounds": [
+      {
+        "name": "minecraft:item.mace.smash_ground_heavy",
+        "type": "event",
+        "volume": 1.0,
+        "pitch": 0.7
+      }
+    ],
+    "subtitle": "subtitles.mayhem.skill.giant_boulder"
+  },
+  "skill.giant_armor": {
+    "sounds": [
+      {
+        "name": "minecraft:item.armor.equip_iron",
+        "type": "event",
+        "volume": 1.0,
+        "pitch": 0.7
+      }
+    ],
+    "subtitle": "subtitles.mayhem.skill.giant_armor"
+  },
+  "skill.giant_armor_break": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.iron_golem.damage",
+        "type": "event",
+        "volume": 1.0,
+        "pitch": 0.8
+      }
+    ],
+    "subtitle": "subtitles.mayhem.skill.giant_armor_break"
   }
 }

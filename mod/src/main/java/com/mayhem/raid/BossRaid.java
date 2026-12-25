@@ -53,7 +53,7 @@ public final class BossRaid {
 	/** 붕괴가 끝났을 때 남는 바닥 반지름 */
 	private static final double COLLAPSE_RADIUS = 11;
 	/** 이보다 바깥은 절벽: 넘어가면 안쪽으로 되돌린다 */
-	private static final double EDGE_RADIUS = 45;
+	public static final double EDGE_RADIUS = 45;
 	private static final float FALL_DAMAGE = 6F;
 	private static final String SPECTATING = "mayhem_raid_spectator";
 
@@ -74,6 +74,7 @@ public final class BossRaid {
 		BossBody.init();
 		Telegraphs.register();
 		BossInput.register();
+		BossSkills.init();
 		ServerMemory.onStop(BossRaid::forget);
 		ServerTickEvents.END_SERVER_TICK.register(BossRaid::tick);
 		ServerLifecycleEvents.SERVER_STARTED.register(BossRaid::recover);
@@ -104,6 +105,7 @@ public final class BossRaid {
 		BossBody.forget();
 		BossGuard.forget();
 		BossInput.forget();
+		BossSkills.forget();
 	}
 
 	public static boolean running(MinecraftServer server) {
@@ -310,6 +312,7 @@ public final class BossRaid {
 		}
 		if (raid.phase().fighting()) {
 			Telegraphs.tick();
+			BossSkills.tick();
 			BossInput.tick(server);
 			tickDead(server, raid);
 			decide(server, raid);
@@ -675,7 +678,7 @@ public final class BossRaid {
 	}
 
 	/** 채팅 + 화면 가운데 제목(title이 있으면) */
-	static void announce(MinecraftServer server, Component text, @Nullable Component title) {
+	public static void announce(MinecraftServer server, Component text, @Nullable Component title) {
 		server.getPlayerList().broadcastSystemMessage(text, false);
 		if (title == null) {
 			return;

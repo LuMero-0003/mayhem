@@ -29,6 +29,10 @@ public final class BossInput {
 	private static int heardAt;
 	private static int nextBasic;
 	private static int now;
+	/** 이어 쓰기 */
+	private static int chainSlot;
+	private static String chainSkill = "";
+	private static int chainUntil;
 
 	private BossInput() {
 	}
@@ -47,6 +51,7 @@ public final class BossInput {
 		heardAt = 0;
 		nextBasic = 0;
 		now = 0;
+		chainUntil = 0;
 	}
 
 	public static void input(ServerPlayer player, BossInputPayload payload) {
@@ -78,7 +83,7 @@ public final class BossInput {
 
 	private static boolean free(ServerPlayer boss) {
 		return RaidTeams.fighting(boss.level().getServer()) && !boss.isDeadOrDying() && !boss.isSpectator() && !BossGuard.stunned(boss)
-				&& !Telegraphs.casting(boss);
+				&& !Telegraphs.casting(boss) && !BossSkills.busy();
 	}
 
 	private static void use(ServerPlayer boss, int slot) {
@@ -88,6 +93,9 @@ public final class BossInput {
 		}
 		BossDefinition.Active active = def.actives().get(slot);
 		if (cast(boss, active.skill())) {
+			if (slot == chainSlot) {
+				chainUntil = 0;
+			}
 			READY.put(slot, now + BossBody.cooldown(active.cooldown()));
 		}
 	}
@@ -111,28 +119,25 @@ public final class BossInput {
 
 	/** 남은 쿨다운(tick) */
 	public static int cooldown(int slot) {
-		return Math.max(0, READY.getOrDefault(slot, 0) - now);
+		return now < chainUntil && slot == chainSlot ? 0 : Math.max(0, READY.getOrDefault(slot, 0) - now);
 	}
 
-	/** 이 스킬을 바로 다시 쓸 수 있게 한다(이어 쓰기) */
-	public static void refresh(ServerPlayer boss, String skill) {
-		setReady(boss, skill, now);
-	}
-
-	/** 이 스킬의 쿨다운을 처음부터 다시 */
-	public static void restart(ServerPlayer boss, String skill) {
-		BossRaid.definition(boss.level().getServer()).ifPresent(def -> def.actives().stream().filter(a -> a.skill().equals(skill))
-				.forEach(a -> setReady(boss, skill, now + BossBody.cooldown(a.cooldown()))));
-	}
-
-	private static void setReady(ServerPlayer boss, String skill, int tick) {
+	/** ticks 안에 이 스킬을 쿨다운 없이 한 번 더 쓸 수 있게 한다. 쓰지 않으면 원래 쿨다운이 그대로 흐른다. */
+	public static void again(ServerPlayer boss, String skill, int ticks) {
 		BossRaid.definition(boss.level().getServer()).ifPresent(def -> {
 			for (int i = 0; i < def.actives().size(); i++) {
 				if (def.actives().get(i).skill().equals(skill)) {
-					READY.put(i, tick);
+					chainSlot = i;
+					chainSkill = skill;
+					chainUntil = now + ticks;
 				}
 			}
 		});
+	}
+
+	/** 지금 쓰면 이어 쓰기인지 */
+	public static boolean chaining(String skill) {
+		return now < chainUntil && skill.equals(chainSkill);
 	}
 
 	/** 조준 지점을 보스에서 range 칸 안으로 줄인 곳. 아직 조준한 적이 없으면 보는 방향으로 range만큼. */

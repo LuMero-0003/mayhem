@@ -28,6 +28,7 @@ import com.mayhem.raid.RaidState;
 import com.mayhem.raid.RaidTeams;
 import com.mayhem.raid.Telegraph;
 import com.mayhem.raid.Telegraphs;
+import com.mayhem.raid.boss.SiegeGiant;
 import java.util.List;
 import java.util.Optional;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
@@ -101,14 +102,14 @@ public class RaidGameTests {
 		helper.succeed();
 	}
 
-	/** 배틀로얄 풀 321개 중 야생 요소·전제가 없는 67개를 뺀 254개 */
+	/** 배틀로얄 풀 321개 중 야생 요소·전제가 있는 68개를 뺀 253개 */
 	@GameTest
-	public void raidPoolHas254Augments(GameTestHelper helper) {
+	public void raidPoolHas253Augments(GameTestHelper helper) {
 		List<AugmentDefinition> br = AugmentRegistry.lookup(helper.getLevel().getServer()).listElements()
 				.filter(h -> h.key().identifier().getNamespace().equals("mayhem") && !h.key().identifier().equals(AugmentService.NO_AUGMENT))
 				.map(h -> h.value()).filter(d -> d.mode().allows(true)).toList();
 		long raid = br.stream().filter(AugmentDefinition::bossRaid).count();
-		check(helper, br.size() == 321 && raid == 254, "battle royale " + br.size() + ", raid " + raid);
+		check(helper, br.size() == 321 && raid == 253, "battle royale " + br.size() + ", raid " + raid);
 		helper.succeed();
 	}
 
@@ -952,9 +953,14 @@ public class RaidGameTests {
 			check(helper, BossInput.cooldown(0) == cooldown, "full cooldown, got " + BossInput.cooldown(0));
 			tickRaid(helper, 3);
 			check(helper, BossInput.cooldown(0) == cooldown - 3, "counts down");
-			BossInput.refresh(boss, "giant_charge");
+			BossInput.again(boss, "giant_charge", 40);
+			check(helper, BossInput.cooldown(0) == 0, "ready in the window");
 			press(boss, 0, 5, 0);
-			check(helper, casts[0] == 2, "again after a refresh");
+			check(helper, casts[0] == 2 && BossInput.cooldown(0) == cooldown, "again once, then the full cooldown");
+			BossInput.again(boss, "giant_charge", 40);
+			tickRaid(helper, 40);
+			press(boss, 0, 5, 0);
+			check(helper, casts[0] == 2 && BossInput.cooldown(0) == cooldown - 40, "an unused window gives nothing back");
 		});
 		BossGuard.stun(boss, 40);
 		counting("giant_upheaval", casts -> {
@@ -1012,6 +1018,267 @@ public class RaidGameTests {
 			tickRaid(helper, 30);
 			check(helper, casts[0] == 3, "released");
 		});
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	// ---- 파성거인 ----
+
+	/** 피해량을 그대로 볼 수 있는 표적(방어력 0, 체력 200, 밀리지 않음) */
+	private static LivingEntity target(ServerPlayer boss, double x, double z) {
+		LivingEntity target = dummy(boss, x, z);
+		target.getAttribute(Attributes.ARMOR).setBaseValue(0);
+		target.getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(1);
+		target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(200);
+		target.setHealth(200);
+		return target;
+	}
+
+	/** ticks 동안 표적이 잃은 체력 */
+	private static float[] lost(GameTestHelper helper, int ticks, LivingEntity... targets) {
+		float[] lost = new float[targets.length];
+		for (int i = 0; i < targets.length; i++) {
+			lost[i] = targets[i].getHealth();
+		}
+		tickRaid(helper, ticks);
+		for (int i = 0; i < targets.length; i++) {
+			lost[i] -= targets[i].getHealth();
+		}
+		return lost;
+	}
+
+	private static ServerPlayer giant(GameTestHelper helper) {
+		return plainBoss(helper, fightRaid(helper, 1));
+	}
+
+	/** 토벌대가 놓은 것처럼 판자를 세운다: 보스에서 x·z 범위, 발밑에서 y 범위 */
+	private static List<BlockPos> planks(ServerPlayer boss, int x1, int x2, int y1, int y2, int z1, int z2) {
+		List<BlockPos> placed = new java.util.ArrayList<>();
+		for (BlockPos pos : BlockPos.betweenClosed(boss.blockPosition().offset(x1, y1, z1), boss.blockPosition().offset(x2, y2, z2))) {
+			if (boss.level().getBlockState(pos).isAir()) {
+				boss.level().setBlockAndUpdate(pos, Blocks.OAK_PLANKS.defaultBlockState());
+				placed.add(pos.immutable());
+			}
+		}
+		return placed;
+	}
+
+	private static java.util.Map<BlockPos, net.minecraft.world.level.block.state.BlockState> around(ServerPlayer boss, int radius) {
+		var blocks = new java.util.HashMap<BlockPos, net.minecraft.world.level.block.state.BlockState>();
+		BlockPos at = boss.blockPosition();
+		for (BlockPos pos : BlockPos.betweenClosed(at.offset(-radius, -4, -radius), at.offset(radius, 12, radius))) {
+			blocks.put(pos.immutable(), boss.level().getBlockState(pos));
+		}
+		return blocks;
+	}
+
+	@GameTest
+	public void fistThirdHitIsSlam(GameTestHelper helper) {
+		ServerPlayer boss = giant(helper);
+		LivingEntity front = target(boss, 3, 0);
+		LivingEntity back = target(boss, -3, 0);
+		float[][] expected = {{9, 0}, {9, 0}, {13, 13}, {9, 0}};
+		for (float[] swing : expected) {
+			aimAt(boss, 4, 0, true);
+			float[] lost = lost(helper, 9, front, back);
+			check(helper, lost[0] == 0 && lost[1] == 0, "a telegraph comes first");
+			lost = lost(helper, 13, front, back);
+			check(helper, java.util.Arrays.equals(lost, swing), "expected " + java.util.Arrays.toString(swing) + ", got "
+					+ java.util.Arrays.toString(lost));
+		}
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 33% 아래: 주먹마다 3~6칸 고리에 4 */
+	@GameTest
+	public void lastStageFistMakesShockwave(GameTestHelper helper) {
+		ServerPlayer boss = giant(helper);
+		boss.setHealth(900);
+		tickRaid(helper, 1);
+		LivingEntity near = target(boss, 2, 0);
+		LivingEntity both = target(boss, 4, 0);
+		LivingEntity back = target(boss, -5, 0);
+		aimAt(boss, 4, 0, true);
+		float[] lost = lost(helper, 20, near, both, back);
+		check(helper, lost[0] == 9 && lost[1] == 13 && lost[2] == 4, java.util.Arrays.toString(lost));
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 관리자 피해 배율 */
+	@GameTest
+	public void damagePercentScalesSkills(GameTestHelper helper) {
+		ServerPlayer boss = giant(helper);
+		RaidSettings d = RaidSettings.DEFAULT;
+		RaidState.get(boss.level().getServer()).setSettings(new RaidSettings(d.pickSeconds(), d.sealSeconds(), d.fightSeconds(),
+				d.collapseSeconds(), d.lives(), d.respawnSeconds(), d.startTokens(), d.startFragments(), 100, 200));
+		LivingEntity front = target(boss, 3, 0);
+		aimAt(boss, 4, 0, true);
+		float[] lost = lost(helper, 20, front);
+		check(helper, lost[0] == 18, "9 x 200%, got " + lost[0]);
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void chargeBreaksOnlyPlacedBlocks(GameTestHelper helper) {
+		ServerPlayer boss = giant(helper);
+		var map = around(boss, 24);
+		List<BlockPos> inside = planks(boss, 10, 10, 2, 4, -1, 1);
+		List<BlockPos> outside = planks(boss, 10, 10, 2, 4, 5, 6);
+		check(helper, inside.size() == 9 && !outside.isEmpty(), "planks placed");
+		LivingEntity hit = target(boss, 8, 0);
+		LivingEntity missed = target(boss, 8, 4);
+		double x = boss.getX();
+		press(boss, 0, 10, 0);
+		float[] lost = lost(helper, 18, hit, missed);
+		check(helper, lost[0] == 0 && boss.getX() == x, "a telegraph comes first");
+		lost = lost(helper, 12, hit, missed);
+		check(helper, lost[0] == 14 && lost[1] == 0, "14 once, got " + java.util.Arrays.toString(lost));
+		check(helper, Math.abs(boss.getX() - x - 18) < 0.6, "moved 18, got " + (boss.getX() - x));
+		check(helper, inside.stream().allMatch(p -> boss.level().getBlockState(p).isAir()), "placed blocks in the way are gone");
+		check(helper, outside.stream().allMatch(p -> boss.level().getBlockState(p).is(Blocks.OAK_PLANKS)), "others stay");
+		map.forEach((pos, state) -> check(helper, state.isAir() || boss.level().getBlockState(pos) == state, "map block changed at " + pos));
+		check(helper, SiegeGiant.broken() == 9, "counted 9, got " + SiegeGiant.broken());
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void chargeIntoPillarStuns(GameTestHelper helper) {
+		ServerPlayer boss = giant(helper);
+		BlockPos origin = Arena.origin(RaidState.get(boss.level().getServer()).slot());
+		boss.snapTo(origin.getX() + 48.5, origin.getY() + 12, origin.getZ() + 58.5, 0, 0);
+		SiegeGiant.broke(boss, 60);
+		check(helper, SiegeGiant.armor() == 5, "at most 5 layers, got " + SiegeGiant.armor());
+		press(boss, 0, 0, 10);
+		tickRaid(helper, 18);
+		check(helper, !BossGuard.stunned(boss), "not yet");
+		int ticks = 0;
+		while (!BossGuard.stunned(boss) && ticks++ < 12) {
+			tickRaid(helper, 1);
+		}
+		check(helper, BossGuard.stunned(boss) && SiegeGiant.armor() == 0, "stunned, armor " + SiegeGiant.armor());
+		check(helper, boss.getZ() < origin.getZ() + 68, "stopped at the pillar");
+		tickRaid(helper, 59);
+		check(helper, BossGuard.stunned(boss), "3 seconds");
+		tickRaid(helper, 1);
+		check(helper, !BossGuard.stunned(boss), "then free");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void placedWallDoesNotStun(GameTestHelper helper) {
+		ServerPlayer boss = giant(helper);
+		planks(boss, 5, 7, 0, 7, -4, 4);
+		double x = boss.getX();
+		press(boss, 0, 10, 0);
+		for (int i = 0; i < 32; i++) {
+			tickRaid(helper, 1);
+			check(helper, !BossGuard.stunned(boss), "stunned at tick " + i);
+		}
+		check(helper, Math.abs(boss.getX() - x - 18) < 0.6, "went through, moved " + (boss.getX() - x));
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 66% 아래: 돌진이 끝나고 2초 안에 한 번 더 */
+	@GameTest
+	public void chargeChainsAfterFirstStage(GameTestHelper helper) {
+		ServerPlayer boss = giant(helper);
+		press(boss, 0, 10, 0);
+		tickRaid(helper, 32);
+		check(helper, BossInput.cooldown(0) > 0, "no chain at full health");
+		tickRaid(helper, 240);
+		boss.setHealth(1900);
+		tickRaid(helper, 1);
+		double x = boss.getX();
+		press(boss, 0, -10, 0);
+		tickRaid(helper, 32);
+		check(helper, BossInput.cooldown(0) == 0, "ready again");
+		press(boss, 0, -10, 0);
+		tickRaid(helper, 32);
+		check(helper, x - boss.getX() > 30, "two charges, moved " + (x - boss.getX()));
+		check(helper, BossInput.cooldown(0) > 0, "only once more");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void rockArmorHalvesOneHit(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 1);
+		ServerPlayer boss = plainBoss(helper, players);
+		check(helper, planks(boss, 2, 3, 0, 4, 0, 0).size() == 10, "10 planks in front");
+		aimAt(boss, 4, 0, true);
+		tickRaid(helper, 1);
+		aimAt(boss, 4, 0, false);
+		tickRaid(helper, 12);
+		check(helper, SiegeGiant.armor() == 1, "10 broken = 1 layer, got " + SiegeGiant.armor());
+		float health = boss.getHealth();
+		hit(boss, players.get(1), 20);
+		check(helper, health - boss.getHealth() == 10, "halved, lost " + (health - boss.getHealth()));
+		tickRaid(helper, 21);
+		hit(boss, players.get(1), 20);
+		check(helper, health - boss.getHealth() == 30, "then in full, lost " + (health - boss.getHealth()));
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void upheavalWallsDisappear(GameTestHelper helper) {
+		ServerPlayer boss = giant(helper);
+		var before = around(boss, 20);
+		LivingEntity hit = target(boss, 8, 0);
+		LivingEntity missed = target(boss, 8, 4);
+		press(boss, 1, 10, 0);
+		float[] lost = lost(helper, 16, hit, missed);
+		check(helper, lost[0] == 0, "a telegraph comes first");
+		lost = lost(helper, 12, hit, missed);
+		check(helper, lost[0] == 10 && lost[1] == 0, java.util.Arrays.toString(lost));
+		check(helper, hit.getDeltaMovement().y > 0.5, "launched");
+		long walls = around(boss, 20).entrySet().stream().filter(e -> e.getValue() != before.get(e.getKey())).count();
+		check(helper, walls >= 40, "walls stand, " + walls + " blocks");
+		tickRaid(helper, 125);
+		around(boss, 20).forEach((pos, state) -> check(helper, before.get(pos) == state, "not restored at " + pos + ": " + state));
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void boulderHitsCircle(GameTestHelper helper) {
+		ServerPlayer boss = giant(helper);
+		LivingEntity centre = target(boss, 20, 0);
+		LivingEntity edge = target(boss, 15.5, 0);
+		LivingEntity outside = target(boss, 14.5, 0);
+		press(boss, 2, 20, 0);
+		float[] lost = lost(helper, 27, centre, edge, outside);
+		check(helper, lost[0] == 0, "a telegraph comes first");
+		lost = lost(helper, 3, centre, edge, outside);
+		check(helper, lost[0] == 16 && lost[1] == 16 && lost[2] == 0, java.util.Arrays.toString(lost));
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void shieldBlocksFist(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 1);
+		ServerPlayer boss = plainBoss(helper, players);
+		ServerPlayer hunter = players.get(1);
+		vulnerable(hunter);
+		hunter.snapTo(boss.getX() + 3, boss.getY(), boss.getZ(), 90, 0);
+		hunter.setYHeadRot(90);
+		hunter.getInventory().clearContent();
+		hunter.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,
+				new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.SHIELD));
+		hunter.getAttribute(com.mayhem.augment.ModAttributes.SHIELD_TRAINING).setBaseValue(1);
+		hunter.startUsingItem(net.minecraft.world.InteractionHand.MAIN_HAND);
+		SiegeGiant.melee(boss, hunter, "giant_fist", 9);
+		check(helper, hunter.getHealth() == hunter.getMaxHealth(), "blocked, health " + hunter.getHealth());
+		hunter.stopUsingItem();
+		SiegeGiant.melee(boss, hunter, "giant_fist", 9);
+		check(helper, hunter.getHealth() < hunter.getMaxHealth(), "hits without the shield");
 		endRaid(helper);
 		helper.succeed();
 	}

@@ -1,0 +1,470 @@
+package com.mayhem.raid.boss;
+
+import com.mayhem.ServerMemory;
+import com.mayhem.combat.AugmentDamage;
+import com.mayhem.fx.SkillFx;
+import com.mayhem.raid.Arena;
+import com.mayhem.raid.ArenaDefinition;
+import com.mayhem.raid.BossGuard;
+import com.mayhem.raid.BossInput;
+import com.mayhem.raid.BossRaid;
+import com.mayhem.raid.BossSkills;
+import com.mayhem.raid.RaidState;
+import com.mayhem.raid.Telegraph;
+import com.mayhem.raid.Telegraphs;
+import com.mayhem.skill.ModSounds;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * 파성거인({@code mayhem:siege_giant}): 바위 주먹·성벽 돌파·지각 뒤집기·낙석 투척. 놓은 블록을 부술수록 바위 갑옷이 쌓이고,
+ * 돌진 중 맵 기둥에 부딪히면 기절하며 갑옷을 모두 잃는다. 수치는 모두 임시.
+ */
+public final class SiegeGiant {
+	private static final String FIST = "giant_fist";
+	private static final String CHARGE = "giant_charge";
+	private static final String UPHEAVAL = "giant_upheaval";
+	private static final String BOULDER = "giant_boulder";
+
+	private static final int BLOCKS_PER_ARMOR = 10;
+	private static final int MAX_ARMOR = 5;
+	private static final float ARMOR_SCALE = 0.5F;
+	/** 이보다 작은 피해(독·화상 등)에는 갑옷이 벗겨지지 않는다 */
+	private static final float ARMOR_MIN_DAMAGE = 2F;
+	/** 몸이 부수는 높이(발밑부터) */
+	private static final int BREAK_HEIGHT = 6;
+
+	private static final float CHARGE_LENGTH = 18;
+	private static final float CHARGE_WIDTH = 4;
+	/** tick마다 나아가는 거리 */
+	private static final double CHARGE_STEP = 2;
+	/** 블록은 이만큼 앞서 부순다: 보스 클라이언트가 지연 때문에 막히지 않게 */
+	private static final double BREAK_AHEAD = 5;
+	/** 기둥 가운데에서 이 거리 안이면 부딪힌 것 */
+	private static final double PILLAR_CONTACT = 3.5;
+	private static final int PILLAR_STUN = 60;
+	private static final int CHAIN_TICKS = 40;
+	private static final int SETTLE_TICKS = 2;
+
+	private static final float UPHEAVAL_LENGTH = 16;
+	private static final float UPHEAVAL_WIDTH = 3;
+	/** tick마다 솟는 길이 */
+	private static final int UPHEAVAL_STEP = 2;
+	private static final int WALL_TICKS = 120;
+	private static final double LAUNCH = 0.8;
+	private static final BlockState WALL = Blocks.TUFF.defaultBlockState();
+
+	private static int swings;
+	private static int broken;
+	private static int armor;
+	/** 지금 솟아 있는 돌 → 원래 블록 */
+	private static final Map<BlockPos, BlockState> WALLS = ServerMemory.map();
+
+	private SiegeGiant() {
+	}
+
+	public static void register() {
+		BossSkills.register(FIST, SiegeGiant::fist);
+		BossSkills.register(CHARGE, SiegeGiant::charge);
+		BossSkills.register(UPHEAVAL, SiegeGiant::upheaval);
+		BossSkills.register(BOULDER, SiegeGiant::boulder);
+	}
+
+	public static void forget() {
+		swings = 0;
+		broken = 0;
+		armor = 0;
+		WALLS.clear();
+	}
+
+	// ---- 바위 주먹 ----
+
+	private static boolean fist(ServerPlayer boss, Vec3 aim, int stage) {
+		boolean slam = ++swings % 3 == 0;
+		Vec3 at = boss.position();
+		int ticks = slam ? 12 : 9;
+		Telegraph shape = slam ? new Telegraph(Telegraph.Shape.CIRCLE, at, 0, 4, 0, ticks, Telegraph.Kind.DAMAGE)
+				: new Telegraph(Telegraph.Shape.CONE, at, yaw(boss, aim), 5, 100, ticks, Telegraph.Kind.DAMAGE);
+		Telegraphs.cast(boss, shape, targets -> {
+			breakPlaced(boss, shape);
+			targets.forEach(target -> melee(boss, target, FIST, slam ? 13 : 9));
+			sound(boss, at, ModSounds.SKILL_GIANT_FIST, slam ? 0.8F : 1.1F);
+			if (slam) {
+				SkillFx.spawn(boss.level(), at, "shockwave", 4, 24, null);
+			} else {
+				dust(boss.level(), at.add(Vec3.directionFromRotation(0, shape.yaw()).scale(3.5)), 1.2);
+			}
+		});
+		if (stage >= 2) {
+			Telegraph ring = new Telegraph(Telegraph.Shape.RING, at, 0, 6, 3, ticks, Telegraph.Kind.DAMAGE);
+			Telegraphs.cast(boss, ring, targets -> {
+				targets.forEach(target -> melee(boss, target, FIST, 4));
+				SkillFx.spawn(boss.level(), at, "shockwave", 6, 24, null);
+			});
+		}
+		return true;
+	}
+
+	// ---- 성벽 돌파 ----
+
+	private static boolean charge(ServerPlayer boss, Vec3 aim, int stage) {
+		boolean again = BossInput.chaining(CHARGE);
+		Vec3 at = boss.position();
+		float yaw = yaw(boss, aim);
+		Telegraph line = new Telegraph(Telegraph.Shape.LINE, at, yaw, CHARGE_LENGTH, CHARGE_WIDTH, 18, Telegraph.Kind.DAMAGE);
+		sound(boss, at, ModSounds.SKILL_GIANT_CHARGE, 0.8F);
+		Telegraphs.cast(boss, line, targets -> run(boss, line, stage >= 1 && !again));
+		return true;
+	}
+
+	/** 어디까지 갈 수 있는지. feet는 {@link #CHARGE_STEP}칸마다의 발 위치(마지막은 멈추는 곳), pillar는 기둥에 부딪혀 멈추는지 */
+	private record Path(List<Vec3> feet, boolean pillar) {
+	}
+
+	private static Path path(ServerPlayer boss, Telegraph line) {
+		ServerLevel level = boss.level();
+		MinecraftServer server = level.getServer();
+		Vec3 forward = Vec3.directionFromRotation(0, line.yaw());
+		Vec3 centre = BossRaid.centre(server);
+		List<Vec3> pillars = pillars(server, level);
+		List<Vec3> feet = new ArrayList<>();
+		Vec3 last = line.at();
+		double y = last.y;
+		for (double d = 0.5; d <= line.length(); d += 0.5) {
+			Vec3 next = line.at().add(forward.scale(d));
+			if (pillars.stream().anyMatch(p -> Math.hypot(p.x - next.x, p.z - next.z) < PILLAR_CONTACT)) {
+				feet.add(last);
+				return new Path(feet, true);
+			}
+			y = ground(level, next.x, y, next.z);
+			BlockPos chest = BlockPos.containing(next.x, y + 2.5, next.z);
+			if (Arena.isProtected(level, chest) || centre != null && Math.hypot(next.x - centre.x, next.z - centre.z) > BossRaid.EDGE_RADIUS - 1) {
+				break;
+			}
+			last = new Vec3(next.x, y, next.z);
+			if (d % CHARGE_STEP == 0) {
+				feet.add(last);
+			}
+		}
+		if (feet.isEmpty() || !feet.getLast().equals(last)) {
+			feet.add(last);
+		}
+		return new Path(feet, false);
+	}
+
+	/** 아직 서 있는 맵 기둥(붕괴로 사라진 것 제외)의 가운데 */
+	private static List<Vec3> pillars(MinecraftServer server, ServerLevel level) {
+		BlockPos origin = Arena.origin(RaidState.get(server).slot());
+		return BossRaid.definition(server).flatMap(def -> ArenaDefinition.get(server, def.arena())).map(ArenaDefinition::pillars)
+				.orElse(List.of()).stream().map(origin::offset).filter(pos -> Arena.isProtected(level, pos)).map(Vec3::atBottomCenterOf).toList();
+	}
+
+	private static void run(ServerPlayer boss, Telegraph line, boolean chain) {
+		Path path = path(boss, line);
+		ServerLevel level = boss.level();
+		Vec3 forward = Vec3.directionFromRotation(0, line.yaw());
+		// 예고 동안 옆으로 걸어 나온 만큼은 달리는 동안 되돌린다
+		Vec3 drift = line.at().subtract(boss.position()).multiply(1, 0, 1).scale(1.0 / path.feet().size());
+		Set<LivingEntity> hit = new HashSet<>();
+		int[] tick = new int[1];
+		BossSkills.start(boss, true, () -> {
+			if (tick[0] >= path.feet().size()) {
+				// 마지막 걸음이 보스 클라이언트에 닿은 뒤에 세우고, 어긋났으면 자리를 맞춘다
+				push(boss, Vec3.ZERO);
+				if (tick[0]++ < path.feet().size() + SETTLE_TICKS) {
+					return false;
+				}
+				settle(boss, path.feet().getLast());
+				if (chain && !path.pillar()) {
+					BossInput.again(boss, CHARGE, CHAIN_TICKS);
+				}
+				return true;
+			}
+			if (BossGuard.stunned(boss)) {
+				push(boss, Vec3.ZERO);
+				return true;
+			}
+			Vec3 from = tick[0] == 0 ? line.at() : path.feet().get(tick[0] - 1);
+			Vec3 to = path.feet().get(tick[0]++);
+			double done = horizontal(line.at(), from);
+			double step = horizontal(from, to);
+			double left = line.length() - done;
+			breakPlaced(boss, new Telegraph(Telegraph.Shape.LINE, from, line.yaw(), (float) Math.min(left, step + BREAK_AHEAD), CHARGE_WIDTH, 0,
+					Telegraph.Kind.DAMAGE));
+			// 몸 앞쪽까지 맞지만 예고한 범위를 넘지는 않는다
+			for (LivingEntity target : Telegraphs.targets(boss, new Telegraph(Telegraph.Shape.LINE, from, line.yaw(),
+					(float) Math.min(left, step + 1), CHARGE_WIDTH, 0, Telegraph.Kind.DAMAGE))) {
+				if (hit.add(target)) {
+					melee(boss, target, CHARGE, 14);
+				}
+			}
+			push(boss, forward.scale(step).add(drift));
+			dust(level, to, 1);
+			if (tick[0] == path.feet().size() && path.pillar()) {
+				crash(boss, to.add(forward.scale(2)));
+			}
+			return false;
+		});
+	}
+
+	private static void crash(ServerPlayer boss, Vec3 at) {
+		armor = 0;
+		broken = 0;
+		BossGuard.stun(boss, PILLAR_STUN);
+		sound(boss, at, ModSounds.SKILL_GIANT_CRASH, 0.8F);
+		boss.level().sendParticles(ParticleTypes.EXPLOSION, at.x, at.y + 3, at.z, 6, 1, 1.5, 1, 0);
+		BossRaid.announce(boss.level().getServer(), net.minecraft.network.chat.Component.translatable("mayhem.raid.giant.crash"), null);
+	}
+
+	/** 플레이어는 자기 클라이언트가 움직이므로 속도를 보내고, 끝에서 서버가 계산한 자리로 맞춘다 */
+	private static void push(ServerPlayer boss, Vec3 motion) {
+		BossGuard.move(() -> boss.connection.send(new ClientboundSetEntityMotionPacket(boss.getId(), motion.add(0, boss.getDeltaMovement().y, 0))));
+	}
+
+	private static void settle(ServerPlayer boss, Vec3 at) {
+		if (boss.position().distanceTo(at) > 1) {
+			boss.teleportTo(boss.level(), at.x, at.y, at.z, Set.of(), boss.getYRot(), boss.getXRot(), true);
+		}
+	}
+
+	// ---- 지각 뒤집기 ----
+
+	private static boolean upheaval(ServerPlayer boss, Vec3 aim, int stage) {
+		Telegraph line = new Telegraph(Telegraph.Shape.LINE, boss.position(), yaw(boss, aim), UPHEAVAL_LENGTH, UPHEAVAL_WIDTH, 16,
+				Telegraph.Kind.DAMAGE);
+		Telegraphs.cast(boss, line, targets -> erupt(boss, line, new ArrayList<>(targets)));
+		return true;
+	}
+
+	/** 앞에서부터 차례로 솟는다. 다 찼을 때 안에 있던 대상 중, 차례가 왔을 때도 안에 있는 대상만 맞는다. */
+	private static void erupt(ServerPlayer boss, Telegraph line, List<LivingEntity> targets) {
+		Map<BlockPos, BlockState> raised = new LinkedHashMap<>();
+		int[] row = new int[1];
+		BossSkills.start(boss, false, () -> {
+			double from = row[0] / (double) UPHEAVAL_LENGTH;
+			row[0] += UPHEAVAL_STEP;
+			double to = row[0] / (double) UPHEAVAL_LENGTH;
+			boolean last = row[0] >= UPHEAVAL_LENGTH;
+			targets.removeIf(target -> {
+				if (!last && line.progress(target.getX(), target.getZ()) >= to) {
+					return false;
+				}
+				if (target.isAlive() && Telegraphs.targets(boss, line).contains(target) && melee(boss, target, UPHEAVAL, 10)) {
+					launch(target);
+				}
+				return true;
+			});
+			raise(boss, line, from, to, raised);
+			if (last) {
+				BossSkills.after(WALL_TICKS, () -> lower(boss.level(), raised));
+			}
+			return last;
+		});
+	}
+
+	private static void launch(LivingEntity target) {
+		Vec3 motion = target.getDeltaMovement();
+		target.setDeltaMovement(motion.x, LAUNCH, motion.z);
+		target.needsSync = true;
+		if (target instanceof ServerPlayer player) {
+			player.connection.send(new ClientboundSetEntityMotionPacket(player));
+		}
+	}
+
+	private static void raise(ServerPlayer boss, Telegraph line, double from, double to, Map<BlockPos, BlockState> raised) {
+		ServerLevel level = boss.level();
+		Telegraph middle = new Telegraph(line.shape(), line.at(), line.yaw(), line.length(), 1.2F, 0, line.kind());
+		for (BlockPos column : columns(line)) {
+			double x = column.getX() + 0.5;
+			double z = column.getZ() + 0.5;
+			double progress = line.progress(x, z);
+			if (progress < from || progress >= to || Math.hypot(x - boss.getX(), z - boss.getZ()) < 2) {
+				continue;
+			}
+			BlockPos base = BlockPos.containing(x, ground(level, x, line.at().y, z) + 0.01, z);
+			int height = middle.progress(x, z) >= 0 ? 3 : 1 + level.getRandom().nextInt(2);
+			if (!level.getEntitiesOfClass(LivingEntity.class, new AABB(base).expandTowards(0, height, 0), e -> !e.isSpectator()).isEmpty()) {
+				continue;
+			}
+			for (int i = 0; i < height; i++) {
+				BlockPos pos = base.above(i);
+				BlockState before = level.getBlockState(pos);
+				if (!before.canBeReplaced() || Arena.isProtected(level, pos)) {
+					break;
+				}
+				raised.put(pos, before);
+				WALLS.put(pos, before);
+				level.setBlock(pos, WALL, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+			}
+			level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, WALL), x, base.getY() + 1, z, 8, 0.4, 0.8, 0.4, 0.1);
+		}
+		Vec3 at = line.at().add(Vec3.directionFromRotation(0, line.yaw()).scale(to * line.length()));
+		sound(boss, at, ModSounds.SKILL_GIANT_UPHEAVAL, 0.7F + (float) to * 0.3F);
+	}
+
+	/** 아직 남아 있는 돌만 원래 블록으로 */
+	private static void lower(ServerLevel level, Map<BlockPos, BlockState> raised) {
+		raised.forEach((pos, before) -> {
+			if (WALLS.remove(pos) != null && level.getBlockState(pos) == WALL) {
+				level.setBlock(pos, before, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+			}
+		});
+	}
+
+	// ---- 낙석 투척 ----
+
+	private static boolean boulder(ServerPlayer boss, Vec3 aim, int stage) {
+		Vec3 to = BossInput.within(boss, aim, 26);
+		Vec3 at = new Vec3(to.x, ground(boss.level(), to.x, to.y, to.z), to.z);
+		sound(boss, boss.position(), ModSounds.SKILL_GIANT_THROW, 0.6F);
+		Telegraphs.cast(boss, new Telegraph(Telegraph.Shape.CIRCLE, at, 0, 5, 0, 28, Telegraph.Kind.DAMAGE), targets -> {
+			targets.forEach(target -> hurt(boss, target, BOULDER, 16, boss.damageSources().thrown(boss, boss)));
+			SkillFx.spawn(boss.level(), at, "shockwave", 5, 34, null);
+			dust(boss.level(), at, 2.5);
+			sound(boss, at, ModSounds.SKILL_GIANT_BOULDER, 0.8F);
+		});
+		return true;
+	}
+
+	// ---- 피해 ----
+
+	/** 근접 판정(방패로 막힌다) */
+	public static boolean melee(ServerPlayer boss, LivingEntity target, String skill, float amount) {
+		return hurt(boss, target, skill, amount, boss.damageSources().playerAttack(boss));
+	}
+
+	private static boolean hurt(ServerPlayer boss, LivingEntity target, String skill, float amount, DamageSource source) {
+		float scale = RaidState.get(boss.level().getServer()).settings().damagePercent() / 100F;
+		return AugmentDamage.dealAs(skill, boss, target, source, amount * scale, false);
+	}
+
+	// ---- 바위 갑옷 ----
+
+	public static int armor() {
+		return armor;
+	}
+
+	/** 다음 겹까지 부순 블록 수 */
+	public static int broken() {
+		return broken;
+	}
+
+	/** 놓은 블록을 부순 만큼 갑옷을 쌓는다. 가득 차면 더 세지 않는다. */
+	public static void broke(ServerPlayer boss, int blocks) {
+		broken += blocks;
+		int layers = Math.min(MAX_ARMOR - armor, broken / BLOCKS_PER_ARMOR);
+		armor += layers;
+		broken = armor >= MAX_ARMOR ? 0 : broken - layers * BLOCKS_PER_ARMOR;
+		if (layers > 0) {
+			sound(boss, boss.position(), ModSounds.SKILL_GIANT_ARMOR, 0.6F);
+		}
+	}
+
+	/** 한 겹이 피해 한 번을 절반으로 줄인다(방어력까지 계산한 피해) */
+	public static float absorb(ServerPlayer boss, float amount) {
+		if (armor <= 0 || amount < ARMOR_MIN_DAMAGE) {
+			return amount;
+		}
+		armor--;
+		boss.level().sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, WALL), boss.getX(), boss.getY() + 3, boss.getZ(), 30, 1, 1.5, 1, 0.1);
+		sound(boss, boss.position(), ModSounds.SKILL_GIANT_ARMOR_BREAK, 0.7F);
+		return amount * ARMOR_SCALE;
+	}
+
+	/** 범위 안의 놓은 블록을 부순다. 맵 블록은 그대로, 자기가 솟게 한 돌은 부수되 세지 않는다. */
+	private static void breakPlaced(ServerPlayer boss, Telegraph shape) {
+		ServerLevel level = boss.level();
+		int count = 0;
+		int feet = Mth.floor(shape.at().y + 0.01);
+		for (BlockPos column : columns(shape)) {
+			for (int i = 0; i <= BREAK_HEIGHT; i++) {
+				BlockPos pos = column.atY(feet + i);
+				BlockState state = level.getBlockState(pos);
+				if (state.isAir() || Arena.isProtected(level, pos) || state.getDestroySpeed(level, pos) < 0
+						|| state.getCollisionShape(level, pos).max(Direction.Axis.Y) <= 0.1) {
+					continue;
+				}
+				boolean own = state == WALL && WALLS.containsKey(pos);
+				if (level.destroyBlock(pos, false, boss) && !own) {
+					count++;
+				}
+			}
+		}
+		if (count > 0) {
+			broke(boss, count);
+		}
+	}
+
+	// ---- 공용 ----
+
+	/** 범위에 가운데가 들어가는 기둥들(y는 의미 없음) */
+	private static List<BlockPos> columns(Telegraph shape) {
+		List<BlockPos> columns = new ArrayList<>();
+		int reach = Mth.ceil(shape.reach());
+		BlockPos at = BlockPos.containing(shape.at());
+		for (int x = -reach; x <= reach; x++) {
+			for (int z = -reach; z <= reach; z++) {
+				BlockPos column = at.offset(x, 0, z);
+				if (shape.progress(column.getX() + 0.5, column.getZ() + 0.5) >= 0) {
+					columns.add(column);
+				}
+			}
+		}
+		return columns;
+	}
+
+	/** y 근처(위 2칸 ~ 아래 4칸)에서 디딜 맵 바닥의 높이. 없으면 y 그대로 */
+	private static double ground(ServerLevel level, double x, double y, double z) {
+		for (int i = 2; i >= -4; i--) {
+			BlockPos pos = BlockPos.containing(x, y + i + 0.01, z);
+			if (Arena.isProtected(level, pos) && !Arena.isProtected(level, pos.above())) {
+				return pos.getY() + level.getBlockState(pos).getCollisionShape(level, pos).max(Direction.Axis.Y);
+			}
+		}
+		return y;
+	}
+
+	private static double horizontal(Vec3 a, Vec3 b) {
+		return Math.hypot(a.x - b.x, a.z - b.z);
+	}
+
+	private static float yaw(ServerPlayer boss, Vec3 aim) {
+		double dx = aim.x - boss.getX();
+		double dz = aim.z - boss.getZ();
+		return dx * dx + dz * dz < 0.01 ? boss.getYRot() : (float) Math.toDegrees(Math.atan2(-dx, dz));
+	}
+
+	private static void sound(ServerPlayer boss, Vec3 at, Holder<SoundEvent> sound, float pitch) {
+		boss.level().playSound(null, at.x, at.y, at.z, sound, SoundSource.PLAYERS, 1.5F, pitch);
+	}
+
+	private static void dust(ServerLevel level, Vec3 at, double spread) {
+		BlockState below = level.getBlockState(BlockPos.containing(at.x, at.y - 0.5, at.z));
+		if (!below.isAir()) {
+			level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, below), at.x, at.y + 0.2, at.z, 25, spread, 0.2, spread, 0.15);
+		}
+	}
+}

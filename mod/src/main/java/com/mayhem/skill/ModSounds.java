@@ -122,6 +122,16 @@ public final class ModSounds {
 	public static final Holder<SoundEvent> SKILL_KARMA = register("skill.karma");
 	public static final Holder<SoundEvent> SKILL_KARMA_RELEASE = register("skill.karma_release");
 
+	// 2026-12-25 보스전 파성거인(바닐라 소리를 가리킴)
+	public static final Holder<SoundEvent> SKILL_GIANT_FIST = register("skill.giant_fist");
+	public static final Holder<SoundEvent> SKILL_GIANT_CHARGE = register("skill.giant_charge");
+	public static final Holder<SoundEvent> SKILL_GIANT_CRASH = register("skill.giant_crash");
+	public static final Holder<SoundEvent> SKILL_GIANT_UPHEAVAL = register("skill.giant_upheaval");
+	public static final Holder<SoundEvent> SKILL_GIANT_THROW = register("skill.giant_throw");
+	public static final Holder<SoundEvent> SKILL_GIANT_BOULDER = register("skill.giant_boulder");
+	public static final Holder<SoundEvent> SKILL_GIANT_ARMOR = register("skill.giant_armor");
+	public static final Holder<SoundEvent> SKILL_GIANT_ARMOR_BREAK = register("skill.giant_armor_break");
+
 	private ModSounds() {
 	}
 

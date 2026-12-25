@@ -138,6 +138,8 @@ public final class BossBody {
 		toggle(boss, Attributes.JUMP_STRENGTH, STUN, -1, stunned);
 		toggle(boss, Attributes.MOVEMENT_SPEED, SLOW, -BossGuard.TIME_SLOW, BossGuard.timeSlowed());
 		toggle(boss, Attributes.MOVEMENT_SPEED, CAST, -CAST_SLOW, Telegraphs.casting(boss));
+		// 돌진은 두 칸 턱도 그대로 넘는다
+		toggle(boss, Attributes.STEP_HEIGHT, CAST, 1, BossSkills.busy());
 		lastHealth = boss.getHealth();
 		while (RaidTeams.fighting(server) && stage < STAGES.length && lastHealth <= boss.getMaxHealth() * STAGES[stage]) {
 			stage++;

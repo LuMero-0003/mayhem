@@ -325,6 +325,9 @@ public final class Guards {
 		if (settling || amount <= 0 || !(target instanceof ServerPlayer player) || source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
 			return amount;
 		}
+		if (com.mayhem.raid.BossGuard.isBoss(player)) {
+			amount = com.mayhem.raid.boss.SiegeGiant.absorb(player, amount);
+		}
 		LivingEntity attacker = source.getEntity() instanceof LivingEntity living && living != player ? living : null;
 		amount = adapt(player, source, amount);
 		amount = breakPlate(player, amount);
