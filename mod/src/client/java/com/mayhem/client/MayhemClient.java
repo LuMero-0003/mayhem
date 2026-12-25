@@ -48,6 +48,7 @@ public class MayhemClient implements ClientModInitializer {
 		com.mayhem.client.raid.TelegraphRenderer.register();
 		com.mayhem.client.raid.TopView.register();
 		com.mayhem.client.raid.RaidHud.register();
+		com.mayhem.client.raid.BossRenderers.register();
 		ClientPlayNetworking.registerGlobalReceiver(AugmentStatePayload.TYPE,
 				(payload, context) -> ClientAugmentState.apply(payload));
 		ClientPlayNetworking.registerGlobalReceiver(com.mayhem.network.GraveyardPayloads.State.TYPE,

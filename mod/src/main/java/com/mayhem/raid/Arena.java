@@ -51,8 +51,12 @@ public final class Arena {
 	/** GameTest 서버에는 전용 차원이 없어 테스트 월드를 대신 쓴다. */
 	public static @Nullable ServerLevel testLevel;
 
-	/** 놓인 맵과 바꿀 수 없는 칸 */
-	private record Placed(ServerLevel level, ArenaDefinition def, BlockPos origin, BitSet solid) {
+	/** 보이지 않는 벽의 안쪽·바깥 반지름(보스 자리 기준) */
+	private static final double WALL_INNER = BossRaid.EDGE_RADIUS;
+	private static final double WALL_OUTER = WALL_INNER + 2;
+
+	/** 놓인 맵. solid = 무엇으로도 바꿀 수 없는 칸, decor = 부술 수는 없지만 그 자리에 놓을 수는 있는 얇은 장식 */
+	private record Placed(ServerLevel level, ArenaDefinition def, BlockPos origin, BitSet solid, BitSet decor) {
 		int index(BlockPos pos) {
 			int x = pos.getX() - origin.getX();
 			int y = pos.getY() - origin.getY();
@@ -84,7 +88,7 @@ public final class Arena {
 				JOBS.remove(job);
 			}
 		});
-		PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, blockEntity) -> !isProtected(level, pos));
+		PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, blockEntity) -> !isProtected(level, pos) && !isDecor(level, pos, state));
 	}
 
 	public static @Nullable ServerLevel level(MinecraftServer server) {
@@ -105,7 +109,7 @@ public final class Arena {
 			return;
 		}
 		ArenaDefinition def = found.get();
-		Placed placed = new Placed(level, def, origin(slot), new BitSet());
+		Placed placed = new Placed(level, def, origin(slot), new BitSet(), new BitSet());
 		int columns = Math.ceilDiv(def.size().getX(), PIECE);
 		int rows = Math.ceilDiv(def.size().getZ(), PIECE);
 		JOBS.add(new Job() {
@@ -145,12 +149,43 @@ public final class Arena {
 			return false;
 		}
 		for (BlockPos pos : BlockPos.betweenClosed(corner, corner.offset(template.get().getSize()).offset(-1, -1, -1))) {
-			// 풀·이끼 양탄자처럼 얇은 장식은 치우고 지을 수 있어야 하므로 보호하지 않는다
-			if (level.getBlockState(pos).getCollisionShape(level, pos).max(Direction.Axis.Y) > 0.1) {
+			BlockState state = level.getBlockState(pos);
+			if (!thin(level, pos, state)) {
 				placed.solid().set(placed.index(pos));
+			} else if (!state.isAir()) {
+				placed.decor().set(placed.index(pos));
 			}
 		}
+		enclose(placed, column, row);
 		return true;
+	}
+
+	/** 풀·이끼 양탄자처럼 얇은 것 */
+	private static boolean thin(Level level, BlockPos pos, BlockState state) {
+		return state.getCollisionShape(level, pos).max(Direction.Axis.Y) <= 0.1;
+	}
+
+	/** 가장자리와 하늘을 배리어로 막는다. 붕괴로 땅이 사라진 곳은 배리어도 함께 사라진다. */
+	private static void enclose(Placed placed, int column, int row) {
+		BlockPos boss = placed.def().boss();
+		int top = placed.def().size().getY() - 1;
+		for (int x = column * PIECE; x < Math.min((column + 1) * PIECE, placed.def().size().getX()); x++) {
+			for (int z = row * PIECE; z < Math.min((row + 1) * PIECE, placed.def().size().getZ()); z++) {
+				double distance = Math.hypot(x - boss.getX(), z - boss.getZ());
+				if (distance > WALL_OUTER) {
+					continue;
+				}
+				for (int y = distance >= WALL_INNER ? 0 : top; y <= top; y++) {
+					BlockPos pos = placed.origin().offset(x, y, z);
+					int index = placed.index(pos);
+					if (!placed.solid().get(index)) {
+						placed.level().setBlock(pos, Blocks.BARRIER.defaultBlockState(), QUIET);
+						placed.solid().set(index);
+						placed.decor().clear(index);
+					}
+				}
+			}
+		}
 	}
 
 	private static void placeChests(Placed placed) {
@@ -254,7 +289,11 @@ public final class Arena {
 		level.getChunk(near.getX() >> 4, near.getZ() >> 4);
 		int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING, near.getX(), near.getZ());
 		BlockPos below = near.atY(top - 1);
-		if (top <= level.getMinY()) {
+		// 전투맵의 배리어 천장은 땅이 아니다
+		while (below.getY() >= level.getMinY() && (level.getBlockState(below).isAir() || level.getBlockState(below).is(Blocks.BARRIER))) {
+			below = below.below();
+		}
+		if (below.getY() < level.getMinY()) {
 			return Vec3.atBottomCenterOf(near);
 		}
 		return Vec3.atBottomCenterOf(below).add(0, Math.max(0, level.getBlockState(below).getCollisionShape(level, below).max(Direction.Axis.Y)), 0);
@@ -277,6 +316,16 @@ public final class Arena {
 		}
 		int index = placed.index(pos);
 		return index >= 0 && placed.solid().get(index);
+	}
+
+	/** 맵에 원래 있던 얇은 장식이면 true. 그 자리에 다른 블록을 놓았으면 false */
+	private static boolean isDecor(Level level, BlockPos pos, BlockState state) {
+		Placed placed = at(level, pos);
+		if (placed == null) {
+			return false;
+		}
+		int index = placed.index(pos);
+		return index >= 0 && placed.decor().get(index) && thin(level, pos, state);
 	}
 
 	/** 플레이어가 그 칸에 블록을 놓아도 되는지: 맵 안쪽·높이 제한. 전투맵이 없는 곳은 항상 true */

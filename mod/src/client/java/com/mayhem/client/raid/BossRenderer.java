@@ -1,0 +1,99 @@
+package com.mayhem.client.raid;
+
+import com.mayhem.raid.BossAction;
+import com.mayhem.raid.BossBody;
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.entity.LivingEntityRenderer;
+import net.minecraft.client.renderer.entity.layers.RenderLayer;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.phys.AABB;
+
+/**
+ * 보스가 된 플레이어를 스킨 대신 보스 모델로 그린다(이름표·갑옷·든 아이템 없음). 모델 크기는 size로 정하고 크기 속성은 되돌린다.
+ * 텍스처는 {@code textures/entity/boss/<보스>_<단계>.png}, 빛나는 층은 {@code <보스>_glow_<단계>.png}.
+ */
+public class BossRenderer extends LivingEntityRenderer<AbstractClientPlayer, BossRenderState, EntityModel<BossRenderState>> {
+	private static final int STAGES = 3;
+	/** 모델 1픽셀 = 1/16칸 × 이 값 */
+	private final float size;
+	private final Identifier[] textures = new Identifier[STAGES];
+
+	public BossRenderer(EntityRendererProvider.Context context, Identifier boss, EntityModel<BossRenderState> model, float size, float shadow) {
+		super(context, model, shadow);
+		this.size = size;
+		Identifier[] glow = new Identifier[STAGES];
+		for (int i = 0; i < STAGES; i++) {
+			textures[i] = boss.withPath("textures/entity/boss/" + boss.getPath() + "_" + i + ".png");
+			glow[i] = boss.withPath("textures/entity/boss/" + boss.getPath() + "_glow_" + i + ".png");
+		}
+		addLayer(new RenderLayer<>(this) {
+			@Override
+			public void submit(PoseStack poseStack, SubmitNodeCollector collector, int light, BossRenderState state, float yRot, float xRot) {
+				int shade = Math.round(255 * brightness(state));
+				collector.order(1).submitModel(getParentModel(), state, poseStack, RenderTypes.eyes(glow[state.stage]), light,
+						OverlayTexture.NO_OVERLAY, 0xFF000000 | shade << 16 | shade << 8 | shade, null, state.outlineColor);
+			}
+		});
+	}
+
+	/** 봉인 중에는 꺼져 가고, 단계가 오를수록 세게 뛴다 */
+	private static float brightness(BossRenderState state) {
+		if (state.acting(BossAction.SEALED)) {
+			return 0.35F + 0.1F * (float) Math.sin(state.ageInTicks * 0.05F);
+		}
+		return 0.88F + 0.12F * (float) Math.sin(state.ageInTicks * (0.08F + 0.08F * state.stage));
+	}
+
+	@Override
+	public BossRenderState createRenderState() {
+		return new BossRenderState(this);
+	}
+
+	@Override
+	public void extractRenderState(AbstractClientPlayer player, BossRenderState state, float partialTick) {
+		super.extractRenderState(player, state, partialTick);
+		state.skin = player.getSkin();
+		state.id = player.getId();
+		state.stage = Math.clamp(player.getAttachedOrElse(BossBody.STAGE, 0), 0, STAGES - 1);
+		state.action = player.getAttached(BossBody.ACTION);
+		state.actionAge = state.action == null ? 0 : Math.max(0, player.level().getGameTime() - state.action.start() + partialTick);
+	}
+
+	@Override
+	public Identifier getTextureLocation(BossRenderState state) {
+		return textures[state.stage];
+	}
+
+	@Override
+	protected void scale(BossRenderState state, PoseStack poseStack) {
+		float scale = size / state.scale;
+		poseStack.scale(scale, scale, scale);
+	}
+
+	@Override
+	protected float getShadowRadius(BossRenderState state) {
+		return shadowRadius;
+	}
+
+	/** 쓰러지는 모습은 모델이 그린다 */
+	@Override
+	protected float getFlipDegrees() {
+		return 0;
+	}
+
+	@Override
+	protected boolean shouldShowName(AbstractClientPlayer player, double distance) {
+		return false;
+	}
+
+	@Override
+	protected AABB getBoundingBoxForCulling(AbstractClientPlayer player, float partialTick) {
+		return super.getBoundingBoxForCulling(player, partialTick).inflate(6, 3, 6);
+	}
+}

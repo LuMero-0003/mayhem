@@ -19,7 +19,7 @@ import net.minecraft.world.phys.Vec3;
 public record Telegraph(Shape shape, Vec3 at, float yaw, float length, float width, int ticks, Kind kind) {
 	/** 탑뷰에서는 높이를 조준할 수 없으므로 위아래로 긴 기둥으로 판정한다 */
 	public static final double BELOW = 3;
-	public static final double ABOVE = 6;
+	public static final double ABOVE = 12;
 
 	public enum Shape {
 		CIRCLE, RING, CONE, LINE;

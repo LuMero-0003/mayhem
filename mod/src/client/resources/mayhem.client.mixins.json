@@ -11,6 +11,7 @@
 		"MinecraftAttackMixin",
 		"MinecraftTopViewMixin",
 		"CameraTopViewMixin",
+		"EntityRenderDispatcherBossMixin",
 		"MouseHandlerTopViewMixin",
 		"KeyboardInputTopViewMixin",
 		"EntityTeamColorMixin",

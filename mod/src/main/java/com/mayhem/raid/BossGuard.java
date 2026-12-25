@@ -131,7 +131,10 @@ public final class BossGuard {
 	/** 약점: 저항과 면역을 무시하는 기절 */
 	public static void stun(ServerPlayer boss, int ticks) {
 		if (isBoss(boss)) {
-			stunnedUntil = Math.max(stunnedUntil, now + ticks);
+			if (now + ticks > stunnedUntil) {
+				stunnedUntil = now + ticks;
+				BossBody.act(boss, BossAction.STUN, ticks);
+			}
 			Telegraphs.cancel(boss);
 		}
 	}

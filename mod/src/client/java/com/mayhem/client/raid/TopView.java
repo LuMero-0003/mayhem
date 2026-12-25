@@ -27,9 +27,9 @@ public final class TopView {
 	/** 카메라가 보는 방향(북쪽이 화면 위) */
 	public static final float YAW = 180;
 	public static final float PITCH = 60;
-	private static final double MIN_HEIGHT = 14;
-	private static final double MAX_HEIGHT = 26;
-	private static final double START_HEIGHT = 20;
+	private static final double MIN_HEIGHT = 22;
+	private static final double MAX_HEIGHT = 40;
+	private static final double START_HEIGHT = 30;
 	/** 커서 광선은 보스 머리 위 이 높이부터 살핀다(카메라가 절벽 속에 있을 때) */
 	private static final double RAY_TOP = 9;
 
@@ -98,7 +98,11 @@ public final class TopView {
 		if (active()) {
 			player.setSprinting(false);
 			Vec3 cursor = cursor(minecraft);
-			face(player, cursor);
+			com.mayhem.raid.BossAction action = player.getAttached(com.mayhem.raid.BossBody.ACTION);
+			// 공격 방향은 시전할 때 정해지므로 타격까지 몸을 돌리지 않는다
+			if (action == null || !action.holdsFacing(player.level().getGameTime())) {
+				face(player, cursor);
+			}
 			if (ticks % 2 == 0 || attacking != sentAttacking) {
 				send(cursor, attacking);
 			}

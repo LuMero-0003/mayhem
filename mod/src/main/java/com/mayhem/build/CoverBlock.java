@@ -41,7 +41,8 @@ public class CoverBlock extends Block {
 	/** @return 세웠으면 true */
 	static boolean place(ServerPlayer owner, BlockPos pos) {
 		ServerLevel level = owner.level();
-		if (!level.getBlockState(pos).canBeReplaced() || !level.getBlockState(pos).getFluidState().isEmpty()) {
+		if (!level.getBlockState(pos).canBeReplaced() || !level.getBlockState(pos).getFluidState().isEmpty()
+				|| !com.mayhem.raid.Arena.canPlace(level, pos)) {
 			return false;
 		}
 		OWNERS.put(new Place(level.dimension(), pos.immutable()), owner.getUUID());

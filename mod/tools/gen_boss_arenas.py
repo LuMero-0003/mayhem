@@ -412,7 +412,7 @@ def canyon():
 
     info = {"size": [size, height, size], "boss": [int(c), floor - 2, int(c)], "camps": [list(p) for p in camps],
             "chests": [list(p) for p in chests], "pillars": [list(p) for p in pillars], "floor": floor,
-            "build_height": 30}
+            "build_height": floor + 8}
     return grid, info
 
 

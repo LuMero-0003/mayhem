@@ -23,6 +23,7 @@ public class RaidClientGameTest implements FabricClientGameTest {
 			showArena(context, world);
 			raid(context, world);
 			hunter(context, world);
+			wholeRound(context, world);
 		}
 	}
 
@@ -42,6 +43,7 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		view(context, world, "raid_arena_stands", 56, 13, 40, 180F, -4F);
 		telegraphs(context, world);
 		topView(context, world);
+		model(context, world);
 		boolean[] cleared = new boolean[1];
 		world.getServer().runOnServer(s -> {
 			ServerPlayer player = s.getPlayerList().getPlayers().getFirst();
@@ -82,7 +84,7 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		context.waitTicks(25);
 		context.runOnClient(mc -> {
 			var camera = mc.gameRenderer.mainCamera();
-			require(Math.abs(camera.position().y - mc.player.getY() - 20) < 0.2, "camera 20 above, got " + (camera.position().y - mc.player.getY()));
+			require(Math.abs(camera.position().y - mc.player.getY() - 30) < 0.2, "camera 30 above, got " + (camera.position().y - mc.player.getY()));
 			require(Math.abs(camera.xRot() - 60) < 0.01 && camera.isDetached(), "looks down 60 degrees");
 		});
 		// 화면 위쪽(북쪽)을 가리키면 그쪽을 보고, W는 화면 위로 간다
@@ -116,6 +118,64 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		context.waitFor(mc -> !com.mayhem.client.raid.TopView.boss() && mc.options.getCameraType().isFirstPerson(), 60);
 	}
 
+	/** 보스가 된 봇은 스킨 대신 보스 모델로 보인다. 단계마다 정면, 동작마다 타격 순간을 찍는다. */
+	private static void model(ClientGameTestContext context, TestSingleplayerContext world) {
+		var body = com.mayhem.raid.BossBody.BOSS;
+		view(context, world, "raid_model_before", 40, 20, 28, -22F, 8F);
+		world.getServer().runOnServer(s -> {
+			s.getCommands().performPrefixedCommand(s.createCommandSourceStack(), "mayhem bot add Model");
+			ServerPlayer bot = s.getPlayerList().getPlayerByName("Model");
+			var at = Arena.ground(Arena.level(s), Arena.origin(1).offset(48, 12, 48));
+			bot.teleportTo(Arena.level(s), at.x, at.y, at.z, Set.of(), 160F, 0F, true);
+			bot.setYBodyRot(160F);
+		});
+		context.waitTicks(15);
+		context.runOnClient(mc -> require(!(renderer(mc) instanceof com.mayhem.client.raid.BossRenderer), "a normal player keeps the skin"));
+		world.getServer().runOnServer(s -> {
+			ServerPlayer bot = s.getPlayerList().getPlayerByName("Model");
+			bot.setAttached(body, com.mayhem.Mayhem.id("siege_giant"));
+			bot.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.SCALE).setBaseValue(6.4);
+		});
+		context.waitTicks(15);
+		context.runOnClient(mc -> require(renderer(mc) instanceof com.mayhem.client.raid.BossRenderer, "the boss has its own model"));
+		for (int stage = 0; stage < 3; stage++) {
+			int now = stage;
+			world.getServer().runOnServer(s -> s.getPlayerList().getPlayerByName("Model").setAttached(com.mayhem.raid.BossBody.STAGE, now));
+			context.waitTicks(5);
+			context.takeScreenshot(TestScreenshotOptions.of("raid_model_phase" + (stage + 1)));
+		}
+		String[] names = {"giant_fist", "giant_slam", "giant_upheaval", "giant_boulder", "giant_charge", "roar", "stun", "sealed"};
+		int[] ticks = {9, 12, 16, 28, 18, 10, 60, 0};
+		for (int i = 0; i < names.length; i++) {
+			String name = names[i];
+			int hit = ticks[i];
+			world.getServer().runOnServer(s -> {
+				ServerPlayer bot = s.getPlayerList().getPlayerByName("Model");
+				bot.setAttached(com.mayhem.raid.BossBody.STAGE, 1);
+				com.mayhem.raid.BossBody.act(bot, name, hit);
+				if (name.equals("giant_boulder")) {
+					com.mayhem.fx.SkillFx.spawn(bot.level(), bot.position().add(-8, 0, -4), name, 5, hit, bot);
+				}
+			});
+			if (name.equals("giant_boulder")) {
+				context.waitTicks(13);
+				context.takeScreenshot(TestScreenshotOptions.of("raid_model_giant_boulder_0"));
+			}
+			int windup = name.equals("giant_boulder") ? 9 : name.equals("stun") || name.equals("sealed") ? 12 : hit - 4;
+			context.waitTicks(windup);
+			context.takeScreenshot(TestScreenshotOptions.of("raid_model_" + name + "_1"));
+			context.waitTicks(5);
+			context.takeScreenshot(TestScreenshotOptions.of("raid_model_" + name + "_2"));
+			context.waitTicks(15);
+		}
+		world.getServer().runOnServer(s -> s.getCommands().performPrefixedCommand(s.createCommandSourceStack(), "mayhem bot remove Model"));
+	}
+
+	private static Object renderer(net.minecraft.client.Minecraft mc) {
+		var bot = mc.level.players().stream().filter(p -> p != mc.player).findFirst().orElseThrow();
+		return mc.getEntityRenderDispatcher().getRenderer(bot);
+	}
+
 	/** 봇 한 명을 상대로 한 진짜 판: 보스 클라이언트에서 스킬을 쓰고, 돌진이 끊기거나 되돌아가지 않는지 본다 */
 	private static void raid(ClientGameTestContext context, TestSingleplayerContext world) {
 		world.getServer().runOnServer(s -> {
@@ -135,7 +195,7 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		context.takeScreenshot(TestScreenshotOptions.of("raid_seal_boss"));
 		world.getServer().runOnServer(s -> com.mayhem.raid.BossRaid.ready(s.getPlayerList().getPlayerByName("Hunter")));
 		phase(context, world, com.mayhem.raid.RaidPhase.FIGHT);
-		context.waitFor(mc -> com.mayhem.client.raid.TopView.active() && mc.player.getScale() > 3, 60);
+		context.waitFor(mc -> com.mayhem.client.raid.TopView.active() && mc.player.getScale() > 6, 60);
 		context.waitTicks(20);
 
 		context.getInput().setCursorPos(1700, 540);
@@ -215,11 +275,95 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		phase(context, world, com.mayhem.raid.RaidPhase.FIGHT);
 		context.waitTicks(20);
 		context.takeScreenshot(TestScreenshotOptions.of("raid_fight_hunter"));
+		for (float health : new float[] {0.6F, 0.25F}) {
+			world.getServer().runOnServer(s -> {
+				var giant = s.getPlayerList().getPlayerByName("Giant");
+				giant.setHealth(giant.getMaxHealth() * health);
+			});
+			context.waitTicks(25);
+			context.takeScreenshot(TestScreenshotOptions.of("raid_bar_" + Math.round(health * 100)));
+		}
 		world.getServer().runOnServer(s -> com.mayhem.command.MayhemCommand.resetGame(s));
 		context.waitFor(mc -> !com.mayhem.client.raid.RaidHud.state().active(), 100);
 		world.getServer().runOnServer(s -> {
 			com.mayhem.game.GameState.get(s).setBossRaid(false);
 			s.getCommands().performPrefixedCommand(s.createCommandSourceStack(), "mayhem bot remove Giant");
+		});
+	}
+
+	/** 고르기부터 결과, 원래 월드, 그다음 배틀로얄 시작까지 한 판을 끊지 않고 */
+	private static void wholeRound(ClientGameTestContext context, TestSingleplayerContext world) {
+		var d = com.mayhem.raid.RaidSettings.DEFAULT;
+		world.getServer().runOnServer(s -> {
+			s.getCommands().performPrefixedCommand(s.createCommandSourceStack(), "mayhem bot add Hunter");
+			com.mayhem.game.GameState.get(s).setBossRaid(true);
+			com.mayhem.raid.RaidState raid = com.mayhem.raid.RaidState.get(s);
+			raid.setSettings(new com.mayhem.raid.RaidSettings(d.pickSeconds(), 5, d.fightSeconds(), d.collapseSeconds(), d.lives(),
+					d.respawnSeconds(), d.startTokens(), d.startFragments(), d.healthPercent(), d.damagePercent()));
+			raid.setChosenBoss(java.util.Optional.of(s.getPlayerList().getPlayers().getFirst().getUUID()));
+			require(com.mayhem.command.MayhemCommand.doStartGame(s), "raid starts");
+		});
+		context.waitForScreen(com.mayhem.client.screen.BossPickScreen.class);
+		context.clickScreenButton("Choose");
+		phase(context, world, com.mayhem.raid.RaidPhase.SEAL);
+		// 준비하지 않아도 봉인 시간이 지나면 풀린다
+		phase(context, world, com.mayhem.raid.RaidPhase.FIGHT);
+		context.waitFor(mc -> com.mayhem.client.raid.TopView.active(), 60);
+		double[] z = {context.computeOnClient(mc -> mc.player.getZ())};
+		context.getInput().holdKeyFor(options -> options.keyUp, 15);
+		require(context.computeOnClient(mc -> mc.player.getZ()) < z[0] - 1, "the boss walks after the seal");
+		context.takeScreenshot(TestScreenshotOptions.of("raid_boss_walk"));
+		// 봇을 거인 앞에 세우고 기본 공격
+		float before = world.getServer().computeOnServer(s -> {
+			ServerPlayer boss = s.getPlayerList().getPlayers().getFirst();
+			ServerPlayer bot = s.getPlayerList().getPlayerByName("Hunter");
+			bot.teleportTo(boss.level(), boss.getX(), boss.getY(), boss.getZ() - 3.5, Set.of(), 0F, 0F, true);
+			return bot.getHealth() + bot.getAbsorptionAmount();
+		});
+		context.getInput().setCursorPos(960, 300);
+		context.waitTicks(3);
+		context.getInput().holdKey(options -> options.keyAttack);
+		context.waitTicks(16);
+		context.getInput().releaseKey(options -> options.keyAttack);
+		float after = world.getServer().computeOnServer(s -> {
+			ServerPlayer bot = s.getPlayerList().getPlayerByName("Hunter");
+			return bot.getHealth() + bot.getAbsorptionAmount();
+		});
+		require(after < before, "the fist hits the hunter, " + before + " -> " + after);
+		// 봇이 마지막 한 방
+		world.getServer().runOnServer(s -> {
+			ServerPlayer boss = s.getPlayerList().getPlayers().getFirst();
+			boss.setHealth(1);
+			boss.hurtServer(boss.level(), boss.damageSources().playerAttack(s.getPlayerList().getPlayerByName("Hunter")), 10);
+		});
+		context.waitTicks(8);
+		context.takeScreenshot(TestScreenshotOptions.of("raid_boss_death"));
+		for (int i = 0; i < 200 && !context.computeOnClient(mc -> mc.gui.screen() instanceof com.mayhem.client.screen.GameResultScreen); i++) {
+			if (context.computeOnClient(mc -> mc.gui.screen() instanceof net.minecraft.client.gui.screens.DeathScreen)) {
+				context.runOnClient(mc -> mc.player.respawn());
+			}
+			context.waitTicks(1);
+		}
+		require(context.computeOnClient(mc -> mc.gui.screen() instanceof com.mayhem.client.screen.GameResultScreen), "result screen opens");
+		context.waitTicks(5);
+		context.takeScreenshot(TestScreenshotOptions.of("raid_result"));
+		context.runOnClient(mc -> mc.gui.setScreen(null));
+		context.waitFor(mc -> mc.level.dimension() == net.minecraft.world.level.Level.OVERWORLD, 400);
+		require(context.computeOnClient(mc -> !com.mayhem.client.raid.TopView.boss() && mc.player.getScale() == 1), "a normal player again");
+		world.getServer().runOnServer(s -> {
+			com.mayhem.command.MayhemCommand.resetGame(s);
+			com.mayhem.raid.RaidState.get(s).setSettings(d);
+			var game = com.mayhem.game.GameState.get(s);
+			game.setBossRaid(false);
+			game.setBattleRoyale(true);
+			require(com.mayhem.command.MayhemCommand.doStartGame(s), "battle royale starts after a raid");
+		});
+		context.waitTicks(20);
+		require(context.computeOnClient(mc -> !com.mayhem.client.raid.RaidHud.state().active()), "no raid HUD in battle royale");
+		world.getServer().runOnServer(s -> {
+			com.mayhem.command.MayhemCommand.resetGame(s);
+			com.mayhem.game.GameState.get(s).setBattleRoyale(false);
+			s.getCommands().performPrefixedCommand(s.createCommandSourceStack(), "mayhem bot remove Hunter");
 		});
 	}
 

@@ -177,6 +177,8 @@ public class RaidGameTests {
 	private static boolean[] placeCanyon(GameTestHelper helper, int slot) {
 		boolean[] result = new boolean[2];
 		Arena.testLevel = helper.getLevel();
+		// 앞선 실행이 도중에 실패했으면 다시 쓰는 테스트 월드에 남은 블록이 맵으로 보호된다
+		Arena.clear(helper.getLevel().getServer(), slot);
 		Arena.place(helper.getLevel().getServer(), CANYON, slot, ok -> {
 			result[0] = true;
 			result[1] = ok;
@@ -261,6 +263,62 @@ public class RaidGameTests {
 			check(helper, Arena.canPlace(level, corner.offset(48, def.buildHeight(), 48)), "at the build limit");
 			check(helper, !Arena.canPlace(level, corner.offset(48, def.buildHeight() + 1, 48)), "above the build limit");
 			check(helper, !Arena.canPlace(level, corner.offset(-1, 14, 48)), "outside the map");
+			check(helper, def.buildHeight() - def.floor() == 8, "towers up to 8 above the floor");
+			// 얇은 장식도 부술 수 없지만, 그 자리에 놓은 블록은 부술 수 있다
+			BlockPos decor = null;
+			for (BlockPos pos : BlockPos.betweenClosed(corner, corner.offset(95, 20, 95))) {
+				var state = level.getBlockState(pos);
+				if (!state.isAir() && !Arena.isProtected(level, pos)) {
+					decor = pos.immutable();
+					break;
+				}
+			}
+			check(helper, decor != null, "the canyon has thin decoration");
+			player.gameMode.destroyBlock(decor);
+			check(helper, !level.getBlockState(decor).isAir(), "player cannot break decoration");
+			level.setBlock(decor, Blocks.STONE.defaultBlockState(), 3);
+			player.gameMode.destroyBlock(decor);
+			check(helper, level.getBlockState(decor).isAir(), "a block placed there can be broken");
+			// 스킬로 세우는 블록도 높이 제한을 지킨다
+			BlockPos limit = corner.offset(48, def.buildHeight(), 48);
+			player.snapTo(limit.getX() + 0.5, limit.getY(), limit.getZ() + 0.5, 0, 0);
+			com.mayhem.build.Builder.instantFort(new com.mayhem.skill.Skill.Context(player, 1, null, 0));
+			com.mayhem.build.Builder.portableCover(new com.mayhem.skill.Skill.Context(player, 1, null, 0));
+			player.setShiftKeyDown(true);
+			player.getAttribute(com.mayhem.augment.ModAttributes.PILLAR).setBaseValue(1);
+			var stones = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STONE, 8);
+			level.setBlock(limit, Blocks.STONE.defaultBlockState(), 3);
+			com.mayhem.build.Builder.afterPlace(new net.minecraft.world.item.context.BlockPlaceContext(player,
+					net.minecraft.world.InteractionHand.MAIN_HAND, stones, new net.minecraft.world.phys.BlockHitResult(
+							Vec3.atBottomCenterOf(limit), net.minecraft.core.Direction.UP, limit.below(), false)), stones);
+			int atLimit = 0;
+			for (BlockPos pos : BlockPos.betweenClosed(limit.offset(-5, 0, -5), limit.offset(5, 5, 5))) {
+				boolean built = !level.getBlockState(pos).isAir() && !Arena.isProtected(level, pos);
+				atLimit += built && pos.getY() == limit.getY() ? 1 : 0;
+				check(helper, !built || pos.getY() <= limit.getY(), "built above the limit at " + pos.subtract(corner));
+			}
+			check(helper, atLimit > 3, "still builds up to the limit, " + atLimit);
+			level.setBlock(limit, Blocks.AIR.defaultBlockState(), 3);
+			// 보이지 않는 벽과 천장: 가장자리와 하늘로 나갈 수 없다
+			for (int i = 0; i < 360; i++) {
+				double angle = Math.toRadians(i);
+				int x = (int) Math.round(48 + Math.cos(angle) * 46);
+				int z = (int) Math.round(48 + Math.sin(angle) * 46);
+				for (int y = 0; y < def.size().getY(); y++) {
+					BlockPos wall = corner.offset(x, y, z);
+					check(helper, !level.getBlockState(wall).getCollisionShape(level, wall).isEmpty() && Arena.isProtected(level, wall),
+							"gap in the wall at " + x + " " + y + " " + z);
+				}
+			}
+			for (int x = 4; x < 92; x++) {
+				for (int z = 4; z < 92; z++) {
+					BlockPos roof = corner.offset(x, def.size().getY() - 1, z);
+					check(helper, Math.hypot(x - 48, z - 48) > 46 || !level.getBlockState(roof).getCollisionShape(level, roof).isEmpty(),
+							"gap in the ceiling at " + x + " " + z);
+				}
+			}
+			check(helper, Math.abs(Arena.ground(level, corner.offset(48, 10, 48)).y - (corner.getY() + def.boss().getY())) < 0.01,
+					"the ground is not the ceiling");
 			check(helper, Arena.canPlace(level, helper.absolutePos(BlockPos.ZERO)), "other places are not affected");
 			Arena.clear(server, 108, () -> { });
 		}).thenSucceed();
@@ -284,7 +342,7 @@ public class RaidGameTests {
 			for (int x = 0; x < size; x++) {
 				for (int z = 0; z < size; z++) {
 					int y = def.size().getY() - 1;
-					while (y >= 0 && level.getBlockState(origin.offset(x, y, z)).getCollisionShape(level, origin.offset(x, y, z)).isEmpty()) {
+					while (y >= 0 && (level.getBlockState(origin.offset(x, y, z)).is(Blocks.BARRIER) || level.getBlockState(origin.offset(x, y, z)).getCollisionShape(level, origin.offset(x, y, z)).isEmpty())) {
 						y--;
 					}
 					top[x][z] = y;
@@ -583,7 +641,7 @@ public class RaidGameTests {
 		List<ServerPlayer> players = fightRaid(helper, 4);
 		ServerPlayer boss = players.getFirst();
 		check(helper, boss.getMaxHealth() == 1500F && boss.getHealth() == 1500F, "health " + boss.getHealth() + "/" + boss.getMaxHealth());
-		check(helper, Math.abs(boss.getScale() - 3.2F) < 0.001F, "scale " + boss.getScale());
+		check(helper, Math.abs(boss.getScale() - 6.4F) < 0.001F, "scale " + boss.getScale());
 		check(helper, boss.getInventory().isEmpty(), "no items");
 		check(helper, GIANT.equals(boss.getAttached(BossBody.BOSS)) && !BossGuard.isBoss(players.get(1)), "marked");
 		BossBody.remove(boss);
@@ -779,7 +837,7 @@ public class RaidGameTests {
 	public void telegraphShapes(GameTestHelper helper) {
 		Telegraph circle = shape(Telegraph.Shape.CIRCLE, 0, 4, 0);
 		check(helper, circle.contains(new Vec3(0, 0, 3.9)) && !circle.contains(new Vec3(0, 0, 4.1)), "circle");
-		check(helper, circle.contains(new Vec3(0, 6, 0)) && !circle.contains(new Vec3(0, 7, 0)) && !circle.contains(new Vec3(0, -4, 0)),
+		check(helper, circle.contains(new Vec3(0, 12, 0)) && !circle.contains(new Vec3(0, 13, 0)) && !circle.contains(new Vec3(0, -4, 0)),
 				"a tall column");
 		Telegraph ring = shape(Telegraph.Shape.RING, 0, 6, 3);
 		check(helper, !ring.contains(new Vec3(2, 0, 0)) && ring.contains(new Vec3(5, 0, 0)), "ring");
@@ -1090,18 +1148,53 @@ public class RaidGameTests {
 		helper.succeed();
 	}
 
-	/** 33% 아래: 주먹마다 3~6칸 고리에 4 */
+	/** 33% 아래: 주먹마다 8~13칸 고리에 4 */
 	@GameTest
 	public void lastStageFistMakesShockwave(GameTestHelper helper) {
 		ServerPlayer boss = giant(helper);
 		boss.setHealth(900);
 		tickRaid(helper, 1);
 		LivingEntity near = target(boss, 2, 0);
-		LivingEntity both = target(boss, 4, 0);
-		LivingEntity back = target(boss, -5, 0);
+		LivingEntity both = target(boss, 9.5, 0);
+		LivingEntity back = target(boss, -10, 0);
 		aimAt(boss, 4, 0, true);
 		float[] lost = lost(helper, 20, near, both, back);
 		check(helper, lost[0] == 9 && lost[1] == 13 && lost[2] == 4, java.util.Arrays.toString(lost));
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 몸이 큰 만큼 주먹도 넓다: 앞 11칸·140도, 내려찍기 9칸 */
+	@GameTest
+	public void fistReachFitsTheBody(GameTestHelper helper) {
+		ServerPlayer boss = giant(helper);
+		LivingEntity far = target(boss, 10.5, 0);
+		LivingEntity side = target(boss, 3, 7);
+		LivingEntity outside = target(boss, 12, 0);
+		LivingEntity behind = target(boss, -8, 0);
+		aimAt(boss, 4, 0, true);
+		float[] lost = lost(helper, 20, far, side, outside, behind);
+		check(helper, java.util.Arrays.equals(lost, new float[] {9, 9, 0, 0}), "fist " + java.util.Arrays.toString(lost));
+		aimAt(boss, 4, 0, true);
+		tickRaid(helper, 22);
+		aimAt(boss, 4, 0, true);
+		lost = lost(helper, 20, far, side, outside, behind);
+		check(helper, lost[1] == 13 && lost[2] == 0 && lost[3] == 13, "slam " + java.util.Arrays.toString(lost));
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 지을 수 있는 가장 높은 곳에 서 있어도 맞는다 */
+	@GameTest
+	public void towersAreInReach(GameTestHelper helper) {
+		ServerPlayer boss = giant(helper);
+		ArenaDefinition def = ArenaDefinition.get(boss.level().getServer(), CANYON).orElseThrow();
+		LivingEntity top = target(boss, 5, 0);
+		top.setNoGravity(true);
+		top.setPos(top.getX(), Arena.origin(RaidState.get(boss.level().getServer()).slot()).getY() + def.buildHeight() + 1, top.getZ());
+		aimAt(boss, 5, 0, true);
+		float[] lost = lost(helper, 20, top);
+		check(helper, lost[0] == 9, "hit on top of a tower, lost " + lost[0]);
 		endRaid(helper);
 		helper.succeed();
 	}
@@ -1498,6 +1591,87 @@ public class RaidGameTests {
 		check(helper, list.size() == 1 && list.getFirst().id() == 7 && !list.getFirst().detail() && !list.getFirst().bossRaid(), "summary only " + list);
 		check(helper, com.mayhem.game.GameHistory.detail(server, 7) == null, "no detail");
 		server.getDataStorage().set(com.mayhem.game.GameHistory.TYPE, current);
+		helper.succeed();
+	}
+
+	// ---- 모습(동작·단계 동기화) ----
+
+	private static String action(ServerPlayer boss) {
+		com.mayhem.raid.BossAction action = boss.getAttached(BossBody.ACTION);
+		return action == null ? "none" : action.name() + " " + action.ticks();
+	}
+
+	/** 동작은 예고와 함께 시작하고, 타격 시점은 예고가 다 차는 때다 */
+	@GameTest
+	public void bossActionsFollowTelegraphs(GameTestHelper helper) {
+		ServerPlayer boss = giant(helper);
+		check(helper, action(boss).startsWith("roar"), "roars when the seal breaks, got " + action(boss));
+		List<String> fists = new java.util.ArrayList<>();
+		aimAt(boss, 0, 5, true);
+		for (int i = 0; i < 3; i++) {
+			tickRaid(helper, 1);
+			fists.add(action(boss));
+			for (int t = 0; t < 21; t++) {
+				aimAt(boss, 0, 5, true);
+				tickRaid(helper, 1);
+			}
+		}
+		aimAt(boss, 0, 5, false);
+		check(helper, fists.equals(List.of("giant_fist 9", "giant_fist 9", "giant_slam 12")), "fists " + fists);
+		tickRaid(helper, 22);
+		press(boss, 1, 0, 8);
+		check(helper, action(boss).equals("giant_upheaval 16"), "upheaval, got " + action(boss));
+		tickRaid(helper, 40);
+		press(boss, 2, 0, 8);
+		check(helper, action(boss).equals("giant_boulder 28"), "boulder, got " + action(boss));
+		tickRaid(helper, 40);
+		press(boss, 0, 8, 0);
+		check(helper, action(boss).equals("giant_charge 18"), "charge, got " + action(boss));
+		tickRaid(helper, 19);
+		check(helper, action(boss).equals("giant_charge 18"), "still charging, got " + action(boss));
+		tickRaid(helper, 40);
+		check(helper, action(boss).equals("giant_charge_end 0"), "charge over, got " + action(boss));
+		press(boss, 0, 8, 0);
+		BossGuard.stun(boss, 60);
+		check(helper, action(boss).equals("stun 60"), "stunned, got " + action(boss));
+		endRaid(helper);
+		check(helper, !boss.hasAttached(BossBody.ACTION), "nothing left after the raid");
+		helper.succeed();
+	}
+
+	/** 페이즈가 바뀌면 모두에게 보이고, 포효는 공격 동작을 끊지 않는다. 다시 접속해도 모습이 남는다. */
+	@GameTest
+	public void bossStageIsVisible(GameTestHelper helper) {
+		ServerPlayer boss = giant(helper);
+		check(helper, boss.getAttachedOrElse(BossBody.STAGE, 0) == 0, "first phase");
+		tickRaid(helper, 30);
+		BossBody.endAct(boss, "roar");
+		boss.setHealth(boss.getMaxHealth() * 0.6F);
+		tickRaid(helper, 1);
+		check(helper, boss.getAttachedOrElse(BossBody.STAGE, 0) == 1 && action(boss).startsWith("roar"),
+				"second phase with a roar, got " + boss.getAttached(BossBody.STAGE) + " " + action(boss));
+		tickRaid(helper, 30);
+		press(boss, 1, 0, 8);
+		boss.setHealth(boss.getMaxHealth() * 0.3F);
+		tickRaid(helper, 1);
+		check(helper, boss.getAttachedOrElse(BossBody.STAGE, 0) == 2 && action(boss).equals("giant_upheaval 16"),
+				"third phase, the attack goes on, got " + action(boss));
+		boss.connection.onDisconnect(new net.minecraft.network.DisconnectionDetails(net.minecraft.network.chat.Component.literal("test")));
+		ServerPlayer back = rejoin(helper, boss);
+		tickRaid(helper, 1);
+		check(helper, back.getAttachedOrElse(BossBody.STAGE, 0) == 2, "still broken after a rejoin, got " + back.getAttached(BossBody.STAGE));
+		endRaid(helper);
+		check(helper, !back.hasAttached(BossBody.STAGE), "nothing left after the raid");
+		helper.succeed();
+	}
+
+	@GameTest
+	public void sealedBossRests(GameTestHelper helper) {
+		List<ServerPlayer> players = startRaid(helper, 1);
+		BossRaid.pickBoss(players.getFirst(), GIANT);
+		Arena.finishJobs();
+		check(helper, action(players.getFirst()).startsWith("sealed"), "sealed, got " + action(players.getFirst()));
+		endRaid(helper);
 		helper.succeed();
 	}
 }

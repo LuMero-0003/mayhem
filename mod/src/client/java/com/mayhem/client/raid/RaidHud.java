@@ -20,15 +20,12 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
 
-/** 보스전 화면(서버 계산값 표시): 모두에게 위쪽 보스 체력·남은 시간, 보스에게는 아래쪽 큰 체력바와 스킬 칸. */
+/** 보스전 화면(서버 계산값 표시): 모두에게 위쪽 전용 보스바·남은 시간, 보스에게는 아래쪽 스킬 칸. */
 public final class RaidHud implements HudElement {
-	private static final int WIDTH = 240;
 	/** 왼쪽 위 증강 패널이 차지하는 폭 */
 	private static final int AUGMENT_PANEL = 130;
 	private static final int SLOT = 26;
 	private static final int SLOT_GAP = 10;
-	/** 강화되는 체력 비율 */
-	private static final float[] STAGES = {0.66F, 0.33F};
 
 	private static RaidStatePayload state = RaidStatePayload.INACTIVE;
 	/** 마지막 상태를 받은 뒤 지난 tick(쿨다운을 부드럽게 줄인다) */
@@ -47,6 +44,12 @@ public final class RaidHud implements HudElement {
 				}
 			});
 		}
+		// 전용 보스바가 바닐라 보스바 자리를 대신한다
+		HudElementRegistry.replaceElement(VanillaHudElements.BOSS_BAR, vanilla -> graphics -> {
+			if (!showsBar()) {
+				vanilla.extractRenderState(graphics);
+			}
+		});
 	}
 
 	public static void apply(RaidStatePayload payload) {
@@ -64,6 +67,7 @@ public final class RaidHud implements HudElement {
 
 	public static void tick(Minecraft minecraft) {
 		age++;
+		BossBar.tick(state.boss());
 		if (!state.me().offered().isEmpty() && minecraft.gui.screen() == null) {
 			minecraft.gui.setScreen(new BossPickScreen());
 		}
@@ -100,7 +104,7 @@ public final class RaidHud implements HudElement {
 		}
 		Font font = minecraft.font;
 		boolean boss = TopView.boss();
-		top(graphics, font, !boss);
+		top(graphics, font);
 		if (boss) {
 			bossPanel(graphics, font);
 			if (state.phase() == RaidPhase.SEAL) {
@@ -109,74 +113,61 @@ public final class RaidHud implements HudElement {
 		}
 	}
 
-	/** 위 가운데: 단계와 남은 시간, 보스 체력, 내 상태 */
-	private static void top(GuiGraphicsExtractor g, Font font, boolean health) {
-		int width = Math.clamp(g.guiWidth() - 2 * AUGMENT_PANEL, 180, WIDTH);
-		int x = (g.guiWidth() - width) / 2;
-		boolean bar = health && state.boss().maxHealth() > 0;
-		MayhemUi.panel(g, x - 6, 4, width + 12, bar ? 42 : 28, MayhemUi.PANEL_SOFT);
+	/** 위 가운데: 보스바(보스가 정해지면)와 남은 시간, 내 상태 */
+	private static void top(GuiGraphicsExtractor g, Font font) {
 		Component phase = Component.translatable("mayhem.raid.hud." + state.phase().getSerializedName());
 		boolean urgent = state.phase() == RaidPhase.COLLAPSE;
-		g.text(font, phase, x, 9, urgent ? MayhemUi.DANGER : MayhemUi.GOLD);
-		int left = x + font.width(phase);
-		int right = x + width;
-		if (state.seconds() > 0) {
-			String time = time(state.seconds());
-			right -= font.width(time);
-			g.text(font, time, right, 9, urgent ? MayhemUi.DANGER : MayhemUi.TEXT);
+		String time = state.seconds() > 0 ? time(state.seconds()) : "";
+		RaidStatePayload.Boss boss = state.boss();
+		if (!showsBar()) {
+			int width = Math.max(120, font.width(phase) + font.width(time) + 20);
+			int x = (g.guiWidth() - width) / 2;
+			MayhemUi.panel(g, x - 6, 4, width + 12, 18, MayhemUi.PANEL_SOFT);
+			g.text(font, phase, x, 9, MayhemUi.GOLD);
+			g.text(font, time, x + width - font.width(time), 9, MayhemUi.TEXT);
+			return;
 		}
-		if (state.boss().id().isPresent()) {
-			g.centeredText(font, bossName(state.boss().id().get()).copy().append(" (" + state.boss().player() + ")"),
-					(left + right) / 2, 9, MayhemUi.TEXT);
+		Identifier id = boss.id().orElseThrow();
+		// 좁은 화면에서는 왼쪽 위 증강 패널을 피해 오른쪽으로
+		int x = Math.max((g.guiWidth() - BossBar.WIDTH) / 2, Math.min(AUGMENT_PANEL, g.guiWidth() - BossBar.WIDTH));
+		int y = 2;
+		BossBar.draw(g, font, boss, id, x, y);
+		int center = x + BossBar.WIDTH / 2;
+		g.centeredText(font, time.isEmpty() ? phase : Component.literal(time), center, y + 41, urgent ? MayhemUi.DANGER : MayhemUi.GOLD);
+		Component name = bossName(id).copy().append(" (" + boss.player() + ")");
+		int nameRight = x + 98;
+		if (nameRight - font.width(name) < AUGMENT_PANEL) {
+			name = bossName(id);
 		}
-		int y = 20;
-		if (bar) {
-			health(g, font, x, y, width, 11);
-			y += 14;
-		}
-		Component line;
+		g.text(font, name, nameRight - font.width(name), y + 41, MayhemUi.TEXT);
 		RaidStatePayload.Me me = state.me();
+		boolean hunter = me.role() == RaidStatePayload.Role.HUNTER;
+		int right = x + 151;
 		if (state.phase() == RaidPhase.SEAL) {
-			line = Component.translatable("mayhem.raid.hud.ready", state.ready(), state.hunters());
-			if (me.role() == RaidStatePayload.Role.HUNTER) {
-				line = line.copy().append(" · ").append(Component.translatable(me.ready() ? "mayhem.raid.hud.ready_done"
-						: "mayhem.raid.hud.ready_key", AugmentKeys.RAID_READY.getTranslatedKeyMessage())
-						.withColor(me.ready() ? MayhemUi.SUCCESS : MayhemUi.ACCENT));
+			g.text(font, Component.translatable("mayhem.raid.hud.ready", state.ready(), state.hunters()), right, y + 41, MayhemUi.TEXT);
+			if (hunter) {
+				g.centeredText(font, Component.translatable(me.ready() ? "mayhem.raid.hud.ready_done" : "mayhem.raid.hud.ready_key",
+						AugmentKeys.RAID_READY.getTranslatedKeyMessage()), center, y + 57, me.ready() ? MayhemUi.SUCCESS : MayhemUi.ACCENT);
 			}
-		} else {
-			line = Component.translatable("mayhem.raid.hud.hunters", state.hunters());
-			if (me.role() == RaidStatePayload.Role.HUNTER) {
-				line = line.copy().append(" · ").append(Component.translatable("mayhem.raid.hud.lives", me.lives()).withColor(0xFFFF8080));
-			}
+			return;
 		}
-		g.centeredText(font, line, x + width / 2, y, MayhemUi.TEXT_DIM);
+		Component line = Component.translatable("mayhem.raid.hud.hunters", state.hunters());
+		if (hunter) {
+			line = line.copy().append(" · ").append(Component.translatable("mayhem.raid.hud.lives", me.lives()).withColor(0xFFFF8080));
+		}
+		g.text(font, line, right, y + 41, MayhemUi.TEXT);
 	}
 
-	/** 체력 숫자, 강화 눈금, 바위 갑옷 칸이 있는 막대 */
-	private static void health(GuiGraphicsExtractor g, Font font, int x, int y, int w, int h) {
-		RaidStatePayload.Boss boss = state.boss();
-		MayhemUi.bar(g, x, y, w, h, boss.health() / Math.max(1F, boss.maxHealth()), MayhemUi.DANGER);
-		for (float stage : STAGES) {
-			int at = x + Math.round(w * stage);
-			g.fill(at, y, at + 1, y + h, MayhemUi.GOLD);
-		}
-		g.centeredText(font, Math.round(boss.health()) + " / " + Math.round(boss.maxHealth()), x + w / 2, y + (h - 7) / 2, MayhemUi.TEXT);
-		for (int i = 0; i < boss.armor(); i++) {
-			int px = x + 3 + i * 8;
-			g.fill(px, y + 2, px + 6, y + h - 2, 0xFFB9AE93);
-			MayhemUi.bevel(g, px, y + 2, 6, h - 4, 0xFFE3DAC2, 0xFF6B6350);
-		}
+	private static boolean showsBar() {
+		return state.active() && state.boss().id().isPresent() && state.boss().maxHealth() > 0;
 	}
 
 	private static void bossPanel(GuiGraphicsExtractor g, Font font) {
-		// 체력바는 채팅에 가리지 않게 맨 아래
-		int bar = g.guiHeight() - 20;
 		List<RaidStatePayload.Skill> skills = state.me().skills();
 		int left = (g.guiWidth() - skills.size() * (SLOT + SLOT_GAP) + SLOT_GAP) / 2;
 		for (int i = 0; i < skills.size(); i++) {
-			slot(g, font, skills.get(i), i, left + i * (SLOT + SLOT_GAP), bar - SLOT - 5);
+			slot(g, font, skills.get(i), i, left + i * (SLOT + SLOT_GAP), g.guiHeight() - SLOT - 8);
 		}
-		health(g, font, (g.guiWidth() - WIDTH) / 2, bar, WIDTH, 15);
 	}
 
 	private static void slot(GuiGraphicsExtractor g, Font font, RaidStatePayload.Skill skill, int index, int x, int y) {
@@ -203,7 +194,7 @@ public final class RaidHud implements HudElement {
 		}
 		int width = Math.min(230, g.guiWidth() * 2 / 5 - 8);
 		int x = g.guiWidth() - width - 4;
-		int y = 40;
+		int y = BossBar.HEIGHT + 8;
 		List<FormattedCharSequence> passive = font.split(Component.translatable("boss." + id.getNamespace() + "." + id.getPath() + ".desc"), width - 12);
 		List<List<FormattedCharSequence>> texts = state.me().skills().stream()
 				.map(s -> font.split(Component.translatable("boss.skill." + s.id() + ".desc"), width - 34)).toList();

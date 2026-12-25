@@ -2,20 +2,26 @@ package com.mayhem.raid;
 
 import com.mayhem.Mayhem;
 import com.mayhem.augment.AugmentService;
+import com.mayhem.skill.ModSounds;
 import java.util.List;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.minecraft.core.Holder;
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.level.block.Blocks;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -27,8 +33,16 @@ public final class BossBody {
 	public static final AttachmentType<Identifier> BOSS = AttachmentRegistry.<Identifier>builder()
 			.syncWith(Identifier.STREAM_CODEC.cast(), AttachmentSyncPredicate.all())
 			.buildAndRegister(Mayhem.id("raid_boss"));
+	/** 강화 단계(1부터, 모두에게 동기화: 모습) */
+	public static final AttachmentType<Integer> STAGE = AttachmentRegistry.<Integer>builder()
+			.syncWith(ByteBufCodecs.VAR_INT.cast(), AttachmentSyncPredicate.all())
+			.buildAndRegister(Mayhem.id("raid_boss_stage"));
+	/** 지금 하는 동작(모두에게 동기화: 애니메이션) */
+	public static final AttachmentType<BossAction> ACTION = AttachmentRegistry.<BossAction>builder()
+			.syncWith(BossAction.CODEC.cast(), AttachmentSyncPredicate.all())
+			.buildAndRegister(Mayhem.id("raid_boss_action"));
 	/** 강화 단계가 오르는 체력 비율 */
-	private static final float[] STAGES = {0.66F, 0.33F};
+	public static final float[] STAGES = {0.66F, 0.33F};
 	/** 허기 회복도 배고픔 피해도 없는 값 */
 	private static final int FOOD = 17;
 
@@ -62,7 +76,13 @@ public final class BossBody {
 	/** 보스의 몸을 입히고 체력을 가득 채운다. 단계는 0부터. */
 	public static void apply(ServerPlayer player, BossDefinition boss, RaidScaling.Row scaling) {
 		stage = 0;
+		player.removeAttached(STAGE);
 		body(player, boss, scaling);
+		if (RaidState.get(player.level().getServer()).phase() == RaidPhase.SEAL) {
+			act(player, BossAction.SEALED, 0);
+		} else {
+			roar(player);
+		}
 		player.setHealth(player.getMaxHealth());
 		lastHealth = player.getHealth();
 	}
@@ -86,11 +106,14 @@ public final class BossBody {
 		row = scaling;
 		damageTaken = boss.damageTaken();
 		RaidState.get(player.level().getServer()).boss().ifPresent(id -> player.setAttached(BOSS, id));
+		if (stage > 0) {
+			player.setAttached(STAGE, stage);
+		}
 		modify(player, Attributes.MAX_HEALTH, BODY, scaling.health() - player.getAttributeBaseValue(Attributes.MAX_HEALTH), Operation.ADD_VALUE);
 		modify(player, Attributes.SCALE, BODY, boss.scale() - player.getAttributeBaseValue(Attributes.SCALE), Operation.ADD_VALUE);
 		modify(player, Attributes.MOVEMENT_SPEED, BODY, boss.speed() - 1, Operation.ADD_MULTIPLIED_BASE);
 		// 큰 몸은 한 칸 턱을 그냥 넘는다
-		modify(player, Attributes.STEP_HEIGHT, BODY, 1, Operation.ADD_VALUE);
+		modify(player, Attributes.STEP_HEIGHT, BODY, 2, Operation.ADD_VALUE);
 		modify(player, Attributes.KNOCKBACK_RESISTANCE, BODY, 1, Operation.ADD_VALUE);
 		modify(player, Attributes.EXPLOSION_KNOCKBACK_RESISTANCE, BODY, 1, Operation.ADD_VALUE);
 	}
@@ -100,6 +123,8 @@ public final class BossBody {
 		if (player.removeAttached(BOSS) == null) {
 			return;
 		}
+		player.removeAttached(STAGE);
+		player.removeAttached(ACTION);
 		for (Holder<Attribute> attribute : CHANGED) {
 			AttributeInstance instance = player.getAttribute(attribute);
 			instance.removeModifier(BODY);
@@ -108,6 +133,38 @@ public final class BossBody {
 			instance.removeModifier(CAST);
 		}
 		player.setHealth(Math.min(player.getHealth(), player.getMaxHealth()));
+	}
+
+	/** 동작을 시작한다. ticks = 타격까지 */
+	public static void act(ServerPlayer boss, String name, int ticks) {
+		if (boss.hasAttached(BOSS)) {
+			boss.setAttached(ACTION, new BossAction(name, ticks, boss.level().getGameTime()));
+		}
+	}
+
+	/** 하던 동작을 끝낸다. 그사이 다른 동작으로 바뀌었으면 그대로 둔다. */
+	public static void endAct(ServerPlayer boss, String name) {
+		BossAction action = boss.getAttached(ACTION);
+		if (action != null && action.name().equals(name)) {
+			act(boss, name + BossAction.END, 0);
+		}
+	}
+
+	private static void roar(ServerPlayer boss) {
+		act(boss, BossAction.ROAR, 10);
+		boss.level().playSound(null, boss.blockPosition(), ModSounds.EVENT_BOSS_ROAR.value(), SoundSource.PLAYERS, 2F, 0.8F);
+	}
+
+	/** 단계가 올랐다: 겉이 부서져 떨어진다 */
+	private static void shatter(ServerPlayer boss) {
+		boss.setAttached(STAGE, stage);
+		if (!Telegraphs.casting(boss) && !BossSkills.busy()) {
+			roar(boss);
+		}
+		for (var block : List.of(Blocks.SMOOTH_SANDSTONE, Blocks.DEEPSLATE)) {
+			boss.level().sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, block.defaultBlockState()), boss.getX(), boss.getY() + 7,
+					boss.getZ(), 160, 2.8, 2.8, 2.8, 0.2);
+		}
 	}
 
 	private static void modify(ServerPlayer player, Holder<Attribute> attribute, Identifier id, double amount, Operation operation) {
@@ -143,6 +200,7 @@ public final class BossBody {
 		lastHealth = boss.getHealth();
 		while (RaidTeams.fighting(server) && stage < STAGES.length && lastHealth <= boss.getMaxHealth() * STAGES[stage]) {
 			stage++;
+			shatter(boss);
 			for (ServerPlayer hunter : RaidTeams.hunters(server)) {
 				if (RaidState.get(server).lives(hunter.getUUID()) > 0) {
 					AugmentService.grantTokens(hunter, 1);

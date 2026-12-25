@@ -98,6 +98,11 @@ public class SkillFx extends Entity {
 		return entityData.get(LIFETIME);
 	}
 
+	/** 정해진 지점에 그대로 있고, 따라갈 대상은 시작점(손·머리 위)으로만 쓰는 이펙트 */
+	public static boolean anchored(String kind) {
+		return "grapple".equals(kind) || "giant_boulder".equals(kind);
+	}
+
 	public Entity followed() {
 		int id = entityData.get(FOLLOW);
 		return id < 0 ? null : level().getEntity(id);
@@ -108,7 +113,7 @@ public class SkillFx extends Entity {
 		super.tick();
 		Entity follow = followed();
 		// 갈고리는 걸린 지점에 고정하고 따라갈 대상은 밧줄 시작점(손)으로만 쓴다
-		if (follow != null && follow.isAlive() && !"grapple".equals(kind())) {
+		if (follow != null && follow.isAlive() && !anchored(kind())) {
 			setPos(follow.position());
 		}
 		// 따라가던 대상이 사라지거나 죽으면 같이 끝난다(머리 위 아이콘 등)

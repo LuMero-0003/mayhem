@@ -120,6 +120,8 @@ public final class TestBots {
 				continue;
 			}
 			if (server.getTickCount() % 10 == 0) bot.level().getChunkSource().move(bot);
+			// 클라이언트의 차원 이동 완료 응답을 대신한다. 없으면 다른 차원에서 계속 무적이다
+			if (bot.isChangingDimension()) bot.hasChangedDimension();
 			bot.doTick();
 		}
 	}

@@ -5,6 +5,7 @@ import com.mayhem.combat.AugmentDamage;
 import com.mayhem.fx.SkillFx;
 import com.mayhem.raid.Arena;
 import com.mayhem.raid.ArenaDefinition;
+import com.mayhem.raid.BossBody;
 import com.mayhem.raid.BossGuard;
 import com.mayhem.raid.BossInput;
 import com.mayhem.raid.BossRaid;
@@ -45,6 +46,7 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class SiegeGiant {
 	private static final String FIST = "giant_fist";
+	private static final String SLAM = "giant_slam";
 	private static final String CHARGE = "giant_charge";
 	private static final String UPHEAVAL = "giant_upheaval";
 	private static final String BOULDER = "giant_boulder";
@@ -55,25 +57,36 @@ public final class SiegeGiant {
 	/** 이보다 작은 피해(독·화상 등)에는 갑옷이 벗겨지지 않는다 */
 	private static final float ARMOR_MIN_DAMAGE = 2F;
 	/** 몸이 부수는 높이(발밑부터) */
-	private static final int BREAK_HEIGHT = 6;
+	private static final int BREAK_HEIGHT = 12;
+
+	/** 주먹: 앞쪽 부채꼴 */
+	private static final float FIST_REACH = 11;
+	private static final float FIST_ANGLE = 140;
+	private static final float SLAM_RADIUS = 9;
+	/** 마지막 단계의 충격파 고리 */
+	private static final float RING_INNER = 8;
+	private static final float RING_OUTER = 13;
 
 	private static final float CHARGE_LENGTH = 18;
-	private static final float CHARGE_WIDTH = 4;
+	private static final float CHARGE_WIDTH = 7;
 	/** tick마다 나아가는 거리 */
 	private static final double CHARGE_STEP = 2;
 	/** 블록은 이만큼 앞서 부순다: 보스 클라이언트가 지연 때문에 막히지 않게 */
-	private static final double BREAK_AHEAD = 5;
+	private static final double BREAK_AHEAD = 7;
 	/** 기둥 가운데에서 이 거리 안이면 부딪힌 것 */
-	private static final double PILLAR_CONTACT = 3.5;
+	private static final double PILLAR_CONTACT = 4.5;
+	/** 몸이 벽에 닿는지 볼 때 쓰는 반폭 */
+	private static final double BODY = 1.7;
 	private static final int PILLAR_STUN = 60;
 	private static final int CHAIN_TICKS = 40;
 	private static final int SETTLE_TICKS = 2;
 
 	private static final float UPHEAVAL_LENGTH = 16;
-	private static final float UPHEAVAL_WIDTH = 3;
+	private static final float UPHEAVAL_WIDTH = 5;
 	/** tick마다 솟는 길이 */
 	private static final int UPHEAVAL_STEP = 2;
 	private static final int WALL_TICKS = 120;
+	private static final int BOULDER_TICKS = 28;
 	private static final double LAUNCH = 0.8;
 	private static final BlockState WALL = Blocks.TUFF.defaultBlockState();
 
@@ -106,23 +119,24 @@ public final class SiegeGiant {
 		boolean slam = ++swings % 3 == 0;
 		Vec3 at = boss.position();
 		int ticks = slam ? 12 : 9;
-		Telegraph shape = slam ? new Telegraph(Telegraph.Shape.CIRCLE, at, 0, 4, 0, ticks, Telegraph.Kind.DAMAGE)
-				: new Telegraph(Telegraph.Shape.CONE, at, yaw(boss, aim), 5, 100, ticks, Telegraph.Kind.DAMAGE);
+		BossBody.act(boss, slam ? SLAM : FIST, ticks);
+		Telegraph shape = slam ? new Telegraph(Telegraph.Shape.CIRCLE, at, 0, SLAM_RADIUS, 0, ticks, Telegraph.Kind.DAMAGE)
+				: new Telegraph(Telegraph.Shape.CONE, at, yaw(boss, aim), FIST_REACH, FIST_ANGLE, ticks, Telegraph.Kind.DAMAGE);
 		Telegraphs.cast(boss, shape, targets -> {
 			breakPlaced(boss, shape);
 			targets.forEach(target -> melee(boss, target, FIST, slam ? 13 : 9));
 			sound(boss, at, ModSounds.SKILL_GIANT_FIST, slam ? 0.8F : 1.1F);
 			if (slam) {
-				SkillFx.spawn(boss.level(), at, "shockwave", 4, 24, null);
+				SkillFx.spawn(boss.level(), at, "shockwave", SLAM_RADIUS, 24, null);
 			} else {
-				dust(boss.level(), at.add(Vec3.directionFromRotation(0, shape.yaw()).scale(3.5)), 1.2);
+				dust(boss.level(), at.add(Vec3.directionFromRotation(0, shape.yaw()).scale(7)), 2.4);
 			}
 		});
 		if (stage >= 2) {
-			Telegraph ring = new Telegraph(Telegraph.Shape.RING, at, 0, 6, 3, ticks, Telegraph.Kind.DAMAGE);
+			Telegraph ring = new Telegraph(Telegraph.Shape.RING, at, 0, RING_OUTER, RING_INNER, ticks, Telegraph.Kind.DAMAGE);
 			Telegraphs.cast(boss, ring, targets -> {
 				targets.forEach(target -> melee(boss, target, FIST, 4));
-				SkillFx.spawn(boss.level(), at, "shockwave", 6, 24, null);
+				SkillFx.spawn(boss.level(), at, "shockwave", RING_OUTER, 24, null);
 			});
 		}
 		return true;
@@ -136,6 +150,7 @@ public final class SiegeGiant {
 		float yaw = yaw(boss, aim);
 		Telegraph line = new Telegraph(Telegraph.Shape.LINE, at, yaw, CHARGE_LENGTH, CHARGE_WIDTH, 18, Telegraph.Kind.DAMAGE);
 		sound(boss, at, ModSounds.SKILL_GIANT_CHARGE, 0.8F);
+		BossBody.act(boss, CHARGE, line.ticks());
 		Telegraphs.cast(boss, line, targets -> run(boss, line, stage >= 1 && !again));
 		return true;
 	}
@@ -160,8 +175,13 @@ public final class SiegeGiant {
 				return new Path(feet, true);
 			}
 			y = ground(level, next.x, y, next.z);
-			BlockPos chest = BlockPos.containing(next.x, y + 2.5, next.z);
-			if (Arena.isProtected(level, chest) || centre != null && Math.hypot(next.x - centre.x, next.z - centre.z) > BossRaid.EDGE_RADIUS - 1) {
+			if (blocked(level, next.x, y, next.z)) {
+				// 튀어나온 돌에 어깨가 먼저 걸려도 기둥은 기둥
+				boolean pillar = pillars.stream().anyMatch(p -> Math.hypot(p.x - next.x, p.z - next.z) < PILLAR_CONTACT + 2);
+				feet.add(last);
+				return new Path(feet, pillar);
+			}
+			if (centre != null && Math.hypot(next.x - centre.x, next.z - centre.z) > BossRaid.EDGE_RADIUS - 1) {
 				break;
 			}
 			last = new Vec3(next.x, y, next.z);
@@ -173,6 +193,12 @@ public final class SiegeGiant {
 			feet.add(last);
 		}
 		return new Path(feet, false);
+	}
+
+	/** 디딜 수 없는 높이의 맵 블록에 몸이 닿는지 */
+	private static boolean blocked(ServerLevel level, double x, double y, double z) {
+		return BlockPos.betweenClosedStream(BlockPos.containing(x - BODY, y + 3, z - BODY), BlockPos.containing(x + BODY, y + 10, z + BODY))
+				.anyMatch(pos -> Arena.isProtected(level, pos));
 	}
 
 	/** 아직 서 있는 맵 기둥(붕괴로 사라진 것 제외)의 가운데 */
@@ -198,6 +224,7 @@ public final class SiegeGiant {
 					return false;
 				}
 				settle(boss, path.feet().getLast());
+				BossBody.endAct(boss, CHARGE);
 				if (chain && !path.pillar()) {
 					BossInput.again(boss, CHARGE, CHAIN_TICKS);
 				}
@@ -235,7 +262,7 @@ public final class SiegeGiant {
 		broken = 0;
 		BossGuard.stun(boss, PILLAR_STUN);
 		sound(boss, at, ModSounds.SKILL_GIANT_CRASH, 0.8F);
-		boss.level().sendParticles(ParticleTypes.EXPLOSION, at.x, at.y + 3, at.z, 6, 1, 1.5, 1, 0);
+		boss.level().sendParticles(ParticleTypes.EXPLOSION, at.x, at.y + 6, at.z, 12, 2, 3, 2, 0);
 		BossRaid.announce(boss.level().getServer(), net.minecraft.network.chat.Component.translatable("mayhem.raid.giant.crash"), null);
 	}
 
@@ -255,6 +282,7 @@ public final class SiegeGiant {
 	private static boolean upheaval(ServerPlayer boss, Vec3 aim, int stage) {
 		Telegraph line = new Telegraph(Telegraph.Shape.LINE, boss.position(), yaw(boss, aim), UPHEAVAL_LENGTH, UPHEAVAL_WIDTH, 16,
 				Telegraph.Kind.DAMAGE);
+		BossBody.act(boss, UPHEAVAL, line.ticks());
 		Telegraphs.cast(boss, line, targets -> erupt(boss, line, new ArrayList<>(targets)));
 		return true;
 	}
@@ -301,7 +329,7 @@ public final class SiegeGiant {
 			double x = column.getX() + 0.5;
 			double z = column.getZ() + 0.5;
 			double progress = line.progress(x, z);
-			if (progress < from || progress >= to || Math.hypot(x - boss.getX(), z - boss.getZ()) < 2) {
+			if (progress < from || progress >= to || Math.hypot(x - boss.getX(), z - boss.getZ()) < 3) {
 				continue;
 			}
 			BlockPos base = BlockPos.containing(x, ground(level, x, line.at().y, z) + 0.01, z);
@@ -340,7 +368,15 @@ public final class SiegeGiant {
 		Vec3 to = BossInput.within(boss, aim, 26);
 		Vec3 at = new Vec3(to.x, ground(boss.level(), to.x, to.y, to.z), to.z);
 		sound(boss, boss.position(), ModSounds.SKILL_GIANT_THROW, 0.6F);
-		Telegraphs.cast(boss, new Telegraph(Telegraph.Shape.CIRCLE, at, 0, 5, 0, 28, Telegraph.Kind.DAMAGE), targets -> {
+		BossBody.act(boss, BOULDER, BOULDER_TICKS);
+		SkillFx rock = SkillFx.spawn(boss.level(), at, "giant_boulder", 5, BOULDER_TICKS, boss);
+		BossSkills.start(boss, false, () -> {
+			if (BossGuard.stunned(boss)) {
+				rock.discard();
+			}
+			return rock.isRemoved();
+		});
+		Telegraphs.cast(boss, new Telegraph(Telegraph.Shape.CIRCLE, at, 0, 5, 0, BOULDER_TICKS, Telegraph.Kind.DAMAGE), targets -> {
 			targets.forEach(target -> hurt(boss, target, BOULDER, 16, boss.damageSources().thrown(boss, boss)));
 			SkillFx.spawn(boss.level(), at, "shockwave", 5, 34, null);
 			dust(boss.level(), at, 2.5);
@@ -389,7 +425,7 @@ public final class SiegeGiant {
 			return amount;
 		}
 		armor--;
-		boss.level().sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, WALL), boss.getX(), boss.getY() + 3, boss.getZ(), 30, 1, 1.5, 1, 0.1);
+		boss.level().sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, WALL), boss.getX(), boss.getY() + 6, boss.getZ(), 60, 2, 3, 2, 0.1);
 		sound(boss, boss.position(), ModSounds.SKILL_GIANT_ARMOR_BREAK, 0.7F);
 		return amount * ARMOR_SCALE;
 	}

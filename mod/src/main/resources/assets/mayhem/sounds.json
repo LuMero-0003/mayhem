@@ -1058,6 +1058,17 @@
     ],
     "subtitle": "subtitles.mayhem.skill.finishing_blow"
   },
+  "event.boss_roar": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.ender_dragon.growl",
+        "type": "event",
+        "volume": 1.0,
+        "pitch": 0.7
+      }
+    ],
+    "subtitle": "subtitles.mayhem.event.boss_roar"
+  },
   "skill.giant_fist": {
     "sounds": [
       {

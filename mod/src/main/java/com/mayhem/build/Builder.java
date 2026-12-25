@@ -101,7 +101,7 @@ public final class Builder {
 			for (int i = 1; i <= 2; i++) {
 				BlockPos up = pos.above(i);
 				if (!level.getBlockState(up).canBeReplaced() || !player.isCreative() && stack.isEmpty()
-						|| !level.mayInteract(player, up)) {
+						|| !level.mayInteract(player, up) || !com.mayhem.raid.Arena.canPlace(level, up)) {
 					break;
 				}
 				level.setBlock(up, state, Block.UPDATE_ALL);
@@ -148,7 +148,8 @@ public final class Builder {
 				}
 				for (int dy = 0; dy < FORT_HEIGHT; dy++) {
 					BlockPos at = center.offset(dx, dy, dz);
-					if (level.getBlockState(at).canBeReplaced() && level.getBlockState(at).getFluidState().isEmpty()) {
+					if (level.getBlockState(at).canBeReplaced() && level.getBlockState(at).getFluidState().isEmpty()
+							&& com.mayhem.raid.Arena.canPlace(level, at)) {
 						level.setBlock(at, FORT_WALL.defaultBlockState(), Block.UPDATE_ALL);
 						level.sendParticles(ParticleTypes.CLOUD, at.getX() + 0.5, at.getY() + 0.5, at.getZ() + 0.5, 1, 0.2, 0.2, 0.2, 0);
 						placed++;

@@ -96,7 +96,7 @@ public class SkillFxRenderer extends EntityRenderer<SkillFx, SkillFxRenderer.Sta
 		state.swing = entity.getXRot();
 		Entity owner = entity.followed();
 		state.hasMouth = owner != null;
-		if (owner != null && !"grapple".equals(state.kind)) {
+		if (owner != null && !SkillFx.anchored(state.kind)) {
 			// 따라가는 이펙트는 대상의 보간 위치에 그린다: 서버 위치 동기화와 클라이언트 tick 이동이 엇갈려 떨리던 문제(2026-12-13)
 			Vec3 at = owner.getPosition(partialTick);
 			state.x = at.x;
@@ -122,7 +122,8 @@ public class SkillFxRenderer extends EntityRenderer<SkillFx, SkillFxRenderer.Sta
 
 	@Override
 	protected AABB getBoundingBoxForCulling(SkillFx entity, float partialTick) {
-		float r = entity.radius() + 1.5F;
+		// 던진 바위는 보스 머리 위에서 온다
+		float r = SkillFx.anchored(entity.kind()) ? 40F : entity.radius() + 1.5F;
 		return entity.getBoundingBox().inflate(r, Math.max(2F, r), r);
 	}
 
@@ -168,6 +169,8 @@ public class SkillFxRenderer extends EntityRenderer<SkillFx, SkillFxRenderer.Sta
 				poseStack.popPose();
 			}
 			case "keraunos_strike", "frost_breath", "cerberus_bite" -> SkillFxOlympus.submit(state, poseStack, collector, camera);
+			case "giant_boulder" -> com.mayhem.client.raid.GiantBoulder.submit(poseStack, collector, state.hasMouth ? state.head : null, state.time,
+					state.lifetime, new Vec3(state.x, state.y, state.z));
 			case com.mayhem.combat.Fighter.HUNDRED_FX -> SkillFxFist.submit(state, poseStack, collector, camera);
 			default -> SkillFxExtra.submit(state, poseStack, collector, camera);
 		}
