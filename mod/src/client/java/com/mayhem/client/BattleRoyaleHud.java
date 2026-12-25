@@ -71,7 +71,7 @@ public final class BattleRoyaleHud implements HudElement {
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics) {
 		Minecraft minecraft = Minecraft.getInstance();
-		if (!state.active() || AugmentHud.hiddenByScreen(minecraft)) {
+		if (!state.active() || AugmentHud.hidden(minecraft)) {
 			return;
 		}
 		Font font = minecraft.font;

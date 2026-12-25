@@ -22,7 +22,7 @@ public final class AugmentHud implements HudElement {
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics) {
 		Minecraft minecraft = Minecraft.getInstance();
-		if (hiddenByScreen(minecraft) || minecraft.player == null || com.mayhem.client.raid.TopView.boss()) {
+		if (hidden(minecraft) || minecraft.player == null || com.mayhem.client.raid.TopView.boss()) {
 			return;
 		}
 		AugmentStatePayload.XpView xp = ClientAugmentState.xp();
@@ -65,6 +65,11 @@ public final class AugmentHud implements HudElement {
 	public static boolean hiddenByScreen(Minecraft minecraft) {
 		var screen = minecraft.gui.screen();
 		return screen != null && screen.getClass().getPackageName().startsWith("com.mayhem");
+	}
+
+	/** 화면 위·양옆 HUD: F3 디버그 글자가 켜져 있으면 가리지 않게 숨긴다. 아래쪽 HUD는 {@link #hiddenByScreen}만 쓴다. */
+	public static boolean hidden(Minecraft minecraft) {
+		return hiddenByScreen(minecraft) || minecraft.debugEntries.isOverlayVisible();
 	}
 
 	private static int counter(GuiGraphicsExtractor graphics, Font font, Identifier icon, int value, int x, int y,

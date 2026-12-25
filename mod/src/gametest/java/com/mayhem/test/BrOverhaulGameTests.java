@@ -81,6 +81,26 @@ public class BrOverhaulGameTests {
 		helper.succeed();
 	}
 
+	/** 팀 HUD: 팀원만, 적은 절대 보내지 않는다. 개인전은 비어 있다 */
+	@GameTest
+	public void partyShowsOnlyTeammates(GameTestHelper helper) {
+		MinecraftServer server = helper.getLevel().getServer();
+		List<ServerPlayer> players = List.of(helper.makeMockServerPlayerInLevel(), helper.makeMockServerPlayerInLevel(),
+				helper.makeMockServerPlayerInLevel(), helper.makeMockServerPlayerInLevel());
+		GameState state = begin(server, settings(0).withOptions(new BrOptions(10, false, false, false, 0, 0, 2, 60, true)), players);
+		ServerPlayer a = players.getFirst();
+		players.forEach(p -> p.setHealth(state.battleRoyaleRun().sameTeam(a.getStringUUID(), p.getStringUUID()) ? 7.3F : 15));
+		var members = com.mayhem.game.PartyStatus.view(server, a).members();
+		check(helper, members.size() == 1 && members.getFirst().health() == 7.5F && members.getFirst().maxHealth() == 20
+				&& members.getFirst().lives() == 2 && members.getFirst().status() == com.mayhem.network.PartyPayload.Status.ALIVE, "one teammate " + members);
+		finish(server);
+		check(helper, com.mayhem.game.PartyStatus.view(server, a).members().isEmpty(), "nothing in the lobby");
+		begin(server, settings(0), players);
+		check(helper, com.mayhem.game.PartyStatus.view(server, a).members().isEmpty(), "nothing without teams");
+		finish(server);
+		helper.succeed();
+	}
+
 	@GameTest
 	public void peaceDeathKeepsLife(GameTestHelper helper) {
 		MinecraftServer server = helper.getLevel().getServer();

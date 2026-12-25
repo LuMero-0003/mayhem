@@ -90,6 +90,9 @@ public final class MonsterDraftOverlay implements HudElement {
 			return;
 		}
 		Minecraft minecraft = Minecraft.getInstance();
+		if (minecraft.debugEntries.isOverlayVisible()) {
+			return;
+		}
 		Font font = minecraft.font;
 		MonsterDraftPayload draft = current;
 		int cards = Math.max(1, draft.cards().size());

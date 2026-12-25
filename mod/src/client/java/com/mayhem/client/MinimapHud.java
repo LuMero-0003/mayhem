@@ -61,7 +61,7 @@ public final class MinimapHud implements HudElement {
 			return;
 		}
 		drawBorderWarning(graphics, level, player);
-		if (!state.enabled() || AugmentHud.hiddenByScreen(minecraft)) {
+		if (!state.enabled() || AugmentHud.hidden(minecraft)) {
 			return;
 		}
 		WorldBorder border = level.getWorldBorder();

@@ -85,6 +85,9 @@ public final class StartEffectOverlay implements HudElement {
 			return;
 		}
 		Minecraft minecraft = Minecraft.getInstance();
+		if (minecraft.debugEntries.isOverlayVisible()) {
+			return;
+		}
 		Font font = minecraft.font;
 		int cx = graphics.guiWidth() / 2;
 		int cy = graphics.guiHeight() / 2 - 20;

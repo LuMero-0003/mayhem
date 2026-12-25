@@ -78,6 +78,12 @@ public final class BrRespawn {
 		return WAITING.containsKey(player.getUUID());
 	}
 
+	/** 부활까지 남은 tick. 기다리는 중이 아니면 0 */
+	public static int remaining(ServerPlayer player) {
+		Pending pending = WAITING.get(player.getUUID());
+		return pending == null ? 0 : (int) Math.max(1, pending.reviveTick() - player.level().getServer().getTickCount());
+	}
+
 	/** 1초마다: 부활 대기 카운트다운·부활, 접속 끊김 탈락. */
 	static void tickSecond(MinecraftServer server) {
 		tickSecond(server, server.getTickCount());

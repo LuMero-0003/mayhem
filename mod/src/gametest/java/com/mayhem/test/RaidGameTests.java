@@ -1778,6 +1778,32 @@ public class RaidGameTests {
 		helper.succeed();
 	}
 
+	/** 팀 HUD: 토벌대끼리만 보인다. 부활 대기·탈락·접속 끊김을 구분하고 탈락자는 맨 뒤 */
+	@GameTest
+	public void partyShowsHunters(GameTestHelper helper) {
+		MinecraftServer server = helper.getLevel().getServer();
+		List<ServerPlayer> players = fightRaid(helper, 4);
+		RaidState.get(server).setSettings(new RaidSettings(3, 5, 10, 5, 2, 10, 7, 5, 100, 100));
+		ServerPlayer viewer = players.get(1);
+		check(helper, com.mayhem.game.PartyStatus.view(server, players.getFirst()).members().isEmpty(), "the boss sees no hunter health");
+		check(helper, com.mayhem.game.PartyStatus.view(server, viewer).members().size() == 3, "the other three hunters");
+		ServerPlayer waiting = players.get(2);
+		die(waiting);
+		net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents.AFTER_RESPAWN.invoker().afterRespawn(waiting, waiting, false);
+		die(players.get(3));
+		tickRaid(helper, 1);
+		die(players.get(3));
+		players.get(4).connection.onDisconnect(new net.minecraft.network.DisconnectionDetails(net.minecraft.network.chat.Component.literal("test")));
+		var members = com.mayhem.game.PartyStatus.view(server, viewer).members();
+		var statuses = members.stream().map(com.mayhem.network.PartyPayload.Member::status).toList();
+		check(helper, members.size() == 3 && statuses.containsAll(List.of(com.mayhem.network.PartyPayload.Status.WAITING,
+				com.mayhem.network.PartyPayload.Status.OFFLINE)) && statuses.getLast() == com.mayhem.network.PartyPayload.Status.OUT, "statuses " + members);
+		check(helper, members.stream().anyMatch(m -> m.status() == com.mayhem.network.PartyPayload.Status.WAITING && m.respawn() == 10 && m.lives() == 1),
+				"respawn time " + members);
+		endRaid(helper);
+		helper.succeed();
+	}
+
 	@GameTest
 	public void respawnsWithoutTheDeathScreen(GameTestHelper helper) {
 		for (var level : helper.getLevel().getServer().getAllLevels()) {

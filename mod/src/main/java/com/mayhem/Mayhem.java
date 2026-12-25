@@ -117,6 +117,7 @@ public class Mayhem implements ModInitializer {
 		ClearService.register();
 		BattleRoyale.register();
 		com.mayhem.game.Minimap.register();
+		com.mayhem.game.PartyStatus.register();
 		ShopService.register();
 		ShopNetworking.register();
 		com.mayhem.skill.SkillService.register();

@@ -106,13 +106,16 @@ public final class RaidHud implements HudElement {
 		}
 		Font font = minecraft.font;
 		boolean boss = TopView.boss();
-		top(graphics, font);
+		boolean debug = AugmentHud.hidden(minecraft);
+		if (!debug) {
+			top(graphics, font);
+		}
 		if (state.me().respawn() > 0) {
 			respawn(graphics, font, state.me().respawn());
 		}
 		if (boss) {
 			bossPanel(graphics, font);
-			if (state.phase() == RaidPhase.SEAL) {
+			if (state.phase() == RaidPhase.SEAL && !debug) {
 				describeSkills(graphics, font);
 			}
 		}

@@ -9,7 +9,8 @@
 			"com.mayhem.test.AugmentClientGameTest",
 			"com.mayhem.test.WorldReopenClientGameTest",
 			"com.mayhem.test.VersionCheckClientGameTest",
-			"com.mayhem.test.RaidClientGameTest"
+			"com.mayhem.test.RaidClientGameTest",
+			"com.mayhem.test.PartyHudClientGameTest"
 		],
 		"fabric-gametest": [
 			"com.mayhem.test.AugmentGameTests",

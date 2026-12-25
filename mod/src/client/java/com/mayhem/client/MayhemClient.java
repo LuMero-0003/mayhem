@@ -75,6 +75,8 @@ public class MayhemClient implements ClientModInitializer {
 				(payload, context) -> ClientGameHistory.receive(context.client(), payload));
 		ClientPlayNetworking.registerGlobalReceiver(com.mayhem.network.MinimapPayload.TYPE,
 				(payload, context) -> MinimapHud.apply(payload));
+		ClientPlayNetworking.registerGlobalReceiver(com.mayhem.network.PartyPayload.TYPE,
+				(payload, context) -> PartyHud.apply(payload));
 		ClientPlayNetworking.registerGlobalReceiver(com.mayhem.network.KillFeedPayload.TYPE,
 				(payload, context) -> KillFeedHud.add(payload));
 		ClientPlayNetworking.registerGlobalReceiver(BattleRoyaleStatePayload.TYPE,
@@ -113,6 +115,7 @@ public class MayhemClient implements ClientModInitializer {
 			BattleRoyaleHud.reset();
 			com.mayhem.client.raid.RaidHud.reset();
 			MinimapHud.reset();
+			PartyHud.reset();
 			MonsterDraftOverlay.reset();
 			ClientSkillState.reset();
 			VisualCueManager.stop();
@@ -148,6 +151,7 @@ public class MayhemClient implements ClientModInitializer {
 		HudElementRegistry.addLast(Mayhem.id("clear_objectives"), new ClearHud());
 		HudElementRegistry.addLast(Mayhem.id("battle_royale"), new BattleRoyaleHud());
 		HudElementRegistry.addLast(Mayhem.id("minimap"), new MinimapHud());
+		HudElementRegistry.addLast(Mayhem.id("party"), new PartyHud());
 		HudElementRegistry.addLast(Mayhem.id("kill_feed"), new KillFeedHud());
 		HudElementRegistry.addLast(Mayhem.id("active_bar"), new ActiveBarHud());
 		HudElementRegistry.addLast(Mayhem.id("start_effect"), new StartEffectOverlay());

@@ -100,6 +100,9 @@ public final class KillFeedHud implements HudElement {
 			return;
 		}
 		Minecraft minecraft = Minecraft.getInstance();
+		if (minecraft.debugEntries.isOverlayVisible()) {
+			return;
+		}
 		Font font = minecraft.font;
 		int right = graphics.guiWidth() - 6;
 		int top = ClientSettings.get().minimapTopRight ? 6 + MinimapHud.SIZE + 18 : 6;
