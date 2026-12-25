@@ -1308,4 +1308,196 @@ public class RaidGameTests {
 			helper.fail(message);
 		}
 	}
+
+	// ---- 화면·관리자·결과 ----
+
+	private static ServerPlayer admin(GameTestHelper helper) {
+		return player(helper);
+	}
+
+	private static void admin(ServerPlayer admin, com.mayhem.network.AdminActionPayload.Action action, int value, String target) {
+		com.mayhem.network.AdminNetworkingTestAccess.run(admin,
+				new com.mayhem.network.AdminActionPayload(action, value, target, Optional.empty(), Optional.empty()));
+	}
+
+	@GameTest
+	public void settingsOutOfRangeRejected(GameTestHelper helper) {
+		MinecraftServer server = helper.getLevel().getServer();
+		lobby(server);
+		RaidState state = RaidState.get(server);
+		state.setSettings(RaidSettings.DEFAULT);
+		ServerPlayer admin = admin(helper);
+		RaidSettings good = new RaidSettings(20, 120, 600, 90, 3, 10, 5, 4, 120, 80);
+		for (RaidSettings bad : List.of(new RaidSettings(20, -1, 600, 90, 3, 10, 5, 4, 120, 80),
+				new RaidSettings(20, 120, 600, 90, 0, 10, 5, 4, 120, 80))) {
+			com.mayhem.network.AdminNetworkingTestAccess.run(admin, com.mayhem.network.AdminActionPayload.raid(bad));
+			check(helper, state.settings().equals(RaidSettings.DEFAULT), "rejected " + bad);
+		}
+		com.mayhem.network.AdminNetworkingTestAccess.run(admin, com.mayhem.network.AdminActionPayload.raid(good));
+		check(helper, state.settings().equals(good), "applied, got " + state.settings());
+		GameState.get(server).start();
+		com.mayhem.network.AdminNetworkingTestAccess.run(admin, com.mayhem.network.AdminActionPayload.raid(RaidSettings.DEFAULT));
+		check(helper, state.settings().equals(good), "locked while running");
+		state.setSettings(RaidSettings.DEFAULT);
+		lobby(server);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void adminSetsUpRaid(GameTestHelper helper) {
+		MinecraftServer server = helper.getLevel().getServer();
+		lobby(server);
+		ServerPlayer admin = admin(helper);
+		admin(admin, com.mayhem.network.AdminActionPayload.Action.SET_BATTLE_ROYALE, 1, "");
+		admin(admin, com.mayhem.network.AdminActionPayload.Action.SET_BOSS_RAID, 1, "");
+		check(helper, GameState.get(server).bossRaid() && !GameState.get(server).battleRoyale(), "raid mode on");
+		admin(admin, com.mayhem.network.AdminActionPayload.Action.RAID_BOSS, 0, admin.getPlainTextName());
+		admin.getInventory().clearContent();
+		admin.getInventory().setItem(3, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.APPLE, 5));
+		admin(admin, com.mayhem.network.AdminActionPayload.Action.RAID_KIT, 1, "");
+		var view = com.mayhem.network.AdminNetworking.raidView(server);
+		check(helper, view.on() && view.kitSize() == 1 && view.boss().equals(admin.getPlainTextName()), "view " + view);
+		admin(admin, com.mayhem.network.AdminActionPayload.Action.RAID_BOSS, 0, "nobody_here");
+		check(helper, RaidState.get(server).chosenBoss().isPresent(), "an unknown name changes nothing");
+		admin(admin, com.mayhem.network.AdminActionPayload.Action.RAID_BOSS, 0, "");
+		admin(admin, com.mayhem.network.AdminActionPayload.Action.RAID_KIT, 0, "");
+		check(helper, RaidState.get(server).chosenBoss().isEmpty() && RaidState.get(server).kit().isEmpty(), "random boss, default kit");
+		admin(admin, com.mayhem.network.AdminActionPayload.Action.SET_BOSS_RAID, 0, "");
+		check(helper, !GameState.get(server).bossRaid(), "raid mode off");
+		lobby(server);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void presetKeepsRaidSettings(GameTestHelper helper) throws java.io.IOException {
+		MinecraftServer server = helper.getLevel().getServer();
+		GameState state = raid(server);
+		RaidState raid = RaidState.get(server);
+		com.mayhem.game.Presets.setDirectory(java.nio.file.Files.createTempDirectory("mayhem-raid-presets"));
+		try {
+			RaidSettings custom = new RaidSettings(20, 120, 600, 90, 3, 10, 5, 4, 120, 80);
+			raid.setSettings(custom);
+			raid.setKit(List.of(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.APPLE, 5)));
+			check(helper, com.mayhem.game.Presets.save(server, "raid") == com.mayhem.game.Presets.Result.OK, "saved");
+			state.setBossRaid(false);
+			raid.setSettings(RaidSettings.DEFAULT);
+			raid.setKit(List.of());
+			check(helper, com.mayhem.game.Presets.load(server, "raid") == com.mayhem.game.Presets.Result.OK, "loaded");
+			check(helper, state.bossRaid() && !state.battleRoyale(), "mode restored");
+			check(helper, raid.settings().equals(custom), "settings restored, got " + raid.settings());
+			check(helper, raid.kit().size() == 1 && raid.kit().getFirst().getCount() == 5, "kit restored");
+			check(helper, com.mayhem.game.Presets.load(server, "@arena") == com.mayhem.game.Presets.Result.OK
+					&& state.battleRoyale() && !state.bossRaid(), "a battle royale preset leaves raid mode");
+			check(helper, com.mayhem.game.Presets.load(server, "@classic") == com.mayhem.game.Presets.Result.OK, "classic");
+		} finally {
+			raid.setSettings(RaidSettings.DEFAULT);
+			raid.setKit(List.of());
+			com.mayhem.augment.AugmentBans.get(server).set(List.of());
+			com.mayhem.game.MatchSettings.get(server).setKit(List.of());
+			state.setBattleRoyaleSettings(com.mayhem.game.BattleRoyaleSettings.DEFAULT);
+			state.setTierWeights(com.mayhem.augment.TierWeights.DEFAULT);
+			state.setXpRules(com.mayhem.augment.XpRules.DEFAULT);
+			state.setFragmentRules(com.mayhem.augment.FragmentRules.DEFAULT);
+			state.setMonsterRules(com.mayhem.monster.MonsterRules.DEFAULT);
+			state.setClearSettings(com.mayhem.game.ClearSettings.DEFAULT);
+			com.mayhem.game.Presets.setDirectory(net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir()
+					.resolve("mayhem").resolve("presets"));
+			lobby(server);
+		}
+		helper.succeed();
+	}
+
+	@GameTest
+	public void onlyBossCanPick(GameTestHelper helper) {
+		RaidState raid = RaidState.get(helper.getLevel().getServer());
+		List<ServerPlayer> players = startRaid(helper, 1);
+		var pick = new com.mayhem.network.RaidActionPayload(Optional.of(GIANT));
+		com.mayhem.raid.RaidNetworking.action(players.get(1), pick);
+		check(helper, raid.phase() == RaidPhase.PICK, "a hunter cannot pick");
+		com.mayhem.raid.RaidNetworking.action(players.getFirst(),
+				new com.mayhem.network.RaidActionPayload(Optional.of(com.mayhem.Mayhem.id("nothing"))));
+		check(helper, raid.phase() == RaidPhase.PICK, "not offered");
+		com.mayhem.raid.RaidNetworking.action(players.getFirst(), pick);
+		check(helper, raid.phase() != RaidPhase.PICK && raid.boss().equals(Optional.of(GIANT)), "the boss picks");
+		Arena.finishJobs();
+		com.mayhem.raid.RaidNetworking.action(players.getFirst(), com.mayhem.network.RaidActionPayload.READY);
+		check(helper, BossRaid.readyCount() == 0, "the boss has nothing to get ready");
+		com.mayhem.raid.RaidNetworking.action(players.get(1), com.mayhem.network.RaidActionPayload.READY);
+		check(helper, BossRaid.readyCount() == 1, "the hunter is ready");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 사람마다 볼 것만 간다 */
+	@GameTest
+	public void stateIsPerPlayer(GameTestHelper helper) {
+		List<ServerPlayer> players = startRaid(helper, 1);
+		ServerPlayer boss = players.getFirst();
+		ServerPlayer hunter = players.get(1);
+		ServerPlayer watcher = player(helper);
+		var role = com.mayhem.network.RaidStatePayload.Role.class.getEnumConstants();
+		var view = com.mayhem.raid.RaidNetworking.view(boss);
+		check(helper, view.phase() == RaidPhase.PICK && view.seconds() == 3 && view.me().role() == role[2]
+				&& view.me().offered().contains(GIANT), "boss picks " + view);
+		check(helper, com.mayhem.raid.RaidNetworking.view(hunter).me().offered().isEmpty(), "hunters do not see the choices");
+		BossRaid.pickBoss(boss, GIANT);
+		Arena.finishJobs();
+		BossRaid.ready(hunter);
+		view = com.mayhem.raid.RaidNetworking.view(hunter);
+		check(helper, view.phase() == RaidPhase.SEAL && view.me().ready() && view.ready() == 1 && view.hunters() == 1, "ready " + view);
+		tickRaid(helper, 1);
+		press(boss, 0, 0, 10);
+		SiegeGiant.broke(boss, 25);
+		view = com.mayhem.raid.RaidNetworking.view(boss);
+		check(helper, view.phase() == RaidPhase.FIGHT && view.boss().id().equals(Optional.of(GIANT))
+				&& view.boss().maxHealth() == boss.getMaxHealth() && view.boss().health() == boss.getHealth() && view.boss().armor() == 2,
+				"boss bar " + view);
+		check(helper, view.me().skills().size() == 3 && view.me().skills().getFirst().id().equals("giant_charge")
+				&& view.me().skills().getFirst().remaining() > 0 && view.me().skills().get(1).remaining() == 0, "cooldowns " + view.me());
+		view = com.mayhem.raid.RaidNetworking.view(hunter);
+		check(helper, view.me().role() == role[1] && view.me().lives() == 2 && view.me().skills().isEmpty(), "hunter " + view.me());
+		check(helper, com.mayhem.raid.RaidNetworking.view(watcher).me().role() == role[0], "late player watches");
+		endRaid(helper);
+		check(helper, com.mayhem.raid.RaidNetworking.view(hunter).equals(com.mayhem.network.RaidStatePayload.INACTIVE), "nothing afterwards");
+		helper.succeed();
+	}
+
+	/** 이긴 쪽 먼저, 토벌대는 보스에게 준 피해 순 */
+	@GameTest
+	public void resultRanksByBossDamage(GameTestHelper helper) {
+		MinecraftServer server = helper.getLevel().getServer();
+		List<ServerPlayer> players = fightRaid(helper, 3);
+		GameState state = GameState.get(server);
+		float[] dealt = {500, 10, 90, 40};
+		for (int i = 0; i < 4; i++) {
+			float amount = dealt[i];
+			String name = "raider" + i;
+			state.updateStats(players.get(i).getUUID(), name, s -> s.addDealt(amount, "w|minecraft:bow"));
+		}
+		// 결과의 이름은 접속 중인 이름이라 피해량으로 순서를 본다
+		var result = com.mayhem.game.GameResults.build(server, net.minecraft.network.chat.Component.literal("end"));
+		check(helper, result.boss().isPresent(), "raid result names the boss");
+		List<Float> order = result.players().stream().map(e -> e.combat().damageDealt()).toList();
+		check(helper, order.equals(List.of(500F, 90F, 40F, 10F)), "by damage, got " + order);
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 이전 형식으로 저장된 기록은 요약만 보인다 */
+	@GameTest
+	public void oldHistoryStillLists(GameTestHelper helper) {
+		MinecraftServer server = helper.getLevel().getServer();
+		var current = com.mayhem.game.GameHistory.get(server);
+		var ops = server.registryAccess().createSerializationContext(com.mojang.serialization.JsonOps.INSTANCE);
+		var old = com.google.gson.JsonParser.parseString("""
+				{"next_id": 8, "games": [{"id": 7, "ended_at": 1, "battle_royale": true, "duration": 1200, "headline": "old game",
+				"winners": ["a"], "players": 2, "format": 1, "data": [1, 2, 3]}]}""");
+		server.getDataStorage().set(com.mayhem.game.GameHistory.TYPE,
+				com.mayhem.game.GameHistory.TYPE.codec().parse(ops, old).getOrThrow());
+		var list = com.mayhem.game.GameHistory.summaries(server);
+		check(helper, list.size() == 1 && list.getFirst().id() == 7 && !list.getFirst().detail() && !list.getFirst().bossRaid(), "summary only " + list);
+		check(helper, com.mayhem.game.GameHistory.detail(server, 7) == null, "no detail");
+		server.getDataStorage().set(com.mayhem.game.GameHistory.TYPE, current);
+		helper.succeed();
+	}
 }

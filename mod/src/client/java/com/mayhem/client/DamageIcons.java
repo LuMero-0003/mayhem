@@ -49,6 +49,7 @@ public final class DamageIcons {
 						.map(com.mayhem.augment.AugmentIcons::stack).orElse(ItemStack.EMPTY);
 				yield new Source(icon, rid == null ? Component.literal(id) : AugmentCard.name(rid), icon.isEmpty() ? OTHER : null);
 			}
+			case "b" -> new Source(ItemStack.EMPTY, com.mayhem.client.raid.RaidHud.skillName(id), com.mayhem.client.raid.RaidHud.skillIcon(id));
 			// 시너지: 그 시너지의 대표 증강 아이콘(호출하는 쪽이 정함), 모르면 책
 			case "s" -> new Source(rid == null ? new ItemStack(Items.BOOK) : augmentIcon.apply(rid)
 					.map(com.mayhem.augment.AugmentIcons::stack).orElseGet(() -> new ItemStack(Items.BOOK)),

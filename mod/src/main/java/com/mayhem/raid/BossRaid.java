@@ -75,6 +75,7 @@ public final class BossRaid {
 		Telegraphs.register();
 		BossInput.register();
 		BossSkills.init();
+		RaidNetworking.register();
 		ServerMemory.onStop(BossRaid::forget);
 		ServerTickEvents.END_SERVER_TICK.register(BossRaid::tick);
 		ServerLifecycleEvents.SERVER_STARTED.register(BossRaid::recover);
@@ -223,6 +224,10 @@ public final class BossRaid {
 		if (raid.phase() == RaidPhase.SEAL && raid.hunter(player.getUUID()) && !READY.remove(player.getUUID())) {
 			READY.add(player.getUUID());
 		}
+	}
+
+	public static boolean isReady(UUID player) {
+		return READY.contains(player);
 	}
 
 	public static int readyCount() {

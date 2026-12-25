@@ -4,6 +4,7 @@ import com.mayhem.Mayhem;
 import io.netty.buffer.ByteBuf;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentSerialization;
@@ -16,8 +17,9 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  *
  * @param headline      종료 사유 문구(협동 클리어·개인전 승자·배틀로얄 우승 등)
  * @param durationTicks 진행 시간(RUNNING tick)
+ * @param boss          보스전이면 보스 플레이어의 이름
  */
-public record GameResultPayload(Component headline, boolean battleRoyale, long durationTicks, List<Entry> players)
+public record GameResultPayload(Component headline, boolean battleRoyale, long durationTicks, List<Entry> players, Optional<String> boss)
 		implements CustomPacketPayload {
 	public static final Type<GameResultPayload> TYPE = new Type<>(Mayhem.id("game_result"));
 
@@ -26,6 +28,7 @@ public record GameResultPayload(Component headline, boolean battleRoyale, long d
 			ByteBufCodecs.BOOL, GameResultPayload::battleRoyale,
 			ByteBufCodecs.VAR_LONG, GameResultPayload::durationTicks,
 			Entry.CODEC.<RegistryFriendlyByteBuf>cast().apply(ByteBufCodecs.list(256)), GameResultPayload::players,
+			ByteBufCodecs.optional(ByteBufCodecs.stringUtf8(64)), GameResultPayload::boss,
 			GameResultPayload::new);
 
 	/**

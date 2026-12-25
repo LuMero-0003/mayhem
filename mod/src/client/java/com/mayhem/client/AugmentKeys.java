@@ -31,6 +31,10 @@ public final class AugmentKeys {
 	public static final KeyMapping LOADOUT = KeyMappingHelper.registerKeyMapping(new KeyMapping(
 			"key.mayhem.loadout", InputConstants.Type.KEYBOARD, InputConstants.KEY_K, CATEGORY));
 
+	/** 보스전 봉인 중 준비 완료. */
+	public static final KeyMapping RAID_READY = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+			"key.mayhem.raid_ready", InputConstants.Type.KEYBOARD, InputConstants.KEY_J, CATEGORY));
+
 	/** 액티브 증강 슬롯 1~3. 바닐라 기본 키(크리에이티브 단축바 저장 C·불러오기 X 등)와 겹치지 않게 R·V·Z. */
 	public static final KeyMapping[] ACTIVE = {
 			KeyMappingHelper.registerKeyMapping(new KeyMapping("key.mayhem.active_1", InputConstants.Type.KEYBOARD,
@@ -60,6 +64,11 @@ public final class AugmentKeys {
 						ClientSkillState.use(i);
 					}
 				}
+			}
+		}
+		while (RAID_READY.consumeClick()) {
+			if (minecraft.player != null && minecraft.gui.screen() == null) {
+				com.mayhem.client.raid.RaidHud.ready();
 			}
 		}
 		while (ADMIN.consumeClick()) {

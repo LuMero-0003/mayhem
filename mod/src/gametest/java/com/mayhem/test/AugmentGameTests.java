@@ -288,6 +288,7 @@ public class AugmentGameTests {
 		if (!state.isConfigurable()) {
 			state.reset();
 		}
+		state.setBossRaid(false);
 		state.start();
 		ServerPlayer player = helper.makeMockServerPlayerInLevel();
 

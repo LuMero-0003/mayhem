@@ -11,6 +11,11 @@ public final class AdminNetworkingTestAccess {
 		return AdminNetworking.isAdmin(player);
 	}
 
+	/** 권한 확인을 건너뛴다: mock 플레이어는 op로 만들 수 없다 */
+	public static void run(ServerPlayer player, AdminActionPayload payload) {
+		AdminNetworking.run(player, payload);
+	}
+
 	public static void handle(ServerPlayer player, AdminActionPayload payload) {
 		AdminNetworking.handle(player, payload);
 	}

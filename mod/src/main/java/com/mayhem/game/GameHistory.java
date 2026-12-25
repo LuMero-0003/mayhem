@@ -29,12 +29,12 @@ import org.jspecify.annotations.Nullable;
  */
 public final class GameHistory extends SavedData {
 	public static final int MAX_GAMES = 50;
-	public static final int FORMAT = 1;
+	public static final int FORMAT = 2;
 	/** 목록 줄 툴팁에 보이는 순위 줄 수 */
 	public static final int SUMMARY_ROWS = 16;
 
 	private record Game(int id, long endedAt, boolean battleRoyale, long durationTicks, Component headline,
-			List<String> winners, int players, int format, ByteBuffer data) {
+			List<String> winners, int players, int format, ByteBuffer data, boolean bossRaid) {
 		static final Codec<Game> CODEC = RecordCodecBuilder.create(i -> i.group(
 				Codec.INT.fieldOf("id").forGetter(Game::id),
 				Codec.LONG.fieldOf("ended_at").forGetter(Game::endedAt),
@@ -44,7 +44,8 @@ public final class GameHistory extends SavedData {
 				Codec.STRING.listOf().optionalFieldOf("winners", List.of()).forGetter(Game::winners),
 				Codec.INT.fieldOf("players").forGetter(Game::players),
 				Codec.INT.fieldOf("format").forGetter(Game::format),
-				Codec.BYTE_BUFFER.fieldOf("data").forGetter(Game::data)
+				Codec.BYTE_BUFFER.fieldOf("data").forGetter(Game::data),
+				Codec.BOOL.optionalFieldOf("boss_raid", false).forGetter(Game::bossRaid)
 		).apply(i, Game::new));
 
 		GameHistoryPayloads.Summary summary(MinecraftServer server) {
@@ -52,7 +53,7 @@ public final class GameHistory extends SavedData {
 			List<GameHistoryPayloads.Row> rows = result == null ? List.of() : result.players().stream()
 					.limit(SUMMARY_ROWS).map(GameHistoryPayloads.Row::of).toList();
 			return new GameHistoryPayloads.Summary(id, endedAt, battleRoyale, durationTicks, headline, winners, players,
-					result != null, rows);
+					result != null, rows, bossRaid);
 		}
 	}
 
@@ -95,7 +96,7 @@ public final class GameHistory extends SavedData {
 				.map(GameResultPayload.Entry::name).toList();
 		history.games.add(new Game(history.nextId++, System.currentTimeMillis(), result.battleRoyale(),
 				result.durationTicks(), result.headline(), winners, result.players().size(), FORMAT,
-				ByteBuffer.wrap(encode(server, result))));
+				ByteBuffer.wrap(encode(server, result)), result.boss().isPresent()));
 		while (history.games.size() > MAX_GAMES) {
 			history.games.removeFirst();
 		}

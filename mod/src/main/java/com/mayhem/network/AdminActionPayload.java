@@ -18,7 +18,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  * @param clear    SET_CLEAR일 때만(대기실에서만 적용)
  */
 public record AdminActionPayload(Action action, int value, String target, Optional<AdminSettings> settings,
-		Optional<ClearSettings> clear, Optional<Identifier> augment) implements CustomPacketPayload {
+		Optional<ClearSettings> clear, Optional<Identifier> augment, Optional<com.mayhem.raid.RaidSettings> raid) implements CustomPacketPayload {
 	public static final Type<AdminActionPayload> TYPE = new Type<>(Mayhem.id("admin_action"));
 
 	public static final StreamCodec<ByteBuf, AdminActionPayload> CODEC = StreamCodec.composite(
@@ -29,11 +29,21 @@ public record AdminActionPayload(Action action, int value, String target, Option
 			ByteBufCodecs.optional(AdminSettings.STREAM_CODEC), AdminActionPayload::settings,
 			ByteBufCodecs.optional(AdminSettings.CLEAR_SETTINGS), AdminActionPayload::clear,
 			ByteBufCodecs.optional(Identifier.STREAM_CODEC), AdminActionPayload::augment,
+			ByteBufCodecs.optional(com.mayhem.raid.RaidSettings.STREAM_CODEC), AdminActionPayload::raid,
 			AdminActionPayload::new);
 
 	public AdminActionPayload(Action action, int value, String target, Optional<AdminSettings> settings,
 			Optional<ClearSettings> clear) {
 		this(action, value, target, settings, clear, Optional.empty());
+	}
+
+	public AdminActionPayload(Action action, int value, String target, Optional<AdminSettings> settings,
+			Optional<ClearSettings> clear, Optional<Identifier> augment) {
+		this(action, value, target, settings, clear, augment, Optional.empty());
+	}
+
+	public static AdminActionPayload raid(com.mayhem.raid.RaidSettings raid) {
+		return new AdminActionPayload(Action.APPLY_RAID, 0, "", Optional.empty(), Optional.empty(), Optional.empty(), Optional.of(raid));
 	}
 
 	public enum Action {
@@ -78,7 +88,15 @@ public record AdminActionPayload(Action action, int value, String target, Option
 		/** 증강 밴(value 1) / 해제(value 0), augment = 증강 id(2026-12-20) */
 		BAN_AUGMENT,
 		/** 시너지 전체 밴(value 1) / 해제(value 0), target = 시너지 태그 */
-		BAN_SYNERGY
+		BAN_SYNERGY,
+		/** 보스전 모드 켜기/끄기(value 0/1). 켜면 배틀로얄은 꺼진다. 아래 셋과 함께 대기실에서만 */
+		SET_BOSS_RAID,
+		/** 보스전 규칙(raid) */
+		APPLY_RAID,
+		/** 다음 판의 보스(target = 플레이어 이름, 비우면 무작위) */
+		RAID_BOSS,
+		/** 보스전 기본템 = 관리자 인벤토리(value 1) / 기본 구성(value 0) */
+		RAID_KIT
 	}
 
 	public static AdminActionPayload of(Action action) {

@@ -36,7 +36,7 @@ public final class GameHistoryPayloads {
 	 * @param rows     목록 줄에 마우스를 올렸을 때의 순위 요약(결과 화면 순서, 상세를 열 수 없으면 비어 있음)
 	 */
 	public record Summary(int id, long endedAt, boolean battleRoyale, long durationTicks, Component headline,
-			List<String> winners, int players, boolean detail, List<Row> rows) {
+			List<String> winners, int players, boolean detail, List<Row> rows, boolean bossRaid) {
 		public static final StreamCodec<RegistryFriendlyByteBuf, Summary> CODEC = StreamCodec.composite(
 				ByteBufCodecs.VAR_INT, Summary::id,
 				ByteBufCodecs.VAR_LONG, Summary::endedAt,
@@ -47,6 +47,7 @@ public final class GameHistoryPayloads {
 				ByteBufCodecs.VAR_INT, Summary::players,
 				ByteBufCodecs.BOOL, Summary::detail,
 				Row.CODEC.<RegistryFriendlyByteBuf>cast().apply(ByteBufCodecs.list(16)), Summary::rows,
+				ByteBufCodecs.BOOL, Summary::bossRaid,
 				Summary::new);
 	}
 

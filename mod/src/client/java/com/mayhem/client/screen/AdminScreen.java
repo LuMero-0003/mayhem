@@ -44,7 +44,8 @@ public class AdminScreen extends Screen {
 		PLAYERS,
 		BATTLE_ROYALE,
 		/** 배틀로얄 진행·조각 규칙(2026-12-14) */
-		BR_RULES;
+		BR_RULES,
+		BOSS_RAID;
 
 		Component label() {
 			return Component.translatable("mayhem.admin.tab." + name().toLowerCase(Locale.ROOT));
@@ -106,7 +107,17 @@ public class AdminScreen extends Screen {
 		new Field("br.frag.supply", Tab.BR_RULES, 1, s -> str(s.battleRoyale().fragments().supply())),
 		new Field("br.frag.phase", Tab.BR_RULES, 1, s -> str(s.battleRoyale().fragments().phase())),
 		new Field("br.frag.chest_percent", Tab.BR_RULES, 1, s -> str(s.battleRoyale().fragments().chestPercent())),
-		new Field("br.frag.mob_percent", Tab.BR_RULES, 1, s -> str(s.battleRoyale().fragments().mobPercent())));
+		new Field("br.frag.mob_percent", Tab.BR_RULES, 1, s -> str(s.battleRoyale().fragments().mobPercent())),
+		new Field("raid.pick_seconds", Tab.BOSS_RAID, 0, s -> ""),
+		new Field("raid.seal_seconds", Tab.BOSS_RAID, 0, s -> ""),
+		new Field("raid.fight_seconds", Tab.BOSS_RAID, 0, s -> ""),
+		new Field("raid.collapse_seconds", Tab.BOSS_RAID, 0, s -> ""),
+		new Field("raid.lives", Tab.BOSS_RAID, 0, s -> ""),
+		new Field("raid.respawn_seconds", Tab.BOSS_RAID, 1, s -> ""),
+		new Field("raid.start_tokens", Tab.BOSS_RAID, 1, s -> ""),
+		new Field("raid.start_fragments", Tab.BOSS_RAID, 1, s -> ""),
+		new Field("raid.health_percent", Tab.BOSS_RAID, 1, s -> ""),
+		new Field("raid.damage_percent", Tab.BOSS_RAID, 1, s -> ""));
 
 	private AdminStatePayload state;
 	private Tab tab = Tab.GAME;
@@ -146,6 +157,17 @@ public class AdminScreen extends Screen {
 		this.state = state;
 		drafts.clear();
 		FIELDS.forEach(f -> drafts.put(f.key(), f.read().apply(state.settings())));
+		var raid = state.match().raid().settings();
+		drafts.put("raid.pick_seconds", str(raid.pickSeconds()));
+		drafts.put("raid.seal_seconds", str(raid.sealSeconds()));
+		drafts.put("raid.fight_seconds", str(raid.fightSeconds()));
+		drafts.put("raid.collapse_seconds", str(raid.collapseSeconds()));
+		drafts.put("raid.lives", str(raid.lives()));
+		drafts.put("raid.respawn_seconds", str(raid.respawnSeconds()));
+		drafts.put("raid.start_tokens", str(raid.startTokens()));
+		drafts.put("raid.start_fragments", str(raid.startFragments()));
+		drafts.put("raid.health_percent", str(raid.healthPercent()));
+		drafts.put("raid.damage_percent", str(raid.damagePercent()));
 		monsterEnabledDraft = state.settings().monsterRules().enabled();
 		blockDimensionsDraft = state.settings().battleRoyale().blockDimensions();
 		rosterVisibilityDraft = state.settings().battleRoyale().rosterVisibility();
@@ -184,7 +206,7 @@ public class AdminScreen extends Screen {
 			case GAME -> initGame();
 			case SETTINGS -> initSettings();
 			case CLEAR -> initClear();
-			case AUGMENT, MONSTER, BATTLE_ROYALE, BR_RULES -> initNumbers();
+			case AUGMENT, MONSTER, BATTLE_ROYALE, BR_RULES, BOSS_RAID -> initNumbers();
 			case PLAYERS -> initPlayers();
 		}
 	}
@@ -208,7 +230,7 @@ public class AdminScreen extends Screen {
 		addRenderableWidget(reset);
 
 		// 몬스터 진영: 즉시 1라운드 뽑기 / 초기화(진행 중 야생에서만 의미 있음)
-		boolean wildRunning = !state.battleRoyale() && state.phase() != GamePhase.LOBBY;
+		boolean wildRunning = !state.battleRoyale() && !state.match().raid().on() && state.phase() != GamePhase.LOBBY;
 		Button monsterDraft = MayhemButton.builder(Component.translatable("mayhem.admin.monster.draft"),
 				b -> send(Action.MONSTER_DRAFT, 0, "")).bounds(left(), y + 28, 148, 20).build();
 		monsterDraft.active = wildRunning;
@@ -241,9 +263,17 @@ public class AdminScreen extends Screen {
 			return;
 		}
 		int y = 70;
-		Button mode = MayhemButton.builder(Component.translatable("mayhem.admin.game.battle_royale",
-						Component.translatable(state.battleRoyale() ? "options.on" : "options.off")),
-				b -> send(Action.SET_BATTLE_ROYALE, state.battleRoyale() ? 0 : 1, "")).bounds(left(), y, 300, 20).build();
+		// 모드: 야생 → 배틀로얄 → 보스전 → 야생
+		boolean raidOn = state.match().raid().on();
+		Button mode = MayhemButton.builder(Component.translatable("mayhem.admin.game.mode", Component.translatable(raidOn
+						? "mayhem.mode.boss_raid" : state.battleRoyale() ? "mayhem.mode.battle_royale" : "mayhem.mode.survival_clear")),
+				b -> {
+					if (raidOn) {
+						send(Action.SET_BOSS_RAID, 0, "");
+					} else {
+						send(state.battleRoyale() ? Action.SET_BOSS_RAID : Action.SET_BATTLE_ROYALE, 1, "");
+					}
+				}).bounds(left(), y, 300, 20).build();
 		mode.active = lobby;
 		addRenderableWidget(mode);
 
@@ -380,6 +410,10 @@ public class AdminScreen extends Screen {
 			}).bounds(left(), y + 4, 300, 20).build());
 			y += 28;
 		}
+		if (tab == Tab.BOSS_RAID) {
+			initBossRaid(y);
+			return;
+		}
 		if (tab == Tab.BR_RULES) {
 			initBrRules(y);
 			return;
@@ -415,6 +449,51 @@ public class AdminScreen extends Screen {
 			resetDrafts(state);
 			rebuildWidgets();
 		}).bounds(left() + 152, y + 8, 148, 20).build());
+	}
+
+	/** 보스전 탭 아래쪽: 다음 보스, 기본템, 적용·되돌리기. */
+	private void initBossRaid(int y) {
+		boolean lobby = state.phase() == GamePhase.LOBBY;
+		var raid = state.match().raid();
+		// 다음 보스: 무작위 → 접속자 차례대로 → 무작위
+		int next = raid.boss().isEmpty() ? 0 : state.players().indexOf(raid.boss()) + 1;
+		String nextBoss = next < state.players().size() ? state.players().get(next) : "";
+		Button boss = MayhemButton.builder(Component.translatable("mayhem.admin.raid.boss", raid.boss().isEmpty()
+				? Component.translatable("mayhem.admin.raid.random") : Component.literal(raid.boss())),
+				b -> send(Action.RAID_BOSS, 0, nextBoss)).bounds(left(), y + 4, 300, 20).build();
+		boss.active = lobby;
+		addRenderableWidget(boss);
+		Button saveKit = MayhemButton.builder(Component.translatable("mayhem.admin.br.kit_save"),
+				b -> send(Action.RAID_KIT, 1, "")).bounds(left(), y + 28, 148, 20).build();
+		saveKit.active = lobby;
+		addRenderableWidget(saveKit);
+		Button clearKit = MayhemButton.builder(Component.translatable("mayhem.admin.raid.kit_default"),
+				b -> send(Action.RAID_KIT, 0, "")).bounds(left() + 152, y + 28, 148, 20).build();
+		clearKit.active = lobby && raid.kitSize() > 0;
+		addRenderableWidget(clearKit);
+		Button apply = MayhemButton.builder(Component.translatable("mayhem.admin.apply"), b -> applyRaid())
+				.style(MayhemButton.Style.PRIMARY).bounds(left(), y + 52, 148, 20).build();
+		apply.active = lobby;
+		addRenderableWidget(apply);
+		addRenderableWidget(MayhemButton.builder(Component.translatable("mayhem.admin.revert"), b -> {
+			resetDrafts(state);
+			rebuildWidgets();
+		}).bounds(left() + 152, y + 52, 148, 20).build());
+	}
+
+	private void applyRaid() {
+		try {
+			var settings = new com.mayhem.raid.RaidSettings(num("raid.pick_seconds"), num("raid.seal_seconds"), num("raid.fight_seconds"), num("raid.collapse_seconds"), num("raid.lives"), num("raid.respawn_seconds"), num("raid.start_tokens"), num("raid.start_fragments"), num("raid.health_percent"), num("raid.damage_percent"));
+			if (!settings.isValid()) {
+				error("mayhem.admin.error.range");
+				return;
+			}
+			ClientPlayNetworking.send(AdminActionPayload.raid(settings));
+			message = Component.translatable("mayhem.admin.applied");
+			messageColor = 0xFF8FD18F;
+		} catch (NumberFormatException e) {
+			error("mayhem.admin.error.number");
+		}
 	}
 
 	/** 배틀로얄 규칙 탭 아래쪽: 켜기/끄기 4개, 중앙·기본템 버튼, 적용·되돌리기. */
@@ -790,7 +869,7 @@ public class AdminScreen extends Screen {
 					graphics.text(font, Component.translatable("mayhem.admin.settings.preset"), left(), 144, 0xFFBFC3CC);
 				}
 			}
-			case AUGMENT, MONSTER, BATTLE_ROYALE, BR_RULES -> {
+			case AUGMENT, MONSTER, BATTLE_ROYALE, BR_RULES, BOSS_RAID -> {
 				if (tab == Tab.BR_RULES) {
 					var options = state.settings().battleRoyale().options();
 					Component center = options.centerSet()
@@ -798,6 +877,12 @@ public class AdminScreen extends Screen {
 							: Component.translatable("mayhem.admin.br.center_none");
 					graphics.text(font, Component.translatable("mayhem.admin.br.status", center, state.match().kitSize()),
 							left(), height - 46, 0xFFBFC3CC);
+				}
+				if (tab == Tab.BOSS_RAID) {
+					int kit = state.match().raid().kitSize();
+					graphics.text(font, state.phase() != GamePhase.LOBBY ? Component.translatable("mayhem.admin.settings.locked")
+							: kit > 0 ? Component.translatable("mayhem.admin.raid.kit", kit)
+							: Component.translatable("mayhem.admin.raid.kit_is_default"), left(), height - 46, 0xFFBFC3CC);
 				}
 				if ((tab == Tab.BATTLE_ROYALE || tab == Tab.BR_RULES) && state.phase() != GamePhase.LOBBY) {
 					graphics.centeredText(font, Component.translatable("mayhem.admin.br.locked"), width / 2, 46, 0xFFFFCC33);

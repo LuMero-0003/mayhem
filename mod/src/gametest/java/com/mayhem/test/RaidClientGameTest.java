@@ -22,6 +22,7 @@ public class RaidClientGameTest implements FabricClientGameTest {
 					"arena dimension is empty");
 			showArena(context, world);
 			raid(context, world);
+			hunter(context, world);
 		}
 	}
 
@@ -122,9 +123,16 @@ public class RaidClientGameTest implements FabricClientGameTest {
 			com.mayhem.game.GameState.get(s).setBossRaid(true);
 			com.mayhem.raid.RaidState.get(s).setChosenBoss(java.util.Optional.of(s.getPlayerList().getPlayers().getFirst().getUUID()));
 			require(com.mayhem.command.MayhemCommand.doStartGame(s), "raid starts");
-			require(com.mayhem.raid.BossRaid.pickBoss(s.getPlayerList().getPlayers().getFirst(), com.mayhem.Mayhem.id("siege_giant")), "boss picked");
 		});
+		// 보스는 고르는 창에서 직접 고른다
+		context.waitForScreen(com.mayhem.client.screen.BossPickScreen.class);
+		context.waitTicks(5);
+		context.takeScreenshot(TestScreenshotOptions.of("raid_pick"));
+		context.clickScreenButton("Choose");
 		phase(context, world, com.mayhem.raid.RaidPhase.SEAL);
+		context.waitFor(mc -> mc.gui.screen() == null && com.mayhem.client.raid.RaidHud.state().phase() == com.mayhem.raid.RaidPhase.SEAL, 60);
+		context.waitTicks(30);
+		context.takeScreenshot(TestScreenshotOptions.of("raid_seal_boss"));
 		world.getServer().runOnServer(s -> com.mayhem.raid.BossRaid.ready(s.getPlayerList().getPlayerByName("Hunter")));
 		phase(context, world, com.mayhem.raid.RaidPhase.FIGHT);
 		context.waitFor(mc -> com.mayhem.client.raid.TopView.active() && mc.player.getScale() > 3, 60);
@@ -166,6 +174,52 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		world.getServer().runOnServer(s -> {
 			com.mayhem.game.GameState.get(s).setBossRaid(false);
 			s.getCommands().performPrefixedCommand(s.createCommandSourceStack(), "mayhem bot remove Hunter");
+		});
+	}
+
+	/** 이번에는 봇이 보스, 나는 토벌대: 준비 키와 토벌대 화면, 관리자 보스전 탭 */
+	private static void hunter(ClientGameTestContext context, TestSingleplayerContext world) {
+		world.getServer().runOnServer(s -> {
+			s.getCommands().performPrefixedCommand(s.createCommandSourceStack(), "mayhem bot add Giant");
+			var list = s.getPlayerList();
+			var me = list.getPlayers().getFirst();
+			list.op(me.nameAndId());
+			list.sendPlayerPermissionLevel(me);
+			com.mayhem.game.GameState.get(s).setBossRaid(true);
+			com.mayhem.raid.RaidState.get(s).setChosenBoss(java.util.Optional.of(list.getPlayerByName("Giant").getUUID()));
+		});
+		context.waitTicks(5);
+		context.getInput().pressKey(com.mayhem.client.AugmentKeys.ADMIN);
+		context.waitForScreen(com.mayhem.client.screen.AdminScreen.class);
+		context.clickScreenButton("Raid");
+		context.waitTicks(3);
+		context.takeScreenshot(TestScreenshotOptions.of("raid_admin"));
+		context.runOnClient(mc -> mc.gui.screen().children().stream()
+				.filter(w -> w instanceof net.minecraft.client.gui.components.EditBox)
+				.map(w -> (net.minecraft.client.gui.components.EditBox) w).findFirst().orElseThrow().setValue("20"));
+		context.clickScreenButton("Apply");
+		context.waitTicks(5);
+		require(world.getServer().computeOnServer(s -> com.mayhem.raid.RaidState.get(s).settings().pickSeconds()) == 20, "raid rules applied");
+		context.runOnClient(mc -> mc.gui.setScreen(null));
+		world.getServer().runOnServer(s -> {
+			com.mayhem.raid.RaidState.get(s).setSettings(com.mayhem.raid.RaidSettings.DEFAULT);
+			require(com.mayhem.command.MayhemCommand.doStartGame(s), "raid starts");
+			require(com.mayhem.raid.BossRaid.pickBoss(s.getPlayerList().getPlayerByName("Giant"), com.mayhem.Mayhem.id("siege_giant")), "bot is the boss");
+		});
+		phase(context, world, com.mayhem.raid.RaidPhase.SEAL);
+		context.waitFor(mc -> com.mayhem.client.raid.RaidHud.state().phase() == com.mayhem.raid.RaidPhase.SEAL, 60);
+		context.waitTicks(30);
+		require(context.computeOnClient(mc -> !com.mayhem.client.raid.TopView.boss()), "a hunter keeps the normal view");
+		context.takeScreenshot(TestScreenshotOptions.of("raid_seal_hunter"));
+		context.getInput().pressKey(com.mayhem.client.AugmentKeys.RAID_READY);
+		phase(context, world, com.mayhem.raid.RaidPhase.FIGHT);
+		context.waitTicks(20);
+		context.takeScreenshot(TestScreenshotOptions.of("raid_fight_hunter"));
+		world.getServer().runOnServer(s -> com.mayhem.command.MayhemCommand.resetGame(s));
+		context.waitFor(mc -> !com.mayhem.client.raid.RaidHud.state().active(), 100);
+		world.getServer().runOnServer(s -> {
+			com.mayhem.game.GameState.get(s).setBossRaid(false);
+			s.getCommands().performPrefixedCommand(s.createCommandSourceStack(), "mayhem bot remove Giant");
 		});
 	}
 

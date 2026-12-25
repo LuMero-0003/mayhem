@@ -6,6 +6,7 @@ import com.mayhem.command.MayhemCommand;
 import com.mayhem.game.ClearSettings;
 import com.mayhem.game.GameState;
 import com.mayhem.monster.MonsterAugments;
+import com.mayhem.raid.RaidState;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.network.chat.Component;
@@ -49,7 +50,13 @@ public final class AdminNetworking {
 						.toList(),
 				startEffectView(server),
 				new AdminStatePayload.MatchView(com.mayhem.game.MatchSettings.get(server).kit().size(),
-						com.mayhem.game.MatchSettings.get(server).minimap())));
+						com.mayhem.game.MatchSettings.get(server).minimap(), raidView(server))));
+	}
+
+	public static AdminStatePayload.RaidView raidView(MinecraftServer server) {
+		RaidState raid = RaidState.get(server);
+		String boss = raid.chosenBoss().map(server.getPlayerList()::getPlayer).map(ServerPlayer::getPlainTextName).orElse("");
+		return new AdminStatePayload.RaidView(GameState.get(server).bossRaid(), raid.settings(), raid.kit().size(), boss);
 	}
 
 	private static AdminStatePayload.StartEffectView startEffectView(MinecraftServer server) {
@@ -63,6 +70,12 @@ public final class AdminNetworking {
 			Mayhem.LOGGER.warn("Ignored admin action {} from non-admin {}", payload.action(), who);
 			return;
 		}
+		run(admin, payload);
+	}
+
+	/** 권한을 확인한 요청의 처리 */
+	static void run(ServerPlayer admin, AdminActionPayload payload) {
+		String who = admin.getPlainTextName();
 		MinecraftServer server = admin.level().getServer();
 		GameState state = GameState.get(server);
 		switch (payload.action()) {
@@ -207,6 +220,13 @@ public final class AdminNetworking {
 						? Component.translatable(save ? "mayhem.preset.save" : "mayhem.preset.load", payload.target())
 						: Component.translatable(result.translationKey(), payload.target()), true);
 			}
+			case SET_BOSS_RAID, APPLY_RAID, RAID_BOSS, RAID_KIT -> {
+				if (state.isConfigurable()) {
+					raidAction(server, admin, payload);
+				} else {
+					Mayhem.LOGGER.warn("Ignored {} from {}: locked in phase {}", payload.action(), who, state.phase());
+				}
+			}
 			case SET_CLEAR -> {
 				ClearSettings clear = payload.clear().orElse(null);
 				if (clear == null || !state.isConfigurable() || !clear.isValid(server)) {
@@ -219,6 +239,44 @@ public final class AdminNetworking {
 		}
 		// 메뉴 키로 요청한 경우(REQUEST_STATE, value 1)만 화면을 연다. 나머지는 열린 화면 갱신.
 		sendState(admin, payload.action() == AdminActionPayload.Action.REQUEST_STATE && payload.value() == 1);
+	}
+
+	/** 보스전 설정(대기실에서만) */
+	private static void raidAction(MinecraftServer server, ServerPlayer admin, AdminActionPayload payload) {
+		String who = admin.getPlainTextName();
+		RaidState raid = RaidState.get(server);
+		switch (payload.action()) {
+			case SET_BOSS_RAID -> {
+				GameState.get(server).setBossRaid(payload.value() != 0);
+				AugmentService.reapplyAll(server);
+				Mayhem.LOGGER.info("{} set boss raid {}", who, GameState.get(server).bossRaid());
+			}
+			case APPLY_RAID -> payload.raid().filter(com.mayhem.raid.RaidSettings::isValid).ifPresentOrElse(settings -> {
+				Mayhem.LOGGER.info("{} changed boss raid rules: {} -> {}", who, raid.settings(), settings);
+				raid.setSettings(settings);
+			}, () -> Mayhem.LOGGER.warn("Ignored invalid boss raid rules from {}: {}", who, payload.raid()));
+			case RAID_BOSS -> {
+				ServerPlayer boss = server.getPlayerList().getPlayerByName(payload.target());
+				if (boss == null && !payload.target().isEmpty()) {
+					Mayhem.LOGGER.warn("Admin {} chose unknown player {} as the boss", who, payload.target());
+					return;
+				}
+				raid.setChosenBoss(java.util.Optional.ofNullable(boss).map(ServerPlayer::getUUID));
+				Mayhem.LOGGER.info("{} chose the next boss: {}", who, boss == null ? "random" : payload.target());
+			}
+			case RAID_KIT -> {
+				java.util.List<net.minecraft.world.item.ItemStack> items = new java.util.ArrayList<>();
+				if (payload.value() == 1) {
+					for (int i = 0; i < admin.getInventory().getContainerSize(); i++) {
+						items.add(admin.getInventory().getItem(i));
+					}
+				}
+				raid.setKit(items);
+				Mayhem.LOGGER.info("{} set the boss raid kit ({} stacks)", who, raid.kit().size());
+				admin.sendSystemMessage(Component.translatable("mayhem.admin.br.kit_saved", raid.kit().size()), true);
+			}
+			default -> throw new IllegalStateException();
+		}
 	}
 
 	private static void playerAction(MinecraftServer server, ServerPlayer admin, AdminActionPayload payload) {

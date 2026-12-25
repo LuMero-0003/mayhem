@@ -22,7 +22,7 @@ public final class AugmentHud implements HudElement {
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics) {
 		Minecraft minecraft = Minecraft.getInstance();
-		if (hiddenByScreen(minecraft) || minecraft.player == null) {
+		if (hiddenByScreen(minecraft) || minecraft.player == null || com.mayhem.client.raid.TopView.boss()) {
 			return;
 		}
 		AugmentStatePayload.XpView xp = ClientAugmentState.xp();

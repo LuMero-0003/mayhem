@@ -1,0 +1,102 @@
+package com.mayhem.raid;
+
+import com.mayhem.Mayhem;
+import com.mayhem.ServerMemory;
+import com.mayhem.network.RaidActionPayload;
+import com.mayhem.network.RaidStatePayload;
+import com.mayhem.raid.boss.SiegeGiant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+
+/** 보스전 화면 상태 보내기와 보스 고르기·준비 요청 받기. */
+public final class RaidNetworking {
+	private static final int SYNC_TICKS = 5;
+	private static final Map<UUID, RaidStatePayload> LAST_SENT = ServerMemory.map();
+
+	private RaidNetworking() {
+	}
+
+	static void register() {
+		PayloadTypeRegistry.clientboundPlay().register(RaidStatePayload.TYPE, RaidStatePayload.CODEC);
+		PayloadTypeRegistry.serverboundPlay().register(RaidActionPayload.TYPE, RaidActionPayload.CODEC);
+		ServerPlayNetworking.registerGlobalReceiver(RaidActionPayload.TYPE, (payload, context) -> action(context.player(), payload));
+		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> LAST_SENT.remove(handler.player.getUUID()));
+		ServerTickEvents.END_SERVER_TICK.register(server -> {
+			if (server.getTickCount() % SYNC_TICKS == 0) {
+				syncAll(server);
+			}
+		});
+	}
+
+	public static void action(ServerPlayer player, RaidActionPayload payload) {
+		payload.pick().ifPresentOrElse(id -> {
+			if (!BossRaid.pickBoss(player, id)) {
+				Mayhem.LOGGER.debug("Ignored boss pick {} from {}", id, player.getPlainTextName());
+			}
+		}, () -> BossRaid.ready(player));
+	}
+
+	private static void syncAll(MinecraftServer server) {
+		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+			if (!ServerPlayNetworking.canSend(player, RaidStatePayload.TYPE)) {
+				continue;
+			}
+			RaidStatePayload view = view(player);
+			if (!view.equals(LAST_SENT.getOrDefault(player.getUUID(), RaidStatePayload.INACTIVE))) {
+				LAST_SENT.put(player.getUUID(), view);
+				ServerPlayNetworking.send(player, view);
+			}
+		}
+	}
+
+	public static RaidStatePayload view(ServerPlayer player) {
+		MinecraftServer server = player.level().getServer();
+		RaidState raid = RaidState.get(server);
+		if (raid.phase() == RaidPhase.NONE) {
+			return RaidStatePayload.INACTIVE;
+		}
+		ServerPlayer boss = RaidTeams.boss(server).orElse(null);
+		boolean embodied = boss != null && BossGuard.isBoss(boss);
+		return new RaidStatePayload(raid.phase(), secondsLeft(raid), RaidTeams.hunterCount(server), BossRaid.readyCount(),
+				new RaidStatePayload.Boss(raid.bossId().map(raid::name).orElse(""), raid.boss(), embodied ? Math.max(0, boss.getHealth()) : 0,
+						embodied ? boss.getMaxHealth() : 0, embodied ? BossBody.stage(boss) : 0, SiegeGiant.armor()),
+				me(server, raid, player.getUUID()));
+	}
+
+	private static RaidStatePayload.Me me(MinecraftServer server, RaidState raid, UUID player) {
+		if (RaidTeams.isBoss(server, player)) {
+			List<RaidStatePayload.Skill> skills = new ArrayList<>();
+			BossRaid.definition(server).ifPresent(def -> {
+				for (int i = 0; i < def.actives().size(); i++) {
+					skills.add(new RaidStatePayload.Skill(def.actives().get(i).skill(), BossInput.cooldown(i),
+							BossBody.cooldown(def.actives().get(i).cooldown())));
+				}
+			});
+			return new RaidStatePayload.Me(RaidStatePayload.Role.BOSS, 0, false,
+					raid.phase() == RaidPhase.PICK ? BossRaid.offered() : List.of(), skills);
+		}
+		return raid.hunter(player) ? new RaidStatePayload.Me(RaidStatePayload.Role.HUNTER, raid.lives(player), BossRaid.isReady(player),
+				List.of(), List.of()) : RaidStatePayload.Me.WATCHER;
+	}
+
+	/** 이 단계가 끝나기까지. 끝이 정해지지 않았으면 0 */
+	private static int secondsLeft(RaidState raid) {
+		RaidSettings settings = raid.settings();
+		int total = switch (raid.phase()) {
+			case PICK -> settings.pickSeconds();
+			case SEAL -> settings.sealSeconds();
+			case FIGHT -> settings.fightSeconds();
+			case COLLAPSE -> settings.collapseSeconds();
+			default -> 0;
+		};
+		return (int) Math.max(0, (total * 20L - raid.phaseTicks() + 19) / 20);
+	}
+}

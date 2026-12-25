@@ -47,6 +47,7 @@ public class MayhemClient implements ClientModInitializer {
 						.sendPacket(new com.mayhem.network.VersionReplyPayload(com.mayhem.network.VersionCheck.clientVersion())));
 		com.mayhem.client.raid.TelegraphRenderer.register();
 		com.mayhem.client.raid.TopView.register();
+		com.mayhem.client.raid.RaidHud.register();
 		ClientPlayNetworking.registerGlobalReceiver(AugmentStatePayload.TYPE,
 				(payload, context) -> ClientAugmentState.apply(payload));
 		ClientPlayNetworking.registerGlobalReceiver(com.mayhem.network.GraveyardPayloads.State.TYPE,
@@ -109,6 +110,7 @@ public class MayhemClient implements ClientModInitializer {
 			com.mayhem.client.screen.ClientGraveyard.reset();
 			ClearHud.reset();
 			BattleRoyaleHud.reset();
+			com.mayhem.client.raid.RaidHud.reset();
 			MinimapHud.reset();
 			MonsterDraftOverlay.reset();
 			ClientSkillState.reset();
@@ -125,6 +127,7 @@ public class MayhemClient implements ClientModInitializer {
 		});
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			MinimapHud.tick(client);
+			com.mayhem.client.raid.RaidHud.tick(client);
 			AugmentKeys.tick(client);
 			VisualCueManager.tick();
 			ClientSkillState.tick();

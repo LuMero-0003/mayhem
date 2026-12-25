@@ -27,11 +27,22 @@ public record AdminStatePayload(boolean open, GamePhase phase, boolean battleRoy
 	}
 
 	/** 경기 부가 설정(MatchSettings): 기본템 아이템 수, 미니맵 */
-	public record MatchView(int kitSize, boolean minimap) {
+	public record MatchView(int kitSize, boolean minimap, RaidView raid) {
 		public static final StreamCodec<ByteBuf, MatchView> CODEC = StreamCodec.composite(
 				ByteBufCodecs.VAR_INT, MatchView::kitSize,
 				ByteBufCodecs.BOOL, MatchView::minimap,
+				RaidView.CODEC, MatchView::raid,
 				MatchView::new);
+	}
+
+	/** 보스전: 모드가 켜져 있는지, 규칙, 정한 기본템 수(0 = 기본 구성), 지정한 보스 이름(비면 무작위) */
+	public record RaidView(boolean on, com.mayhem.raid.RaidSettings settings, int kitSize, String boss) {
+		public static final StreamCodec<ByteBuf, RaidView> CODEC = StreamCodec.composite(
+				ByteBufCodecs.BOOL, RaidView::on,
+				com.mayhem.raid.RaidSettings.STREAM_CODEC, RaidView::settings,
+				ByteBufCodecs.VAR_INT, RaidView::kitSize,
+				ByteBufCodecs.stringUtf8(64), RaidView::boss,
+				RaidView::new);
 	}
 
 	/** 관리자 증강 선택기용: id·등급·시너지 태그. */

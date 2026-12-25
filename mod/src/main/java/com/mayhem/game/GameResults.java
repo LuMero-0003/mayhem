@@ -72,7 +72,7 @@ public final class GameResults {
 	}
 
 	/**
-	 * 피해 로그 키 "분류|id": w 무기 아이템, a 증강, s 시너지(시너지 단계 효과), e 효과(불·빙결·출혈·독 등), p 소환수를 준 증강,
+	 * 피해 로그 키 "분류|id": w 무기 아이템, a 증강, s 시너지(시너지 단계 효과), b 보스 스킬, e 효과(불·빙결·출혈·독 등), p 소환수를 준 증강,
 	 * pe 길들인 동물 종류, o 기타. 증강 출처(스킬 id·속성 이름)는 그 순간 보유한 증강·켜진 시너지 단계에서 찾는다(못 찾으면 a?).
 	 */
 	public static String logKey(com.mayhem.combat.DamageCredit.Credit credit) {
@@ -82,7 +82,7 @@ public final class GameResults {
 			case OTHER -> "o|" + credit.key();
 			case AUGMENT -> {
 				String found = findAugment(credit.attacker(), credit.key());
-				yield found != null ? found : "a?|" + credit.key();
+				yield found != null ? found : (com.mayhem.raid.BossSkills.get(credit.key()) != null ? "b|" : "a?|") + credit.key();
 			}
 			case PET -> {
 				String found = credit.key().contains(":") ? null : findAugment(credit.attacker(), credit.key());
@@ -188,9 +188,18 @@ public final class GameResults {
 						.thenComparing(r -> -r.entry().playerKills())
 				: Comparator.comparing((Row r) -> !r.entry().winner())
 						.thenComparing(r -> -(r.entry().mobKills() + r.entry().playerKills() * 5));
+		if (state.bossRaid()) {
+			// 이긴 쪽 먼저, 토벌대는 보스에게 준 피해 순
+			order = Comparator.comparing((Row r) -> !r.entry().winner()).thenComparing(r -> -r.entry().combat().damageDealt());
+		}
 		rows.sort(order.thenComparing(r -> r.entry().name()));
 		return new GameResultPayload(headline, state.battleRoyale(), state.elapsedTicks(),
-				rows.stream().map(Row::entry).toList());
+				rows.stream().map(Row::entry).toList(), state.bossRaid() ? raidBoss(server) : java.util.Optional.empty());
+	}
+
+	private static java.util.Optional<String> raidBoss(MinecraftServer server) {
+		com.mayhem.raid.RaidState raid = com.mayhem.raid.RaidState.get(server);
+		return raid.bossId().map(raid::name);
 	}
 
 	private static GameResultPayload.Entry.Combat combat(PlayerStats s) {

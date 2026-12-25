@@ -60,6 +60,11 @@ public class GameResultScreen extends Screen {
 				.bounds(width / 2 - 50, height - 26, 100, 20).style(MayhemButton.Style.PRIMARY).build());
 	}
 
+	/** 플레이어끼리 싸우는 모드(배틀로얄·보스전): 피해량 열을 보인다 */
+	private boolean duel() {
+		return result.battleRoyale() || result.boss().isPresent();
+	}
+
 	public GameResultPayload result() {
 		return result;
 	}
@@ -82,7 +87,7 @@ public class GameResultScreen extends Screen {
 
 	private Columns columns(int left, int right) {
 		int kills = left + 118;
-		if (result.battleRoyale()) {
+		if (duel()) {
 			int dealt = kills + 58;
 			int taken = dealt + 58;
 			int deaths = taken + 72;
@@ -104,13 +109,14 @@ public class GameResultScreen extends Screen {
 		long minutes = result.durationTicks() / 1200;
 		long seconds = result.durationTicks() / 20 % 60;
 		graphics.centeredText(font, Component.translatable("mayhem.result.duration",
-				Component.translatable(result.battleRoyale() ? "mayhem.result.mode.br" : "mayhem.result.mode.survival"),
+				Component.translatable(result.boss().isPresent() ? "mayhem.mode.boss_raid"
+						: result.battleRoyale() ? "mayhem.result.mode.br" : "mayhem.result.mode.survival"),
 				String.format("%d:%02d", minutes, seconds)), width / 2, 42, MayhemUi.TEXT_DIM);
 
 		Columns col = columns(left, left + tableWidth);
 		int header = TOP - 2;
 		graphics.text(font, Component.translatable("mayhem.result.col.mob_kills"), col.kills(), header, MayhemUi.TEXT_MUTED);
-		if (result.battleRoyale()) {
+		if (duel()) {
 			graphics.text(font, Component.translatable("mayhem.result.col.dealt"), col.dealt(), header, MayhemUi.TEXT_MUTED);
 			graphics.text(font, Component.translatable("mayhem.result.col.taken"), col.taken(), header, MayhemUi.TEXT_MUTED);
 		}
@@ -144,9 +150,11 @@ public class GameResultScreen extends Screen {
 			}
 			int textY = y + 8;
 			int nameColor = entry.winner() ? MayhemUi.GOLD : MayhemUi.TEXT;
-			graphics.text(font, font.plainSubstrByWidth(entry.name(), col.kills() - left - 28), left + 22, textY, nameColor);
+			String name = result.boss().filter(entry.name()::equals).isPresent()
+					? Component.translatable("mayhem.result.boss_name", entry.name()).getString() : entry.name();
+			graphics.text(font, font.plainSubstrByWidth(name, col.kills() - left - 28), left + 22, textY, nameColor);
 			GameResultPayload.Entry.Combat combat = entry.combat();
-			if (result.battleRoyale()) {
+			if (duel()) {
 				graphics.text(font, withNote(Integer.toString(entry.playerKills()),
 						Component.translatable("mayhem.result.assists", combat.assists())), col.kills(), textY, MayhemUi.TEXT);
 				String dealt = number(combat.damageDealt());
@@ -325,7 +333,7 @@ public class GameResultScreen extends Screen {
 			String id = bar < 0 ? key : key.substring(bar + 1);
 			totals[switch (kind) {
 				case "w" -> 0;
-				case "a", "a?", "s", "e" -> 1;
+				case "a", "a?", "b", "s", "e" -> 1;
 				case "p", "pe" -> 2;
 				default -> 3;
 			}] += amount;

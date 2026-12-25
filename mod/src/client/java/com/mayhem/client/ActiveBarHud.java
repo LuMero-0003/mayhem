@@ -33,7 +33,7 @@ public final class ActiveBarHud implements HudElement {
 		List<ActiveStatePayload.Slot> slots = ClientSkillState.slots();
 		// 빈 목록 = 서버가 아직 상태를 보내지 않음
 		if (slots.isEmpty() || minecraft.player == null || AugmentHud.hiddenByScreen(minecraft)
-				|| minecraft.player.isSpectator()) {
+				|| minecraft.player.isSpectator() || com.mayhem.client.raid.TopView.boss()) {
 			return;
 		}
 		Font font = minecraft.font;

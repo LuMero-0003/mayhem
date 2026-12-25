@@ -444,7 +444,7 @@ public class AugmentStatusScreen extends Screen {
 		int rank = 1;
 		for (var row : game.rows()) {
 			String level = row.level() < 0 ? "-" : String.valueOf(row.level());
-			MutableComponent line = game.battleRoyale()
+			MutableComponent line = game.battleRoyale() || game.bossRaid()
 					? Component.translatable("mayhem.screen.status.history.row.br", rank, row.name(), row.playerKills(),
 							row.deaths(), level)
 					: Component.translatable("mayhem.screen.status.history.row.survival", rank, row.name(), row.mobKills(),
@@ -472,7 +472,7 @@ public class AugmentStatusScreen extends Screen {
 			String time = java.time.Instant.ofEpochMilli(game.endedAt()).atZone(java.time.ZoneId.systemDefault()).format(format);
 			long seconds = game.durationTicks() / 20;
 			MutableComponent line = Component.literal("#" + game.id() + "  " + time + "  ")
-					.append(Component.translatable(game.battleRoyale() ? "mayhem.screen.status.history.mode.br"
+					.append(Component.translatable(game.bossRaid() ? "mayhem.mode.boss_raid" : game.battleRoyale() ? "mayhem.screen.status.history.mode.br"
 							: "mayhem.screen.status.history.mode.survival"))
 					.append(String.format("  %d:%02d  ", seconds / 60, seconds % 60))
 					.append(game.winners().isEmpty() ? game.headline().copy()

@@ -1,7 +1,11 @@
 package com.mayhem.raid;
 
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.JsonOps;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import io.netty.buffer.ByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
 
 /** 보스전 규칙(대기실에서만 변경). 수치는 임시. healthPercent·damagePercent는 보스 체력·피해 배율(%). */
 public record RaidSettings(int pickSeconds, int sealSeconds, int fightSeconds, int collapseSeconds, int lives, int respawnSeconds,
@@ -24,4 +28,18 @@ public record RaidSettings(int pickSeconds, int sealSeconds, int fightSeconds, i
 	public boolean isValid() {
 		return CODEC.encodeStart(com.mojang.serialization.JsonOps.INSTANCE, this).isSuccess();
 	}
+
+	/** 원시 값으로 보낸다. 범위는 받는 쪽이 {@link #isValid}로 검사한다. */
+	public static final StreamCodec<ByteBuf, RaidSettings> STREAM_CODEC = StreamCodec.composite(
+			ByteBufCodecs.VAR_INT, RaidSettings::pickSeconds,
+			ByteBufCodecs.VAR_INT, RaidSettings::sealSeconds,
+			ByteBufCodecs.VAR_INT, RaidSettings::fightSeconds,
+			ByteBufCodecs.VAR_INT, RaidSettings::collapseSeconds,
+			ByteBufCodecs.VAR_INT, RaidSettings::lives,
+			ByteBufCodecs.VAR_INT, RaidSettings::respawnSeconds,
+			ByteBufCodecs.VAR_INT, RaidSettings::startTokens,
+			ByteBufCodecs.VAR_INT, RaidSettings::startFragments,
+			ByteBufCodecs.VAR_INT, RaidSettings::healthPercent,
+			ByteBufCodecs.VAR_INT, RaidSettings::damagePercent,
+			RaidSettings::new);
 }

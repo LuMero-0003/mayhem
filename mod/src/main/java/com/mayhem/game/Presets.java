@@ -35,7 +35,8 @@ public final class Presets {
 	public record Preset(boolean battleRoyale, TierWeights tierWeights, XpRules xpRules, MonsterRules monsterRules,
 			BattleRoyaleSettings battleRoyaleSettings, FragmentRules fragmentRules, ClearSettings clear,
 			List<net.minecraft.world.item.ItemStack> kit, Optional<Boolean> minimap, Optional<Integer> startEffectCount,
-			List<net.minecraft.resources.Identifier> bannedAugments) {
+			List<net.minecraft.resources.Identifier> bannedAugments, boolean bossRaid, com.mayhem.raid.RaidSettings raidSettings,
+			List<net.minecraft.world.item.ItemStack> raidKit) {
 		public static final Codec<Preset> CODEC = RecordCodecBuilder.create(instance -> instance.group(
 				Codec.BOOL.optionalFieldOf("battle_royale", false).forGetter(Preset::battleRoyale),
 				TierWeights.CODEC.optionalFieldOf("tier_weights", TierWeights.DEFAULT).forGetter(Preset::tierWeights),
@@ -52,7 +53,12 @@ public final class Presets {
 						.forGetter(Preset::startEffectCount),
 				// 2026-12-20: 증강 밴 목록(없으면 밴 없음)
 				net.minecraft.resources.Identifier.CODEC.listOf().optionalFieldOf("banned_augments", List.of())
-						.forGetter(Preset::bannedAugments)
+						.forGetter(Preset::bannedAugments),
+				// 2026-12-26: 보스전 모드·규칙·기본템(비면 기본 구성)
+				Codec.BOOL.optionalFieldOf("boss_raid", false).forGetter(Preset::bossRaid),
+				com.mayhem.raid.RaidSettings.CODEC.optionalFieldOf("boss_raid_settings", com.mayhem.raid.RaidSettings.DEFAULT)
+						.forGetter(Preset::raidSettings),
+				net.minecraft.world.item.ItemStack.CODEC.listOf().optionalFieldOf("boss_raid_kit", List.of()).forGetter(Preset::raidKit)
 		).apply(instance, Preset::new));
 
 		public static Preset of(MinecraftServer server) {
@@ -60,7 +66,8 @@ public final class Presets {
 			return new Preset(state.battleRoyale(), state.tierWeights(), state.xpRules(), state.monsterRules(),
 					state.battleRoyaleSettings(), state.fragmentRules(), state.clearSettings(), MatchSettings.get(server).kit(),
 					Optional.of(MatchSettings.get(server).minimap()), Optional.of(StartEffects.data(server).count()),
-					com.mayhem.augment.AugmentBans.get(server).list());
+					com.mayhem.augment.AugmentBans.get(server).list(), state.bossRaid(), com.mayhem.raid.RaidState.get(server).settings(),
+					com.mayhem.raid.RaidState.get(server).kit());
 		}
 
 		public AdminSettings settings() {
@@ -200,6 +207,9 @@ public final class Presets {
 			return Result.INVALID;
 		}
 		state.setBattleRoyale(p.battleRoyale());
+		state.setBossRaid(p.bossRaid());
+		com.mayhem.raid.RaidState.get(server).setSettings(p.raidSettings());
+		com.mayhem.raid.RaidState.get(server).setKit(p.raidKit());
 		state.setTierWeights(p.tierWeights());
 		state.setXpRules(p.xpRules());
 		state.setMonsterRules(p.monsterRules());
