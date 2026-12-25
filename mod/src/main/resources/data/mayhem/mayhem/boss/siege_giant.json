@@ -1,0 +1,13 @@
+{
+  "arena": "mayhem:canyon",
+  "scale": 3.2,
+  "speed": 0.9,
+  "damage_taken": 1.0,
+  "basic": "giant_fist",
+  "basic_interval": 22,
+  "actives": [
+    { "skill": "giant_charge", "cooldown": 240 },
+    { "skill": "giant_upheaval", "cooldown": 320 },
+    { "skill": "giant_boulder", "cooldown": 560 }
+  ]
+}

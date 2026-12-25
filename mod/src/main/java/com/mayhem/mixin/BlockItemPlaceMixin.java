@@ -30,6 +30,14 @@ public abstract class BlockItemPlaceMixin {
 	@WrapMethod(method = "place")
 	private InteractionResult mayhem$infinite(BlockPlaceContext context, Operation<InteractionResult> original) {
 		ItemStack stack = context.getItemInHand();
+		// 보스전 전투맵: 맵 밖·높이 제한 위에는 놓을 수 없다
+		if (!com.mayhem.raid.Arena.canPlace(context.getLevel(), context.getClickedPos())) {
+			if (context.getPlayer() instanceof net.minecraft.server.level.ServerPlayer player) {
+				player.sendSystemMessage(net.minecraft.network.chat.Component.translatable("mayhem.raid.build_limit"), true);
+				player.inventoryMenu.broadcastFullState();
+			}
+			return InteractionResult.FAIL;
+		}
 		// 건축가 3·비계 달인(2026-12-14): 확률·종류에 따라 줄지 않음, 건축가 4: 웅크려 놓으면 기둥
 		boolean keep = stack.has(ModItems.INFINITE) || com.mayhem.build.Builder.keepBlock(context.getPlayer(), stack);
 		int count = stack.getCount();

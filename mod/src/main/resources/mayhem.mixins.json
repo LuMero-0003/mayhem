@@ -8,6 +8,8 @@
     "AmmoUseMixin",
     "AnvilMenuMixin",
     "AreaEffectCloudMixin",
+    "ArenaExplosionMixin",
+    "ArenaLevelMixin",
     "ArrowShootMixin",
     "AttackRangeMixin",
     "BaseFireBlockMixin",

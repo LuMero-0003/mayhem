@@ -163,6 +163,10 @@ public final class GameResults {
 		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
 			String uuid = player.getUUID().toString();
 			seen.add(uuid);
+			// 보스전 결과에는 참가자만(늦게 들어와 관전한 사람 제외)
+			if (state.bossRaid() && !com.mayhem.raid.RaidState.get(server).participant(player.getUUID())) {
+				continue;
+			}
 			PlayerStats s = stats.getOrDefault(uuid, PlayerStats.empty(player.getPlainTextName()));
 			PlayerAugmentData data = AugmentService.data(player);
 			AugmentRosterPayload.Entry roster = AugmentNetworking.rosterEntry(server, player);

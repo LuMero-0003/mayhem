@@ -93,15 +93,17 @@ public final class BrArena {
 		if (kit.isEmpty()) {
 			return;
 		}
-		for (ServerPlayer player : players) {
-			for (ItemStack stack : kit) {
-				// 방어구는 빈 칸이면 바로 입힌다
-				net.minecraft.world.entity.EquipmentSlot slot = player.getEquipmentSlotForItem(stack);
-				if (slot.isArmor() && player.getItemBySlot(slot).isEmpty()) {
-					player.setItemSlot(slot, stack.copy());
-				} else {
-					com.mayhem.augment.ItemGrants.give(player, stack.copy());
-				}
+		players.forEach(player -> giveKit(player, kit));
+	}
+
+	/** 방어구는 빈 칸이면 바로 입히고, 나머지는 인벤토리로 */
+	public static void giveKit(ServerPlayer player, List<ItemStack> kit) {
+		for (ItemStack stack : kit) {
+			net.minecraft.world.entity.EquipmentSlot slot = player.getEquipmentSlotForItem(stack);
+			if (slot.isArmor() && player.getItemBySlot(slot).isEmpty()) {
+				player.setItemSlot(slot, stack.copy());
+			} else {
+				com.mayhem.augment.ItemGrants.give(player, stack.copy());
 			}
 		}
 	}

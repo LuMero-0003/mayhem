@@ -1,0 +1,292 @@
+package com.mayhem.raid;
+
+import com.mayhem.Mayhem;
+import com.mayhem.ServerMemory;
+import java.util.BitSet;
+import java.util.Deque;
+import java.util.Map;
+import java.util.Optional;
+import java.util.function.Consumer;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+import net.minecraft.world.level.storage.loot.LootTable;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * 전투맵 놓기·지우기·보호. 맵은 32칸 조각 구조물({@code structure/boss_arena/<맵>/<x>_<z>.nbt})이고 tick마다 한 조각씩 처리한다.
+ * 판마다 다른 자리(slot, 1,024칸 간격)를 쓴다. 맵 블록은 누구도 바꿀 수 없고({@code ArenaLevelMixin}·{@code ArenaExplosionMixin}),
+ * 나중에 놓은 블록만 부서진다.
+ */
+public final class Arena {
+	public static final int PIECE = 32;
+	private static final int SLOT_SPACING = 1024;
+	private static final int BASE_Y = 64;
+	/** 지울 때 훑는 범위: 어떤 맵이 있었는지 몰라도(서버가 꺼진 뒤 등) 지울 수 있게 가장 큰 크기로 잡는다. */
+	private static final int CLEAR_SIZE = 128;
+	private static final int CLEAR_HEIGHT = 64;
+	private static final int QUIET = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS
+			| Block.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS;
+	public static final ResourceKey<LootTable> LOOT = ResourceKey.create(Registries.LOOT_TABLE, Mayhem.id("chests/raid_camp"));
+
+	/** GameTest 서버에는 전용 차원이 없어 테스트 월드를 대신 쓴다. */
+	public static @Nullable ServerLevel testLevel;
+
+	/** 놓인 맵과 바꿀 수 없는 칸 */
+	private record Placed(ServerLevel level, ArenaDefinition def, BlockPos origin, BitSet solid) {
+		int index(BlockPos pos) {
+			int x = pos.getX() - origin.getX();
+			int y = pos.getY() - origin.getY();
+			int z = pos.getZ() - origin.getZ();
+			if (x < 0 || y < 0 || z < 0 || x >= def.size().getX() || y >= def.size().getY() || z >= def.size().getZ()) {
+				return -1;
+			}
+			return (x * def.size().getZ() + z) * def.size().getY() + y;
+		}
+	}
+
+	/** 한 tick에 한 번 부른다. 끝나면 true */
+	private interface Job {
+		boolean step();
+	}
+
+	private static final Map<Integer, Placed> PLACED = ServerMemory.map();
+	private static final Deque<Job> JOBS = ServerMemory.deque();
+
+	private Arena() {
+	}
+
+	public static void register() {
+		ArenaDefinition.register();
+		ServerMemory.onStop(() -> testLevel = null);
+		ServerTickEvents.END_SERVER_TICK.register(server -> {
+			Job job = JOBS.peek();
+			if (job != null && job.step()) {
+				JOBS.remove(job);
+			}
+		});
+		PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, blockEntity) -> !isProtected(level, pos));
+	}
+
+	public static @Nullable ServerLevel level(MinecraftServer server) {
+		return testLevel != null ? testLevel : RaidDimension.level(server);
+	}
+
+	public static BlockPos origin(int slot) {
+		return new BlockPos(slot * SLOT_SPACING, BASE_Y, 0);
+	}
+
+	/** 여러 tick에 나눠 놓고 결과를 알린다. 실패하면 놓던 조각도 지운다. */
+	public static void place(MinecraftServer server, Identifier id, int slot, Consumer<Boolean> done) {
+		ServerLevel level = level(server);
+		Optional<ArenaDefinition> found = ArenaDefinition.get(server, id);
+		if (level == null || found.isEmpty()) {
+			Mayhem.LOGGER.error("Cannot place arena {}: {}", id, level == null ? "no arena dimension" : "unknown arena");
+			done.accept(false);
+			return;
+		}
+		ArenaDefinition def = found.get();
+		Placed placed = new Placed(level, def, origin(slot), new BitSet());
+		int columns = Math.ceilDiv(def.size().getX(), PIECE);
+		int rows = Math.ceilDiv(def.size().getZ(), PIECE);
+		JOBS.add(new Job() {
+			private int next;
+
+			@Override
+			public boolean step() {
+				if (!placePiece(server, id, placed, next / rows, next % rows)) {
+					clear(server, slot);
+					done.accept(false);
+					return true;
+				}
+				if (++next < columns * rows) {
+					return false;
+				}
+				placeChests(placed);
+				PLACED.put(slot, placed);
+				Mayhem.LOGGER.info("Arena {} placed at {}", id, placed.origin());
+				done.accept(true);
+				return true;
+			}
+		});
+	}
+
+	private static boolean placePiece(MinecraftServer server, Identifier id, Placed placed, int column, int row) {
+		Identifier piece = id.withPath("boss_arena/" + id.getPath() + "/" + column + "_" + row);
+		Optional<StructureTemplate> template = server.getStructureTemplateManager().get(piece);
+		if (template.isEmpty()) {
+			Mayhem.LOGGER.error("Missing arena piece {}", piece);
+			return false;
+		}
+		ServerLevel level = placed.level();
+		BlockPos corner = placed.origin().offset(column * PIECE, 0, row * PIECE);
+		loadChunks(level, corner);
+		StructurePlaceSettings settings = new StructurePlaceSettings().setKnownShape(true).setIgnoreEntities(true);
+		if (!template.get().placeInWorld(level, corner, corner, settings, level.getRandom(), QUIET)) {
+			return false;
+		}
+		for (BlockPos pos : BlockPos.betweenClosed(corner, corner.offset(template.get().getSize()).offset(-1, -1, -1))) {
+			// 풀·이끼 양탄자처럼 얇은 장식은 치우고 지을 수 있어야 하므로 보호하지 않는다
+			if (level.getBlockState(pos).getCollisionShape(level, pos).max(Direction.Axis.Y) > 0.1) {
+				placed.solid().set(placed.index(pos));
+			}
+		}
+		return true;
+	}
+
+	private static void placeChests(Placed placed) {
+		BlockPos boss = placed.def().boss();
+		for (BlockPos chest : placed.def().chests()) {
+			BlockPos pos = placed.origin().offset(chest);
+			Direction facing = Direction.getApproximateNearest(boss.getX() - chest.getX(), 0, boss.getZ() - chest.getZ());
+			placed.level().setBlock(pos, Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, facing), Block.UPDATE_ALL);
+			if (placed.level().getBlockEntity(pos) instanceof RandomizableContainerBlockEntity container) {
+				container.setLootTable(LOOT);
+				container.setLootTableSeed(placed.level().getRandom().nextLong());
+			}
+			placed.solid().set(placed.index(pos));
+		}
+	}
+
+	private static void loadChunks(ServerLevel level, BlockPos corner) {
+		for (int x = 0; x < PIECE; x += 16) {
+			for (int z = 0; z < PIECE; z += 16) {
+				level.getChunk((corner.getX() + x) >> 4, (corner.getZ() + z) >> 4);
+			}
+		}
+	}
+
+	public static void clear(MinecraftServer server, int slot) {
+		clear(server, slot, () -> { });
+	}
+
+	/** 보호를 바로 풀고 여러 tick에 나눠 지운다. */
+	public static void clear(MinecraftServer server, int slot, Runnable done) {
+		PLACED.remove(slot);
+		ServerLevel level = level(server);
+		if (level == null) {
+			done.run();
+			return;
+		}
+		BlockPos origin = origin(slot);
+		int side = CLEAR_SIZE / PIECE;
+		JOBS.add(new Job() {
+			private int next;
+
+			@Override
+			public boolean step() {
+				BlockPos corner = origin.offset(next / side * PIECE, 0, next % side * PIECE);
+				loadChunks(level, corner);
+				BlockState air = Blocks.AIR.defaultBlockState();
+				for (BlockPos pos : BlockPos.betweenClosed(corner, corner.offset(PIECE - 1, CLEAR_HEIGHT - 1, PIECE - 1))) {
+					if (!level.getBlockState(pos).isAir()) {
+						level.setBlock(pos, air, QUIET);
+					}
+				}
+				AABB box = new AABB(corner.getX(), level.getMinY(), corner.getZ(), corner.getX() + PIECE, level.getMaxY(),
+						corner.getZ() + PIECE);
+				level.getEntitiesOfClass(Entity.class, box, e -> !(e instanceof Player)).forEach(Entity::discard);
+				if (++next < side * side) {
+					return false;
+				}
+				done.run();
+				return true;
+			}
+		});
+	}
+
+	/** 예약된 일을 지금 모두 끝낸다(테스트용). */
+	public static void finishJobs() {
+		while (!JOBS.isEmpty()) {
+			Job job = JOBS.peek();
+			if (job.step()) {
+				JOBS.remove(job);
+			}
+		}
+	}
+
+	/** 붕괴: 가운데에서 inner 넘게 outer까지 떨어진 기둥을 통째로 지운다(그 위에 놓은 블록 포함). */
+	public static void collapse(int slot, double outer, double inner) {
+		Placed placed = PLACED.get(slot);
+		if (placed == null) {
+			return;
+		}
+		BlockPos boss = placed.def().boss();
+		BlockState air = Blocks.AIR.defaultBlockState();
+		for (int x = 0; x < placed.def().size().getX(); x++) {
+			for (int z = 0; z < placed.def().size().getZ(); z++) {
+				double distance = Math.hypot(x - boss.getX(), z - boss.getZ());
+				if (distance <= inner || distance > outer) {
+					continue;
+				}
+				int bits = (x * placed.def().size().getZ() + z) * placed.def().size().getY();
+				placed.solid().clear(bits, bits + placed.def().size().getY());
+				for (BlockPos pos : BlockPos.betweenClosed(placed.origin().offset(x, 0, z), placed.origin().offset(x, CLEAR_HEIGHT - 1, z))) {
+					if (!placed.level().getBlockState(pos).isAir()) {
+						placed.level().setBlock(pos, air, QUIET);
+					}
+				}
+			}
+		}
+	}
+
+	/** 그 칸 기둥에서 가장 위의 디딜 곳(발 위치). 없으면 받은 높이 그대로 */
+	public static Vec3 ground(ServerLevel level, BlockPos near) {
+		level.getChunk(near.getX() >> 4, near.getZ() >> 4);
+		int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING, near.getX(), near.getZ());
+		BlockPos below = near.atY(top - 1);
+		if (top <= level.getMinY()) {
+			return Vec3.atBottomCenterOf(near);
+		}
+		return Vec3.atBottomCenterOf(below).add(0, Math.max(0, level.getBlockState(below).getCollisionShape(level, below).max(Direction.Axis.Y)), 0);
+	}
+
+	private static @Nullable Placed at(Level level, BlockPos pos) {
+		if (PLACED.isEmpty() || level.isClientSide()) {
+			return null;
+		}
+		// 맵 바깥(양옆 절반)도 그 자리의 것으로 본다: 맵 밖 설치를 막기 위해
+		Placed placed = PLACED.get(Math.floorDiv(pos.getX() + SLOT_SPACING / 2, SLOT_SPACING));
+		return placed != null && placed.level() == level ? placed : null;
+	}
+
+	/** 맵 블록이면 true, 나중에 놓은 블록이나 빈칸이면 false */
+	public static boolean isProtected(Level level, BlockPos pos) {
+		Placed placed = at(level, pos);
+		if (placed == null) {
+			return false;
+		}
+		int index = placed.index(pos);
+		return index >= 0 && placed.solid().get(index);
+	}
+
+	/** 플레이어가 그 칸에 블록을 놓아도 되는지: 맵 안쪽·높이 제한. 전투맵이 없는 곳은 항상 true */
+	public static boolean canPlace(Level level, BlockPos pos) {
+		Placed placed = at(level, pos);
+		return placed == null || placed.index(pos) >= 0 && pos.getY() - placed.origin().getY() <= placed.def().buildHeight();
+	}
+
+	/** 개발용: 게임 안에서 고칠 수 있게 보호만 푼다. */
+	public static void unprotect(int slot) {
+		PLACED.remove(slot);
+	}
+}

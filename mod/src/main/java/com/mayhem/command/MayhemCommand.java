@@ -150,7 +150,7 @@ public final class MayhemCommand {
 		GameState state = GameState.get(ctx.getSource().getServer());
 		ctx.getSource().sendSuccess(() -> Component.translatable("mayhem.command.status",
 				Component.translatable(state.phase().translationKey()),
-				modeName(state.battleRoyale())), false);
+				modeName(state)), false);
 		return 1;
 	}
 
@@ -162,7 +162,7 @@ public final class MayhemCommand {
 		}
 		state.setBattleRoyale(enabled);
 		com.mayhem.augment.AugmentService.reapplyAll(ctx.getSource().getServer());
-		ctx.getSource().sendSuccess(() -> Component.translatable("mayhem.command.mode_set", modeName(enabled)), true);
+		ctx.getSource().sendSuccess(() -> Component.translatable("mayhem.command.mode_set", modeName(state)), true);
 		return 1;
 	}
 
@@ -187,6 +187,13 @@ public final class MayhemCommand {
 		}
 		// 사망 화면인 사람은 먼저 부활시킨다: 죽은 채로 체력을 채우면 부활 버튼이 듣지 않는다
 		java.util.List.copyOf(server.getPlayerList().getPlayers()).forEach(com.mayhem.game.PlayerReset::respawnIfDead);
+		if (state.bossRaid()) {
+			var problem = com.mayhem.raid.BossRaid.problem(server, server.getPlayerList().getPlayers());
+			if (problem.isPresent()) {
+				server.getPlayerList().broadcastSystemMessage(problem.get(), false);
+				return false;
+			}
+		}
 		state.start();
 		// 새 게임: 접속자 전원의 증강 상태·인벤토리·상태 초기화(미접속자는 진행 중 처음 접속할 때)
 		server.getPlayerList().getPlayers().forEach(player -> {
@@ -199,9 +206,13 @@ public final class MayhemCommand {
 		if (state.battleRoyale()) {
 			BattleRoyale.onStart(server);
 		}
+		if (state.bossRaid()) {
+			com.mayhem.raid.BossRaid.start(server, server.getPlayerList().getPlayers(),
+					com.mayhem.raid.RaidState.get(server).chosenBoss().orElse(null));
+		}
 		Mayhem.LOGGER.info("Game started (battle_royale={})", state.battleRoyale());
 		server.getPlayerList().broadcastSystemMessage(
-				Component.translatable("mayhem.broadcast.started", modeName(state.battleRoyale())), false);
+				Component.translatable("mayhem.broadcast.started", modeName(state)), false);
 		return true;
 	}
 
@@ -209,6 +220,7 @@ public final class MayhemCommand {
 	public static void resetGame(MinecraftServer server) {
 		GameState.get(server).reset();
 		BattleRoyale.onReset(server);
+		com.mayhem.raid.BossRaid.onReset(server);
 	}
 
 	private static int reset(CommandContext<CommandSourceStack> ctx) {
@@ -217,7 +229,7 @@ public final class MayhemCommand {
 		return 1;
 	}
 
-	private static Component modeName(boolean battleRoyale) {
-		return Component.translatable(battleRoyale ? "mayhem.mode.battle_royale" : "mayhem.mode.survival_clear");
+	private static Component modeName(GameState state) {
+		return Component.translatable(state.bossRaid() ? "mayhem.mode.boss_raid" : state.battleRoyale() ? "mayhem.mode.battle_royale" : "mayhem.mode.survival_clear");
 	}
 }

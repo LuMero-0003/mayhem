@@ -159,6 +159,8 @@ public class Mayhem implements ModInitializer {
 		com.mayhem.combat.Keraunos.register();
 		com.mayhem.pet.Cerberus.register();
 		com.mayhem.raid.RaidDimension.register();
+		com.mayhem.raid.Arena.register();
+		com.mayhem.raid.BossRaid.register();
 		// 증강 효과는 transient 모디파이어라 접속·리스폰 때마다 다시 계산한다.
 		ServerPlayerEvents.JOIN.register(player -> {
 			// 진행 중인 게임과 다른 게임의 데이터면 초기화(대기실에서는 지난 게임 결과를 그대로 둔다)
@@ -178,13 +180,15 @@ public class Mayhem implements ModInitializer {
 		});
 		ServerPlayerEvents.AFTER_RESPAWN.register(AFTER_COPY, (oldPlayer, newPlayer, alive) -> {
 			AugmentService.applyEffects(newPlayer);
-			if (!alive && !com.mayhem.game.BrRespawn.waiting(newPlayer)) {
+			if (!alive && !com.mayhem.game.BrRespawn.waiting(newPlayer)
+					&& !com.mayhem.raid.BossRaid.delaysRespawn(newPlayer)) {
 				com.mayhem.augment.SimplePassives.respawnBonus(newPlayer);
 			}
 		});
 		CommandRegistrationCallback.EVENT.register(
 				(dispatcher, registryAccess, environment) -> MayhemCommand.register(dispatcher));
 		com.mayhem.command.TestBots.init();
+		com.mayhem.command.ArenaCommand.init();
 	}
 
 	public static Identifier id(String path) {

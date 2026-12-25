@@ -185,7 +185,8 @@ public final class StartEffects {
 		if (rolling() || !GameState.get(server).isConfigurable()) {
 			return false;
 		}
-		List<Effect> effects = choose(server);
+		// 보스전에는 시작 효과가 없다
+		List<Effect> effects = GameState.get(server).bossRaid() ? List.of() : choose(server);
 		if (effects.isEmpty()) {
 			return com.mayhem.command.MayhemCommand.doStartGame(server);
 		}

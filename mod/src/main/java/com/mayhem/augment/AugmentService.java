@@ -97,6 +97,10 @@ public final class AugmentService {
 
 	/** 시작 선택권(xp_rules.start_tokens): 게임 시작 때 접속자 전원, 진행 중 처음 들어온 플레이어. 상한 무시. */
 	public static void grantStartTokens(ServerPlayer player) {
+		// 보스전은 봉인이 시작될 때 토벌대에게만 준다(BossRaid)
+		if (GameState.get(player.level().getServer()).bossRaid()) {
+			return;
+		}
 		int count = GameState.get(player.level().getServer()).xpRules().startTokens();
 		if (count > 0) {
 			grantTokens(player, count);
@@ -109,6 +113,10 @@ public final class AugmentService {
 	 */
 	/** 게임 플레이로 얻는 증강 경험치: 관리자 배율(xp_rules.multiplier_percent)을 곱해 {@link #addXp}. 명령어·상점·따라잡기는 addXp 그대로. */
 	public static int earnXp(ServerPlayer player, int amount) {
+		// 보스전에는 증강 경험치가 없다(상점에서 산 것만 addXp로 들어온다)
+		if (GameState.get(player.level().getServer()).bossRaid()) {
+			return 0;
+		}
 		int percent = GameState.get(player.level().getServer()).xpRules().multiplierPercent();
 		return addXp(player, (int) Math.round(amount * percent / 100.0
 				* (1 + ModAttributes.value(player, ModAttributes.AUGMENT_XP_BONUS))

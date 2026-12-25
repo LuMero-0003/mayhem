@@ -1,0 +1,656 @@
+package com.mayhem.raid;
+
+import com.mayhem.Mayhem;
+import com.mayhem.ServerMemory;
+import com.mayhem.augment.AugmentService;
+import com.mayhem.combat.SpectatorHold;
+import com.mayhem.game.BrArena;
+import com.mayhem.game.ClearService;
+import com.mayhem.game.GamePhase;
+import com.mayhem.game.GameResults;
+import com.mayhem.game.GameState;
+import com.mayhem.game.PlayerReset;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.util.Mth;
+import net.minecraft.util.Util;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * 보스전(1 vs ALL) 한 판의 진행: 보스 고르기 → 전투맵 놓기 → 봉인 → 결전 → 붕괴 → 결과 → 원래 월드.
+ * 시간은 모두 tick마다 {@link #tick}에서 센다. 승패는 그 tick의 사망이 모두 처리된 뒤 한 번만 정한다(동시 사망 = 토벌대 승리).
+ */
+public final class BossRaid {
+	public static final int CHOICES = 3;
+	/** 보스가 나간 뒤 기다리는 시간 */
+	public static final int BOSS_ABSENT_TICKS = 20 * 60;
+	/** 결과가 나온 뒤 원래 월드로 돌아가기까지 */
+	private static final int RETURN_TICKS = 20 * 10;
+	/** 붕괴가 끝났을 때 남는 바닥 반지름 */
+	private static final double COLLAPSE_RADIUS = 11;
+	/** 이보다 바깥은 절벽: 넘어가면 안쪽으로 되돌린다 */
+	private static final double EDGE_RADIUS = 45;
+	private static final float FALL_DAMAGE = 6F;
+	private static final String SPECTATING = "mayhem_raid_spectator";
+
+	private static final Set<UUID> READY = ServerMemory.set();
+	/** 접속이 끊긴 참가자 → 끊겨 있던 tick */
+	private static final Map<UUID, Integer> ABSENT = ServerMemory.map();
+	private static final Map<UUID, Integer> DEAD = ServerMemory.map();
+	private static final List<Identifier> OFFERED = ServerMemory.list();
+	private static boolean bossDead;
+	/** 결과가 나온 뒤 원래 월드로 돌아가기까지 남은 tick. 0이면 없음 */
+	private static int returning;
+
+	private BossRaid() {
+	}
+
+	public static void register() {
+		BossRegistry.register();
+		ServerMemory.onStop(BossRaid::forget);
+		ServerTickEvents.END_SERVER_TICK.register(BossRaid::tick);
+		ServerLifecycleEvents.SERVER_STARTED.register(BossRaid::recover);
+		ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
+			if (entity instanceof ServerPlayer player) {
+				onDeath(player);
+			}
+		});
+		// 싸움이 시작되기 전에는 참가자가 다치지 않는다(/kill 제외)
+		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> !(entity instanceof ServerPlayer player)
+				|| source.is(DamageTypeTags.BYPASSES_INVULNERABILITY) || !preparing(player));
+		ServerPlayerEvents.AFTER_RESPAWN.register(Mayhem.AFTER_COPY, (oldPlayer, newPlayer, alive) -> {
+			if (!alive) {
+				onRespawn(newPlayer);
+			}
+		});
+		ServerPlayerEvents.JOIN.register(BossRaid::onJoin);
+	}
+
+	private static void forget() {
+		READY.clear();
+		ABSENT.clear();
+		DEAD.clear();
+		OFFERED.clear();
+		bossDead = false;
+		returning = 0;
+	}
+
+	public static boolean running(MinecraftServer server) {
+		return RaidState.get(server).phase() != RaidPhase.NONE;
+	}
+
+	private static boolean preparing(ServerPlayer player) {
+		RaidState raid = RaidState.get(player.level().getServer());
+		return raid.phase() != RaidPhase.NONE && !raid.phase().fighting() && raid.participant(player.getUUID());
+	}
+
+	/** 시작할 수 없는 이유. 시작할 수 있으면 비어 있다. */
+	public static Optional<Component> problem(MinecraftServer server, List<ServerPlayer> players) {
+		if (players.size() < 2) {
+			return Optional.of(Component.translatable("mayhem.raid.need_players"));
+		}
+		if (Arena.level(server) == null || BossRegistry.ids(server).isEmpty()) {
+			return Optional.of(Component.translatable("mayhem.raid.no_arena"));
+		}
+		return Optional.empty();
+	}
+
+	/** 게임 시작 직후(플레이어 초기화 뒤). chosenBoss가 없거나 참가자가 아니면 무작위. @return 시작하지 못했으면 false */
+	public static boolean start(MinecraftServer server, List<ServerPlayer> players, @Nullable UUID chosenBoss) {
+		if (problem(server, players).isPresent()) {
+			return false;
+		}
+		RaidState raid = RaidState.get(server);
+		clearMap(server);
+		forget();
+		Map<UUID, String> names = new LinkedHashMap<>();
+		players.forEach(p -> names.put(p.getUUID(), p.getPlainTextName()));
+		UUID boss = chosenBoss != null && names.containsKey(chosenBoss) ? chosenBoss
+				: players.get(server.overworld().getRandom().nextInt(players.size())).getUUID();
+		raid.begin(boss, names);
+		List<Identifier> bosses = new ArrayList<>(BossRegistry.ids(server));
+		Util.shuffle(bosses, server.overworld().getRandom());
+		OFFERED.addAll(bosses.subList(0, Math.min(CHOICES, bosses.size())));
+		for (ServerPlayer player : players) {
+			player.setGameMode(GameType.SURVIVAL);
+		}
+		Mayhem.LOGGER.info("Boss raid started: boss {}, {} hunters", names.get(boss), names.size() - 1);
+		announce(server, Component.translatable("mayhem.raid.boss_is", names.get(boss)), null);
+		return true;
+	}
+
+	/** 보스에게 제시한 보스 증강 */
+	public static List<Identifier> offered() {
+		return List.copyOf(OFFERED);
+	}
+
+	/** 보스 플레이어가 제시된 것 중 하나를 고른다. */
+	public static boolean pickBoss(ServerPlayer player, Identifier id) {
+		MinecraftServer server = player.level().getServer();
+		RaidState raid = RaidState.get(server);
+		if (raid.phase() != RaidPhase.PICK || !RaidTeams.isBoss(server, player.getUUID()) || !OFFERED.contains(id)) {
+			return false;
+		}
+		build(server, id);
+		return true;
+	}
+
+	private static void build(MinecraftServer server, Identifier id) {
+		RaidState raid = RaidState.get(server);
+		raid.setBoss(id);
+		raid.setPhase(RaidPhase.BUILD);
+		raid.setMapPlaced(true);
+		int game = GameState.get(server).gameId();
+		int slot = raid.slot();
+		Arena.place(server, BossRegistry.get(server, id).orElseThrow().arena(), slot, ok -> {
+			// 놓는 동안 판이 취소됐으면(대기실 복귀) 아무것도 하지 않는다. 맵은 그때 지우기로 예약돼 있다
+			if (GameState.get(server).gameId() != game || raid.phase() != RaidPhase.BUILD || raid.slot() != slot) {
+				return;
+			}
+			if (ok) {
+				seal(server);
+			} else {
+				abort(server, Component.translatable("mayhem.raid.no_arena"));
+			}
+		});
+	}
+
+	private static void seal(MinecraftServer server) {
+		RaidState raid = RaidState.get(server);
+		raid.setPhase(RaidPhase.SEAL);
+		RaidTeams.boss(server).ifPresent(BossRaid::toCentre);
+		List<ItemStack> kit = raid.kit().isEmpty() ? defaultKit() : raid.kit();
+		List<ServerPlayer> hunters = RaidTeams.hunters(server);
+		for (int i = 0; i < hunters.size(); i++) {
+			ServerPlayer hunter = hunters.get(i);
+			toCamp(hunter, i);
+			AugmentService.grantTokens(hunter, raid.settings().startTokens());
+			AugmentService.addFragments(hunter, raid.settings().startFragments());
+			BrArena.giveKit(hunter, kit);
+		}
+		announce(server, Component.translatable("mayhem.raid.sealed", raid.settings().sealSeconds()),
+				Component.translatable("mayhem.raid.sealed.title"));
+	}
+
+	/** 기본 구성(임시): 철 장비, 활, 방패, 짓는 블록, 음식 */
+	static List<ItemStack> defaultKit() {
+		return List.of(new ItemStack(Items.IRON_HELMET), new ItemStack(Items.IRON_CHESTPLATE), new ItemStack(Items.IRON_LEGGINGS),
+				new ItemStack(Items.IRON_BOOTS), new ItemStack(Items.IRON_SWORD), new ItemStack(Items.IRON_AXE),
+				new ItemStack(Items.BOW), new ItemStack(Items.SHIELD), new ItemStack(Items.ARROW, 32),
+				new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.OAK_PLANKS, 64),
+				new ItemStack(Items.COOKED_BEEF, 16));
+	}
+
+	/** 토벌자가 준비를 마쳤다(다시 누르면 취소). 접속 중인 토벌대 전원이 준비하면 봉인이 풀린다. */
+	public static void ready(ServerPlayer player) {
+		MinecraftServer server = player.level().getServer();
+		RaidState raid = RaidState.get(server);
+		if (raid.phase() == RaidPhase.SEAL && raid.hunter(player.getUUID()) && !READY.remove(player.getUUID())) {
+			READY.add(player.getUUID());
+		}
+	}
+
+	public static int readyCount() {
+		return READY.size();
+	}
+
+	/** 봉인 해제. 인원 보정은 이 순간의 토벌자 수로 정한다. */
+	static void onUnseal(MinecraftServer server) {
+		RaidState raid = RaidState.get(server);
+		raid.setPhase(RaidPhase.FIGHT);
+		RaidTeams.boss(server).ifPresent(BossRaid::freeSpace);
+		announce(server, Component.translatable("mayhem.raid.unsealed"), Component.translatable("mayhem.raid.unsealed.title"));
+	}
+
+	/** 봉인된 보스를 블록으로 가둬 놓았으면 걷어낸다 */
+	private static void freeSpace(ServerPlayer boss) {
+		BlockPos at = boss.blockPosition();
+		for (BlockPos pos : BlockPos.betweenClosed(at.offset(-4, 0, -4), at.offset(4, 9, 4))) {
+			if (!Arena.isProtected(boss.level(), pos) && !boss.level().getBlockState(pos).isAir()) {
+				boss.level().destroyBlock(pos.immutable(), true, boss);
+			}
+		}
+	}
+
+	/** END_SERVER_TICK마다. 테스트는 직접 부른다. */
+	public static void tick(MinecraftServer server) {
+		if (returning > 0 && --returning == 0) {
+			sendHome(server);
+			clearMap(server);
+		}
+		RaidState raid = RaidState.get(server);
+		if (raid.phase() == RaidPhase.NONE) {
+			return;
+		}
+		if (!GameState.get(server).bossRaid() || GameState.get(server).phase() != GamePhase.RUNNING) {
+			onReset(server);
+			return;
+		}
+		long ticks = raid.tickPhase();
+		RaidSettings settings = raid.settings();
+		tickAbsent(server, raid);
+		switch (raid.phase()) {
+			case PICK -> {
+				if (ticks >= settings.pickSeconds() * 20L) {
+					build(server, Util.getRandom(OFFERED, server.overworld().getRandom()));
+				}
+			}
+			case SEAL -> {
+				holdBoss(server);
+				List<ServerPlayer> hunters = RaidTeams.hunters(server);
+				if (ticks >= settings.sealSeconds() * 20L
+						|| !hunters.isEmpty() && hunters.stream().allMatch(h -> READY.contains(h.getUUID()))) {
+					onUnseal(server);
+				}
+			}
+			case FIGHT -> {
+				if (ticks >= settings.fightSeconds() * 20L) {
+					raid.setPhase(RaidPhase.COLLAPSE);
+					announce(server, Component.translatable("mayhem.raid.collapse"), Component.translatable("mayhem.raid.collapse.title"));
+				}
+			}
+			case COLLAPSE -> collapse(server, raid, ticks);
+			default -> {
+			}
+		}
+		if (raid.phase() == RaidPhase.SEAL || raid.phase().fighting()) {
+			keepInside(server, raid);
+		}
+		if (raid.phase().fighting()) {
+			tickDead(server, raid);
+			decide(server, raid);
+		}
+	}
+
+	private static void holdBoss(MinecraftServer server) {
+		RaidTeams.boss(server).ifPresent(boss -> {
+			Vec3 centre = centre(server);
+			if (centre != null && (boss.level() != Arena.level(server) || boss.position().distanceToSqr(centre) > 0.25)) {
+				toCentre(boss);
+			}
+		});
+	}
+
+	/** 접속 끊김: 보스는 60초 뒤 토벌대 승리, 토벌자는 배틀로얄과 같은 시간(0이면 무한) 뒤 탈락 */
+	private static void tickAbsent(MinecraftServer server, RaidState raid) {
+		int limit = GameState.get(server).battleRoyaleSettings().options().disconnectSeconds() * 20;
+		List<UUID> everyone = new ArrayList<>(raid.lives().keySet());
+		raid.bossId().ifPresent(everyone::add);
+		for (UUID id : everyone) {
+			if (server.getPlayerList().getPlayer(id) != null) {
+				ABSENT.remove(id);
+				continue;
+			}
+			int gone = ABSENT.merge(id, 1, Integer::sum);
+			if (RaidTeams.isBoss(server, id)) {
+				if (gone >= BOSS_ABSENT_TICKS) {
+					finish(server, true);
+					return;
+				}
+			} else if (limit > 0 && gone >= limit && raid.lives(id) > 0) {
+				raid.setLives(id, 0);
+				GameResults.markEliminated(server, id, raid.name(id));
+				announce(server, Component.translatable("mayhem.raid.left_eliminated", raid.name(id)), null);
+			}
+		}
+		if (RaidTeams.hunterCount(server) == 0 && !raid.phase().fighting()) {
+			finish(server, false);
+		}
+	}
+
+	/** 사망 화면에 오래 머무는 사람은 부활시킨다 */
+	private static void tickDead(MinecraftServer server, RaidState raid) {
+		for (ServerPlayer hunter : RaidTeams.hunters(server)) {
+			if (!hunter.isDeadOrDying()) {
+				DEAD.remove(hunter.getUUID());
+			} else if (DEAD.merge(hunter.getUUID(), 1, Integer::sum) >= com.mayhem.game.BrRespawn.FORCE_RESPAWN_TICKS) {
+				DEAD.remove(hunter.getUUID());
+				PlayerReset.respawnIfDead(hunter);
+			}
+		}
+	}
+
+	private static void decide(MinecraftServer server, RaidState raid) {
+		if (bossDead) {
+			finish(server, true);
+		} else if (RaidTeams.hunterCount(server) == 0) {
+			finish(server, false);
+		}
+	}
+
+	/** 바깥 고리부터 바닥을 지운다. 다 줄어든 뒤에는 토벌대에게 1초마다 2씩 늘어나는 피해 */
+	private static void collapse(MinecraftServer server, RaidState raid, long ticks) {
+		if (ticks % 20 != 0) {
+			return;
+		}
+		int total = raid.settings().collapseSeconds();
+		int second = (int) (ticks / 20);
+		if (second <= total) {
+			Arena.collapse(raid.slot(), radiusAt(second - 1, total), radiusAt(second, total));
+			return;
+		}
+		ServerLevel level = Arena.level(server);
+		for (ServerPlayer hunter : RaidTeams.hunters(server)) {
+			if (hunter.level() == level && hunter.gameMode() != GameType.SPECTATOR) {
+				hunter.hurtServer(level, level.damageSources().outOfBorder(), 2F * (second - total));
+			}
+		}
+	}
+
+	private static double radiusAt(int second, int total) {
+		return Mth.lerp(second / (double) total, 52, COLLAPSE_RADIUS);
+	}
+
+	/** 지금 서 있을 수 있는 반지름 */
+	private static double radius(RaidState raid) {
+		if (raid.phase() != RaidPhase.COLLAPSE) {
+			return EDGE_RADIUS;
+		}
+		int total = raid.settings().collapseSeconds();
+		return Math.min(EDGE_RADIUS, radiusAt((int) Math.min(total, raid.phaseTicks() / 20), total));
+	}
+
+	/** 맵 밖으로 나가거나 떨어진 참가자를 가장 가까운 안쪽 바닥으로 되돌린다. 떨어졌으면 피해 */
+	private static void keepInside(MinecraftServer server, RaidState raid) {
+		ServerLevel level = Arena.level(server);
+		Vec3 centre = centre(server);
+		if (level == null || centre == null) {
+			return;
+		}
+		List<ServerPlayer> players = new ArrayList<>(RaidTeams.hunters(server));
+		RaidTeams.boss(server).ifPresent(players::add);
+		double radius = radius(raid);
+		for (ServerPlayer player : players) {
+			if (player.level() != level || player.gameMode() == GameType.SPECTATOR || player.isDeadOrDying()) {
+				continue;
+			}
+			double dx = player.getX() - centre.x;
+			double dz = player.getZ() - centre.z;
+			double distance = Math.hypot(dx, dz);
+			boolean fell = player.getY() < Arena.origin(raid.slot()).getY();
+			if (!fell && distance <= EDGE_RADIUS) {
+				continue;
+			}
+			double back = Math.min(distance, Math.max(3, radius - 4)) / Math.max(0.01, distance);
+			teleport(player, level, Arena.ground(level, BlockPos.containing(centre.x + dx * back, centre.y, centre.z + dz * back)));
+			if (fell && raid.phase().fighting() && raid.hunter(player.getUUID())) {
+				player.hurtServer(level, level.damageSources().fall(), FALL_DAMAGE);
+			}
+		}
+	}
+
+	static void onDeath(ServerPlayer player) {
+		MinecraftServer server = player.level().getServer();
+		RaidState raid = RaidState.get(server);
+		UUID id = player.getUUID();
+		if (!raid.phase().fighting() || GameState.get(server).phase() != GamePhase.RUNNING) {
+			return;
+		}
+		if (RaidTeams.isBoss(server, id)) {
+			bossDead = true;
+			return;
+		}
+		int left = raid.lives(id) - 1;
+		if (left < 0) {
+			return;
+		}
+		raid.setLives(id, left);
+		if (left > 0) {
+			player.sendSystemMessage(Component.translatable("mayhem.br.lives_left", left));
+			return;
+		}
+		GameResults.markEliminated(server, id, player.getPlainTextName());
+		announce(server, Component.translatable("mayhem.raid.eliminated", player.getPlainTextName(), RaidTeams.hunterCount(server)), null);
+	}
+
+	/** 목숨이 남은 토벌자가 부활 대기를 거치는 중인지: 부활 보너스는 대기가 끝난 뒤 준다 */
+	public static boolean delaysRespawn(ServerPlayer player) {
+		RaidState raid = RaidState.get(player.level().getServer());
+		return raid.phase().fighting() && raid.hunter(player.getUUID());
+	}
+
+	/** 사망해도 인벤토리를 잃지 않는 참가자인지 */
+	public static boolean keepsInventory(ServerPlayer player) {
+		RaidState raid = RaidState.get(player.level().getServer());
+		return raid.phase() != RaidPhase.NONE && raid.participant(player.getUUID());
+	}
+
+	private static void onRespawn(ServerPlayer player) {
+		MinecraftServer server = player.level().getServer();
+		RaidState raid = RaidState.get(server);
+		if (!raid.participant(player.getUUID())) {
+			return;
+		}
+		if (raid.phase() == RaidPhase.SEAL) {
+			toOwnPlace(player);
+		} else if (raid.phase().fighting()) {
+			if (raid.lives(player.getUUID()) <= 0) {
+				spectate(player);
+			} else if (raid.settings().respawnSeconds() <= 0) {
+				comeBack(player);
+			} else {
+				toCamp(player, farthestCamp(server));
+				SpectatorHold.start(player, player.position().add(0, 6, 0), raid.settings().respawnSeconds() * 20, BossRaid::comeBack);
+			}
+		}
+	}
+
+	private static void comeBack(ServerPlayer player) {
+		MinecraftServer server = player.level().getServer();
+		if (!RaidState.get(server).phase().fighting() || player.hasDisconnected()) {
+			return;
+		}
+		toCamp(player, farthestCamp(server));
+		player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 60, 4));
+		com.mayhem.augment.SimplePassives.revived(player);
+	}
+
+	/** 보스에게서 가장 먼 진지 번호 */
+	private static int farthestCamp(MinecraftServer server) {
+		ArenaDefinition def = arena(server).orElseThrow();
+		BlockPos origin = Arena.origin(RaidState.get(server).slot());
+		Vec3 boss = RaidTeams.boss(server).map(ServerPlayer::position).orElse(Vec3.atCenterOf(origin.offset(def.boss())));
+		int best = 0;
+		for (int i = 1; i < def.camps().size(); i++) {
+			if (origin.offset(def.camps().get(i)).distToCenterSqr(boss) > origin.offset(def.camps().get(best)).distToCenterSqr(boss)) {
+				best = i;
+			}
+		}
+		return best;
+	}
+
+	private static Optional<ArenaDefinition> arena(MinecraftServer server) {
+		return RaidState.get(server).boss().flatMap(id -> BossRegistry.get(server, id))
+				.flatMap(boss -> ArenaDefinition.get(server, boss.arena()));
+	}
+
+	/** 맵 가운데(보스 자리). 맵이 없으면 null */
+	public static @Nullable Vec3 centre(MinecraftServer server) {
+		return arena(server).map(def -> Vec3.atBottomCenterOf(Arena.origin(RaidState.get(server).slot()).offset(def.boss()))).orElse(null);
+	}
+
+	private static void toCentre(ServerPlayer boss) {
+		Vec3 centre = centre(boss.level().getServer());
+		if (centre != null) {
+			teleport(boss, Arena.level(boss.level().getServer()), centre);
+		}
+	}
+
+	/** index번째 진지의 빈자리로, 보스 쪽을 보게. 붕괴로 진지가 사라졌으면 남은 바닥으로 */
+	private static void toCamp(ServerPlayer player, int index) {
+		MinecraftServer server = player.level().getServer();
+		RaidState raid = RaidState.get(server);
+		ArenaDefinition def = arena(server).orElseThrow();
+		ServerLevel level = Arena.level(server);
+		Vec3 centre = centre(server);
+		Vec3 camp = Vec3.atBottomCenterOf(Arena.origin(raid.slot()).offset(def.camps().get(index % def.camps().size())));
+		double angle = (index / def.camps().size() * 2 + 1) * Math.PI / 4;
+		Vec3 spot = camp.add(Math.cos(angle) * 2, 0, Math.sin(angle) * 2);
+		double limit = radius(raid) - 4;
+		Vec3 out = spot.subtract(centre).multiply(1, 0, 1);
+		if (out.length() > limit) {
+			spot = centre.add(out.normalize().scale(Math.max(3, limit)));
+		}
+		teleport(player, level, Arena.ground(level, BlockPos.containing(spot)));
+		player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, centre.add(0, 2, 0));
+	}
+
+	private static void toOwnPlace(ServerPlayer player) {
+		MinecraftServer server = player.level().getServer();
+		if (RaidTeams.isBoss(server, player.getUUID())) {
+			toCentre(player);
+		} else {
+			toCamp(player, new ArrayList<>(new java.util.TreeMap<>(RaidState.get(server).lives()).keySet()).indexOf(player.getUUID()));
+		}
+	}
+
+	static void teleport(ServerPlayer player, ServerLevel level, Vec3 to) {
+		player.stopRiding();
+		player.teleportTo(level, to.x, to.y, to.z, Set.of(), player.getYRot(), player.getXRot(), true);
+		player.setDeltaMovement(Vec3.ZERO);
+		player.resetFallDistance();
+	}
+
+	/** 탈락자·늦게 들어온 사람: 맵 위에서 관전 */
+	private static void spectate(ServerPlayer player) {
+		if (player.gameMode.getGameModeForPlayer() != GameType.SPECTATOR) {
+			player.addTag(SPECTATING);
+		}
+		player.setGameMode(GameType.SPECTATOR);
+		MinecraftServer server = player.level().getServer();
+		Vec3 centre = centre(server);
+		if (centre != null && RaidState.get(server).phase() != RaidPhase.BUILD) {
+			teleport(player, Arena.level(server), centre.add(0, 14, 0));
+		}
+	}
+
+	private static void onJoin(ServerPlayer player) {
+		MinecraftServer server = player.level().getServer();
+		RaidState raid = RaidState.get(server);
+		if (raid.phase() == RaidPhase.NONE) {
+			// 판이 끝난 뒤 들어왔는데 전투맵에 남아 있다
+			if (returning == 0) {
+				sendHome(player);
+			}
+			return;
+		}
+		if (!raid.participant(player.getUUID())) {
+			spectate(player);
+		} else if (raid.hunter(player.getUUID()) && raid.lives(player.getUUID()) <= 0) {
+			spectate(player);
+		} else if ((raid.phase() == RaidPhase.SEAL || raid.phase().fighting()) && player.level() != Arena.level(server)) {
+			// 이동 전에 나갔다가 돌아왔다
+			toOwnPlace(player);
+		}
+	}
+
+	/** 승패 확정: 결과를 보여 주고 잠시 뒤 원래 월드로 돌아간다. */
+	public static void finish(MinecraftServer server, boolean huntersWin) {
+		RaidState raid = RaidState.get(server);
+		GameState state = GameState.get(server);
+		List<UUID> winners = huntersWin ? List.copyOf(raid.lives().keySet()) : raid.bossId().stream().toList();
+		winners.stream().map(raid::name).forEach(state::addWinner);
+		String boss = raid.bossId().map(raid::name).orElse("?");
+		raid.setPhase(RaidPhase.NONE);
+		returning = RETURN_TICKS;
+		ClearService.finish(server, Component.translatable(huntersWin ? "mayhem.raid.hunters_win" : "mayhem.raid.boss_wins", boss));
+	}
+
+	/** 판을 무효로 하고 대기실로 */
+	public static void abort(MinecraftServer server, Component reason) {
+		Mayhem.LOGGER.warn("Boss raid aborted: {}", reason.getString());
+		server.getPlayerList().broadcastSystemMessage(Component.translatable("mayhem.raid.aborted", reason), false);
+		GameState.get(server).reset();
+		onReset(server);
+	}
+
+	/** 대기실 복귀(MayhemCommand.resetGame 포함): 전원 원래 월드로, 맵 삭제 */
+	public static void onReset(MinecraftServer server) {
+		RaidState raid = RaidState.get(server);
+		sendHome(server);
+		raid.clearRun();
+		clearMap(server);
+		forget();
+	}
+
+	/** 서버를 켰을 때 진행 중이던 판이 있으면 무효로 하고, 남은 맵을 치운다. */
+	public static void recover(MinecraftServer server) {
+		RaidState raid = RaidState.get(server);
+		if (raid.phase() != RaidPhase.NONE) {
+			abort(server, Component.translatable("mayhem.raid.restarted"));
+		} else if (raid.mapPlaced()) {
+			clearMap(server);
+		}
+	}
+
+	private static void clearMap(MinecraftServer server) {
+		RaidState raid = RaidState.get(server);
+		if (raid.mapPlaced()) {
+			Arena.clear(server, raid.slot());
+			raid.setMapPlaced(false);
+		}
+	}
+
+	private static void sendHome(MinecraftServer server) {
+		List.copyOf(server.getPlayerList().getPlayers()).forEach(BossRaid::sendHome);
+	}
+
+	/** 이 판 때문에 전투맵에 있거나 관전 중인 사람만 되돌린다 */
+	private static void sendHome(ServerPlayer player) {
+		MinecraftServer server = player.level().getServer();
+		RaidState raid = RaidState.get(server);
+		boolean spectating = player.removeTag(SPECTATING);
+		boolean inside = Arena.level(server) != null && player.level() == Arena.level(server)
+				&& (Arena.testLevel == null || raid.participant(player.getUUID()) || spectating);
+		if (!inside && !spectating) {
+			return;
+		}
+		if (raid.participant(player.getUUID())) {
+			SpectatorHold.cancel(player);
+		}
+		if (spectating && player.gameMode.getGameModeForPlayer() == GameType.SPECTATOR) {
+			player.setGameMode(GameType.SURVIVAL);
+		}
+		if (inside && !player.isDeadOrDying()) {
+			ServerLevel overworld = server.overworld();
+			teleport(player, overworld, Arena.ground(overworld, overworld.getRespawnData().pos()));
+		}
+	}
+
+	/** 채팅 + 화면 가운데 제목(title이 있으면) */
+	static void announce(MinecraftServer server, Component text, @Nullable Component title) {
+		server.getPlayerList().broadcastSystemMessage(text, false);
+		if (title == null) {
+			return;
+		}
+		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+			player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket(10, 50, 15));
+			player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket(title));
+			player.level().playSound(null, player.blockPosition(), SoundEvents.RAID_HORN.value(), SoundSource.MASTER, 0.7F, 0.9F);
+		}
+	}
+}

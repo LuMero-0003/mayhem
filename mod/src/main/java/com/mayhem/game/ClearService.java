@@ -222,7 +222,7 @@ public final class ClearService {
 	}
 
 	/** 게임 종료(단계 ENDED) + 방송·효과음. 배틀로얄 승리도 같은 경로. */
-	static void finish(MinecraftServer server, Component message) {
+	public static void finish(MinecraftServer server, Component message) {
 		GameState.get(server).end();
 		Mayhem.LOGGER.info("Game cleared: {}", message.getString());
 		server.getPlayerList().broadcastSystemMessage(message, false);
