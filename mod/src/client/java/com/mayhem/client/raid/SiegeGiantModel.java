@@ -1,7 +1,9 @@
 package com.mayhem.client.raid;
 
 import com.mayhem.Mayhem;
+import com.mayhem.raid.BossAction;
 import com.mayhem.raid.BossRig;
+import com.mayhem.raid.RaidCutscenes;
 import com.mayhem.raid.boss.SiegeGiantRig;
 import java.util.ArrayList;
 import java.util.List;
@@ -57,16 +59,20 @@ public class SiegeGiantModel extends EntityModel<BossRenderState> {
 			part.setPos((float) at.x, (float) at.y, (float) at.z);
 			part.setRotation(joint.xRot, joint.yRot, joint.zRot);
 		}
-		decorate(state.ageInTicks, state.stage);
+		decorate(state.ageInTicks, state.stage, state.acting(BossAction.DEATH) ? state.actionAge - RaidCutscenes.COLLAPSE : 0);
 	}
 
-	private void decorate(float age, int stage) {
+	/** fallen = 무너진 뒤 지난 tick: 떠 있던 잔해도 바닥(y 24)으로 떨어진다 */
+	private void decorate(float age, int stage, float fallen) {
 		if (stage == 2) {
 			gate.zRot += 0.03F * Mth.sin(age * 0.13F);
 			for (int i = 0; i < debris.length; i++) {
 				debris[i].y += 2.2F * Mth.sin(age * 0.06F + i * 1.7F);
 				debris[i].yRot += age * (i % 2 == 0 ? 0.02F : -0.027F);
 				debris[i].xRot += 0.2F * Mth.sin(age * 0.05F + i);
+				if (fallen > 0) {
+					debris[i].y = Math.min(22, debris[i].y + 0.5F * fallen * fallen);
+				}
 			}
 		}
 	}

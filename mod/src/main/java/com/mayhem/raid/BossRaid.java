@@ -88,6 +88,7 @@ public final class BossRaid {
 		BossInput.register();
 		BossSkills.init();
 		RaidNetworking.register();
+		RaidCutscenes.register();
 		ServerMemory.onStop(BossRaid::forget);
 		ServerTickEvents.END_SERVER_TICK.register(BossRaid::tick);
 		ServerLifecycleEvents.SERVER_STARTED.register(BossRaid::recover);
@@ -96,9 +97,12 @@ public final class BossRaid {
 				onDeath(player);
 			}
 		});
-		// 싸움이 시작되기 전에는 참가자가 다치지 않는다(/kill 제외)
+		// 보스는 죽는 대신 그 자리에서 무너진 채 남는다
+		ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> !(entity instanceof ServerPlayer player)
+				|| !fall(player, source));
+		// 싸움이 시작되기 전과 컷씬 동안, 결과가 나온 뒤에는 참가자가 다치지 않는다(/kill 제외)
 		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> !(entity instanceof ServerPlayer player)
-				|| source.is(DamageTypeTags.BYPASSES_INVULNERABILITY) || !preparing(player));
+				|| source.is(DamageTypeTags.BYPASSES_INVULNERABILITY) || !preparing(player) && !watching(player));
 		ServerPlayerEvents.AFTER_RESPAWN.register(Mayhem.AFTER_COPY, (oldPlayer, newPlayer, alive) -> {
 			if (!alive) {
 				onRespawn(newPlayer);
@@ -119,6 +123,7 @@ public final class BossRaid {
 		OFFERED.clear();
 		bossDead = false;
 		returning = 0;
+		RaidCutscenes.skip();
 		Telegraphs.cancelAll();
 		BossBody.forget();
 		BossGuard.forget();
@@ -133,6 +138,36 @@ public final class BossRaid {
 	private static boolean preparing(ServerPlayer player) {
 		RaidState raid = RaidState.get(player.level().getServer());
 		return raid.phase() != RaidPhase.NONE && !raid.phase().fighting() && raid.participant(player.getUUID());
+	}
+
+	private static boolean watching(ServerPlayer player) {
+		return (RaidCutscenes.running() || returning > 0) && player.level() == Arena.level(player.level().getServer())
+				&& (BossGuard.isBoss(player) || RaidState.get(player.level().getServer()).participant(player.getUUID()));
+	}
+
+	/** 이번 판의 보스가 쓰러졌다 */
+	static boolean bossDown() {
+		return bossDead;
+	}
+
+	/** 보스가 마지막 피해를 받았다: 처치·사망은 그대로 기록하되 몸은 체력 1로 남겨 무너지는 모습을 보여 준다. @return 죽음을 막았으면 true */
+	private static boolean fall(ServerPlayer boss, net.minecraft.world.damagesource.DamageSource source) {
+		MinecraftServer server = boss.level().getServer();
+		if (!BossGuard.isBoss(boss) || returning == 0
+				&& (!RaidTeams.fighting(server) || GameState.get(server).phase() != GamePhase.RUNNING)) {
+			return false;
+		}
+		boss.setHealth(1);
+		if (!bossDead && returning == 0) {
+			server.getPlayerList().broadcastSystemMessage(boss.getCombatTracker().getDeathMessage(), false);
+			if (source.getEntity() != null) {
+				net.fabricmc.fabric.api.entity.event.v1.ServerEntityCombatEvents.AFTER_KILLED_OTHER_ENTITY.invoker()
+						.afterKilledOtherEntity(boss.level(), source.getEntity(), boss, source);
+			}
+			// onDeath가 bossDead를 켠다
+			ServerLivingEntityEvents.AFTER_DEATH.invoker().afterDeath(boss, source);
+		}
+		return true;
 	}
 
 	/** 시작할 수 없는 이유. 시작할 수 있으면 비어 있다. */
@@ -218,8 +253,8 @@ public final class BossRaid {
 			toCamp(hunter, i);
 			grantStart(hunter);
 		}
-		announce(server, Component.translatable("mayhem.raid.sealed", raid.settings().sealSeconds()),
-				Component.translatable("mayhem.raid.sealed.title"));
+		announce(server, Component.translatable("mayhem.raid.sealed", raid.settings().sealSeconds()), null);
+		RaidTeams.boss(server).ifPresent(boss -> RaidCutscenes.play(boss, RaidCutscenes.Kind.INTRO));
 	}
 
 	/** 시작 선택권·조각·기본템. 봉인이 시작될 때 나가 있던 사람은 돌아왔을 때 받는다(판마다 한 번) */
@@ -265,7 +300,8 @@ public final class BossRaid {
 		raid.setPhase(RaidPhase.FIGHT);
 		embody(server);
 		RaidTeams.boss(server).ifPresent(BossRaid::freeSpace);
-		announce(server, Component.translatable("mayhem.raid.unsealed"), Component.translatable("mayhem.raid.unsealed.title"));
+		announce(server, Component.translatable("mayhem.raid.unsealed"), null);
+		RaidTeams.boss(server).ifPresent(boss -> BossBody.perform(boss, BossAction.UNSEAL, RaidCutscenes.Kind.UNSEAL));
 	}
 
 	/** 보스의 몸을 지금 토벌자 수에 맞춰 입힌다 */
@@ -295,6 +331,7 @@ public final class BossRaid {
 	/** END_SERVER_TICK마다. 테스트는 직접 부른다. */
 	public static void tick(MinecraftServer server) {
 		BossGuard.tick();
+		RaidCutscenes.tick();
 		if (returning > 0 && --returning == 0) {
 			sendHome(server);
 			clearMap(server);
@@ -688,6 +725,12 @@ public final class BossRaid {
 		raid.setPhase(RaidPhase.NONE);
 		Telegraphs.cancelAll();
 		returning = RETURN_TICKS;
+		// 결과 화면은 컷씬이 끝난 뒤에 열리므로(클라이언트) 그만큼 더 머문다. 결과보다 먼저 보낸다
+		RaidTeams.boss(server).filter(player -> BossGuard.isBoss(player) && !player.isDeadOrDying()).ifPresent(player -> {
+			RaidCutscenes.Kind kind = huntersWin ? RaidCutscenes.Kind.HUNTERS_WIN : RaidCutscenes.Kind.BOSS_WIN;
+			returning += kind.ticks;
+			BossBody.perform(player, huntersWin ? BossAction.DEATH : BossAction.TRIUMPH, kind);
+		});
 		ClearService.finish(server, Component.translatable(huntersWin ? "mayhem.raid.hunters_win" : "mayhem.raid.boss_wins", boss));
 	}
 
@@ -732,7 +775,11 @@ public final class BossRaid {
 
 	/** 이 판 때문에 전투맵에 있거나 관전 중인 사람만 되돌린다 */
 	private static void sendHome(ServerPlayer player) {
+		boolean fallen = bossDead && BossGuard.isBoss(player);
 		BossBody.remove(player);
+		if (fallen && !player.isDeadOrDying()) {
+			player.setHealth(player.getMaxHealth());
+		}
 		MinecraftServer server = player.level().getServer();
 		RaidState raid = RaidState.get(server);
 		boolean spectating = player.removeTag(SPECTATING);

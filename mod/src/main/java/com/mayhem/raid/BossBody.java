@@ -45,10 +45,10 @@ public final class BossBody {
 	/** 강화 단계가 오르는 체력 비율 */
 	public static final float[] STAGES = {0.66F, 0.33F};
 	/** 페이즈가 바뀔 때: 무적으로 멈춰 있는 시간, 밀쳐내는 거리와 속도(칸/tick) */
-	private static final int SHIFT_TICKS = 40;
+	static final int SHIFT_TICKS = 80;
 	private static final float SHIFT_RADIUS = 16;
-	private static final double SHIFT_PUSH = 2;
-	private static final double SHIFT_LIFT = 0.8;
+	private static final double SHIFT_PUSH = 4;
+	private static final double SHIFT_LIFT = 1.6;
 	/** 허기 회복도 배고픔 피해도 없는 값 */
 	private static final int FOOD = 17;
 
@@ -92,7 +92,7 @@ public final class BossBody {
 			act(player, BossAction.SEALED, 0);
 		} else {
 			roar(player);
-			SkillFx.spawn(player.level(), player.position(), "seal_break", 8, 26, null);
+			SkillFx.spawn(player.level(), player.position(), "seal_break", 8, RaidCutscenes.CHAINS_BREAK + 26, null);
 		}
 		player.setHealth(player.getMaxHealth());
 		lastHealth = player.getHealth();
@@ -179,6 +179,13 @@ public final class BossBody {
 		}
 	}
 
+	/** 컷씬 동안 공격도 이동도 하지 못하고 name 동작만 한다. 디버프와 하던 공격은 지워진다 */
+	static void perform(ServerPlayer boss, String name, RaidCutscenes.Kind kind) {
+		BossGuard.shift(boss, kind.ticks);
+		act(boss, name, kind.ticks);
+		RaidCutscenes.play(boss, kind);
+	}
+
 	private static void roar(ServerPlayer boss) {
 		act(boss, BossAction.ROAR, 10);
 	}
@@ -189,9 +196,8 @@ public final class BossBody {
 	 */
 	private static void shift(ServerPlayer boss) {
 		boss.setAttached(STAGE, stage);
-		BossGuard.shift(boss, SHIFT_TICKS);
 		BossInput.refresh();
-		act(boss, BossAction.SHIFT, SHIFT_TICKS);
+		perform(boss, BossAction.SHIFT, RaidCutscenes.Kind.SHIFT);
 		SkillFx.spawn(boss.level(), boss.position(), "boss_phase", SHIFT_RADIUS, SHIFT_TICKS, boss);
 		for (LivingEntity target : boss.level().getEntitiesOfClass(LivingEntity.class, boss.getBoundingBox().inflate(SHIFT_RADIUS),
 				e -> Targets.canHit(boss, e) && Math.hypot(e.getX() - boss.getX(), e.getZ() - boss.getZ()) <= SHIFT_RADIUS)) {
@@ -222,7 +228,7 @@ public final class BossBody {
 	/** 봉인·결전 중 매 tick: 기절·둔화, 강화 단계 */
 	static void tick(MinecraftServer server) {
 		ServerPlayer boss = RaidTeams.boss(server).orElse(null);
-		if (boss == null || !boss.hasAttached(BOSS) || boss.isDeadOrDying()) {
+		if (boss == null || !boss.hasAttached(BOSS) || boss.isDeadOrDying() || BossRaid.bossDown()) {
 			return;
 		}
 		boss.getFoodData().setFoodLevel(FOOD);

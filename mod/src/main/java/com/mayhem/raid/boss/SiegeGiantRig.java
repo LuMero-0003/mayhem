@@ -2,6 +2,7 @@ package com.mayhem.raid.boss;
 
 import com.mayhem.raid.BossAction;
 import com.mayhem.raid.BossRig;
+import com.mayhem.raid.RaidCutscenes;
 import net.minecraft.util.Mth;
 
 /**
@@ -99,6 +100,16 @@ public final class SiegeGiantRig extends BossRig {
 		float hit = action.ticks();
 		switch (action.name()) {
 			case BossAction.SEALED -> kneel(1, age);
+			case BossAction.UNSEAL -> {
+				kneel(1 - smooth((t - RaidCutscenes.CHAINS_BREAK - 2) / 14), age);
+				roar(smooth((t - 32) / 6) * (1 - smooth((t - hit + 12) / 10)), age);
+			}
+			case BossAction.DEATH -> fall(t);
+			case BossAction.TRIUMPH -> {
+				float k = smooth((t - 14) / 8) * (1 - smooth((t - hit + 22) / 14));
+				roar(k, age);
+				rightArm.xRot -= 2.1F * k;
+			}
 			case BossAction.ROAR -> roar(bell(t, hit, 14), age);
 			case BossAction.SHIFT -> roar(smooth(t / 4) * (1 - smooth((t - hit + 9) / 9)), age);
 			case BossAction.STUN -> stunned(smooth(t / 4) * (1 - smooth((t - hit + 6) / 6)), age);
@@ -211,6 +222,18 @@ public final class SiegeGiantRig extends BossRig {
 		rightArm.xRot -= 0.5F * k;
 		hips.y += 7 * k;
 		bend(0.65F * k);
+	}
+
+	/** 무릎을 꿇고 버티다가 한꺼번에 무너진다 */
+	private void fall(float t) {
+		float knees = smooth(t / RaidCutscenes.KNEEL);
+		float down = smooth((t - RaidCutscenes.COLLAPSE + 9) / 9);
+		kneel(knees, 0);
+		torso.zRot += 0.05F * knees * (1 - down) * Mth.sin(t * 0.35F);
+		torso.xRot += 0.6F * down;
+		torso.zRot += 0.25F * down;
+		hips.y += 9 * down;
+		bend(0.5F * down);
 	}
 
 	private void collapse(float k) {

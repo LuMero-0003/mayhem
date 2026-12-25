@@ -426,6 +426,8 @@ public class RaidGameTests {
 		players.stream().skip(1).forEach(BossRaid::ready);
 		tickRaid(helper, 1);
 		check(helper, RaidState.get(helper.getLevel().getServer()).phase() == RaidPhase.FIGHT, "fighting");
+		// 컷씬은 따로 확인한다
+		com.mayhem.raid.RaidTestAccess.skipCutscene(players.getFirst());
 		return players;
 	}
 
@@ -532,6 +534,55 @@ public class RaidGameTests {
 		GameState state = GameState.get(server);
 		check(helper, state.phase() == com.mayhem.game.GamePhase.ENDED, "ended");
 		check(helper, state.winners().stream().sorted().toList().equals(names(players.subList(1, 3))), "winners " + state.winners());
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 마지막 일격: 보스는 사라지지 않고 그 자리에서 무너진 채 남고, 처치와 사망은 기록된다. 원래 월드로 돌아갈 때 온전한 몸이 된다 */
+	@GameTest
+	public void slainBossFallsInPlace(GameTestHelper helper) {
+		MinecraftServer server = helper.getLevel().getServer();
+		List<ServerPlayer> players = fightRaid(helper, 1);
+		ServerPlayer boss = players.getFirst();
+		vulnerable(boss);
+		Vec3 at = boss.position();
+		boss.kill(boss.level());
+		check(helper, !boss.isDeadOrDying() && boss.hasAttached(BossBody.BOSS), "the body stays");
+		tickRaid(helper, 1);
+		check(helper, GameState.get(server).phase() == com.mayhem.game.GamePhase.ENDED && boss.getAttachedOrElse(BossBody.STAGE, 0) == 0,
+				"ended at once without phase shifts");
+		check(helper, action(boss).startsWith("death"), "falls, got " + action(boss));
+		check(helper, GameState.get(server).stats().get(boss.getUUID().toString()).deaths() == 1, "one death counted");
+		check(helper, !ServerLivingEntityEvents.ALLOW_DAMAGE.invoker().allowDamage(boss, boss.damageSources().magic(), 5), "nothing hurts it now");
+		tickRaid(helper, 200);
+		check(helper, boss.hasAttached(BossBody.BOSS) && boss.position().closerThan(at, 0.5), "still there while the scene and the result show");
+		tickRaid(helper, 200);
+		check(helper, !boss.hasAttached(BossBody.BOSS) && boss.getHealth() == boss.getMaxHealth(), "a whole player again");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 봉인이 풀리는 컷씬 동안: 누구도 다치지 않고 보스는 움직이거나 공격하지 못한다 */
+	@GameTest
+	public void unsealSceneProtectsEveryone(GameTestHelper helper) {
+		List<ServerPlayer> players = sealRaid(helper, 1);
+		ServerPlayer boss = players.getFirst();
+		BossRaid.ready(players.get(1));
+		tickRaid(helper, 1);
+		check(helper, RaidState.get(helper.getLevel().getServer()).phase() == RaidPhase.FIGHT, "fighting");
+		for (int ticks : new int[] {0, 72}) {
+			tickRaid(helper, ticks);
+			press(boss, 1, 0, 8);
+			check(helper, !Telegraphs.casting(boss) && rooted(boss), "the boss waits, after " + ticks);
+			for (ServerPlayer player : players) {
+				check(helper, !ServerLivingEntityEvents.ALLOW_DAMAGE.invoker().allowDamage(player, player.damageSources().magic(), 5),
+						"unhurt after " + ticks);
+			}
+		}
+		tickRaid(helper, 3);
+		press(boss, 1, 0, 8);
+		check(helper, Telegraphs.casting(boss), "then the fight begins");
+		check(helper, ServerLivingEntityEvents.ALLOW_DAMAGE.invoker().allowDamage(players.get(1), boss.damageSources().magic(), 5), "and hurts");
 		endRaid(helper);
 		helper.succeed();
 	}
@@ -842,7 +893,7 @@ public class RaidGameTests {
 		tickRaid(helper, 20);
 		check(helper, rooted(boss) && boss.getAttached(BossBody.ACTION).holdsFacing(boss.level().getGameTime() + 1000), "rooted and facing one way");
 		BossRaid.ready(players.get(1));
-		tickRaid(helper, 2);
+		tickRaid(helper, 76);
 		check(helper, !rooted(boss), "free after the seal");
 		endRaid(helper);
 		helper.succeed();
@@ -1425,7 +1476,7 @@ public class RaidGameTests {
 		helper.succeed();
 	}
 
-	/** 페이즈가 바뀌면: 디버프·기절 해제, 쿨다운 초기화, 2초 무적(행동 불가), 저항을 무시하고 주변을 날린다(피해 없음) */
+	/** 페이즈가 바뀌면: 디버프·기절 해제, 쿨다운 초기화, 4초 무적(행동 불가), 저항을 무시하고 주변을 날린다(피해 없음) */
 	@GameTest
 	public void phaseShiftBlowsHuntersAway(GameTestHelper helper) {
 		List<ServerPlayer> players = fightRaid(helper, 1);
@@ -1448,9 +1499,9 @@ public class RaidGameTests {
 			check(helper, BossInput.cooldown(slot) == 0, "slot " + slot + " ready again");
 		}
 		Vec3 motion = near.getDeltaMovement();
-		check(helper, motion.x > 1.5 && motion.y > 0.5 && near.getHealth() == health, "blown away unhurt, " + motion);
+		check(helper, motion.x > 3.5 && motion.y > 1.4 && near.getHealth() == health, "blown away unhurt, " + motion);
 		check(helper, far.getDeltaMovement().equals(Vec3.ZERO), "too far away");
-		for (int tick : new int[] {0, 39}) {
+		for (int tick : new int[] {0, 79}) {
 			tickRaid(helper, tick);
 			hit(boss, hunter, 50);
 			boss.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.WEAKNESS, 400), hunter);
@@ -1463,7 +1514,7 @@ public class RaidGameTests {
 		tickRaid(helper, 1);
 		hit(boss, hunter, 50);
 		press(boss, 1, 0, 8);
-		check(helper, boss.getHealth() < 1900 && Telegraphs.casting(boss), "over after 2 seconds");
+		check(helper, boss.getHealth() < 1900 && Telegraphs.casting(boss), "over after 4 seconds");
 		endRaid(helper);
 		helper.succeed();
 	}
@@ -1536,7 +1587,7 @@ public class RaidGameTests {
 	public void secondPhaseIsStronger(GameTestHelper helper) {
 		ServerPlayer boss = giant(helper);
 		boss.setHealth(1900);
-		tickRaid(helper, 41);
+		tickRaid(helper, 81);
 		LivingEntity ring = target(boss, -10, 0);
 		float[] lost = new float[1];
 		for (int i = 0; i < 3; i++) {
@@ -1572,7 +1623,7 @@ public class RaidGameTests {
 		ServerPlayer boss = giant(helper);
 		Vec3 home = boss.position();
 		boss.setHealth(900);
-		tickRaid(helper, 41);
+		tickRaid(helper, 81);
 		LivingEntity landing = target(boss, 20, 5);
 		press(boss, 0, 10, 0);
 		float[] lost = lost(helper, 55, landing);
@@ -1600,7 +1651,7 @@ public class RaidGameTests {
 	public void lastStageFistMakesShockwave(GameTestHelper helper) {
 		ServerPlayer boss = giant(helper);
 		boss.setHealth(900);
-		tickRaid(helper, 41);
+		tickRaid(helper, 81);
 		LivingEntity near = target(boss, 2, 0);
 		LivingEntity both = target(boss, 9.5, 0);
 		LivingEntity back = target(boss, -10, 0);
@@ -1733,7 +1784,7 @@ public class RaidGameTests {
 		check(helper, BossInput.cooldown(0) > 0, "no chain at full health");
 		tickRaid(helper, 240);
 		boss.setHealth(1900);
-		tickRaid(helper, 41);
+		tickRaid(helper, 81);
 		double x = boss.getX();
 		press(boss, 0, -10, 0);
 		tickRaid(helper, 33);
@@ -2145,6 +2196,7 @@ public class RaidGameTests {
 		view = com.mayhem.raid.RaidNetworking.view(hunter);
 		check(helper, view.phase() == RaidPhase.SEAL && view.me().ready() && view.ready() == 1 && view.hunters() == 1, "ready " + view);
 		tickRaid(helper, 1);
+		com.mayhem.raid.RaidTestAccess.skipCutscene(boss);
 		press(boss, 0, 0, 10);
 		SiegeGiant.broke(boss, 25);
 		view = com.mayhem.raid.RaidNetworking.view(boss);
@@ -2254,14 +2306,14 @@ public class RaidGameTests {
 		BossBody.endAct(boss, "roar");
 		boss.setHealth(boss.getMaxHealth() * 0.6F);
 		tickRaid(helper, 1);
-		check(helper, boss.getAttachedOrElse(BossBody.STAGE, 0) == 1 && action(boss).equals("phase 40"),
+		check(helper, boss.getAttachedOrElse(BossBody.STAGE, 0) == 1 && action(boss).equals("phase 80"),
 				"second phase with a roar, got " + boss.getAttached(BossBody.STAGE) + " " + action(boss));
-		tickRaid(helper, 40);
+		tickRaid(helper, 80);
 		press(boss, 1, 0, 8);
 		check(helper, Telegraphs.casting(boss), "attacking");
 		boss.setHealth(boss.getMaxHealth() * 0.3F);
 		tickRaid(helper, 1);
-		check(helper, boss.getAttachedOrElse(BossBody.STAGE, 0) == 2 && action(boss).equals("phase 40") && !Telegraphs.casting(boss),
+		check(helper, boss.getAttachedOrElse(BossBody.STAGE, 0) == 2 && action(boss).equals("phase 80") && !Telegraphs.casting(boss),
 				"third phase cuts the attack, got " + action(boss));
 		boss.connection.onDisconnect(new net.minecraft.network.DisconnectionDetails(net.minecraft.network.chat.Component.literal("test")));
 		ServerPlayer back = rejoin(helper, boss);

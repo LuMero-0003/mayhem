@@ -18,6 +18,12 @@ public record BossAction(String name, int ticks, int rest, long start) {
 	public static final String STUN = "stun";
 	/** 페이즈가 바뀌는 동안(무적) */
 	public static final String SHIFT = "phase";
+	/** 봉인이 풀려 일어선다 */
+	public static final String UNSEAL = "unseal";
+	/** 쓰러져 무너진다(끝까지 그대로) */
+	public static final String DEATH = "death";
+	/** 토벌대를 전멸시켰다 */
+	public static final String TRIUMPH = "triumph";
 	/** 여러 tick 이어지는 동작이 끝나면 이름 뒤에 붙는다(자세를 부드럽게 되돌린다) */
 	public static final String END = "_end";
 

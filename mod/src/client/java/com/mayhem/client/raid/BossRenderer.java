@@ -2,6 +2,7 @@ package com.mayhem.client.raid;
 
 import com.mayhem.raid.BossAction;
 import com.mayhem.raid.BossBody;
+import com.mayhem.raid.RaidCutscenes;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.player.AbstractClientPlayer;
@@ -57,12 +58,16 @@ public class BossRenderer extends LivingEntityRenderer<AbstractClientPlayer, Bos
 		if (state.acting(BossAction.SEALED)) {
 			return 0.35F + 0.1F * (float) Math.sin(state.ageInTicks * 0.05F);
 		}
+		if (state.acting(BossAction.DEATH)) {
+			// 무너진 뒤 천천히 꺼진다
+			return 0.9F * Math.clamp(1 - (state.actionAge - RaidCutscenes.COLLAPSE) / 45, 0F, 1F);
+		}
 		return 0.88F + 0.12F * (float) Math.sin(state.ageInTicks * (0.08F + 0.08F * state.stage));
 	}
 
 	/** 핵은 크기가 아니라 빛으로 뛴다 */
 	public static float coreBrightness(BossRenderState state) {
-		if (state.acting(BossAction.SEALED)) {
+		if (state.acting(BossAction.SEALED) || state.acting(BossAction.DEATH)) {
 			return brightness(state);
 		}
 		return 0.75F + 0.25F * (float) Math.sin(state.ageInTicks * (0.12F + 0.06F * state.stage));

@@ -56,14 +56,14 @@ public final class TopView {
 		return player != null && BossGuard.isBoss(player) && !player.isSpectator();
 	}
 
-	/** 보스로 조작 중인가: 화면(채팅·메뉴)이 열려 있지 않다 */
+	/** 보스로 조작 중인가: 화면(채팅·메뉴)이 열려 있지 않고 컷씬도 아니다 */
 	public static boolean active() {
-		return boss() && Minecraft.getInstance().gui.screen() == null;
+		return boss() && !Cutscenes.playing() && Minecraft.getInstance().gui.screen() == null;
 	}
 
 	private static void enter(Minecraft minecraft) {
 		on = true;
-		before = minecraft.options.getCameraType();
+		before = Cutscenes.chosen(minecraft.options);
 		height = START_HEIGHT;
 		shownHeight = START_HEIGHT;
 		if (minecraft.gui.screen() == null) {

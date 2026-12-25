@@ -12,6 +12,8 @@
 		"MinecraftTopViewMixin",
 		"CameraTopViewMixin",
 		"FieldOfViewTopViewMixin",
+		"HudCutsceneMixin",
+		"OptionsCutsceneMixin",
 		"EntityRenderDispatcherBossMixin",
 		"MouseHandlerTopViewMixin",
 		"KeyboardInputTopViewMixin",

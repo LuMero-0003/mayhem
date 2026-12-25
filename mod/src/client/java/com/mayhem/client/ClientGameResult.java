@@ -37,7 +37,7 @@ public final class ClientGameResult {
 				opened = null;
 			}
 		}
-		if (pending == null || minecraft.player == null || minecraft.gui.screen() instanceof DeathScreen
+		if (pending == null || com.mayhem.client.raid.Cutscenes.busy() || minecraft.player == null || minecraft.gui.screen() instanceof DeathScreen
 				|| minecraft.gui.screen() instanceof LevelLoadingScreen
 				|| !minecraft.player.isAlive()) {
 			return;

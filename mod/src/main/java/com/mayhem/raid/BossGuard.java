@@ -287,6 +287,10 @@ public final class BossGuard {
 		boss.setTicksFrozen(0);
 	}
 
+	static void endShift() {
+		shiftUntil = 0;
+	}
+
 	public static boolean shifting(@Nullable Entity entity) {
 		return now < shiftUntil && isBoss(entity);
 	}

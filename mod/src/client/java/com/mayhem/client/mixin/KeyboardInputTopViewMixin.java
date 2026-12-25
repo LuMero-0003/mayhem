@@ -1,5 +1,6 @@
 package com.mayhem.client.mixin;
 
+import com.mayhem.client.raid.Cutscenes;
 import com.mayhem.client.raid.TopView;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.ClientInput;
@@ -16,7 +17,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class KeyboardInputTopViewMixin extends ClientInput {
 	@Inject(method = "tick", at = @At("TAIL"))
 	private void mayhem$screenRelative(CallbackInfo ci) {
-		if (TopView.held()) {
+		if (TopView.held() || Cutscenes.playing()) {
 			// 속도를 0으로 해도 공중에서는 방향키로 밀린다
 			keyPresses = Input.EMPTY;
 			moveVector = Vec2.ZERO;
