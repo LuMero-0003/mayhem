@@ -8,7 +8,8 @@
 		"fabric-client-gametest": [
 			"com.mayhem.test.AugmentClientGameTest",
 			"com.mayhem.test.WorldReopenClientGameTest",
-			"com.mayhem.test.VersionCheckClientGameTest"
+			"com.mayhem.test.VersionCheckClientGameTest",
+			"com.mayhem.test.RaidClientGameTest"
 		],
 		"fabric-gametest": [
 			"com.mayhem.test.AugmentGameTests",
@@ -44,7 +45,8 @@
 			"com.mayhem.test.EditorWaterGameTests",
 			"com.mayhem.test.OlympusGameTests",
 			"com.mayhem.test.FighterGameTests",
-			"com.mayhem.test.VikingGameTests"
+			"com.mayhem.test.VikingGameTests",
+			"com.mayhem.test.RaidGameTests"
 		]
 	},
 	"depends": {

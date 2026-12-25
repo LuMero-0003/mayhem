@@ -82,6 +82,7 @@
     "PlayerXpMixin",
     "PotionContentsMixin",
     "RabbitGardenMixin",
+    "RangedAttributeAccessor",
     "ServerLevelGameEventMixin",
     "ServerLevelTimeWarpMixin",
     "ServerPlayerBoundMixin",
