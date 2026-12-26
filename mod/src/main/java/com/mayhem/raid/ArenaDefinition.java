@@ -11,16 +11,19 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.Vec3i;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.Biomes;
 
 /**
  * 전투맵 좌표({@code data/<ns>/mayhem/boss_arena/<id>.json}, 생성기 {@code mod/tools/gen_boss_arenas.py}). 모두 맵 모서리 기준.
  * boss·camps·chests는 서 있을 빈칸, pillars는 기둥 밑동 가운데, floor는 바닥 윗면, rubble은 쓰러진 기둥 토막(돌진과 도약에 부서진다. 기둥은 돌진에만), buildHeight는 블록을 놓을 수 있는 가장 높은 y.
  */
 public record ArenaDefinition(Vec3i size, BlockPos boss, List<BlockPos> camps, List<BlockPos> chests, List<BlockPos> pillars,
-		List<Rubble> rubble, int floor, int buildHeight, int radius) {
+		List<Rubble> rubble, int floor, int buildHeight, int radius, ResourceKey<Biome> biome) {
 	/** 중형(파성거인 맵) */
 	private static final int MEDIUM = 45;
 	/** 기둥 받침과 둘레 등불까지 */
@@ -52,7 +55,9 @@ public record ArenaDefinition(Vec3i size, BlockPos boss, List<BlockPos> camps, L
 			Codec.INT.fieldOf("floor").forGetter(ArenaDefinition::floor),
 			Codec.INT.fieldOf("build_height").forGetter(ArenaDefinition::buildHeight),
 			// 돌아다닐 수 있는 거리(보스 자리 기준). 그 밖은 배리어
-			Codec.intRange(20, 62).optionalFieldOf("radius", MEDIUM).forGetter(ArenaDefinition::radius)
+			Codec.intRange(20, 62).optionalFieldOf("radius", MEDIUM).forGetter(ArenaDefinition::radius),
+			// 하늘의 모습
+			ResourceKey.codec(Registries.BIOME).optionalFieldOf("biome", Biomes.THE_VOID).forGetter(ArenaDefinition::biome)
 	).apply(i, ArenaDefinition::new));
 
 	public static void register() {

@@ -418,67 +418,372 @@ def canyon():
     return grid, info
 
 
-# ---------------------------------------------------------------- 엔드 섬(임시)
+# ---------------------------------------------------------------- 엔드 섬(용의 제단)
+
+def chorus(grid, x, y, z, height, rng):
+    """코러스 나무. 줄기의 이어진 방향까지 적어 넣는다."""
+    stem, tips = {(x, y + i, z) for i in range(height)}, []
+    for _ in range(rng.randint(2, 4)):
+        dx, dz = rng.choice(((1, 0), (-1, 0), (0, 1), (0, -1)))
+        at = y + rng.randint(1, height - 1)
+        up = rng.randint(1, 3)
+        branch = [(x + dx, at + i, z + dz) for i in range(up)]
+        if all(grid.get(*p) is None for p in branch):
+            stem.update(branch)
+            tips.append((x + dx, at + up, z + dz))
+    tips.append((x, y + height, z))
+    around = {"east": (1, 0, 0), "west": (-1, 0, 0), "south": (0, 0, 1), "north": (0, 0, -1), "up": (0, 1, 0), "down": (0, -1, 0)}
+    tips = [t for t in tips if t not in stem]
+    for px, py, pz in stem:
+        sides = [f"{name}={'true' if (px + d[0], py + d[1], pz + d[2]) in stem or (px + d[0], py + d[1], pz + d[2]) in tips or name == 'down' and py == y else 'false'}"
+                 for name, d in around.items()]
+        grid.set(px, py, pz, "chorus_plant[" + ",".join(sides) + "]")
+    for t in tips:
+        grid.set(*t, "chorus_flower[age=5]")
+
+
+def islet(grid, x, z, top, radius, seed, rng, trees=1):
+    """섬 밖에 떠 있는 조각섬. top = 윗면 y(여기부터 공기)"""
+    deep = radius * 1.5
+    for px in range(int(x - radius) - 1, int(x + radius) + 2):
+        for pz in range(int(z - radius) - 1, int(z + radius) + 2):
+            d = math.hypot(px + 0.5 - x, pz + 0.5 - z) / (radius * (1 + 0.35 * noise.noise(Vector((px * 0.3, pz * 0.3, seed)))))
+            if d >= 1:
+                continue
+            under = 1 + (1 - d * d) * deep * (0.75 + 0.5 * noise.noise(Vector((px * 0.5, pz * 0.5, seed + 9))))
+            for y in range(max(0, round(top - under)), top):
+                low = (top - y) / max(1, under)
+                grid.set(px, y, pz, "end_stone" if low < 0.45 or y == top - 1
+                         else mix([("deepslate", 4), ("purpur_block", 2), ("end_stone", 2), ("calcite", 1)], px, y, pz, 0.3, seed))
+    for _ in range(trees):
+        t = rng.uniform(0, math.tau)
+        px, pz = int(x + math.cos(t) * radius * 0.45), int(z + math.sin(t) * radius * 0.45)
+        if grid.get(px, top - 1, pz) and grid.get(px, top, pz) is None:
+            chorus(grid, px, top, pz, rng.randint(3, 6), rng)
+
+
+BONE = [("bone_block", 7), ("calcite", 3), ("diorite", 1)]
+
+
+def rib(grid, points, thick, thin_end, seed, start=0.0, end=1.0):
+    """세 점을 잇는 휘어진 뼈(2차 베지어). 굵기가 끝으로 갈수록 가늘어지고 마디가 보인다. start~end만 남기면 부러진 뼈가 된다."""
+    steps = 260
+    for i in range(int(steps * start), int(steps * end) + 1):
+        t = i / steps
+        p = [(1 - t) ** 2 * points[0][k] + 2 * t * (1 - t) * points[1][k] + t * t * points[2][k] for k in range(3)]
+        r = thick + (thin_end - thick) * t ** 0.8
+        ring = int(t * 26) % 4 == 0
+        r += 0.4 if ring else 0
+        snapped = end < 1 and t > end - 0.05 or start > 0 and t < start + 0.05
+        for x in range(math.floor(p[0] - r), math.ceil(p[0] + r) + 1):
+            for y in range(max(0, math.floor(p[1] - r)), math.ceil(p[1] + r) + 1):
+                for z in range(math.floor(p[2] - r), math.ceil(p[2] + r) + 1):
+                    if (x + 0.5 - p[0]) ** 2 + (y + 0.5 - p[1]) ** 2 + (z + 0.5 - p[2]) ** 2 > r * r:
+                        continue
+                    if snapped and noise.noise(Vector((x * 0.9, y * 0.9, z * 0.9 + seed))) > 0.05:
+                        continue
+                    if ring or grid.get(x, y, z) != "calcite":
+                        grid.set(x, y, z, "calcite" if ring else mix([("bone_block", 8), ("diorite", 1)], x, y, z, 0.3, seed))
+
+
+def skull(grid, ax, base, tip):
+    """남쪽(+z)을 보는 용의 두개골. tip = 주둥이 끝의 z, base = 아래턱 바닥의 y. 길이 28, 폭 약 22, 높이 약 19."""
+    def ball(u, v, w, c, r):
+        return ((abs(u) - c[0]) / r[0]) ** 2 + ((v - c[1]) / r[1]) ** 2 + ((w - c[2]) / r[2]) ** 2 < 1
+
+    for x in range(int(ax) - 16, int(ax) + 17):
+        for z in range(int(tip) - 30, int(tip) + 1):
+            for y in range(base, base + 24):
+                u, v, w = x + 0.5 - ax, y + 0.5 - base, tip - z - 0.5
+                side = abs(u)
+                solid = ball(u, v, w, (0, 11, 19.5), (10, 7.5, 8.5))
+                if 0 <= w <= 17:  # 위턱: 앞으로 갈수록 좁고 낮다
+                    k = w / 17
+                    half, top = 4.6 + 3.4 * k, 9.2 + 5 * k
+                    solid |= side < half and 5.4 < v < top and (side / half) ** 4 + max(0, (v - 6) / (top - 6)) ** 3 < 1.15
+                solid |= ball(u, v, w, (6.8, 15, 13.5), (3.2, 2.2, 5)) or ball(u, v, w, (8.8, 6.8, 17.5), (2.6, 3, 6.5))
+                if 1 <= w <= 21:  # 아래턱: 가운데가 빈 U자
+                    half = 4 + 4.4 * w / 21
+                    solid |= v < 2.8 + (w > 17) * (w - 17) * 1.4 and side < half and (side > half - 2.4 or w < 4)
+                hole = ball(u, v, w, (7.6, 11, 11.2), (3.3, 2.7, 3.1)) or ball(u, v, w, (2.1, 9.4, 1.2), (1.2, 1.5, 3)) \
+                    or ball(u, v, w, (10, 10.5, 21), (2.6, 2.4, 3))
+                if solid and not hole:
+                    grid.set(x, y, z, mix(BONE, x, y, z, 0.22, 31))
+    for k in (-1, 1):
+        # 이빨: 위는 길게, 아래는 그 사이에
+        for i, w in enumerate((1.5, 4.5, 7.5, 10.5, 13.5)):
+            half = 4.0 + 3.4 * w / 17
+            for j in range(4 if i < 2 else 3):
+                grid.set(int(ax + k * half), base + 5 - j, int(tip - w), "calcite")
+                if j < 2:
+                    grid.set(int(ax + k * half), base + 5 - j, int(tip - w) - 1, "calcite")
+            grid.set(int(ax + k * (half - 0.4)), base + 3, int(tip - w) - 2, "calcite")
+        # 눈구멍 속의 빛
+        for dy in (0, 1):
+            for dz in (0, 1):
+                grid.set(int(ax + k * 6.2), base + 10 + dy, int(tip - 11.5) + dz, "pearlescent_froglight")
+        # 뒤로 감아 올라가는 뿔
+        rib(grid, [(ax + k * 7, base + 16, tip - 19), (ax + k * 19, base + 19, tip - 27), (ax + k * 17, base + 31, tip - 17)], 2.7, 0.7, 5 + k)
+        rib(grid, [(ax + k * 9, base + 9, tip - 23), (ax + k * 16, base + 9, tip - 27), (ax + k * 19, base + 15, tip - 22)], 1.6, 0.6, 9 + k)
+
+
+def crystals(grid, x, y, z, shape):
+    """자수정 기둥 묶음. shape = [(dx, dz, 높이)]"""
+    for dx, dz, tall in shape:
+        for i in range(tall):
+            grid.set(x + dx, y + i, z + dz, "amethyst_block")
+        grid.set(x + dx, y + tall, z + dz, "amethyst_cluster[facing=up]")
+
 
 def end_isle():
-    """공허에 뜬 둥근 섬. 정식 맵을 만들 때까지 쓰는 단순한 모양: 평평한 원판, 흑요석 기둥 12개, 진지 4곳."""
+    """시안 C "용의 제단": 옛 용의 유해 한가운데에 뜬 제단. 별 문양이 새겨진 둥근 섬, 흑요석 기둥 12개, 진지 4곳.
+    섬 밖에는 갈비뼈(동서), 두개골과 수정 제단(북쪽), 조각섬.
+
+    바닥에는 보라색을 쓰지 않는다(용의 숨결 장판과 헷갈린다). 보스 카메라가 있는 남쪽 섬 밖에는 바닥보다 높은 것이 없다.
+    """
+    rng = random.Random(20261227)
     random.seed(20261227)
     noise.seed_set(17)
-    # 대형 맵: 반지름 60, 조각 4×4
-    size, height, c, floor, radius = 128, 46, 64.0, 12, 60
+    size, height, c, floor, radius = 224, 64, 112.0, 20, 60
     rim = radius + 2
     grid = Grid(size, height, size)
 
     def distance(x, z, px=c, pz=c):
         return math.hypot(x + 0.5 - px, z + 0.5 - pz)
 
-    ground = [("end_stone_bricks", 5), ("end_stone", 4)]
+    # 별: 긴 꼭짓점 넷(동서남북), 짧은 꼭짓점 넷(대각선)
+    tips = [(k * math.pi / 4, 47 if k % 2 == 0 else 33, 9.0 if k % 2 == 0 else 6.5) for k in range(8)]
+    ground = [("end_stone", 9), ("end_stone_bricks", 2)]
+
+    def pattern(x, z):
+        """바닥 문양. 문양이 없는 곳은 None"""
+        r = distance(x, z)
+        a = math.atan2(z + 0.5 - c, x + 0.5 - c)
+        if r < 12.6:
+            if r > 11.5:
+                return "polished_tuff"
+            if r > 10.4:  # 글자 고리
+                return "chiseled_tuff_bricks" if int((a + math.pi) * 11.5 / 2) % 2 == 0 else "calcite"
+            if r > 9.4:
+                return "polished_tuff"
+            # 용의 눈: 세로로 찢어진 동공
+            dx, dz = abs(x + 0.5 - c), abs(z + 0.5 - c)
+            lid = 4.9 * (1 - (dx / 8.6) ** 2)
+            if dx < 8.6 and dz < lid:
+                pupil = 1.3 * (1 - (dz / 4.9) ** 2)
+                if dx < pupil + 0.3:
+                    return "polished_deepslate"
+                if dx * dx + dz * dz < 13:
+                    return "smooth_quartz" if dx * dx + dz * dz < 7 else "polished_tuff"
+                return "calcite"
+            return "polished_tuff" if dx < 9.6 and dz < lid + 1.2 else None
+        best = None
+        for angle, length, half in tips:
+            d = a - angle
+            along, side = r * math.cos(d), abs(r * math.sin(d))
+            if 12 < along < length:
+                room = half * (1 - (along - 10) / (length - 10)) - side
+                if room > 0 and (best is None or room > best[0]):
+                    best = room, along, side
+        if best is not None:
+            room, along, side = best
+            if room < 1.1:
+                return "polished_tuff"
+            if room < 2.3:
+                return "calcite"
+            if side < 0.8:  # 가운데 등줄기
+                return "chiseled_tuff_bricks" if int(along) % 5 == 0 else "tuff_bricks"
+            return "end_stone_bricks"
+        deg = math.degrees(a) % 90
+        if 48.4 < r < 51.8 and 12 < deg < 78 and not 34 < deg < 56:
+            if r < 49.4 or r > 50.8:
+                return "tuff_bricks"
+            return "chiseled_tuff_bricks" if int(deg * 0.9) % 3 == 0 else "calcite"
+        if 56 < r < 57.2 and 7 < deg < 83:
+            return "calcite"
+        if 57.2 <= r < 58.3 and 7 < deg < 83:
+            return "polished_tuff"
+        for k in range(4):  # 동서남북 끝의 마름모
+            px, pz = c + math.cos(k * math.pi / 2) * 54, c + math.sin(k * math.pi / 2) * 54
+            d = abs(x + 0.5 - px) + abs(z + 0.5 - pz)
+            if d < 5.2:
+                return "polished_tuff" if d > 3.8 else "chiseled_tuff_bricks" if d < 1.2 else "calcite" if d < 2.4 else None
+        return None
+
+    worn = {"calcite": "diorite", "polished_tuff": "tuff", "tuff_bricks": "tuff", "end_stone_bricks": "end_stone", "chiseled_tuff_bricks": "tuff_bricks"}
     for x in range(size):
         for z in range(size):
             r = distance(x, z)
-            if r > rim:
+            if r > rim + 1.2 * noise.noise(Vector((x * 0.25, z * 0.25, 2.0))):
                 continue
-            # 아래로 갈수록 좁아지는 바닥
-            depth = 3 + int(7 * (1 - r / rim)) + int(2 * noise.noise(Vector((x * .12, z * .12, 4))))
-            for y in range(max(0, floor - depth), floor - 1):
-                grid.set(x, y, z, "end_stone")
-            grid.set(x, floor - 1, z, "purpur_block" if abs(r - 9) < 0.6 else mix(ground, x, 0, z, scale=0.11, seed=3))
+            # 아랫면: 가운데가 깊고 종유석처럼 늘어진다
+            spike = max(0.0, noise.noise(Vector((x * 0.24, z * 0.24, 4.0)))) * 13
+            depth = 4 + 7 * (1 - (r / rim) ** 2) + spike * (0.4 + 0.6 * r / rim)
+            for y in range(max(0, round(floor - depth)), floor - 1):
+                below = (floor - y) / depth
+                grid.set(x, y, z, "end_stone" if below < 0.5
+                         else mix([("deepslate", 5), ("end_stone", 2), ("purpur_block", 2), ("calcite", 1), ("sculk", 1)], x, y, z, 0.18, 6))
+            block = pattern(x, z)
+            age = noise.noise(Vector((x * 0.11, z * 0.11, 40.0))) + 0.25 * noise.noise(Vector((x * 0.6, z * 0.6, 41.0)))
+            if block and r > 13 and age > 0.42:  # 문양이 닳아 없어진 자리
+                block = None
+            elif block and age > 0.24:
+                block = worn.get(block, block)
+            # 가느다란 금
+            crack = abs(noise.noise(Vector((x * 0.075, z * 0.075, 60.0)))) < 0.012 and noise.noise(Vector((x * 0.03, z * 0.03, 61.0))) > 0.02
+            if crack and r > 13:
+                block = "tuff"
+            grid.set(x, floor - 1, z, block or mix(ground, x, 0, z, scale=0.13, seed=3))
 
-    # 기둥: 안쪽 넷은 대각선, 바깥쪽 여덟은 진지를 피해 엇갈리게
+    # 기둥: 안쪽 넷은 대각선, 바깥쪽 여덟은 진지를 피해 엇갈리게. 판정이 되는 지름 5칸을 벗어나지 않는다
     pillars = []
     for i in range(12):
         a = math.pi / 4 + math.pi / 2 * i if i < 4 else math.pi / 8 + math.pi / 4 * i
         r = 16 if i < 4 else 38
         px, pz = round(c + math.cos(a) * r), round(c + math.sin(a) * r)
         pillars.append((px, floor, pz))
-        for x in range(px - 2, px + 3):
-            for z in range(pz - 2, pz + 3):
-                if math.hypot(x - px, z - pz) < 2.6:
-                    for y in range(floor, floor + 14):
-                        grid.set(x, y, z, "crying_obsidian" if random.random() < 0.06 else "obsidian")
+        for x in range(px - 4, px + 5):
+            for z in range(pz - 4, pz + 5):
+                dx, dz = abs(x - px), abs(z - pz)
+                d = math.hypot(dx, dz)
+                if d < 2.6:
+                    face = max(dx, dz) == 2 and min(dx, dz) == 0  # 네 면의 가운데 줄
+                    for h in range(14):
+                        block = "obsidian"
+                        if h in (0, 12):
+                            block = "polished_blackstone_bricks" if (x + z + h) % 4 else "cracked_polished_blackstone_bricks"
+                        elif h in (1, 11, 13):
+                            block = "chiseled_polished_blackstone" if face else "polished_blackstone"
+                        elif face and h in (3, 4, 6, 7, 8, 10):  # 룬
+                            block = "crying_obsidian"
+                        elif max(dx, dz) == 2 and min(dx, dz) == 1 and h in (5, 9):
+                            block = "gilded_blackstone" if h == 5 else "crying_obsidian"
+                        elif noise.noise(Vector((x * 0.7, h * 0.5 + i, z * 0.7))) > 0.34:
+                            block = "blackstone"
+                        grid.set(x, floor + h, z, block)
+                    # 관: 모서리 여덟 곳에 솟은 발톱, 가운데 수정
+                    if min(dx, dz) == 1 and max(dx, dz) == 2:
+                        grid.set(x, floor + 14, z, "polished_blackstone_brick_wall[up=true]")
+                        if (dx == 2) == (i % 2 == 0):
+                            grid.set(x, floor + 15, z, "polished_blackstone_brick_wall[up=true]")
+                elif d < 3.7:
+                    grid.set(x, floor - 1, z, "polished_deepslate" if (x + z) % 2 else "polished_tuff")
+                elif d < 4.4:
+                    grid.set(x, floor - 1, z, "calcite")
+        grid.set(px, floor + 14, pz, "amethyst_block")
+        grid.set(px, floor + 15, pz, "amethyst_cluster[facing=up]")
 
-    # 진지: 뒤가 막힌 낮은 담과 불빛
+    # 진지: 부러진 기둥이 둘러선 옛 제실. 뒤가 막힌 낮은 담, 등불, 짐
     camps, chests = [], []
     for i in range(4):
         a = math.pi / 4 + i * math.pi / 2
         x0, z0 = c + math.cos(a) * 50, c + math.sin(a) * 50
-        for x in range(size):
-            for z in range(size):
+        for x in range(int(x0) - 7, int(x0) + 8):
+            for z in range(int(z0) - 7, int(z0) + 8):
                 d = distance(x, z, x0, z0)
-                if d < 5.6 and distance(x, z) < rim:
-                    grid.set(x, floor - 1, z, "purpur_block")
+                if d < 5.6 and distance(x, z) < rim - 1:
+                    spoke = min(abs((x + 0.5 - x0) * math.sin(q) - (z + 0.5 - z0) * math.cos(q)) for q in (a, a + math.pi / 2)) < 0.8
+                    grid.set(x, floor - 1, z, "polished_tuff" if d > 4.6 else "calcite" if d > 3.6 or spoke and d > 1.5
+                             else "chiseled_tuff_bricks" if d < 1.5 else "tuff_bricks")
                     front = math.cos(math.atan2(z + 0.5 - z0, x + 0.5 - x0) - (a + math.pi))
                     if d > 4.6 and front < 0.3:
                         grid.set(x, floor, z, "end_stone_bricks")
+                        if front < -0.2:
+                            grid.set(x, floor + 1, z, "end_stone_brick_wall[up=true]" if (x + z) % 3 else "end_stone_bricks")
+        for k, tall in ((-2.55, 5), (-1.75, 3), (0.95 + i * 0.02, 6), (1.75, 2), (2.55, 4)):  # 담에 섞인 부러진 기둥
+            q = a + k
+            qx, qz = int(x0 + math.cos(q) * 5.1), int(z0 + math.sin(q) * 5.1)
+            if abs(k) < 1:
+                qx, qz = int(x0 + math.cos(a) * 5.6), int(z0 + math.sin(a) * 5.6)
+            for h in range(tall):
+                grid.set(qx, floor + h, qz, "purpur_block" if h == 0 else "purpur_pillar[axis=y]")
+            grid.set(qx, floor + tall, qz, "soul_lantern" if tall % 2 else "purpur_slab[type=bottom]")
         camps.append((int(x0), floor, int(z0)))
         for k in (-1, 1):
             b = a + k * math.pi / 2
             chests.append((int(x0 + math.cos(b) * 3), floor, int(z0 + math.sin(b) * 3)))
-            grid.set(int(x0 + math.cos(a + k * 0.8) * 3.4), floor, int(z0 + math.sin(a + k * 0.8) * 3.4), "end_rod")
+            grid.set(int(x0 + math.cos(a + k * 0.8) * 3.4), floor, int(z0 + math.sin(a + k * 0.8) * 3.4), "end_rod" if k < 0 else "barrel[facing=up]")
+
+    # 섬 가장자리의 무너진 난간(배리어 안이라 닿지 않는다). 남쪽은 한 칸
+    for x in range(size):
+        for z in range(size):
+            r = distance(x, z)
+            if not 60.6 < r < 61.9 or grid.get(x, floor - 1, z) is None:
+                continue
+            a = math.degrees(math.atan2(z + 0.5 - c, x + 0.5 - c)) % 360
+            standing = noise.noise(Vector((math.cos(math.radians(a)) * 5, math.sin(math.radians(a)) * 5, 80.0)))
+            if standing < -0.12:
+                continue
+            post = int(a / 6) != int((a + 1.1) / 6)
+            grid.set(x, floor, z, "end_stone_bricks" if post or standing > 0.1 else "end_stone_brick_slab[type=bottom]")
+            if standing > 0.02 and not 20 < a < 160:
+                grid.set(x, floor + 1, z, "end_stone_bricks" if post else "end_stone_brick_wall[up=true]")
+                if post and standing > 0.12:
+                    grid.set(x, floor + 2, z, "purpur_slab[type=bottom]")
+
+    # ---- 섬 밖 풍경
+    # 갈비뼈: 동서에 다섯 개씩, 머리(북쪽)로 갈수록 작아지고 섬 위로 휘어 들어온다. 하나는 부러졌다
+    for side in (0, 1):
+        for k, (deg, tall) in enumerate(((-7, 42), (10, 40), (26, 36), (41, 30), (55, 23))):
+            a = -math.radians(deg) if side == 0 else math.pi + math.radians(deg)
+            ux, uz = math.cos(a), math.sin(a)
+            base = 78
+            islet(grid, c + ux * base, c + uz * base, floor - 1, 9.5 - k * 0.7, 20 + k + side * 9, rng, trees=2)
+            crystals(grid, int(c + ux * (base - 3)), floor - 1, int(c + uz * (base - 3)) + 3, [(0, 0, 3), (1, 0, 1), (0, 1, 2)])
+            points = [(c + ux * base, floor - 4, c + uz * base), (c + ux * (base + 15), floor + tall * 0.62, c + uz * (base + 15)),
+                      (c + ux * 66, floor + tall, c + uz * 66)]
+            if (side, k) == (0, 1):
+                rib(grid, points, 3.7, 0.8, k, end=0.58)
+            else:
+                rib(grid, points, 3.7 - k * 0.32, 0.8, k)
+    # 수정 제단: 북쪽, 계단식 단과 수정
+    ax, az = c, c - 77
+    islet(grid, ax, az, floor, 13, 50, rng, trees=0)
+    for x in range(size):
+        for z in range(size):
+            d = distance(x, z, ax, az)
+            for step, reach in enumerate((10.5, 8.5, 6.5)):
+                if d < reach:
+                    grid.set(x, floor + step, z, "end_stone_bricks" if d > reach - 1.2 else "purpur_block")
+    crystals(grid, int(ax), floor + 3, int(az), ((0, 0, 11), (1, 0, 9), (0, 1, 8), (-1, 0, 7), (0, -1, 8), (1, 1, 5), (-1, 1, 4), (-1, -1, 5),
+                                                 (2, 0, 4), (0, 2, 3), (-2, 0, 3), (2, 1, 2), (1, -1, 6), (-2, 1, 1)))
+    for k in (-1, 1):
+        for dz in (-6, 6):
+            for y in range(floor, floor + 6):
+                grid.set(int(ax + k * 8), y, int(az + dz), "purpur_pillar[axis=y]")
+            grid.set(int(ax + k * 8), floor + 6, int(az + dz), "end_rod")
+    # 제단을 내려다보는 두개골. 정수리의 금에서 수정이 자란다
+    islet(grid, c, c - 98, floor + 5, 14, 58, rng, trees=0)
+    skull(grid, c, floor + 4, int(c - 83))
+    crystals(grid, int(c) + 3, floor + 20, int(c) - 102, ((0, 0, 9), (1, 0, 6), (0, 1, 5), (-1, 0, 7), (0, -1, 4), (1, 1, 3), (2, 0, 2)))
+    # 끊어진 돌길: 제단과 섬 사이
+    for z in range(int(c - 68), int(c - 62)):
+        for x in range(int(c) - 3, int(c) + 3):
+            if noise.noise(Vector((x * 0.5, z * 0.5, 7.0))) < 0.18:
+                grid.set(x, floor - 2, z, "end_stone_bricks")
+    # 조각섬: 남쪽은 바닥보다 낮고 나무가 없다
+    for i, (deg, r, top, big, trees) in enumerate((
+            (-122, 90, 3, 6, 3), (-58, 91, 2, 6, 3), (-136, 106, 10, 8, 4), (-44, 107, 12, 8, 4), (-108, 100, 20, 4, 1), (-70, 101, 23, 4, 1),
+            (-160, 104, 15, 6, 3), (-20, 105, 14, 6, 3), (172, 104, 4, 5, 2), (8, 104, 6, 5, 2),
+            (28, 86, -7, 6, 0), (152, 87, -6, 6, 0), (55, 80, -9, 7, 0), (124, 81, -8, 7, 0),
+            (78, 84, -11, 5, 0), (101, 86, -7, 5, 0), (43, 106, -8, 6, 0), (137, 105, -9, 6, 0), (90, 103, -10, 7, 0))):
+        a = math.radians(deg)
+        islet(grid, c + math.cos(a) * r, c + math.sin(a) * r, floor + top, big, 70 + i, rng, trees)
+    # 떠다니는 돌 부스러기
+    for i in range(110):
+        a, r = rng.uniform(0, math.tau), rng.uniform(67, 108)
+        x, z = c + math.cos(a) * r, c + math.sin(a) * r
+        y = rng.randint(floor - 14, floor - 4) if math.sin(a) > 0.12 else rng.randint(floor - 10, floor + 26)
+        big = rng.choice((0.8, 0.8, 1.2, 1.7))
+        spots = [(int(x) + dx, y + dy, int(z) + dz) for dx in range(-2, 3) for dy in range(-2, 3) for dz in range(-2, 3)
+                 if dx * dx + dy * dy * 1.4 + dz * dz <= big * big]
+        if all(grid.get(*p) is None for p in spots):
+            for p in spots:
+                grid.set(*p, rng.choice(("end_stone", "end_stone", "end_stone", "purpur_block", "bone_block")))
 
     info = {"size": [size, height, size], "boss": [int(c), floor, int(c)], "camps": [list(p) for p in camps],
             "chests": [list(p) for p in chests], "pillars": [list(p) for p in pillars], "rubble": [], "floor": floor,
-            "build_height": floor + 8, "radius": radius}
+            "build_height": floor + 8, "radius": radius, "biome": "mayhem:end_isle"}
     return grid, info
 
 
@@ -538,7 +843,7 @@ def save(name, grid, info):
             total += write_piece(os.path.join(folder, f"{x0 // PIECE}_{z0 // PIECE}.nbt"), grid, x0, z0)
     path = os.path.join(DATA, "mayhem", "boss_arena", name + ".json")
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    data = {k: info[k] for k in ("size", "boss", "camps", "chests", "pillars", "rubble", "floor", "build_height", "radius") if k in info}
+    data = {k: info[k] for k in ("size", "boss", "camps", "chests", "pillars", "rubble", "floor", "build_height", "radius", "biome") if k in info}
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write(json.dumps(data, indent=2) + "\n")
     print("SAVED", name, total, "blocks")
@@ -581,7 +886,7 @@ def preview(grid, info, jar, folder, name):
     quads = {(1, 0, 0): ((1, 0, 0), (1, 1, 0), (1, 1, 1), (1, 0, 1)), (-1, 0, 0): ((0, 0, 0), (0, 0, 1), (0, 1, 1), (0, 1, 0)),
              (0, 1, 0): ((0, 1, 0), (0, 1, 1), (1, 1, 1), (1, 1, 0)), (0, 0, 1): ((0, 0, 1), (1, 0, 1), (1, 1, 1), (0, 1, 1)),
              (0, 0, -1): ((0, 0, 0), (0, 1, 0), (1, 1, 0), (1, 0, 0))}
-    thin = {i for i, b in enumerate(grid.palette) if b and any(k in b for k in ("slab", "carpet", "grass", "fern", "lantern", "campfire"))
+    thin = {i for i, b in enumerate(grid.palette) if b and any(k in b for k in ("slab", "carpet", "grass", "fern", "lantern", "campfire", "chorus_flower", "end_rod", "wall", "cluster"))
             and b != "sea_lantern"}
     for x, y, z in np.argwhere(solid):
         cell = grid.cells[x, y, z]
@@ -591,7 +896,7 @@ def preview(grid, info, jar, folder, name):
             if grid.inside(nx, ny, nz) and solid[nx, ny, nz] and grid.cells[nx, ny, nz] not in thin and h == 1:
                 continue
             i = len(verts)
-            verts += [(x + a, z + c, y + b * h) for a, b, c in quad]
+            verts += [(x + a, -(z + c), y + b * h) for a, b, c in quad]
             faces.append((i, i + 1, i + 2, i + 3))
             cols += [colors[grid.palette[cell]]] * 4
     reset()
@@ -614,18 +919,21 @@ def preview(grid, info, jar, folder, name):
     world = bpy.data.worlds.new("w")
     scene.world = world
     world.use_nodes = True
-    next(n for n in world.node_tree.nodes if n.type == "BACKGROUND").inputs["Color"].default_value = (0.5, 0.65, 0.9, 1)
+    next(n for n in world.node_tree.nodes if n.type == "BACKGROUND").inputs["Color"].default_value = (0.05, 0.03, 0.09, 1) if info.get("biome") else (0.5, 0.65, 0.9, 1)
     bpy.ops.object.light_add(type="SUN", rotation=(0.6, 0.35, 0.4))
-    bpy.context.object.data.energy = 3.2
+    bpy.context.object.data.energy = 4.2 if info.get("biome") else 3.2
     scene.view_settings.view_transform = "Standard"
     scene.render.resolution_x, scene.render.resolution_y = 1280, 960
     sx, _, sz = grid.size
     fl = info["floor"]
     camp = info["camps"][0]
-    shots = {"top": ((sx / 2, sz / 2, 140), (sx / 2, sz / 2, fl), 42),
-             "angle": ((sx / 2, -52, 95), (sx / 2, sz / 2 - 4, fl), 45),
-             "boss": ((sx / 2, sz / 2 - 11.5, fl + 18), (sx / 2, sz / 2, fl - 1), 70),
-             "camp": ((camp[0] + 2.5, camp[2] + 2.5, fl + 3.7), (sx / 2, sz / 2, fl + 2), 80)}
+    mid, reach = info["boss"][0], sx / 128
+    # (눈, 보는 곳, 시야각), 좌표는 마인크래프트 x, z, y
+    shots = {"top": ((mid, mid, 140 * reach), (mid, mid, fl), 42),
+             "angle": ((mid, mid + 116 * reach, 95 * reach), (mid, mid - 4, fl), 45),
+             "boss": ((mid, mid + 17, fl + 30), (mid, mid, fl + 1), 70),
+             "camp": ((camp[0] + 2.5, camp[2] + 2.5, fl + 3.7), (mid, mid, fl + 6), 80),
+             "north": ((mid + 6, mid + 40, fl + 3), (mid, mid - 60, fl + 14), 85)}
     os.makedirs(folder, exist_ok=True)
     for shot, (eye, target, fov) in shots.items():
         camera = bpy.data.cameras.new(shot)
@@ -633,6 +941,7 @@ def preview(grid, info, jar, folder, name):
         camera.clip_end = 500
         cam = bpy.data.objects.new(shot, camera)
         bpy.context.collection.objects.link(cam)
+        eye, target = ((p[0], -p[1], p[2]) for p in (eye, target))
         cam.location = eye
         direction = Vector(target) - Vector(eye)
         cam.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()

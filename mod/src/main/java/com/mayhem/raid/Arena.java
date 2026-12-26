@@ -61,7 +61,7 @@ public final class Arena {
 	private static final int SLOT_SPACING = 1024;
 	private static final int BASE_Y = 64;
 	/** 지울 때 훑는 범위: 어떤 맵이 있었는지 몰라도(서버가 꺼진 뒤 등) 지울 수 있게 가장 큰 크기로 잡는다. */
-	private static final int CLEAR_SIZE = 128;
+	private static final int CLEAR_SIZE = 224;
 	private static final int CLEAR_HEIGHT = 64;
 	private static final int QUIET = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS
 			| Block.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS;
@@ -266,10 +266,17 @@ public final class Arena {
 		ServerLevel level = placed.level();
 		BlockPos corner = placed.origin().offset(column * PIECE, 0, row * PIECE);
 		loadChunks(level, corner);
-		StructurePlaceSettings settings = new StructurePlaceSettings().setKnownShape(true).setIgnoreEntities(true);
-		if (!template.get().placeInWorld(level, corner, corner, settings, level.getRandom(), QUIET)) {
-			return false;
+		var biome = server.registryAccess().lookupOrThrow(Registries.BIOME).getOrThrow(placed.def().biome());
+		for (int x = 0; x < PIECE; x += 16) {
+			for (int z = 0; z < PIECE; z += 16) {
+				var chunk = level.getChunk(corner.offset(x, 0, z));
+				chunk.fillBiomes((quartX, quartY, quartZ) -> biome);
+				chunk.markUnsaved();
+			}
 		}
+		StructurePlaceSettings settings = new StructurePlaceSettings().setKnownShape(true).setIgnoreEntities(true);
+		// 블록이 하나도 없는 구석 조각이면 false를 돌려주지만 실패가 아니다
+		template.get().placeInWorld(level, corner, corner, settings, level.getRandom(), QUIET);
 		for (BlockPos pos : BlockPos.betweenClosed(corner, corner.offset(template.get().getSize()).offset(-1, -1, -1))) {
 			BlockState state = level.getBlockState(pos);
 			if (!thin(level, pos, state)) {

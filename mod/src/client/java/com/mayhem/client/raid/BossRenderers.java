@@ -32,11 +32,10 @@ public final class BossRenderers {
 		Identifier giant = Mayhem.id("siege_giant");
 		PROVIDERS.put(giant, context -> new BossRenderer(context, giant, new SiegeGiantModel(context.bakeLayer(SiegeGiantModel.LAYER)),
 				com.mayhem.raid.boss.SiegeGiantRig.SIZE, 3.2F));
-		// 임시 모습: 정식 모델을 만들면 바꾼다
 		Identifier dragon = Mayhem.id("ender_dragon");
 		ModelLayerLocation layer = new ModelLayerLocation(dragon, "main");
-		ModelLayerRegistry.registerModelLayer(layer, () -> RigBoxModel.create(new DragonRig()));
-		PROVIDERS.put(dragon, context -> new BossRenderer(context, dragon, new RigBoxModel(context.bakeLayer(layer), new DragonRig()),
+		ModelLayerRegistry.registerModelLayer(layer, EnderDragonGeometry::create);
+		PROVIDERS.put(dragon, context -> new BossRenderer(context, dragon, new RigModel(context.bakeLayer(layer), new DragonRig(), EnderDragonGeometry.STAGES),
 				DragonRig.SIZE, 3.2F));
 		Registry.register(BuiltInClientRegistries.ENTITY_RENDERER, ResourceKey.create(ClientRegistries.ENTITY_RENDERER, DragonCrystal.KEY.identifier()),
 				(EntityRendererProvider<DragonCrystal>) DragonCrystalRenderer::new);

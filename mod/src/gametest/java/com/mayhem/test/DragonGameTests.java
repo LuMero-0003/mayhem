@@ -641,8 +641,9 @@ public class DragonGameTests {
 
 	/** 맵 가운데에서 (x, z)칸 떨어진 바닥에 선다 */
 	private static void standAt(ServerPlayer boss, int x, int z) {
-		var state = RaidState.get(boss.level().getServer());
-		boss.setPos(Vec3.atBottomCenterOf(Arena.origin(state.slot()).offset(64 + x, 12, 64 + z)));
+		var server = boss.level().getServer();
+		BlockPos middle = ArenaDefinition.get(server, com.mayhem.Mayhem.id("end_isle")).orElseThrow().boss();
+		boss.setPos(Vec3.atBottomCenterOf(Arena.origin(RaidState.get(server).slot()).offset(middle).offset(x, 0, z)));
 	}
 
 	/** 바깥쪽 기둥의 10칸 앞에 서서 기둥 너머로 28칸 */
@@ -992,6 +993,12 @@ public class DragonGameTests {
 		BossInput.input(boss, new BossInputPayload(at.x, at.y, at.z, false));
 	}
 
+	/** 방향을 정해 놓고 비행한다(끝나면 다시 무작위) */
+	private static void fly(ServerPlayer boss, float yaw, double x, double z) {
+		com.mayhem.raid.boss.FlightTestAccess.heading(yaw);
+		press(boss, 3, x, z);
+	}
+
 	/** 띠의 가운데 줄에서 point까지의 수평 거리 */
 	private static double off(Telegraph lane, Vec3 point) {
 		Vec3 way = Vec3.directionFromRotation(0, lane.yaw());
@@ -1059,8 +1066,9 @@ public class DragonGameTests {
 		ServerPlayer boss = players.getFirst();
 		Vec3 centre = boss.position();
 		players.get(1).setPos(centre.add(0, 0, 20));
-		press(boss, 3, 0, 40);
+		fly(boss, 0, 0, 40);
 		tickRaid(helper, FIRST_LANE);
+		com.mayhem.raid.boss.FlightTestAccess.heading(null);
 		boss.setPos(centre);
 		LivingEntity behind = target(boss, 0, 20);
 		LivingEntity further = target(boss, 0, 24);
@@ -1072,7 +1080,7 @@ public class DragonGameTests {
 		helper.succeed();
 	}
 
-	/** 띠는 대상을 지나 커서 쪽으로. 예고 때와 지나갈 때 모두 있어야 맞는다 */
+	/** 띠는 대상을 지난다. 예고 때와 지나갈 때 모두 있어야 맞는다 */
 	@GameTest
 	public void flightCrossesItsVictim(GameTestHelper helper) {
 		List<ServerPlayer> players = longFight(helper, 1);
@@ -1083,11 +1091,12 @@ public class DragonGameTests {
 		LivingEntity stays = target(boss, 0, 20);
 		LivingEntity leaves = target(boss, 1, 22);
 		LivingEntity comes = target(boss, 20, 20);
-		press(boss, 3, 0, 40);
+		fly(boss, 0, 30, 0);
 		tickRaid(helper, FIRST_LANE);
+		com.mayhem.raid.boss.FlightTestAccess.heading(null);
 		var lanes = RaidTestAccess.telegraphs();
 		check(helper, lanes.size() == 1 && off(lanes.getFirst(), at) < 0.01 && Math.abs(lanes.getFirst().yaw()) < 0.1 && lanes.getFirst().width() == 7,
-				"through its victim, towards the cursor, " + lanes);
+				"through its victim, wherever the cursor is, " + lanes);
 		check(helper, lanes.getFirst().contains(centre.add(0, 0, 58)) && lanes.getFirst().contains(centre.add(0, 0, -58)), "from edge to edge");
 		tickRaid(helper, 20);
 		leaves.setPos(centre.add(20, 0, 0));
@@ -1096,10 +1105,6 @@ public class DragonGameTests {
 		comes.setPos(at.add(1, 0, 2));
 		float[] lost = lost(helper, 15, stays, leaves, comes);
 		check(helper, lost[0] == 12 && lost[1] == 0 && lost[2] == 0, "12 once, " + lost[0] + ", " + lost[1] + ", " + lost[2]);
-		aim(boss, at.add(20, 0, 0));
-		tickRaid(helper, 9);
-		lanes = RaidTestAccess.telegraphs();
-		check(helper, lanes.size() == 1 && off(lanes.getFirst(), at) < 0.01 && Math.abs(lanes.getFirst().yaw() + 90) < 0.1, "the next one turns, " + lanes);
 		endRaid(helper);
 		helper.succeed();
 	}
@@ -1159,10 +1164,11 @@ public class DragonGameTests {
 		LivingEntity far = target(boss, 0, 18);
 		LivingEntity left = target(boss, 4.5, -5);
 		LivingEntity right = target(boss, -4.5, -5);
-		press(boss, 3, 0, 10);
+		fly(boss, 0, 0, 10);
 		float[] lost = lost(helper, 62, near, far, left, right);
 		check(helper, lost[0] == 0 && lost[1] == 0 && lost[2] == 12 && lost[3] == 12, "safe between the lanes, " + java.util.Arrays.toString(lost));
 		lost = lost(helper, 132, near, far);
+		com.mayhem.raid.boss.FlightTestAccess.heading(null);
 		check(helper, lost[0] == 0 && lost[1] == 0 && BossFlight.flying(boss), "time to leave before the dive, " + lost[0] + " and " + lost[1]);
 		check(helper, BreathPatches.count() == 6, "two patches a pass, " + BreathPatches.count());
 		lost = lost(helper, 1, near, far);
@@ -1398,6 +1404,69 @@ public class DragonGameTests {
 		}
 		var kept = Mayhem.id("lethal_wound");
 		check(helper, BossRaid.allows(server, kept, com.mayhem.augment.AugmentRegistry.get(server, kept).orElseThrow()), "bleeding works on the dragon");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 엔드 섬: 어두운 하늘, 숨결 장판과 헷갈리지 않는 바닥, 카메라가 있는 남쪽은 트여 있다 */
+	@GameTest(maxTicks = 400)
+	public void endIsleHasItsOwnSky(GameTestHelper helper) {
+		var server = helper.getLevel().getServer();
+		var level = helper.getLevel();
+		var id = com.mayhem.Mayhem.id("end_isle");
+		var def = ArenaDefinition.get(server, id).orElseThrow();
+		int slot = 114;
+		boolean[] placed = RaidGameTests.placeArena(helper, id, slot);
+		BlockPos origin = Arena.origin(slot);
+		helper.startSequence().thenWaitUntil(() -> check(helper, placed[0], "placing")).thenExecute(() -> {
+			for (BlockPos at : List.of(def.boss(), def.camps().getFirst(), new BlockPos(0, 0, 0))) {
+				check(helper, level.getBiome(origin.offset(at)).is(com.mayhem.Mayhem.id("end_isle")), "its own sky at " + at);
+			}
+			int scenery = 0;
+			for (int x = 0; x < def.size().getX(); x++) {
+				for (int z = 0; z < def.size().getZ(); z++) {
+					double away = Math.hypot(x - def.boss().getX(), z - def.boss().getZ());
+					if (away < def.radius()) {
+						String name = level.getBlockState(origin.offset(x, def.floor() - 1, z)).toString();
+						check(helper, !name.contains("purpur") && !name.contains("crying") && !name.contains("amethyst"), "purple floor at " + x + "," + z + " " + name);
+					} else if (away > def.radius() + 3) {
+						for (int y = def.floor() + 1; y < def.size().getY(); y++) {
+							if (!level.getBlockState(origin.offset(x, y, z)).isAir()) {
+								scenery++;
+								check(helper, z < def.boss().getZ() + 20, "in front of the camera at " + x + "," + y + "," + z);
+							}
+						}
+					}
+				}
+			}
+			check(helper, scenery > 2000, "something to look at outside, " + scenery);
+			Arena.clear(server, slot, () -> { });
+		}).thenSucceed();
+	}
+
+	/** 날아오는 방향은 매번 무작위. 커서와 상관없고 언제나 대상을 지난다 */
+	@GameTest
+	public void flightComesFromAnywhere(GameTestHelper helper) {
+		List<ServerPlayer> players = longFight(helper, 1);
+		ServerPlayer boss = players.getFirst();
+		Vec3 at = boss.position().add(0, 0, 20);
+		players.get(1).setPos(at);
+		java.util.Set<Integer> quarters = new java.util.HashSet<>();
+		java.util.Set<Float> yaws = new java.util.HashSet<>();
+		for (int flight = 0; flight < 6; flight++) {
+			press(boss, 3, 0, 40);
+			tickRaid(helper, FIRST_LANE);
+			for (int pass = 0; pass < 3; pass++) {
+				Telegraph lane = RaidTestAccess.telegraphs().getFirst();
+				check(helper, off(lane, at) < 0.01, "through its victim, " + lane);
+				yaws.add(lane.yaw());
+				quarters.add(Math.floorMod((int) Math.floor(lane.yaw() / 90), 4));
+				tickRaid(helper, PASS);
+			}
+			tickRaid(helper, 20);
+			tickRaid(helper, BossInput.cooldown(3));
+		}
+		check(helper, yaws.size() == 18 && quarters.size() >= 3, "from every side, " + yaws);
 		endRaid(helper);
 		helper.succeed();
 	}

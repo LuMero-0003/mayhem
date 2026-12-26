@@ -25,9 +25,10 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Util;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 /**
- * 종말의 비행: 솟구치며 폭풍으로 놓은 블록을 모두 지우고, 맵 끝에서 끝까지 세 번 브레스를 쏘며 지나간 뒤 커서에 내려온다.
+ * 종말의 비행: 솟구치며 폭풍으로 놓은 블록을 모두 지우고, 무작위 방향에서 날아와 맵 끝에서 끝까지 세 번 브레스를 쏘며 지나간 뒤 커서에 내려온다.
  * 2페이즈에는 나란히 두 줄로 쏘고 마지막에 급강하한다. 몸은 서버가 매 tick 옮긴다. 수치는 모두 임시.
  */
 final class FlightOfTheEnd {
@@ -53,6 +54,9 @@ final class FlightOfTheEnd {
 	private static final double DROP = 14;
 	/** 커서가 아무 데나 가리켜도 방향만 쓴다 */
 	private static final double ANYWHERE = 1000;
+
+	/** 테스트가 정한 방향 */
+	static @Nullable Float testHeading;
 
 	private final ServerPlayer boss;
 	private final int stage;
@@ -196,8 +200,7 @@ final class FlightOfTheEnd {
 		caught.clear();
 		hit.clear();
 		Vec3 victim = victim();
-		Vec3 way = aim().subtract(victim).multiply(1, 0, 1);
-		float yaw = way.lengthSqr() < 0.25 ? boss.getYRot() : (float) Math.toDegrees(Math.atan2(-way.x, way.z));
+		float yaw = testHeading != null ? testHeading : boss.getRandom().nextFloat() * 360 - 180;
 		Vec3 forward = Vec3.directionFromRotation(0, yaw);
 		Vec3 aside = new Vec3(-forward.z, 0, forward.x);
 		// 맵 끝에서 끝까지

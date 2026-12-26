@@ -164,6 +164,12 @@ public class RaidClientGameTest implements FabricClientGameTest {
 					new net.minecraft.world.phys.AABB(side, side), e -> true, 100);
 			require(hit != null && hit.getEntity() == bot, "the crosshair finds the arm");
 		});
+		world.getServer().runOnServer(s -> s.getPlayerList().getPlayerByName("Model").setAttached(body, com.mayhem.Mayhem.id("ender_dragon")));
+		context.waitTicks(5);
+		context.runOnClient(mc -> {
+			var model = (com.mayhem.client.raid.RigModel) ((com.mayhem.client.raid.BossRenderer) renderer(mc)).getModel();
+			require(model.mismatched().isEmpty(), "the dragon's rig matches its geometry: " + model.mismatched());
+		});
 		require(context.computeOnClient(mc -> com.mayhem.client.fx.DamageNumbers.zoom(false, mc.player.getEyePosition())) == 1F, "normal numbers for hunters");
 		world.getServer().runOnServer(s -> s.getCommands().performPrefixedCommand(s.createCommandSourceStack(), "mayhem bot remove Model"));
 	}

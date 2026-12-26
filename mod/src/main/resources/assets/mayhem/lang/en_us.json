@@ -2478,6 +2478,6 @@
   "boss.skill.dragon_rush.phase2": "15 damage, again within 5 s",
   "boss.skill.dragon_crystal.desc": "Drops 2 crystals for 10. They heal you until broken.",
   "boss.skill.dragon_crystal.phase2": "3 crystals joined by beams",
-  "boss.skill.dragon_flight.desc": "Clears every placed block, then crosses 3 times for 12. Aim it.",
+  "boss.skill.dragon_flight.desc": "Clears placed blocks, then crosses 3 times from random sides. 12 each.",
   "boss.skill.dragon_flight.phase2": "Two breath lanes, dive for 14"
 }

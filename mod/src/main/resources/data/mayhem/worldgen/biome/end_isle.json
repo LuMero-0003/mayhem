@@ -1,0 +1,18 @@
+{
+  "attributes": {
+    "minecraft:visual/cloud_color": "#00000000",
+    "minecraft:visual/fog_color": "#120a1c",
+    "minecraft:visual/moon_angle": 180.0,
+    "minecraft:visual/sky_color": "#0b0614",
+    "minecraft:visual/star_brightness": 0.8,
+    "minecraft:visual/sun_angle": 180.0
+  },
+  "carvers": [],
+  "downfall": 0.5,
+  "effects": {
+    "water_color": "#3f76e4"
+  },
+  "features": [],
+  "has_precipitation": false,
+  "temperature": 0.5
+}

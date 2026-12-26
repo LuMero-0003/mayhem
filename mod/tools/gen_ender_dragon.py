@@ -1,0 +1,510 @@
+"""엔더 드래곤 생성기. --preview로 자세와 단계별 시트를 함께 그린다."""
+import argparse
+import math
+import struct
+import zlib
+from pathlib import Path
+
+MOD = Path(__file__).resolve().parents[1]
+PARTS = {}
+BOXES = []
+SIZES = {}
+
+
+def part(name, parent, pivot, rot=(0, 0, 0), mask=7):
+    PARTS[name] = (parent, pivot, tuple(map(math.radians, rot)), mask)
+    return name
+
+
+def box(p, key, x, y, z, w, h, d):
+    # 같은 키만 UV를 공유한다. 위치는 회전 전 절대 좌표다.
+    assert SIZES.setdefault(key, (w, h, d)) == (w, h, d)
+    BOXES.append((p, key, (x, y, z)))
+
+
+# 상자 중심과 회전축은 모두 회전 전 좌표다.
+def block(p,k,x,y,z,w,h,d,rot=None):
+    if rot:
+        p = part('mount_'+str(len(BOXES)),p,(x,y,z),rot)
+    box(p,k,x-w/2,y-h/2,z-d/2,w,h,d)
+
+
+body = part('body',None,(0,-12,0))
+block(body,'hide',0,-15,0,26,26,41)
+block(body,'rump',0,-16,17,22,20,17)
+block(body,'belly',0,-2,0,20,20,34)
+closed = part('breast',body,(0,-12,-19),mask=1)
+block(closed,'bib',0,-7,-19,21,25,10,(-14,0,0))
+split = part('split',body,(0,-14,-20),mask=6)
+block(split,'rift',0,-8,-24,16,32,11)
+block(split,'gemHeart',0,-3,-32,5,21,6,(-10,0,-9))
+for s in (-1,1):
+    block(split,'gemFlare',4.6*s,-1,-32.3,3,11,4,(6,0,18*s))
+    block(split,'rib',9*s,-6,-28,4,29,6,(0,0,19*s))
+    block(body,'guard',15*s,-22,-14,12,12,16,(10,0,14*s))
+    block(body,'pauldron',16*s,-26,-14,14,7,18,(12,0,19*s))
+    block(body,'crest',13*s,-30,-15,6,8,14,(25,0,10*s))
+    block(body,'gemBud',6*s,-35,-5,4,12,5,(-10,0,12*s))
+
+for i,(z,y,w,h) in enumerate([(-16,-30,22,13),(-6,-32,23,22),(5,-31,22,15),
+                               (15,-29,20,12),(24,-25,16,9)]):
+    block(body,'saddle'+str(i),0,y+2,z,w,7,12,(9,0,0))
+    block(body,'gemSpine'+str(i),0,y+2-h/2,z,6,h,6,(-10,0,0))
+
+for suffix in ('','2'):
+    n = part('neck'+suffix,body,(0,-26,-18),(50,0,0),6 if suffix else 7)
+    h = part('head'+suffix,n,(0,-26,-48),(-50,0,0))
+    j = part('jaw'+suffix,h,(0,-19,-52))
+    # 갈라진 목은 안쪽을 좁혀 공통 뿌리에 연결한다.
+    block(n,'sinew',0,-26,-37,12,13,24)
+    if not suffix:
+        mail = part('gorget',n,(0,-19,-37),mask=1)
+        block(mail,'throat',0,-19,-37,11,9,25)
+    torn = part('torn'+suffix,n,(0,-19,-37),mask=6)
+    block(torn,'throatSplit',-2.6 if suffix else 2.6,-20,-38,6,7,21)
+    block(n,'rootScar',-2.1 if suffix else 2.1,-26,-24,9,12,16)
+    if not suffix:
+        collar = part('collar',n,(0,-26,-23),mask=1)
+        block(collar,'collarPlate',0,-26,-24,19,18,14)
+        block(collar,'gemNeck',0,-38,-25,5,11,5,(30,0,0))
+    block(n,'nape',0,-32.2,-34,16,6,10)
+    block(n,'ridge',0,-32,-43,14,5,9)
+    if not suffix:
+        block(n,'gemPin',0,-35,-43,3,7,3,(35,0,0))
+    block(n,'gemBurr',0,-37,-35,4,9,4,(32,0,0))
+    block(h,'skull',0,-23,-55,17,11,19)
+    block(h,'eye'+suffix,0,-22,-65,15,6,7)
+    block(h,'helm',0,-29,-51,16,5,8,(12,0,0))
+    block(h,'crown',0,-28,-60,15,5,17)
+    block(h,'nose',0,-19.65,-71.8,11,4,11)
+    block(h,'bridge',0,-26,-68,10,4,8)
+    block(j,'mandible',0,-15.6,-63.5,10,4,25)
+    block(j,'mouth',0,-17.6,-63.5,9,2,23)
+    for s in (-1,1):
+        block(h,'brow',7*s,-26,-64,6,5,16,(0,12*s,-12*s))
+        block(h,'cheek',8*s,-22,-55,4,8,12,(0,0,9*s))
+        block(j,'teeth',5*s,-15.8,-66,2,3,15)
+        block(j,'fang',4.2*s,-15.9,-75.3,2,5,3)
+        if suffix:
+            block(h,'boneBase',9*s,-30,-58,4,4,14,(36,17*s,0))
+            block(h,'boneTurn',11*s,-35,-49,4,4,9,(-8,-8*s,0))
+            block(h,'boneTip',9*s,-36,-42,3,3,9,(26,-28*s,0))
+
+tail = part('tail',body,(0,-20,22),(-15,0,0))
+tip = part('tail_tip',tail,(0,-20,52),(-3,0,0))
+for i,(z,w) in enumerate([(29,15),(38,13),(47,11),(55,9)]):
+    p = tail if i<3 else tip
+    block(p,'coil'+str(i),0,-20,z,w,w,12)
+    block(p,'gemScale'+str(i),0,-20-w/2,z,4,5,6,(-16,0,0))
+block(tip,'cuff',0,-20,59,12,12,5)
+block(tip,'gemClub',0,-20,65,11,11,11)
+block(tip,'gemCross',0,-20,64.8,19,6,6)
+block(tip,'gemSpike',0,-20,65,6,19,6)
+block(tip,'gemEnd',0,-20,70,7,7,6)
+
+SPREAD = {'wing_left': (0,12,-5), 'wing_left_tip': (0,0,10)}
+for side,s in [('left',1),('right',-1)]:
+    wing = part('wing_'+side,body,(11*s,-31,-8),(-69,-43*s,-26*s))
+    wrist = part(wing+'_tip',wing,(45*s,-31,-8),(3,-31*s,-22*s))
+    block(wing,'spar',28*s,-31,-8,37,5,5)
+    block(wing,'wrist',45*s,-31,-8,7,7,7)
+    block(wing,'socket',15*s,-31.3,-1,9,4,17)
+    block(wing,'webBase'+side,23.1*s,-31.1,1.1,8,1,18)
+    block(wing,'webIn'+side,36*s,-31,-8+16,18,1,32)
+    block(wrist,'webOut'+side,58.15*s,-31.15,-7.9+18,26,1,36)
+    block(wrist,'rim',58*s,-31.2,-3,29,4,4,(0,-22*s,0))
+    block(wing,'strut',41*s,-30.7,8,3,3,34,(0,12*s,0))
+    block(wrist,'finger',45*s,-31,10,4,4,40)
+    block(wrist,'spur',56*s,-31,4,3,3,31,(0,44*s,0))
+    for end,z,x in [('front',-12,9),('back',16,10)]:
+        front = end=='front'
+        label = end+'_'+side
+        knee = -17 if front else 14
+        leg = part('leg_'+label,body,(x*s,-12,z))
+        shin = part('shin_'+label,leg,(18*s,5,knee))
+        block(leg,'haunch',15*s,-5,z,13,22,14,(-16 if front else -9,0,-19*s))
+        block(leg,'amethyst',18*s,2,knee,14,11,14,(-19,0,-13*s))
+        if not front:
+            block(leg,'hipStone',16.4*s,-10,17,8,10,11,(30,0,24*s))
+        ankle = -24 if front else 21
+        block(shin,'shin',19*s,12,(ankle+knee)/2,10,18,10,(-26 if front else 26,0,0))
+        block(shin,'greave' if front else 'heelStone',19*s,12,ankle-2,11,7,9,(-20,0,0))
+        block(shin,'paw',19*s,20,ankle-2.15,14,8,13)
+        for i in (-1,0,1):
+            block(shin,'toe',19*s+i*4.4,18.8,ankle-7.2,4,7,7)
+            block(shin,'claw',19*s+i*4.5,21.5,ankle-13.3+(i!=0),3,5,7)
+# 전개도의 빈 모서리에도 작은 부품을 넣는다.
+def pack(order):
+    rows = [0]*512
+    uv = {}
+    for key,(w,h,d) in order:
+        width = 2*(w+d)
+        for y in range(513-d-h):
+            above = below = 0
+            for row in rows[y:y+d]:
+                above |= row
+            for row in rows[y+d:y+d+h]:
+                below |= row
+            x = 0
+            while x+width <= 512:
+                cap = ((1<<(2*w))-1) << (x+d)
+                strip = ((1<<width)-1) << x
+                if not (above & cap or below & strip):
+                    uv[key] = x,y
+                    for j in range(y,y+d+h):
+                        rows[j] |= cap if j<y+d else strip
+                    break
+                hit = (above & cap) >> d | (below & strip)
+                x = hit.bit_length()
+            if key in uv:
+                break
+        if key not in uv:
+            return None
+    return uv
+
+
+def faces(key):
+    w,h,d = SIZES[key]
+    x,y = UV[key]
+    # 원점, 가로축 끝, 세로축 끝 (정규화한 상자 좌표)
+    yield 'T',x+d,y,w,d, (0,0,1),(1,0,1),(0,0,0)
+    yield 'D',x+d+w,y,w,d, (0,1,1),(1,1,1),(0,1,0)
+    yield 'L',x,y+d,d,h, (0,0,1),(0,0,0),(0,1,1)
+    yield 'F',x+d,y+d,w,h, (0,0,0),(1,0,0),(0,1,0)
+    yield 'R',x+d+w,y+d,d,h, (1,0,0),(1,0,1),(1,1,0)
+    yield 'B',x+2*d+w,y+d,w,h, (1,0,1),(0,0,1),(1,1,1)
+
+
+def sub(a,b):
+    return tuple(x-y for x,y in zip(a,b))
+
+
+def java():
+    def fmt(values):
+        return ', '.join((f'{x:.8f}'.rstrip('0').rstrip('.') or '0')+'F' for x in values)
+    lines = ['// gen_ender_dragon.py 자동 생성', 'package com.mayhem.client.raid;', '']
+    for cls in ['PartPose','builders.CubeListBuilder','builders.LayerDefinition',
+                'builders.MeshDefinition','builders.PartDefinition']:
+        lines.append('import net.minecraft.client.model.geom.'+cls+';')
+    lines += ['', 'final class EnderDragonGeometry {',
+              '    static final java.util.Map<String, Integer> STAGES = java.util.Map.ofEntries(']
+    paths = {}
+    entries = []
+    body = ['    static LayerDefinition create() {','        MeshDefinition mesh = new MeshDefinition();',
+            '        PartDefinition root = mesh.getRoot();']
+    for name,(parent,pos,rot,mask) in PARTS.items():
+        paths[name] = paths[parent]+'/'+name if parent else name
+        if mask!=7:
+            entries.append(f'        java.util.Map.entry("{paths[name]}", {mask})')
+        offset = sub(pos,PARTS[parent][1]) if parent else pos
+        body.append(f'        PartDefinition {name} = {parent or "root"}.addOrReplaceChild("{name}", CubeListBuilder.create()')
+        for p,key,origin in BOXES:
+            if p==name:
+                u,v = UV[key]
+                body.append(f'                .texOffs({u}, {v}).addBox({fmt(sub(origin,pos)+SIZES[key])})')
+        body[-1] += ','
+        body.append(f'                PartPose.offsetAndRotation({fmt(offset+rot)}));')
+    lines += [',\n'.join(entries)+');','']+body+['        return LayerDefinition.create(mesh, 512, 512);','    }','}']
+    code = '\n'.join(lines)+'\n'
+    assert code.count('(')==code.count(')') and code.count('{')==code.count('}')
+    path = MOD/'src/client/java/com/mayhem/client/raid/EnderDragonGeometry.java'
+    path.parent.mkdir(parents=True,exist_ok=True)
+    path.write_bytes(code.encode())
+def png(path,w,h,pixels):
+    def chunk(tag,data):
+        return struct.pack('>I',len(data))+tag+data+struct.pack('>I',zlib.crc32(tag+data))
+    raw = b''.join(b'\0'+bytes(pixels[i:i+w*4]) for i in range(0,len(pixels),w*4))
+    path.parent.mkdir(parents=True,exist_ok=True)
+    path.write_bytes(b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',w,h,8,6,0,0,0))
+                     +chunk(b'IDAT',zlib.compress(raw,9))+chunk(b'IEND',b''))
+    assert struct.unpack('>II',path.read_bytes()[16:24])==(w,h)
+
+
+def palette(s):
+    return [tuple(bytes.fromhex(c)) for c in s.split()]
+
+
+UV = pack(sorted(SIZES.items(),key=lambda item:-sum(item[1])))
+assert UV
+print(len(BOXES),'boxes',len(PARTS),'parts',SPREAD)
+
+rock = palette('171320 251d2c 34283b 443549 57445d 765f7a')
+ash = palette('271e26 403338 584647 70595a 886f6a a78d83')
+bone = palette('493843 765e60 a78e86 cbb3a6 e9d6c9 fff3e4')
+violet = palette('24132d 3c1c48 582660 75337e 984399 c975cc')
+silk = palette('24192f 331f40 472653 612d6c 7a3682 974597')
+fire = palette('75118e ac13ce d923f1 f94cff ff91ff ffd1ff fffaff')
+gems = [palette('560d71 81149f aa14d2 d422f6 eb45ff ff77ff ffbaff fff0ff'),
+        palette('98129e c920d4 f437f8 ff66fa ff97ff ffc6ff fff0ff ffffff')]
+
+
+def pixel(k,f,x,y,w,h,stage):
+    top = f=='T'
+    t = min(x,w-1-x)
+    # 0 외피, 1 고정광, 2 맥동광
+    if k.startswith('web'):
+        if f not in 'TD':
+            return None,0
+        outer = 'Out' in k
+        a = x if k.endswith('left') else w-1-x
+        b = h-1-y
+        if outer:
+            start = round(a*.4)
+            end = 35-(a//4)*3
+            line = 17 if a<8 else 11 if a<16 else 14
+            lit = b in (line,line+1) or a in (7,8) and 11<=b<=18 or a in (15,16) and 11<=b<=15
+        else:
+            start = 0
+            a += 6 if "Base" in k else 14
+            end = 20+(a//5)*2
+            line = 12 if a<7 else 9 if a<17 else 13 if a<25 else 17
+            lit = b in (line,line+1) or (a in (6,7) and 9<=b<=13 or
+                    a in (16,17) and 9<=b<=14 or a in (24,25) and 13<=b<=18)
+        if stage:
+            end -= (0,3,1,8,2,0,5,3)[a//3%8]
+            if (19<=a<=23 and 16<=b<=21 or 11<=a<=15 and 16<=b<=21 or 19<=a<=22 and 7<=b<=10 or
+                    4<=a<=7 and 21<=b<=24):
+                return None,0
+        if b<start or b>end:
+            return None,0
+        if lit:
+            return fire[2+stage+(b==line)],1
+        shade = (b-start)*4//max(1,end-start+1)+((a//5+b//4)%3==0)
+        return silk[0 if b==end else min(5,shade+1)],0
+    if k.startswith('gem'):
+        # 사면 경계와 내부 광맥
+        i,j = x,y
+        if w>h and not top:
+            i,j,w,h = y,x,h,w
+        level = 2+(i<w//2)+(i+j//3<w//2)+(j<h//4)-(j>=h*3//4)
+        if i==w//2 and j<h-1:
+            level = 5+stage
+        if top:
+            level = 2+(x>=y)+(x+y<w//2)+2*(x==w//2)
+        if i==0 or j==0:
+            level = 5 if top or j==0 else 3
+        if f in 'LR' and i!=w//2:
+            level = max(0,level-1)
+        if f=='D':
+            level = 1
+        return gems[stage][min(7,level+stage)],2
+    if k.startswith('eye'):
+        a = x if f=='R' else w-1-x
+        if y in (2,3,4) and (f=='F' and 0<=t<=3 and (y!=4 or t<3)
+                              or f in 'LR' and a<3):
+            return fire[6 if k=='eye2' else 3+(y==3)+(t==1)],1
+        return rock[0],0
+    if k=='rift' or stage and k in ('rootScar','throatSplit'):
+        a = abs(t-w//2+1+(y//3)%2)
+        if a<=1 or y%9==4 and a<=4:
+            return fire[4-a//2],1
+        return violet[max(0,4-a)],0
+    seam = False
+    if top and (k.startswith(('saddle','coil')) or k in ('ridge','nape','crown','helm','collarPlate','bridge')):
+        if k.startswith(('saddle','coil')):
+            row = h//2+int(t*.44)-2
+            seam = row<=y<row+2 or stage and y==row-3
+        else:
+            seam = t>=w//2-1
+    if k=='socket' and top and y in (4,5):
+        return fire[2+stage],1
+    if k=='bib' and f=='F' and t==w//2-(y//4)%2 and y<18:
+        return fire[1],1
+    if f in 'FB' and k in ('ridge','nape','collarPlate','helm','crown'):
+        seam = t>=w//2-1 and y<4
+    if stage and f in 'LR' and k in ('sinew','throat','guard','hide','shin','haunch'):
+        seam = (x+2*(y//4))%13==4 and y<h-2
+    if seam:
+        return fire[2+stage+((x//3+y//4)%2)],1
+    pal = rock
+    if k in ('bib','belly','throat','rib','mandible'):
+        pal = ash
+    if k.startswith('bone') or k in ('claw','fang','teeth'):
+        pal = bone
+    if k in ('amethyst','heelStone','hipStone'):
+        pal = violet
+    # 큰 면의 꺾인 반사광과 판금 테두리
+    val = 2+top+((x//4+(y+x//3)//5)%3==0)
+    if k in ('mouth','sinew','hide','rump','skull','shin','haunch'):
+        val -= 1
+    if k=='mouth':
+        val = 0
+    if pal==bone:
+        val += 1+(k in ("teeth","fang"))
+    if pal==violet:
+        val = 2+(x<w//2)+(x+y//2<w//2)+(y<h//3)
+    if k=='teeth' and x%3==0:
+        val -= 2
+    if k in ('throat','bib','belly','mandible') and f in 'LRF':
+        val += (x%4==0)-(x%4==3) if k=='mandible' else (y%6==0)-(y%6==5)
+    if k=='nose' and f=='T' and t==1 and y>=h-3:
+        val = 0
+    if y==0 or top and x==0:
+        val += 1
+    if not top and y==h-1 or x==w-1:
+        val -= 1
+    if f=='D':
+        val -= 2
+    return pal[max(0,min(5,val))],0
+
+
+def texture(stage):
+    layers = [bytearray(512*512*4) for _ in range(3)]
+    used = set()
+    for key in SIZES:
+        for f,u,v,w,h,*_ in faces(key):
+            for y in range(h):
+                for x in range(w):
+                    i = ((v+y)*512+u+x)*4
+                    assert 0<=u+x<512 and 0<=v+y<512 and i not in used
+                    used.add(i)
+                    rgb,layer = pixel(key,f,x,y,w,h,stage)
+                    if rgb:
+                        color = bytes((*rgb,255))
+                        layers[0][i:i+4] = layers[layer][i:i+4] = color
+    folder = MOD/'src/main/resources/assets/mayhem/textures/entity/boss'
+    for label,data in zip(('', 'glow_', 'core_'),layers):
+        png(folder/f'ender_dragon_{label}{stage}.png',512,512,data)
+    return layers
+
+def rotate(pt,angles):
+    x,y,z = pt
+    for axis,angle in enumerate(angles):
+        c,s = math.cos(angle),math.sin(angle)
+        if axis==0:
+            y,z = y*c-z*s,y*s+z*c
+        elif axis==1:
+            x,z = x*c+z*s,z*c-x*s
+        else:
+            x,y = x*c-y*s,x*s+y*c
+    return x,y,z
+
+
+
+def visible(p,stage):
+    while p:
+        if not PARTS[p][3] & (1<<stage):
+            return False
+        p = PARTS[p][0]
+    return True
+
+
+def world(pt,p,pose):
+    while p:
+        parent,pivot,rot,_ = PARTS[p]
+        if p in pose:
+            rot = tuple(map(math.radians,pose[p]))
+        pt = tuple(a+b for a,b in zip(pivot,rotate(sub(pt,pivot),rot)))
+        p = parent
+    return pt[0],pt[1]+pose.get('drop',0),pt[2]
+
+
+def angles(stage,mode):
+    pose = {'neck':(50,-35,0),'neck2':(50,35,0)} if stage else {}
+    if mode in ('open','half'):
+        blend = 1 if mode=='open' else .5
+        for k,target in SPREAD.items():
+            a,b,c = [math.degrees(r)*(1-blend)+v*blend for r,v in zip(PARTS[k][2],target)]
+            pose[k] = a,b,c
+            pose[k.replace('left','right')] = a,-b,-c
+    if mode=='strike':
+        pose.update(leg_front_left=(-90,0,0),shin_front_left=(40,0,0))
+    if mode=='roar':
+        pose.update(neck=(20,0,0),head=(-20,0,0),jaw=(35,0,0))
+    if mode=='down':
+        pose.update(drop=16,neck=(37,0,0),head=(-37,0,0))
+        for k in PARTS:
+            if k.startswith('leg_'):
+                # 무릎 높이를 5로 맞추고 발바닥은 수평으로 둔다.
+                dz = -5 if 'front' in k else -2
+                angle = math.degrees(math.acos(1/math.hypot(17,dz)))
+                bend = (-angle if 'front' in k else angle)-math.degrees(math.atan2(dz,17))
+                pose[k] = (bend,0,0)
+                pose[k.replace('leg_', 'shin_')] = (-bend,0,0)
+    return pose
+
+def render(stage,tex,az,el,size,pose):
+    # 직교 투영 후 각 면의 역행렬로 가장 가까운 픽셀을 읽는다.
+    yaw = math.radians(az)
+    pitch = math.radians(el)
+    polys = []
+    corners = []
+    for p,key,pos in BOXES:
+        if not visible(p,stage):
+            continue
+        def project(corner):
+            pt = world(tuple(a+b*c for a,b,c in zip(pos,SIZES[key],corner)),p,pose)
+            return rotate(rotate(pt,(0,yaw,0)),(pitch,0,0))
+        for face,u,v,w,h,o,i,j in faces(key):
+            a,b,c = map(project,(o,i,j))
+            dx,dy,dz = sub(b,a)
+            ex,ey,ez = sub(c,a)
+            det = dx*ey-dy*ex
+            if det*(-1 if face=='D' else 1) <= .00001:
+                continue
+            vertices = [a,b,c,(b[0]+ex,b[1]+ey,b[2]+ez)]
+            corners.extend(vertices)
+            polys.append((vertices,det,u,v,w,h))
+    xs,ys,_ = zip(*corners)
+    scale = size/max(92,max(xs)-min(xs)+18,max(ys)-min(ys)+12)
+    ox = (size-scale*(min(xs)+max(xs)-8))/2
+    oy = (size-scale*(min(ys)+max(ys)))/2
+    tex,glow,core = tex
+    out = bytearray(bytes((226,217,174,255))*size*size)
+    depth = [1e5]*(size*size)
+    for verts,det,u,v,w,h in polys:
+        a,b,c,_ = verts
+        dx,dy,dz = sub(b,a)
+        ex,ey,ez = sub(c,a)
+        nx,ny,nz = ((dz*ey-dy*ez),(dx*ez-dz*ex),-det)
+        light = .66+.43*max(0,(-.36*nx-.75*ny-.55*nz)*(1 if det>0 else -1)/(w*h))
+        x0,y0 = a[0]*scale+ox,a[1]*scale+oy
+        xs,ys,_ = zip(*verts)
+        for y in range(max(0,int(min(ys)*scale+oy)),min(size,int(max(ys)*scale+oy)+1)):
+            yy = (y+.5-y0)/(det*scale)
+            for x in range(max(0,int(min(xs)*scale+ox)),min(size,int(max(xs)*scale+ox)+1)):
+                xx = (x+.5-x0)/(det*scale)
+                s,t = xx*ey-yy*ex,yy*dx-xx*dy
+                if 0<=s<1 and 0<=t<1:
+                    z = a[2]+s*dz+t*ez
+                    k = y*size+x
+                    if z>=depth[k]:
+                        continue
+                    idx = ((v+int(t*h))*512+u+int(s*w))*4
+                    if not tex[idx+3]:
+                        continue
+                    depth[k] = z
+                    factor = 1 if glow[idx+3] or core[idx+3] else light
+                    out[k*4:k*4+3] = bytes(min(255,int(ch*factor)) for ch in tex[idx:idx+3])
+    # 같은 배율의 직립 인체 눈금
+    baseline = round(oy+scale*max(ys))
+    for x,y,w,h,c in [(1,0,4,4,89),(0.5,4,5,6,62),(1,10,1.8,6,83),(3.2,10,1.8,6,83)]:
+        row = bytes((c,c,c+8,255))*round(w*scale)
+        for j in range(round((y-16)*scale),round((y+h-16)*scale)):
+            i = ((baseline+j)*size+round((x+2)*scale))*4
+            out[i:i+len(row)] = row
+    return out
+
+
+def sheet(name,rows,size):
+    result = bytearray()
+    for views in rows:
+        tiles = [render(i,textures[i],az,el,size,angles(i,mode)) for i,az,el,mode in views]
+        for y in range(size):
+            for tile in tiles:
+                result.extend(tile[y*size*4:(y+1)*size*4])
+    png(MOD.parent/'design/models/ender_dragon/preview'/f'{name}.png',
+        size*len(rows[0]),size*len(rows),result)
+
+
+if __name__=='__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--preview',action='store_true')
+    args = parser.parse_args()
+    textures = [texture(i) for i in range(2)]
+    java()
+    if args.preview:
+        sheet('phases',[[(i,a,e,'rest') for a,e in [(0,6),(34,13),(90,4),(142,24),(180,60)]]
+                        for i in range(2)],480)
+        sheet('poses',[[(0,180,90,'open'),(0,36,29,'open'),(0,148,45,'half'),(0,72,10,'strike')],
+                       [(0,38,8,'roar'),(0,70,12,'down'),(1,10,-8,'rest'),(1,180,83,'rest')]],500)
