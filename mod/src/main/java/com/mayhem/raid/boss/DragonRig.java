@@ -121,6 +121,11 @@ public final class DragonRig extends BossRig {
 			case BossAction.STUN -> lie(smooth(t / 5) * (1 - smooth((t - hit + 10) / 10)));
 			case CLAW_LEFT -> claw(leftArm, 1, windup(t, hit), strike(t, hit));
 			case CLAW_RIGHT -> claw(rightArm, -1, windup(t, hit), strike(t, hit));
+			case EnderDragon.WINGBEAT -> {
+				float open = smooth(t / 8) * (1 - smooth((t - hit - 6) / RECOVER));
+				spread(open, -0.9F * windup(t, hit) + 0.5F * strike(t, hit));
+				body.y -= 5 * windup(t, hit);
+			}
 			case INHALE -> breath(-0.55F * smooth(t / hit), 0);
 			case EnderDragon.BREATH -> breath(-0.55F * (1 - smooth(t / 4)) + 0.12F * smooth(t / 4), 0.05F * Mth.sin(age * 1.9F));
 			case EnderDragon.BREATH + BossAction.END -> breath(0.12F * (1 - smooth(t / RECOVER)), 0);

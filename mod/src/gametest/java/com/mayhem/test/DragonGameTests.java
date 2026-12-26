@@ -17,6 +17,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mayhem.augment.AugmentService;
 import com.mayhem.augment.ModAttributes;
+import com.mayhem.combat.DamageHooks;
 import com.mayhem.combat.KeraunosBolt;
 import com.mayhem.game.GameState;
 import com.mayhem.raid.ArenaDefinition;
@@ -51,6 +52,7 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.projectile.arrow.Arrow;
 import net.minecraft.world.entity.projectile.arrow.ThrownTrident;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -508,6 +510,111 @@ public class DragonGameTests {
 		LivingEntity behind = target(boss, 0, 6);
 		check(helper, attack(helper, boss, 15, behind)[0] == 8, "reaches over the wall");
 		check(helper, wall.size() == 18 && wall.stream().noneMatch(pos -> boss.level().getBlockState(pos).isAir()), "the wall stands");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 보스 앞 +z 12칸에서 보스 쪽으로 날아오는 토벌자의 화살 */
+	private static Arrow arrowAt(ServerPlayer boss, ServerPlayer hunter) {
+		Arrow arrow = new Arrow(boss.level(), hunter, new ItemStack(Items.ARROW), new ItemStack(Items.BOW));
+		arrow.setPos(boss.getX(), boss.getY() + 3, boss.getZ() + 12);
+		arrow.setDeltaMovement(0, 0, -2);
+		boss.level().addFreshEntity(arrow);
+		return arrow;
+	}
+
+	@GameTest
+	public void wingbeatReflectsForHalfASecond(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 1, DRAGON);
+		ServerPlayer boss = ready(players.getFirst());
+		ServerPlayer hunter = players.get(1);
+		secondPhase(helper, boss);
+		press(boss, 0, 0, 5);
+		tickRaid(helper, 10);
+		Arrow early = arrowAt(boss, hunter);
+		tickRaid(helper, 1);
+		check(helper, early.getDeltaMovement().z < 0, "not while the warning fills");
+		early.discard();
+		tickRaid(helper, 12);
+		Arrow turned = arrowAt(boss, hunter);
+		tickRaid(helper, 1);
+		check(helper, turned.getDeltaMovement().z > 0 && turned.getOwner() == boss && turned.entityTags().contains(EnderDragon.REFLECTED), "sent back");
+		var trident = new ThrownTrident(boss.level(), hunter, new ItemStack(Items.TRIDENT));
+		trident.setPos(turned.position());
+		trident.setDeltaMovement(0, 0, -2);
+		boss.level().addFreshEntity(trident);
+		tickRaid(helper, 1);
+		check(helper, trident.getDeltaMovement().z > 0 && trident.getOwner() == hunter, "a trident still belongs to its thrower");
+		tickRaid(helper, 11);
+		Arrow late = arrowAt(boss, hunter);
+		tickRaid(helper, 1);
+		check(helper, late.getDeltaMovement().z < 0, "only for half a second");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void firstPhaseDoesNotReflect(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 1, DRAGON);
+		ServerPlayer boss = ready(players.getFirst());
+		press(boss, 0, 0, 5);
+		tickRaid(helper, 23);
+		Arrow arrow = arrowAt(boss, players.get(1));
+		tickRaid(helper, 1);
+		check(helper, arrow.getDeltaMovement().z < 0 && arrow.getOwner() == players.get(1), "flies on");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void wingbeatRanges(GameTestHelper helper) {
+		ServerPlayer boss = dragon(helper, 1);
+		LivingEntity near = target(boss, 0, 9);
+		LivingEntity far = target(boss, 0, 12);
+		press(boss, 0, 0, 5);
+		check(helper, lost(helper, 21, near)[0] == 0, "time to get away");
+		float[] lost = lost(helper, 2, near, far);
+		check(helper, lost[0] == 10 && lost[1] == 0, "10 blocks, " + lost[0] + " and " + lost[1]);
+		near.discard();
+		secondPhase(helper, boss);
+		LivingEntity wind = target(boss, 0, 16);
+		LivingEntity outside = target(boss, 0, 19);
+		press(boss, 0, 0, 5);
+		lost = lost(helper, 23, far, wind, outside);
+		check(helper, lost[0] == 10 && lost[1] == 5 && lost[2] == 0, "13 and 18 blocks, " + lost[0] + ", " + lost[1] + ", " + lost[2]);
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 바깥으로 띄워 날리고, 놓은 블록은 그대로 둔다 */
+	@GameTest
+	public void wingbeatPushesButLeavesBlocks(GameTestHelper helper) {
+		ServerPlayer boss = dragon(helper, 1);
+		var wall = planks(boss, -3, 3, 0, 1, 5, 5);
+		LivingEntity target = target(boss, 0, 8);
+		target.getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(0);
+		press(boss, 0, 0, 5);
+		tickRaid(helper, 22);
+		Vec3 motion = target.getDeltaMovement();
+		check(helper, Math.abs(motion.z - 1.4) < 0.01 && Math.abs(motion.y - 0.7) < 0.01, "blown away, " + motion);
+		check(helper, wall.size() == 14 && wall.stream().noneMatch(pos -> boss.level().getBlockState(pos).isAir()), "the wall stands");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 튕겨 낸 투사체의 피해는 절반 */
+	@GameTest
+	public void reflectedArrowHurtsHalf(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 1, DRAGON);
+		ServerPlayer boss = ready(players.getFirst());
+		boss.getAttribute(ModAttributes.CRIT_CHANCE).setBaseValue(-1);
+		Arrow arrow = arrowAt(boss, players.get(1));
+		arrow.setOwner(boss);
+		LivingEntity target = target(boss, 0, 14);
+		float whole = DamageHooks.modify(target, boss.damageSources().arrow(arrow, boss), 10);
+		arrow.addTag(EnderDragon.REFLECTED);
+		float half = DamageHooks.modify(target, boss.damageSources().arrow(arrow, boss), 10);
+		check(helper, whole > 0 && Math.abs(half * 2 - whole) < 0.01F, "half of " + whole + ", got " + half);
 		endRaid(helper);
 		helper.succeed();
 	}

@@ -1,6 +1,7 @@
 package com.mayhem.raid.boss;
 
 import com.mayhem.combat.AugmentDamage;
+import com.mayhem.fx.SkillFx;
 import com.mayhem.raid.BossBody;
 import com.mayhem.raid.BossGuard;
 import com.mayhem.raid.BossInput;
@@ -12,6 +13,7 @@ import com.mayhem.raid.RaidState;
 import com.mayhem.raid.RaidTeams;
 import com.mayhem.raid.Telegraph;
 import com.mayhem.raid.Telegraphs;
+import com.mayhem.skill.DefenseSkills;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -24,6 +26,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -64,6 +67,20 @@ public final class EnderDragon {
 	private static final float INHALING_HEAD = 2;
 	private static final float WALK = 0.5F;
 
+	/** 날갯짓: 안쪽 반경(페이즈마다)과 2페이즈의 바깥 바람 */
+	private static final int WINGBEAT_TICKS = 22;
+	private static final float[] WINGBEAT_RADIUS = {10, 13};
+	private static final float WINGBEAT_DAMAGE = 10;
+	private static final double[] WINGBEAT_PUSH = {1.4, 1.6};
+	private static final double[] WINGBEAT_LIFT = {0.7, 0.8};
+	private static final float WIND_RADIUS = 18;
+	private static final float WIND_DAMAGE = 5;
+	/** 2페이즈: 날개를 친 순간부터 이만큼 투사체를 튕겨 낸다 */
+	private static final int REFLECT_TICKS = 10;
+	/** 튕겨 낸 투사체에 붙는 태그와 그 피해 배율 */
+	public static final String REFLECTED = "mayhem_reflected";
+	private static final float REFLECTED_DAMAGE = 0.5F;
+
 	/** 들리는 거리 = 16칸 × 음량: 보스의 탑뷰 카메라에도 들리게 */
 	private static final float LOUD = 5;
 
@@ -75,7 +92,8 @@ public final class EnderDragon {
 
 	public static void register() {
 		BossSkills.register(CLAW, EnderDragon::claw);
-		for (String skill : List.of(BREATH, WINGBEAT, RUSH, CRYSTAL, FLIGHT)) {
+		BossSkills.register(WINGBEAT, EnderDragon::wingbeat);
+		for (String skill : List.of(BREATH, RUSH, CRYSTAL, FLIGHT)) {
 			BossSkills.register(skill, (boss, aim, stage) -> false);
 		}
 	}
@@ -179,6 +197,56 @@ public final class EnderDragon {
 				}
 			}
 		}
+	}
+
+	// ---- 날갯짓 ----
+
+	private static boolean wingbeat(ServerPlayer boss, Vec3 aim, int stage) {
+		Vec3 at = boss.position();
+		float radius = WINGBEAT_RADIUS[stage];
+		BossBody.act(boss, WINGBEAT, WINGBEAT_TICKS);
+		Telegraphs.cast(boss, new Telegraph(Telegraph.Shape.CIRCLE, at, 0, radius, 0, WINGBEAT_TICKS, Telegraph.Kind.DAMAGE), targets -> {
+			sound(boss, SoundEvents.ENDER_DRAGON_FLAP);
+			SkillFx.spawn(boss.level(), at, "shockwave", stage == 0 ? radius : WIND_RADIUS, 24, null);
+			blow(boss, at, targets, WINGBEAT_DAMAGE, WINGBEAT_PUSH[stage], WINGBEAT_LIFT[stage]);
+			if (stage >= 1) {
+				reflect(boss);
+			}
+		});
+		if (stage >= 1) {
+			Telegraphs.cast(boss, new Telegraph(Telegraph.Shape.RING, at, 0, WIND_RADIUS, radius, WINGBEAT_TICKS, Telegraph.Kind.DAMAGE),
+					targets -> blow(boss, at, targets, WIND_DAMAGE, WINGBEAT_PUSH[stage] / 2, WINGBEAT_LIFT[stage] / 2));
+		}
+		return true;
+	}
+
+	private static void blow(ServerPlayer boss, Vec3 from, List<LivingEntity> targets, float damage, double out, double up) {
+		for (LivingEntity target : targets) {
+			if (strike(boss, target, WINGBEAT, damage)) {
+				BossGuard.push(target, from, out, up);
+			}
+		}
+	}
+
+	private static void reflect(ServerPlayer boss) {
+		int[] left = {REFLECT_TICKS};
+		BossSkills.start(boss, false, () -> {
+			for (Projectile projectile : boss.level().getEntitiesOfClass(Projectile.class, boss.getBoundingBox().inflate(WIND_RADIUS))) {
+				Vec3 motion = projectile.getDeltaMovement();
+				Vec3 toBoss = boss.position().subtract(projectile.position());
+				if (projectile.getOwner() != boss && !projectile.entityTags().contains(REFLECTED) && DefenseSkills.deflectable(projectile)
+						&& toBoss.horizontalDistance() <= WIND_RADIUS && motion.lengthSqr() > 0.01 && motion.dot(toBoss) > 0) {
+					projectile.addTag(REFLECTED);
+					DefenseSkills.turnBack(boss, projectile);
+				}
+			}
+			return --left[0] <= 0;
+		});
+	}
+
+	/** 튕겨 낸 투사체가 주는 피해의 배율. 그 밖의 피해는 1 */
+	public static float reflectedScale(DamageSource source) {
+		return source.getDirectEntity() instanceof Projectile projectile && projectile.entityTags().contains(REFLECTED) ? REFLECTED_DAMAGE : 1;
 	}
 
 	/** 브레스에 한 번 닿았다. 막아도 방패가 무력화되지 않는다({@link BossGuard#onShielded}) */

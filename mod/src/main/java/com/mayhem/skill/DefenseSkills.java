@@ -268,9 +268,22 @@ public final class DefenseSkills {
 	}
 
 	/** 엔더 진주(주인이 순간이동)·낚시찌(주인에게 묶임)·돌아가는 도끼는 쳐내지 않는다 */
+	public static boolean deflectable(Projectile projectile) {
+		return !(projectile instanceof ThrownEnderpearl || projectile instanceof FishingHook || returningAxe(projectile));
+	}
+
+	/** 날아온 쪽으로 되돌리고 player의 것으로 만든다(주인을 지키는 투사체는 방향만) */
+	public static void turnBack(ServerPlayer player, Projectile projectile) {
+		projectile.setDeltaMovement(projectile.getDeltaMovement().scale(-1));
+		if (!keepsOwner(projectile)) {
+			projectile.setOwner(player);
+		}
+		projectile.needsSync = true;
+		bladeEffect(player, projectile);
+	}
+
 	public static boolean wards(ServerPlayer player, Projectile projectile) {
-		if (projectile instanceof ThrownEnderpearl || projectile instanceof FishingHook || returningAxe(projectile)
-				|| projectile.getOwner() == player) {
+		if (!deflectable(projectile) || projectile.getOwner() == player) {
 			return false;
 		}
 		if (active(VEIL, player)) {
@@ -335,12 +348,7 @@ public final class DefenseSkills {
 			Vec3 motion = projectile.getDeltaMovement();
 			if (motion.lengthSqr() > 0.01 && wards(player, projectile)
 					&& motion.dot(player.getEyePosition().subtract(projectile.position())) > 0) {
-				projectile.setDeltaMovement(motion.scale(-1));
-				if (!keepsOwner(projectile)) {
-					projectile.setOwner(player);
-				}
-				projectile.needsSync = true;
-				bladeEffect(player, projectile);
+				turnBack(player, projectile);
 			}
 		}
 		if (veil) {
