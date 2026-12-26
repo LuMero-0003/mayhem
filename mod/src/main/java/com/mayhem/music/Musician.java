@@ -206,7 +206,7 @@ public final class Musician {
 						speed.merge(other, speedValue, Math::max);
 					}
 					if (heal > 0 && now % HEAL_INTERVAL == 0 && other.getHealth() < other.getMaxHealth()) {
-						other.heal((float) heal);
+						com.mayhem.combat.Support.give(musician, other, () -> other.heal((float) heal));
 						other.level().sendParticles(ParticleTypes.HEART, other.getX(), other.getY() + 1.8, other.getZ(), 1,
 								0.2, 0.1, 0.2, 0);
 					}

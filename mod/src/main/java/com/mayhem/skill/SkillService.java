@@ -278,8 +278,9 @@ public final class SkillService {
 	}
 
 	private static java.util.Optional<ActiveEffect> activeEffect(MinecraftServer server, Identifier id) {
+		boolean raid = GameState.get(server).bossRaid();
 		return AugmentRegistry.get(server, id).flatMap(def -> def.effects().stream()
-				.filter(e -> e instanceof ActiveEffect).map(e -> (ActiveEffect) e).findFirst());
+				.filter(e -> e instanceof ActiveEffect).map(e -> (ActiveEffect) e).findFirst()).map(e -> raid ? e.inRaid() : e);
 	}
 
 	/** 그 액티브 증강이 쿨다운 중인가 */

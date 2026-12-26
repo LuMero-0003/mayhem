@@ -730,11 +730,11 @@ public final class AugmentService {
 	public static List<Identifier> graveyardPool(ServerPlayer player) {
 		MinecraftServer server = player.level().getServer();
 		PlayerAugmentData data = data(player);
-		boolean battleRoyale = GameState.get(server).duelRules();
+		GameState state = GameState.get(server);
 		return data.seen().stream()
 				.filter(id -> data.stacks(id) == 0 && !id.equals(NO_AUGMENT) && !AugmentBans.banned(server, id))
 				.filter(id -> AugmentRegistry.get(server, id).map(def -> def.tier() != AugmentTier.EMERALD && !def.exclusive()
-						&& def.mode().allows(battleRoyale) && com.mayhem.raid.BossRaid.allows(server, id, def)
+						&& def.mode().allows(state) && com.mayhem.raid.BossRaid.allows(server, id, def)
 						&& (!def.teamOnly() || teamGame(server))
 						&& def.effects().stream().noneMatch(e -> e instanceof com.mayhem.augment.effect.GraveyardEffect))
 						.orElse(false))
@@ -788,14 +788,14 @@ public final class AugmentService {
 	/** 무작위 획득 후보: 해당 등급(없으면 네더라이트를 뺀 전체), 현재 모드, 보유하지 않음. seen은 따지지 않는다. */
 	private static List<Identifier> acquirablePool(MinecraftServer server, PlayerAugmentData data,
 			Optional<AugmentTier> tier) {
-		boolean battleRoyale = GameState.get(server).duelRules();
+		GameState state = GameState.get(server);
 		return AugmentRegistry.lookup(server).listElements()
 				// 등급을 정하지 않은 무작위 획득(증강 꾸러미)은 일반 추첨처럼 특수 등급(네더라이트)을 뺀다.
 				// 에메랄드(히든)는 조건 달성으로만 얻으므로 무작위 획득에서 항상 뺀다.
 				.filter(holder -> holder.value().tier() != AugmentTier.EMERALD)
 				.filter(holder -> tier.map(t -> holder.value().tier() == t)
 						.orElse(holder.value().tier() != AugmentTier.NETHERITE))
-				.filter(holder -> holder.value().mode().allows(battleRoyale))
+				.filter(holder -> holder.value().mode().allows(state))
 				.filter(holder -> data.stacks(holder.key().identifier()) == 0)
 				.filter(holder -> drawable(server, data, holder))
 				.map(holder -> holder.key().identifier())
@@ -830,8 +830,12 @@ public final class AugmentService {
 				|| holder.value().effects().stream().noneMatch(e -> e instanceof com.mayhem.augment.effect.PolymorphEffect);
 	}
 
-	private static boolean teamGame(MinecraftServer server) {
+	/** 도울 팀원이 있는 판(배틀로얄 팀전, 토벌자가 둘 이상인 보스전) */
+	public static boolean teamGame(MinecraftServer server) {
 		GameState state = GameState.get(server);
+		if (state.bossRaid()) {
+			return com.mayhem.raid.RaidState.get(server).lives().size() >= 2;
+		}
 		return state.battleRoyale() && state.battleRoyaleRun().teamGame();
 	}
 
@@ -1014,9 +1018,9 @@ public final class AugmentService {
 	 */
 	private static List<Identifier> candidates(MinecraftServer server, PlayerAugmentData data, AugmentTier tier,
 			Set<Identifier> exclude) {
-		boolean battleRoyale = GameState.get(server).duelRules();
+		GameState state = GameState.get(server);
 		return AugmentRegistry.lookup(server).listElements()
-				.filter(holder -> holder.value().tier() == tier && holder.value().mode().allows(battleRoyale))
+				.filter(holder -> holder.value().tier() == tier && holder.value().mode().allows(state))
 				.filter(holder -> {
 					Identifier id = holder.key().identifier();
 					AugmentDefinition def = holder.value();

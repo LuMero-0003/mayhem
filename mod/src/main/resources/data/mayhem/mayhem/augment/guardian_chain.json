@@ -11,6 +11,12 @@
       "type": "attribute",
       "attribute": "mayhem:guardian_chain",
       "amount": 0.2
+    },
+    {
+      "type": "attribute",
+      "attribute": "mayhem:guardian_chain",
+      "amount": 0.1,
+      "mode": "boss_raid"
     }
   ]
 }

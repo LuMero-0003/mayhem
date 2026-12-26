@@ -63,6 +63,8 @@ public final class Engineer {
 	public static final int TURRET_BASE = 1;
 	public static final int MINE_BASE = 3;
 	public static final float MINE_POWER = 3F;
+	/** 보스전에서 지뢰 피해에 곱하는 값(임시) */
+	public static final float RAID_MINE = 3;
 	public static final int TNT_FUSE = 40;
 
 	private static Block registerBlock(String path, java.util.function.Function<BlockBehaviour.Properties, Block> factory,
@@ -163,7 +165,8 @@ public final class Engineer {
 	public static float modify(LivingEntity target, DamageSource source, float amount) {
 		ServerPlayer owner = DEVICE.get();
 		if (owner != null && source.is(DamageTypeTags.IS_EXPLOSION)) {
-			return amount * (1 + (float) ModAttributes.value(owner, ModAttributes.DEVICE_DAMAGE));
+			return amount * (1 + (float) ModAttributes.value(owner, ModAttributes.DEVICE_DAMAGE))
+					* (com.mayhem.raid.BossRaid.participating(owner) ? RAID_MINE : 1);
 		}
 		return amount;
 	}

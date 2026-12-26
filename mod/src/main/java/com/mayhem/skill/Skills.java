@@ -102,6 +102,10 @@ public final class Skills {
 			// 2026-12-14 편집기 반영
 			Map.entry("frozen_moment", com.mayhem.combat.TimeWarp::frozenMoment),
 			Map.entry("blood_magic", com.mayhem.combat.BloodArts::bloodMagic),
+			Map.entry("aid_shield", com.mayhem.raid.RaidSupport::aidShield),
+			Map.entry("swift_order", com.mayhem.raid.RaidSupport::swiftOrder),
+			Map.entry("mending_mist", com.mayhem.raid.RaidSupport::mendingMist),
+			Map.entry("shield_beacon", com.mayhem.raid.RaidSupport::shieldBeacon),
 			Map.entry("blessing", com.mayhem.combat.Survivor::blessing),
 			Map.entry("thunder_god", com.mayhem.combat.Storm::thunderGod),
 			Map.entry("bait", NatureSkills::bait),

@@ -1,0 +1,17 @@
+{
+  "tier": "iron",
+  "mode": "boss_raid",
+  "team_only": true,
+  "tags": [
+    "spearman",
+    "sailor"
+  ],
+  "icon": "mayhem:augment_icon/swift_order",
+  "effects": [
+    {
+      "type": "active",
+      "skill": "swift_order",
+      "cooldown": 500
+    }
+  ]
+}

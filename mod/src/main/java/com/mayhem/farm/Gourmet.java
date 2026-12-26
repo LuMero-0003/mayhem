@@ -130,7 +130,7 @@ public final class Gourmet {
 	private static void banquet(ServerPlayer player, ItemStack stack) {
 		FoodProperties food = stack.get(DataComponents.FOOD);
 		List<MobEffectInstance> effects = consumeEffects(stack);
-		for (LivingEntity ally : Cleric.allies(player, BANQUET_RADIUS)) {
+		for (LivingEntity ally : Cleric.allies(player, com.mayhem.raid.RaidSupport.radius(player, BANQUET_RADIUS))) {
 			if (ally == player || !(ally instanceof ServerPlayer other)) {
 				continue;
 			}

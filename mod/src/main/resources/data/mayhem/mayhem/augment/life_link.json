@@ -1,0 +1,17 @@
+{
+  "tier": "gold",
+  "mode": "boss_raid",
+  "team_only": true,
+  "tags": [
+    "blood",
+    "survivor"
+  ],
+  "icon": "mayhem:augment_icon/life_link",
+  "effects": [
+    {
+      "type": "attribute",
+      "attribute": "mayhem:life_link",
+      "amount": 0.4
+    }
+  ]
+}

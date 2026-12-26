@@ -1,6 +1,5 @@
 {
   "tier": "gold",
-  "boss_raid": false,
   "tags": [
     "hunter",
     "wild"
@@ -15,7 +14,13 @@
     {
       "type": "grant_item",
       "item": "mayhem:trap",
-      "count": 3
+      "count": 3,
+      "raid_supply": {
+        "count": 6,
+        "every": 600,
+        "add": 2,
+        "max": 8
+      }
     }
   ]
 }

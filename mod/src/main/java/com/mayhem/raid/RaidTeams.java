@@ -22,6 +22,13 @@ public final class RaidTeams {
 	}
 
 	/** 보스와 토벌대가 서로 피해를 줄 수 있는 단계인지 */
+	/** 토벌자이거나 토벌자의 소환수·동물인지: 토벌대가 놓은 덫과 지뢰를 건드리지 않는다 */
+	public static boolean hunterSide(MinecraftServer server, net.minecraft.world.entity.LivingEntity entity) {
+		RaidState raid = RaidState.get(server);
+		UUID id = entity instanceof ServerPlayer ? entity.getUUID() : com.mayhem.pet.TamerBonus.owner(entity);
+		return raid.phase() != RaidPhase.NONE && id != null && raid.hunter(id);
+	}
+
 	public static boolean fighting(MinecraftServer server) {
 		return RaidState.get(server).phase().fighting();
 	}

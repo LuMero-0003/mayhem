@@ -35,7 +35,7 @@ public record AugmentDefinition(AugmentTier tier, List<String> tags, int maxStac
 			Codec.intRange(0, Integer.MAX_VALUE).optionalFieldOf("before_ticks", 0).forGetter(AugmentDefinition::beforeTicks),
 			// 후보 추첨 가중치(같은 등급 안에서 다른 증강 대비)
 			Codec.doubleRange(0.01, 100).optionalFieldOf("weight", 1.0).forGetter(AugmentDefinition::weight),
-			// 배틀로얄 팀전에서만 나온다(최후의 보루)
+			// 배틀로얄 팀전, 또는 토벌자가 둘 이상인 보스전에서만 나온다(최후의 보루·보스전 보조 증강)
 			Codec.BOOL.optionalFieldOf("team_only", false).forGetter(AugmentDefinition::teamOnly),
 			// 추첨·무작위 획득·묘지에서 항상 빠지고 정해진 경로로만 제시된다(2026-12-21, 올림포스의 제우스·하데스)
 			Codec.BOOL.optionalFieldOf("exclusive", false).forGetter(AugmentDefinition::exclusive),
@@ -51,7 +51,7 @@ public record AugmentDefinition(AugmentTier tier, List<String> tags, int maxStac
 
 	/**
 	 * 등장하는 게임 모드. battle_royale이면 배틀로얄 전용 증강(보스전도 배틀로얄 규칙을 따른다).
-	 * boss_raid는 {@code attribute}·{@code grant_item} 효과에만 쓴다: 보스전에서 쓸모없는 효과를 대신한다.
+	 * boss_raid는 보스전 전용 증강, 또는 {@code attribute}·{@code grant_item} 효과(보스전에서 쓸모없는 효과를 대신한다)에 쓴다.
 	 */
 	public enum Mode implements StringRepresentable {
 		ANY,

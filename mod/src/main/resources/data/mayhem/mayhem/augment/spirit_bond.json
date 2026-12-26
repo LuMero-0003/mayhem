@@ -1,0 +1,17 @@
+{
+  "tier": "gold",
+  "mode": "boss_raid",
+  "team_only": true,
+  "tags": [
+    "summoner",
+    "tamer"
+  ],
+  "icon": "mayhem:augment_icon/spirit_bond",
+  "effects": [
+    {
+      "type": "attribute",
+      "attribute": "mayhem:spirit_bond",
+      "amount": 1
+    }
+  ]
+}

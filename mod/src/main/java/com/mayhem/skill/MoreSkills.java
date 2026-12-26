@@ -302,7 +302,7 @@ public final class MoreSkills {
 		ServerPlayer player = c.player();
 		int ticks = Math.round(200 * c.power());
 		for (LivingEntity ally : Cleric.allies(player, ALLY_RADIUS)) {
-			TimedModifiers.apply(ally, Attributes.ATTACK_DAMAGE, Mayhem.id("war_drum"), 0.2,
+			TimedModifiers.apply(ally, Attributes.ATTACK_DAMAGE, Mayhem.id("war_drum"), com.mayhem.raid.RaidSupport.value(player, 0.2F, 0.3F),
 					AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL, ticks);
 			player.level().sendParticles(ParticleTypes.NOTE, ally.getX(), ally.getY() + ally.getBbHeight() + 0.4, ally.getZ(), 3, 0.3,
 					0.1, 0.3, 1);

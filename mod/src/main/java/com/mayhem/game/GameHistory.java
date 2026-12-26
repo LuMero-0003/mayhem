@@ -29,7 +29,7 @@ import org.jspecify.annotations.Nullable;
  */
 public final class GameHistory extends SavedData {
 	public static final int MAX_GAMES = 50;
-	public static final int FORMAT = 2;
+	public static final int FORMAT = 3;
 	/** 목록 줄 툴팁에 보이는 순위 줄 수 */
 	public static final int SUMMARY_ROWS = 16;
 

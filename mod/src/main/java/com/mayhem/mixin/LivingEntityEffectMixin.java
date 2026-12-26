@@ -24,7 +24,7 @@ public abstract class LivingEntityEffectMixin {
 			MobEffectInstance changed = BossGuard.effect(player, effect, source);
 			return changed != null && original.call(changed, source);
 		}
-		return original.call(effect, source);
+		return com.mayhem.combat.Support.effect((LivingEntity) (Object) this, effect, source, () -> original.call(effect, source));
 	}
 
 	@Inject(method = "addEffect(Lnet/minecraft/world/effect/MobEffectInstance;Lnet/minecraft/world/entity/Entity;)Z",

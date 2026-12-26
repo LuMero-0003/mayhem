@@ -358,7 +358,7 @@ public class DefenseGameTests {
 		MinecraftServer server = helper.getLevel().getServer();
 		var teamOnly = AugmentRegistry.lookup(server).listElements().filter(h -> h.value().teamOnly())
 				.map(h -> h.key().identifier().getPath()).toList();
-		check(helper, teamOnly.equals(List.of("last_bastion")), "team only: " + teamOnly);
+		check(helper, teamOnly.contains("last_bastion") && teamOnly.size() == 9, "team only: " + teamOnly);
 		ServerPlayer player = player(helper, "padded_armor");
 		AugmentRegistry.lookup(server).listElements().filter(h -> h.value().tags().contains("guardian"))
 				.filter(h -> !h.key().identifier().getPath().equals("padded_armor")).limit(9)

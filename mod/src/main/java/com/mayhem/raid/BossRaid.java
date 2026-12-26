@@ -84,6 +84,7 @@ public final class BossRaid {
 	public static void register() {
 		BossRegistry.register();
 		RaidJobs.register();
+		RaidSupport.register();
 		BossBody.init();
 		Telegraphs.register();
 		BossInput.register();
@@ -134,6 +135,8 @@ public final class BossRaid {
 		BossInput.forget();
 		BossSkills.forget();
 		RaidJobs.forget();
+		RaidSupport.forget();
+		RaidRefill.forget();
 	}
 
 	public static boolean running(MinecraftServer server) {
@@ -399,6 +402,8 @@ public final class BossRaid {
 		}
 		if (raid.phase() == RaidPhase.SEAL || raid.phase().fighting()) {
 			RaidJobs.tick(server);
+			RaidSupport.tick(server);
+			RaidRefill.tick(server);
 			keepInside(server, raid);
 			// 나갔다 돌아온 보스(접속 처리가 모두 끝난 뒤)
 			RaidTeams.boss(server).ifPresent(boss -> definition(server).ifPresent(def -> BossBody.restore(boss, def)));
@@ -633,7 +638,7 @@ public final class BossRaid {
 					player.setXRot(fallen.xRot());
 					teleport(player, Arena.level(server), fallen.at());
 				}
-				SpectatorHold.start(player, player.position(), raid.settings().respawnSeconds() * 20, BossRaid::comeBack);
+				SpectatorHold.start(player, player.position(), RaidSupport.respawnTicks(player, raid.settings().respawnSeconds() * 20), BossRaid::comeBack);
 			}
 		}
 	}
@@ -646,6 +651,7 @@ public final class BossRaid {
 		toCamp(player, farthestCamp(server));
 		player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 60, 4));
 		com.mayhem.augment.SimplePassives.revived(player);
+		RaidSupport.cameBack(player);
 	}
 
 	/** 보스에게서 가장 먼 진지 번호 */

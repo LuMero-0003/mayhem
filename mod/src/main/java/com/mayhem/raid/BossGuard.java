@@ -52,6 +52,8 @@ public final class BossGuard {
 	public static final int TIME_STOP_IMMUNE = 400;
 	/** 시간 감속 대신 받는 둔화 */
 	public static final double TIME_SLOW = 0.4;
+	public static final int TRAP_STUN = 20;
+	public static final int TRAP_IMMUNE = 300;
 	/** 체력 비율 피해의 한도(최대 체력 대비) */
 	public static final float RATIO_CAP = 0.01F;
 
@@ -245,6 +247,16 @@ public final class BossGuard {
 			CONTROL.put("time_stop", now + TIME_STOP_STUN + TIME_STOP_IMMUNE);
 			stun(boss, TIME_STOP_STUN);
 		}
+	}
+
+	/** 덫을 밟았다: 1초 기절. 한 번 걸리면 15초 동안 다른 덫은 발동하지 않는다. @return 발동했는지 */
+	public static boolean trap(ServerPlayer boss) {
+		if (controlTicks(boss, "trap", TRAP_STUN) <= 0) {
+			return false;
+		}
+		CONTROL.put("trap", now + TRAP_IMMUNE);
+		stun(boss, TRAP_STUN);
+		return true;
 	}
 
 	private static @Nullable String kind(Holder<MobEffect> effect) {

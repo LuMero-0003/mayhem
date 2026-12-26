@@ -69,7 +69,7 @@ public final class NewDamageMods {
 			int kills = AugmentMarks.get(attacker, trophyKey(target), 0);
 			amount *= 1 + (float) Math.min(TROPHY_MAX, kills / TROPHY_STEP * TROPHY_PER_STEP);
 		}
-		return amount;
+		return amount * com.mayhem.raid.RaidSupport.standard(attacker);
 	}
 
 	public static String trophyKey(LivingEntity entity) {

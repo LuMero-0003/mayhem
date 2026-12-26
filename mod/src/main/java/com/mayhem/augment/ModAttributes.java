@@ -123,6 +123,11 @@ public final class ModAttributes {
 	public static final Holder<Attribute> HEAL_GIVEN = server("heal_given", 5);
 	/** 보스전 사제: 5초마다 근처 아군이 회복하는 양 */
 	public static final Holder<Attribute> HEAL_AURA = server("heal_aura", 20);
+	// 보스전 전용 보조 증강(raid/RaidSupport)
+	public static final Holder<Attribute> GUARDIAN_ANGEL = server("guardian_angel", 0.9);
+	public static final Holder<Attribute> BATTLE_STANDARD = server("battle_standard", 5);
+	public static final Holder<Attribute> LIFE_LINK = server("life_link", 1);
+	public static final Holder<Attribute> SPIRIT_BOND = server("spirit_bond", 20);
 	public static final Holder<Attribute> HEAL_ABSORB = server("heal_absorb", 20);
 	public static final Holder<Attribute> UNDEAD_DAMAGE = server("undead_damage", 10);
 	/** 퇴마사(배틀로얄): 언데드 종족 증강을 가진 플레이어에게 주는 피해 + */

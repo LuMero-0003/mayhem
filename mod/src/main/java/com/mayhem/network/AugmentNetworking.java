@@ -98,8 +98,8 @@ public final class AugmentNetworking {
 	/** 보스전 풀에 남은 그 태그의 증강 수 */
 	private static long raidTagSize(MinecraftServer server, String tag) {
 		return AugmentRegistry.lookup(server).listElements()
-				.filter(h -> com.mayhem.raid.BossRaid.allows(server, h.key().identifier(), h.value()) && h.value().mode().allows(true)
-						&& h.value().tags().contains(tag)).count();
+				.filter(h -> com.mayhem.raid.BossRaid.allows(server, h.key().identifier(), h.value()) && h.value().mode().allows(GameState.get(server))
+						&& (!h.value().teamOnly() || com.mayhem.augment.AugmentService.teamGame(server)) && h.value().tags().contains(tag)).count();
 	}
 
 	/** 보스전에서 켤 수 있는 단계가 하나라도 있는 시너지인지 */

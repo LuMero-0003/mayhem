@@ -93,9 +93,9 @@ public final class DefenseSkills {
 	public static final float KARMA_MAX = 16;
 	public static final float REWIND_RATIO = 0.6F;
 
-	private record Dome(UUID owner, ServerLevel level, Vec3 center, int end) {
+	private record Dome(UUID owner, ServerLevel level, Vec3 center, double radius, float scale, int end) {
 		boolean contains(Vec3 pos) {
-			return pos.distanceToSqr(center) <= DOME_RADIUS * DOME_RADIUS;
+			return pos.distanceToSqr(center) <= radius * radius;
 		}
 	}
 
@@ -479,8 +479,9 @@ public final class DefenseSkills {
 	public static boolean guardianDome(Skill.Context c) {
 		ServerPlayer player = c.player();
 		int ticks = Math.round(DOME_TICKS * c.power());
-		DOMES.add(new Dome(player.getUUID(), player.level(), player.position(), now(player) + ticks));
-		SkillFx.spawn(player.level(), player.position(), "divine", (float) DOME_RADIUS, ticks, null);
+		double radius = com.mayhem.raid.RaidSupport.radius(player, DOME_RADIUS);
+		DOMES.add(new Dome(player.getUUID(), player.level(), player.position(), radius, com.mayhem.raid.RaidSupport.value(player, DOME_SCALE, 0.6F), now(player) + ticks));
+		SkillFx.spawn(player.level(), player.position(), "divine", (float) radius, ticks, null);
 		Skills.sound(player, ModSounds.SKILL_DOME, 1.2F);
 		Skills.cue(player, "second_wind", 16);
 		return true;
@@ -496,7 +497,7 @@ public final class DefenseSkills {
 
 	/** 결계 안에서 받는 피해 배율(겹쳐도 한 번) */
 	public static float domeScale(ServerPlayer player) {
-		return DOMES.stream().anyMatch(dome -> protects(dome, player)) ? DOME_SCALE : 1;
+		return DOMES.stream().filter(dome -> protects(dome, player)).map(Dome::scale).min(Float::compare).orElse(1F);
 	}
 
 	/** 결계 안의 아군에게 밖에서 쏜 투사체가 맞았는가 */
@@ -510,7 +511,7 @@ public final class DefenseSkills {
 
 	/** 다음 tick에 결계 안으로 들어올 바깥 투사체를 떨어뜨린다 */
 	private static void tickDome(Dome dome, int now) {
-		AABB area = new AABB(dome.center(), dome.center()).inflate(DOME_RADIUS + 5);
+		AABB area = new AABB(dome.center(), dome.center()).inflate(dome.radius() + 5);
 		for (Projectile projectile : dome.level().getEntitiesOfClass(Projectile.class, area)) {
 			Vec3 from = projectile.position();
 			Vec3 motion = projectile.getDeltaMovement();
@@ -534,7 +535,7 @@ public final class DefenseSkills {
 			}
 		}
 		if (now % 5 == 0) {
-			ring(dome.level(), ParticleTypes.END_ROD, dome.center(), DOME_RADIUS, 32);
+			ring(dome.level(), ParticleTypes.END_ROD, dome.center(), dome.radius(), 32);
 		}
 	}
 

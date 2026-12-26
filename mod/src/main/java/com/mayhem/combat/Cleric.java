@@ -4,6 +4,7 @@ import com.mayhem.ServerMemory;
 import com.mayhem.augment.ModAttributes;
 import com.mayhem.game.GameState;
 import com.mayhem.pet.TamerBonus;
+import com.mayhem.raid.RaidSupport;
 import com.mayhem.skill.ModSounds;
 import com.mayhem.skill.Skill;
 import com.mayhem.skill.Skills;
@@ -100,10 +101,12 @@ public final class Cleric {
 				&& ModAttributes.value(healer, ModAttributes.HEAL_ABSORB) <= 0) {
 			return false;
 		}
-		target.heal(amount * (1 + (float) ModAttributes.value(healer, ModAttributes.HEAL_GIVEN)));
-		if (ModAttributes.value(healer, ModAttributes.HEAL_ABSORB) > 0) {
-			target.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 600, 0), healer);
-		}
+		Support.give(healer, target, () -> {
+			target.heal(amount * (1 + (float) ModAttributes.value(healer, ModAttributes.HEAL_GIVEN)));
+			if (ModAttributes.value(healer, ModAttributes.HEAL_ABSORB) > 0) {
+				target.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 600, 0), healer);
+			}
+		});
 		healer.level().sendParticles(ParticleTypes.HEART, target.getX(), target.getY() + target.getBbHeight() + 0.3, target.getZ(),
 				2, 0.3, 0.1, 0.3, 0);
 		return true;
@@ -171,7 +174,7 @@ public final class Cleric {
 			return false;
 		}
 		if (healed.add(target.getUUID())) {
-			heal(user, target, HOLY_WATER_HEAL);
+			heal(user, target, RaidSupport.value(user, HOLY_WATER_HEAL, 5));
 		}
 		return true;
 	}
@@ -179,20 +182,21 @@ public final class Cleric {
 	/** 치유의 종: 8칸 안 아군을 6 × power 회복 */
 	public static boolean healingBell(Skill.Context c) {
 		ServerPlayer player = c.player();
-		for (LivingEntity ally : allies(player, BELL_RADIUS)) {
+		double radius = RaidSupport.radius(player, BELL_RADIUS);
+		for (LivingEntity ally : allies(player, radius)) {
 			heal(player, ally, BELL_HEAL * c.power());
 		}
 		// 판정 반경을 그리는 빛 고리
-		int points = (int) Math.ceil(BELL_RADIUS * 6);
+		int points = (int) Math.ceil(radius * 6);
 		for (int i = 0; i < points; i++) {
 			double angle = Math.PI * 2 * i / points;
-			player.level().sendParticles(ParticleTypes.END_ROD, player.getX() + Math.cos(angle) * BELL_RADIUS, player.getY() + 0.3,
-					player.getZ() + Math.sin(angle) * BELL_RADIUS, 1, 0, 0.1, 0, 0.01);
+			player.level().sendParticles(ParticleTypes.END_ROD, player.getX() + Math.cos(angle) * radius, player.getY() + 0.3,
+					player.getZ() + Math.sin(angle) * radius, 1, 0, 0.1, 0, 0.01);
 		}
 		player.level().sendParticles(ParticleTypes.HAPPY_VILLAGER, player.getX(), player.getY() + 1.2, player.getZ(), 20, 1.5, 0.6,
 				1.5, 0);
 		Skills.sound(player, ModSounds.SKILL_HEAL_BELL, 1.4F);
-		com.mayhem.fx.SkillFx.spawn(player.level(), player.position(), "heal_bell", (float) BELL_RADIUS, 24, player);
+		com.mayhem.fx.SkillFx.spawn(player.level(), player.position(), "heal_bell", (float) radius, 24, player);
 		Skills.cue(player, "second_wind", 16);
 		return true;
 	}

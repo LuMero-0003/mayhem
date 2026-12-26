@@ -53,10 +53,11 @@ public record GameResultPayload(Component headline, boolean battleRoyale, long d
 				Entry::new);
 
 		/** 배틀로얄 결과 열(피해량은 체력 단위, 1 = 하트 반 칸). */
-		/** @param dealtLog 입힌 피해 출처별 합계(키 = "분류|id": w 무기·a 증강·s 시너지·e 효과·p 소환수 증강·pe 동물·o 기타) */
+		/** @param dealtLog 입힌 피해 출처별 합계(키 = "분류|id": w 무기·a 증강·s 시너지·e 효과·p 소환수 증강·pe 동물·o 기타)
+		 * @param support 다른 플레이어에게 준 회복과 흡수 체력 */
 		public record Combat(int assists, float damageDealt, float damageTaken, float damageReduced,
-				java.util.Map<String, Float> dealtLog) {
-			public static final Combat NONE = new Combat(0, 0F, 0F, 0F, java.util.Map.of());
+				java.util.Map<String, Float> dealtLog, float support) {
+			public static final Combat NONE = new Combat(0, 0F, 0F, 0F, java.util.Map.of(), 0F);
 			public static final StreamCodec<ByteBuf, Combat> CODEC = StreamCodec.composite(
 					ByteBufCodecs.VAR_INT, Combat::assists,
 					ByteBufCodecs.FLOAT, Combat::damageDealt,
@@ -64,6 +65,7 @@ public record GameResultPayload(Component headline, boolean battleRoyale, long d
 					ByteBufCodecs.FLOAT, Combat::damageReduced,
 					ByteBufCodecs.<ByteBuf, String, Float, java.util.Map<String, Float>>map(java.util.HashMap::new,
 							ByteBufCodecs.stringUtf8(128), ByteBufCodecs.FLOAT, 256), Combat::dealtLog,
+							ByteBufCodecs.FLOAT, Combat::support,
 					Combat::new);
 		}
 	}

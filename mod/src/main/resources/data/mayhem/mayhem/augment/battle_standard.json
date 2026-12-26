@@ -1,0 +1,17 @@
+{
+  "tier": "gold",
+  "mode": "boss_raid",
+  "team_only": true,
+  "tags": [
+    "guardian",
+    "warrior"
+  ],
+  "icon": "mayhem:augment_icon/battle_standard",
+  "effects": [
+    {
+      "type": "attribute",
+      "attribute": "mayhem:battle_standard",
+      "amount": 0.1
+    }
+  ]
+}

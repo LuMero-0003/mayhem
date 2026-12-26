@@ -60,6 +60,9 @@ public class LandmineBlock extends Block {
 				|| living.isSpectator()) {
 			return;
 		}
+		if (com.mayhem.raid.RaidTeams.hunterSide(serverLevel.getServer(), living)) {
+			return;
+		}
 		UUID owner = Engineer.Mines.get(serverLevel).owner(pos);
 		if (owner != null && (owner.equals(living.getUUID()) || owner.equals(com.mayhem.pet.TamerBonus.owner(living)))) {
 			return;

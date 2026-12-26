@@ -8,7 +8,10 @@
     {
       "type": "active",
       "skill": "war_drum",
-      "cooldown": 800
+      "cooldown": 800,
+      "raid": {
+        "cooldown": 600
+      }
     }
   ]
 }

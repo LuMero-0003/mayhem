@@ -1,0 +1,17 @@
+{
+  "tier": "gold",
+  "mode": "boss_raid",
+  "team_only": true,
+  "tags": [
+    "engineer",
+    "builder"
+  ],
+  "icon": "mayhem:augment_icon/shield_beacon",
+  "effects": [
+    {
+      "type": "active",
+      "skill": "shield_beacon",
+      "cooldown": 800
+    }
+  ]
+}

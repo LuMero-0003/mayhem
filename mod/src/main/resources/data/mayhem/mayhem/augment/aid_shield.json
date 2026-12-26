@@ -1,0 +1,17 @@
+{
+  "tier": "iron",
+  "mode": "boss_raid",
+  "team_only": true,
+  "tags": [
+    "cleric",
+    "guardian"
+  ],
+  "icon": "mayhem:augment_icon/aid_shield",
+  "effects": [
+    {
+      "type": "active",
+      "skill": "aid_shield",
+      "cooldown": 400
+    }
+  ]
+}

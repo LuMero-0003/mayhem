@@ -1,0 +1,17 @@
+{
+  "tier": "diamond",
+  "mode": "boss_raid",
+  "team_only": true,
+  "tags": [
+    "cleric",
+    "mystic"
+  ],
+  "icon": "mayhem:augment_icon/guardian_angel",
+  "effects": [
+    {
+      "type": "attribute",
+      "attribute": "mayhem:guardian_angel",
+      "amount": 0.4
+    }
+  ]
+}

@@ -1,6 +1,5 @@
 {
   "tier": "iron",
-  "boss_raid": false,
   "tags": [
     "engineer"
   ],
@@ -13,7 +12,13 @@
     },
     {
       "type": "grant_item",
-      "item": "mayhem:landmine"
+      "item": "mayhem:landmine",
+      "raid_supply": {
+        "count": 4,
+        "every": 600,
+        "add": 2,
+        "max": 8
+      }
     }
   ]
 }

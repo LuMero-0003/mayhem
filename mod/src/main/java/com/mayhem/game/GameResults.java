@@ -203,7 +203,7 @@ public final class GameResults {
 	}
 
 	private static GameResultPayload.Entry.Combat combat(PlayerStats s) {
-		return new GameResultPayload.Entry.Combat(s.assists(), s.damageDealt(), s.damageTaken(), s.damageReduced(), s.dealtLog());
+		return new GameResultPayload.Entry.Combat(s.assists(), s.damageDealt(), s.damageTaken(), s.damageReduced(), s.dealtLog(), s.support());
 	}
 
 	public static void broadcast(MinecraftServer server, Component headline) {

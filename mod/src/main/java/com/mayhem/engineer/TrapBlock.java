@@ -52,6 +52,11 @@ public class TrapBlock extends Block {
 				|| living.isSpectator()) {
 			return;
 		}
+		if (com.mayhem.raid.RaidTeams.hunterSide(serverLevel.getServer(), living)
+				|| living instanceof net.minecraft.server.level.ServerPlayer boss && com.mayhem.raid.BossGuard.isBoss(boss)
+				&& !com.mayhem.raid.BossGuard.trap(boss)) {
+			return;
+		}
 		TimedModifiers.apply(living, Attributes.MOVEMENT_SPEED, Mayhem.id("trap"), -1, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL,
 				HOLD_TICKS);
 		TimedModifiers.apply(living, Attributes.JUMP_STRENGTH, Mayhem.id("trap"), -1, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL,

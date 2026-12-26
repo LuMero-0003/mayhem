@@ -204,16 +204,21 @@ public final class Survivor {
 		STILL_TICKS.put(player.getUUID(), idle ? STILL_TICKS.getOrDefault(player.getUUID(), 0) + 1 : 0);
 	}
 
-	/** 축복(액티브): 8칸 안 아군에게 저항 I 30초 */
+	/** 축복(액티브): 8칸 안 아군에게 저항 I 30초. 보스전에서는 흡수 체력 4도 준다 */
 	public static boolean blessing(Skill.Context c) {
 		ServerPlayer player = c.player();
 		int ticks = Math.round(600 * c.power());
-		for (LivingEntity ally : Cleric.allies(player, BLESSING_RADIUS)) {
+		double radius = com.mayhem.raid.RaidSupport.radius(player, BLESSING_RADIUS);
+		boolean raid = com.mayhem.raid.BossRaid.participating(player);
+		for (LivingEntity ally : Cleric.allies(player, radius)) {
+			if (raid && ally instanceof ServerPlayer other) {
+				Support.give(player, other, () -> Guards.addAbsorption(other, "blessing", 4, ticks));
+			}
 			ally.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, ticks, 0), player);
 			player.level().sendParticles(ParticleTypes.END_ROD, ally.getX(), ally.getY() + ally.getBbHeight() + 0.3, ally.getZ(), 6, 0.3,
 					0.2, 0.3, 0.02);
 		}
-		com.mayhem.fx.SkillFx.spawn(player.level(), player.position(), "heal_bell", (float) BLESSING_RADIUS, 20, null);
+		com.mayhem.fx.SkillFx.spawn(player.level(), player.position(), "heal_bell", (float) radius, 20, null);
 		Skills.sound(player, ModSounds.SKILL_BLESSING, 1F);
 		return true;
 	}

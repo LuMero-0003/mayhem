@@ -64,6 +64,8 @@
     "LivingEntityDamageMixin",
     "LivingEntityEffectMixin",
     "LivingEntityHealMixin",
+    "InstantHealthSupportMixin",
+    "RegenerationSupportMixin",
     "LivingEntityHurtAccessor",
     "LivingEntityJumpAccessor",
     "LivingEntityLavaTravelMixin",
