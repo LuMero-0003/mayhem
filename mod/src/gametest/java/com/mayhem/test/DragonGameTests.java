@@ -44,6 +44,7 @@ import com.mayhem.raid.RaidTestAccess;
 import com.mayhem.raid.Telegraph;
 import com.mayhem.raid.Telegraphs;
 import com.mayhem.raid.boss.DragonCrystal;
+import com.mayhem.raid.boss.DragonFx;
 import com.mayhem.raid.boss.EndCrystals;
 import com.mayhem.raid.boss.EnderDragon;
 import com.mayhem.raid.boss.SiegeGiant;
@@ -1472,6 +1473,45 @@ public class DragonGameTests {
 			}
 		}
 		check(helper, passing == 16, "passes for 16 ticks, " + passing);
+		com.mayhem.raid.boss.FlightTestAccess.heading(null);
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 지금 떠 있는, 이름이 kind인 이펙트의 크기들 */
+	private static List<Float> shown(ServerPlayer boss, String kind) {
+		return boss.level().getEntitiesOfClass(com.mayhem.fx.SkillFx.class, new AABB(boss.blockPosition()).inflate(130), fx -> !fx.isRemoved() && fx.kind().equals(kind))
+				.stream().map(com.mayhem.fx.SkillFx::radius).sorted().toList();
+	}
+
+	/** 공격마다 맞는 범위와 같은 크기의 이펙트가 뜬다 */
+	@GameTest(maxTicks = 400)
+	public void attacksShowTheirRange(GameTestHelper helper) {
+		List<ServerPlayer> players = longFight(helper, 1);
+		ServerPlayer boss = players.getFirst();
+		target(boss, 0, 6);
+		attack(helper, boss, 15);
+		check(helper, shown(boss, DragonFx.CLAW).equals(List.of(8F)), "claw " + shown(boss, DragonFx.CLAW));
+		attack(helper, boss, 56);
+		check(helper, shown(boss, DragonFx.BREATH).contains(9F), "breath " + shown(boss, DragonFx.BREATH));
+		tickRaid(helper, 100);
+		press(boss, 0, 0, 5);
+		tickRaid(helper, 23);
+		check(helper, shown(boss, DragonFx.GUST).equals(List.of(10F)), "wingbeat " + shown(boss, DragonFx.GUST));
+		press(boss, 1, 0, 20);
+		tickRaid(helper, 26);
+		check(helper, shown(boss, DragonFx.RUSH).equals(List.of(28F)), "rush " + shown(boss, DragonFx.RUSH));
+		tickRaid(helper, 30);
+		List<DragonCrystal> crystals = drop(helper, boss, 0, -5);
+		check(helper, shown(boss, DragonFx.IMPACT).equals(List.of(4F, 4F)), "crystals " + shown(boss, DragonFx.IMPACT));
+		breakCrystals(helper, players.get(1), crystals.get(0));
+		check(helper, shown(boss, DragonFx.SHATTER).size() == 1, "shatters");
+		secondPhase(helper, boss);
+		fly(boss, 0, 0, 0);
+		tickRaid(helper, 2);
+		check(helper, shown(boss, DragonFx.STORM).size() == 1, "storm");
+		tickRaid(helper, FIRST_LANE + 26);
+		check(helper, shown(boss, DragonFx.LANE).size() == 2, "a stream for each lane " + shown(boss, DragonFx.LANE));
 		com.mayhem.raid.boss.FlightTestAccess.heading(null);
 		endRaid(helper);
 		helper.succeed();

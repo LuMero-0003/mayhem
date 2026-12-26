@@ -92,6 +92,12 @@ public final class BossParts {
 				new Vec3(-Math.sin(yaw), 0, Math.cos(yaw)), rig.pixel());
 	}
 
+	/** 보스의 입(머리마다 하나, 월드 좌표). 없으면 빈 목록 */
+	public static java.util.List<Vec3> mouths(Player boss) {
+		Posed posed = posed(boss);
+		return posed == null ? java.util.List.of() : posed.rig().mouths(posed.stage()).stream().map(posed::toWorld).toList();
+	}
+
 	/** 선분이 처음 닿는 부위. 없으면 null */
 	public static @Nullable Hit clip(Player boss, Vec3 from, Vec3 to, double margin) {
 		Posed posed = posed(boss);

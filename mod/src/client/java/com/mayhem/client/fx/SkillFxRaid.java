@@ -104,7 +104,7 @@ final class SkillFxRaid {
 		}
 	}
 
-	private static void dust(SkillFxRenderer.State s, PoseStack poseStack, SubmitNodeCollector collector, float y, float radius, float height) {
+	static void dust(SkillFxRenderer.State s, PoseStack poseStack, SubmitNodeCollector collector, float y, float radius, float height) {
 		float fade = s.time < 6 ? 1 : 1 - (s.time - 6) / 14;
 		if (fade <= 0.01F) {
 			return;
@@ -192,7 +192,7 @@ final class SkillFxRaid {
 	}
 
 	/** 이펙트의 원점은 기둥 속일 수 있으므로 둘레에서 가장 밝은 빛을 쓴다 */
-	private static int light(SkillFxRenderer.State s) {
+	static int light(SkillFxRenderer.State s) {
 		Level level = Minecraft.getInstance().level;
 		int sky = 0;
 		int block = 0;
@@ -204,7 +204,7 @@ final class SkillFxRaid {
 		return LightCoordsUtil.pack(block, sky);
 	}
 
-	private static void cube(PoseStack.Pose pose, VertexConsumer buffer, Vec3 at, Quaternionf turn, float half, int light) {
+	static void cube(PoseStack.Pose pose, VertexConsumer buffer, Vec3 at, Quaternionf turn, float half, int light) {
 		Vec3[] axes = new Vec3[3];
 		for (int i = 0; i < 3; i++) {
 			axes[i] = new Vec3(turn.transform(new Vector3f(i == 0 ? 1 : 0, i == 1 ? 1 : 0, i == 2 ? 1 : 0)));
@@ -227,7 +227,7 @@ final class SkillFxRaid {
 		return new Vec3(Math.cos(TAU * i / n), 0, Math.sin(TAU * i / n));
 	}
 
-	private static float easeOut(float x) {
+	static float easeOut(float x) {
 		float k = 1 - Math.clamp(x, 0F, 1F);
 		return 1 - k * k * k;
 	}
@@ -245,7 +245,7 @@ final class SkillFxRaid {
 		vertex(pose, buffer, a, u0, v0, tint, bright, bright, FULL_BRIGHT, UP);
 	}
 
-	private static void vertex(PoseStack.Pose pose, VertexConsumer buffer, Vec3 p, float u, float v, float[] tint, float bright, float alpha,
+	static void vertex(PoseStack.Pose pose, VertexConsumer buffer, Vec3 p, float u, float v, float[] tint, float bright, float alpha,
 			int light, Vec3 n) {
 		buffer.addVertex(pose, (float) p.x, (float) p.y, (float) p.z)
 				.setColor(Math.clamp(tint[0] * bright, 0F, 1F), Math.clamp(tint[1] * bright, 0F, 1F), Math.clamp(tint[2] * bright, 0F, 1F),

@@ -99,6 +99,7 @@ public final class EndCrystals {
 				if (standing(boss.level(), spot)) {
 					fallen.add(land(boss, spot));
 				}
+				DragonFx.spawn(boss, DragonFx.IMPACT, spot, DROP_RADIUS, 26, 0, 30);
 				if (--waiting[0] == 0 && stage >= 1) {
 					link(boss, fallen);
 				}
@@ -127,7 +128,6 @@ public final class EndCrystals {
 		boss.level().addFreshEntity(crystal);
 		CRYSTALS.add(crystal);
 		sound(crystal, "crystal_land");
-		boss.level().sendParticles(ParticleTypes.REVERSE_PORTAL, at.x, at.y + 1, at.z, 40, 1.5, 0.5, 1.5, 0.1);
 		return crystal;
 	}
 
@@ -168,7 +168,7 @@ public final class EndCrystals {
 		CRYSTALS.remove(crystal);
 		crystal.discard();
 		sound(crystal, "crystal_break");
-		level.sendParticles(ParticleTypes.END_ROD, crystal.getX(), crystal.getY() + 1.1, crystal.getZ(), 50, 0.6, 0.8, 0.6, 0.25);
+		com.mayhem.fx.SkillFx.spawn(level, crystal.position(), DragonFx.SHATTER, 4, 22, null);
 		RaidTeams.boss(level.getServer()).filter(BossGuard::isBoss).ifPresent(boss -> {
 			FixedDamage.deal(boss, boss.getMaxHealth() * BREAK_DAMAGE, hitter, EnderDragon.CRYSTAL);
 			toppleLater = CRYSTALS.isEmpty();

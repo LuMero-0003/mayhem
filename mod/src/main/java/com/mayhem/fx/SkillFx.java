@@ -1,6 +1,7 @@
 package com.mayhem.fx;
 
 import com.mayhem.Mayhem;
+import com.mayhem.raid.boss.DragonFx;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -100,7 +101,8 @@ public class SkillFx extends Entity {
 
 	/** 정해진 지점에 그대로 있고, 따라갈 대상은 시작점(손·머리 위)으로만 쓰는 이펙트 */
 	public static boolean anchored(String kind) {
-		return "grapple".equals(kind) || "giant_boulder".equals(kind);
+		return "grapple".equals(kind) || "giant_boulder".equals(kind)
+				|| kind.startsWith(DragonFx.PREFIX) && !DragonFx.BREATH.equals(kind);
 	}
 
 	public Entity followed() {
@@ -135,11 +137,11 @@ public class SkillFx extends Entity {
 
 	/**
 	 * 바닐라는 렌더 거리를 판정 상자 크기(0.1 × 64 = 6.4칸)로 정해, 조금만 떨어져도 다른 플레이어의 이펙트가 안 보인다.
-	 * 이펙트 크기와 무관하게 64칸(시야 거리 배율 적용)까지 그린다.
+	 * 이펙트 크기와 무관하게 64칸(시야 거리 배율 적용)까지 그린다. 맵 끝까지 닿는 드래곤의 공격은 전장 어디서나 보인다.
 	 */
 	@Override
 	public boolean shouldRenderAtSqrDistance(double distanceSqr) {
-		double range = 64 * getViewScale();
+		double range = kind().startsWith(DragonFx.PREFIX) ? 160 : 64 * getViewScale();
 		return distanceSqr < range * range;
 	}
 

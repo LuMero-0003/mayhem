@@ -24,7 +24,7 @@ import org.jspecify.annotations.Nullable;
 
 /** 엔드 수정(임시 모습): 바닐라 엔드 수정 아이템을 크게 띄워 돌린다. 맞을수록 작아지고, 이어진 수정까지 보라색 광선을 그린다. */
 public class DragonCrystalRenderer extends EntityRenderer<DragonCrystal, DragonCrystalRenderer.State> {
-	private static final Identifier GLOW = Mayhem.id("textures/fx/fx_glow.png");
+	private static final Identifier BEAM = Mayhem.id("textures/fx/void_beam.png");
 	private static final int FULL_BRIGHT = 0xF000F0;
 	private static final double BEAM_HEIGHT = 1.1;
 	private static final double BEAM_HALF = 0.7;
@@ -78,29 +78,31 @@ public class DragonCrystalRenderer extends EntityRenderer<DragonCrystal, DragonC
 			Vec3 way = state.beam.normalize();
 			Vec3 flat = way.cross(new Vec3(0, 1, 0)).normalize().scale(BEAM_HALF);
 			Vec3 tall = new Vec3(0, BEAM_HALF * 0.7, 0);
-			float pulse = 0.8F + 0.2F * (float) Math.sin(state.time * 0.7);
-			collector.submitCustomGeometry(poseStack, RenderTypes.energySwirl(GLOW, 0F, 0F), (pose, buffer) -> {
-				band(pose, buffer, from, to, flat, new Vec3(0, 1, 0), pulse);
-				band(pose, buffer, from, to, tall, flat.normalize(), pulse);
+			// 1초에 한 번 넘게 흐르는 물결
+			float flow = -(state.time * 0.06F % 1);
+			float end = flow + (float) state.beam.length() / 5;
+			collector.submitCustomGeometry(poseStack, RenderTypes.entityTranslucentEmissive(BEAM), (pose, buffer) -> {
+				band(pose, buffer, from, to, flat, new Vec3(0, 1, 0), flow, end);
+				band(pose, buffer, from, to, tall, flat.normalize(), flow, end);
 			});
 		}
 		super.submit(state, poseStack, collector, camera);
 	}
 
-	/** 빛 텍스처의 한가운데 줄을 길게 늘인 띠(양면) */
-	private static void band(PoseStack.Pose pose, VertexConsumer buffer, Vec3 from, Vec3 to, Vec3 half, Vec3 normal, float brightness) {
+	/** 광선 텍스처를 길이로 되풀이한 띠(양면) */
+	private static void band(PoseStack.Pose pose, VertexConsumer buffer, Vec3 from, Vec3 to, Vec3 half, Vec3 normal, float u0, float u1) {
 		for (int side = -1; side <= 1; side += 2) {
 			Vec3 edge = half.scale(side);
-			vertex(pose, buffer, from.subtract(edge), 0, brightness, normal.scale(side));
-			vertex(pose, buffer, to.subtract(edge), 0, brightness, normal.scale(side));
-			vertex(pose, buffer, to.add(edge), 1, brightness, normal.scale(side));
-			vertex(pose, buffer, from.add(edge), 1, brightness, normal.scale(side));
+			vertex(pose, buffer, from.subtract(edge), u0, 0, normal.scale(side));
+			vertex(pose, buffer, to.subtract(edge), u1, 0, normal.scale(side));
+			vertex(pose, buffer, to.add(edge), u1, 1, normal.scale(side));
+			vertex(pose, buffer, from.add(edge), u0, 1, normal.scale(side));
 		}
 	}
 
-	private static void vertex(PoseStack.Pose pose, VertexConsumer buffer, Vec3 p, float v, float brightness, Vec3 n) {
-		buffer.addVertex(pose, (float) p.x, (float) p.y, (float) p.z).setColor(0.75F * brightness, 0.25F * brightness, brightness, 1F)
-				.setUv(0.5F, v).setOverlay(OverlayTexture.NO_OVERLAY).setLight(FULL_BRIGHT)
+	private static void vertex(PoseStack.Pose pose, VertexConsumer buffer, Vec3 p, float u, float v, Vec3 n) {
+		buffer.addVertex(pose, (float) p.x, (float) p.y, (float) p.z).setColor(1F, 1F, 1F, 0.9F)
+				.setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY).setLight(FULL_BRIGHT)
 				.setNormal(pose, (float) n.x, (float) n.y, (float) n.z);
 	}
 }

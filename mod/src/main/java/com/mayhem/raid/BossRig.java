@@ -130,6 +130,16 @@ public abstract class BossRig {
 		return joint;
 	}
 
+	/** 지금 자세에서 입의 자리(모델 좌표). 입에서 뿜는 이펙트에 쓴다 */
+	public List<Vec3> mouths(int stage) {
+		return List.of();
+	}
+
+	/** 관절의 회전 전 좌표 → 모델 좌표 */
+	protected static Vec3 posed(Joint joint, Vec3 at) {
+		return joint.pose(at);
+	}
+
 	/** 기본 자세 */
 	public final List<Joint> rest() {
 		joints.forEach(Joint::reset);

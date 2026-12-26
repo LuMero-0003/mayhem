@@ -2,6 +2,7 @@ package com.mayhem.client.fx;
 
 import com.mayhem.Mayhem;
 import com.mayhem.fx.SkillFx;
+import com.mayhem.raid.boss.DragonFx;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
@@ -73,6 +74,8 @@ public class SkillFxRenderer extends EntityRenderer<SkillFx, SkillFxRenderer.Sta
 		/** 산데비스탄 잔상: 몸 방향(도)·팔다리 흔들림(도). 엔티티 yRot·xRot으로 온다. */
 		float bodyYaw;
 		float swing;
+		/** 드래곤 공격의 그 순간 모습({@link SkillFxDragon}). 다른 이펙트면 null */
+		SkillFxDragon.Scene dragon;
 	}
 
 	public SkillFxRenderer(EntityRendererProvider.Context context) {
@@ -118,12 +121,13 @@ public class SkillFxRenderer extends EntityRenderer<SkillFx, SkillFxRenderer.Sta
 			Minecraft minecraft = Minecraft.getInstance();
 			state.ownView = owner == minecraft.getCameraEntity() && minecraft.options.getCameraType().isFirstPerson();
 		}
+		state.dragon = state.kind.startsWith(DragonFx.PREFIX) ? SkillFxDragon.scene(entity, state, owner, partialTick) : null;
 	}
 
 	@Override
 	protected AABB getBoundingBoxForCulling(SkillFx entity, float partialTick) {
 		// 던진 바위는 보스 머리 위에서 온다
-		float r = SkillFx.anchored(entity.kind()) ? 40F : entity.radius() + 1.5F;
+		float r = entity.kind().startsWith(DragonFx.PREFIX) ? entity.radius() + 20F : SkillFx.anchored(entity.kind()) ? 40F : entity.radius() + 1.5F;
 		return entity.getBoundingBox().inflate(r, Math.max(2F, r), r);
 	}
 
@@ -171,6 +175,8 @@ public class SkillFxRenderer extends EntityRenderer<SkillFx, SkillFxRenderer.Sta
 			case "keraunos_strike", "frost_breath", "cerberus_bite" -> SkillFxOlympus.submit(state, poseStack, collector, camera);
 			case "giant_boulder" -> com.mayhem.client.raid.GiantBoulder.submit(poseStack, collector, state.hasMouth ? state.head : null, state.time,
 					state.lifetime, new Vec3(state.x, state.y, state.z));
+			case DragonFx.CLAW, DragonFx.BREATH, DragonFx.GUST, DragonFx.RUSH, DragonFx.IMPACT, DragonFx.SHATTER, DragonFx.STORM, DragonFx.LANE ->
+					SkillFxDragon.submit(state, poseStack, collector, camera);
 			case "boss_phase", "pillar_break" -> SkillFxRaid.submit(state, poseStack, collector, camera);
 			case "seal_break" -> com.mayhem.client.raid.SealChains.submit(poseStack, collector, state.ageInTicks,
 					state.time - com.mayhem.raid.RaidCutscenes.CHAINS_BREAK, state.lightCoords);

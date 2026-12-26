@@ -1,6 +1,5 @@
 package com.mayhem.raid.boss;
 
-import com.mayhem.fx.SkillFx;
 import com.mayhem.raid.Arena;
 import com.mayhem.raid.BossBody;
 import com.mayhem.raid.BossFlight;
@@ -17,8 +16,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
-import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.core.particles.PowerParticleOption;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Util;
@@ -87,7 +84,9 @@ final class FlightOfTheEnd {
 		Vec3 from = boss.position();
 		show(boss, focus, new BossFlight.Path(from, from.add(0, AWAY, 0), boss.getYRot(), RISE));
 		EnderDragon.sound(boss, "takeoff");
-		BossSkills.start(boss, true, new FlightOfTheEnd(boss, stage, focus)::step);
+		FlightOfTheEnd flight = new FlightOfTheEnd(boss, stage, focus);
+		DragonFx.spawn(boss, DragonFx.STORM, from, (float) flight.stormReach, TAKEOFF, 0, (float) BossRaid.edge(boss.level().getServer()));
+		BossSkills.start(boss, true, flight::step);
 		return true;
 	}
 
@@ -152,7 +151,7 @@ final class FlightOfTheEnd {
 		BreathPatches.release();
 		EnderDragon.sound(boss, stage == 0 ? "land" : "dive_hit");
 		if (stage > 0) {
-			SkillFx.spawn(boss.level(), to, "shockwave", DIVE_RADIUS, 24, null);
+			DragonFx.spawn(boss, DragonFx.IMPACT, to, DIVE_RADIUS, 26, 0, 0);
 		}
 		return true;
 	}
@@ -175,15 +174,6 @@ final class FlightOfTheEnd {
 		double inner = stormReach * t / TAKEOFF;
 		double outer = stormReach * (t + 1) / TAKEOFF;
 		Arena.sweep(RaidState.get(boss.level().getServer()).slot(), from, inner, outer);
-		double edge = BossRaid.edge(boss.level().getServer());
-		int points = (int) Math.min(120, 12 + outer * 2);
-		for (int i = 0; i < points; i++) {
-			double angle = 2 * Math.PI * (i + (t % 2) / 2.0) / points;
-			Vec3 at = from.add(Math.cos(angle) * outer, 0, Math.sin(angle) * outer);
-			if (Math.hypot(at.x - focus.x, at.z - focus.z) <= edge) {
-				boss.level().sendParticles(ParticleTypes.CLOUD, true, false, at.x, focus.y + 0.6, at.z, 0, Math.cos(angle), 0.15, Math.sin(angle), 0.9);
-			}
-		}
 	}
 
 	private void pass(int p) {
@@ -243,6 +233,10 @@ final class FlightOfTheEnd {
 			Vec3 start = middle.add(0, HEIGHT, 0);
 			show(boss, focus, new BossFlight.Path(start, start.add(pace.scale(SWEEP + 2)), lane.yaw(), SWEEP + 2));
 			EnderDragon.sound(boss, "flyby");
+			for (Telegraph each : lanes) {
+				Vec3 centre = each.at().add(Vec3.directionFromRotation(0, each.yaw()).scale(each.length() / 2));
+				DragonFx.spawn(boss, DragonFx.LANE, centre, each.length() / 2, SWEEP + DragonFx.LINGER, each.yaw(), each.width() * DragonFx.WIDTH_SCALE);
+			}
 		}
 		for (Telegraph lane : lanes) {
 			Vec3 forward = Vec3.directionFromRotation(0, lane.yaw());
@@ -254,11 +248,6 @@ final class FlightOfTheEnd {
 				if (caught.contains(target) && hit.add(target)) {
 					EnderDragon.hurt(boss, target, EnderDragon.FLIGHT, DAMAGE, boss.damageSources().thrown(boss, boss));
 				}
-			}
-			for (double d = 0; d < pace; d += 1.5) {
-				Vec3 flame = at.add(forward.scale(d));
-				boss.level().sendParticles(PowerParticleOption.create(ParticleTypes.DRAGON_BREATH, 1F), true, false, flame.x, flame.y + 0.8, flame.z,
-						6, lane.width() / 4, 0.4, lane.width() / 4, 0.03);
 			}
 		}
 		if (!lanes.isEmpty()) {

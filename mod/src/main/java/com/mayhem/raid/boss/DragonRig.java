@@ -6,6 +6,7 @@ import java.util.List;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * 엔더 드래곤의 뼈대와 자세. 네 발로 걷고 머리를 낮게 내민다. 2페이즈에는 목이 좌우로 갈라져 머리가 둘이다.
@@ -90,6 +91,12 @@ public final class DragonRig extends BossRig {
 	@Override
 	public boolean hasBack() {
 		return false;
+	}
+
+	@Override
+	public List<Vec3> mouths(int stage) {
+		Vec3 lips = new Vec3(0, -18, -75);
+		return stage == 0 ? List.of(posed(head, lips)) : List.of(posed(head, lips), posed(head2, lips));
 	}
 
 	@Override

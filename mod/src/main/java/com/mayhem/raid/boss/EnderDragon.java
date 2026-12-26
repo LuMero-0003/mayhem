@@ -1,7 +1,6 @@
 package com.mayhem.raid.boss;
 
 import com.mayhem.combat.AugmentDamage;
-import com.mayhem.fx.SkillFx;
 import com.mayhem.raid.Arena;
 import com.mayhem.raid.BossAction;
 import com.mayhem.raid.BossBody;
@@ -24,8 +23,6 @@ import java.util.Set;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.core.particles.PowerParticleOption;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -158,6 +155,7 @@ public final class EnderDragon {
 		Telegraph cone = new Telegraph(Telegraph.Shape.CONE, boss.position(), yaw, CLAW_REACH, CLAW_ANGLE, ticks, Telegraph.Kind.DAMAGE);
 		Telegraphs.cast(boss, cone.following(boss), targets -> {
 			sound(boss, "claw");
+			DragonFx.spawn(boss, DragonFx.CLAW, boss.position(), CLAW_REACH, 11, yaw, swing == 0 ? 30 : -30);
 			targets.forEach(target -> strike(boss, target, CLAW, CLAW_DAMAGE));
 		});
 		return true;
@@ -212,7 +210,8 @@ public final class EnderDragon {
 				}
 				sound(boss, beat > 0 ? "breath_on" : stage == 0 ? "breath" : "breath_2");
 				for (int each : sides) {
-					flames(boss, breathCone(boss.position(), yaw, stage, each));
+					Telegraph flame = breathCone(boss.position(), yaw, stage, each);
+					DragonFx.spawn(boss, DragonFx.BREATH, flame.at(), flame.length(), BREATH_BEAT + 14, flame.yaw(), flame.width());
 				}
 				hit.forEach(target -> burn(boss, target));
 				// 이번에 판이 끝났거나 쓰러졌으면 더 뿜지 않는다
@@ -220,19 +219,6 @@ public final class EnderDragon {
 					breathe(boss, yaw, stage, beat + 1);
 				}
 			});
-		}
-	}
-
-	/** 막히지 않은 자리에만 피어오르는 숨결 */
-	private static void flames(ServerPlayer boss, Telegraph cone) {
-		ServerLevel level = boss.level();
-		for (double d = 3; d <= cone.length(); d += 1) {
-			for (float angle = -cone.width() / 2 + 5; angle < cone.width() / 2; angle += 12) {
-				Vec3 at = cone.at().add(Vec3.directionFromRotation(0, cone.yaw() + angle).scale(d));
-				if (cone.reaches(level, at)) {
-					level.sendParticles(PowerParticleOption.create(ParticleTypes.DRAGON_BREATH, 1F), at.x, at.y + 1, at.z, 2, 0.4, 0.5, 0.4, 0.02);
-				}
-			}
 		}
 	}
 
@@ -245,7 +231,10 @@ public final class EnderDragon {
 		sound(boss, "wingbeat_ready");
 		Telegraphs.cast(boss, new Telegraph(Telegraph.Shape.CIRCLE, at, 0, radius, 0, WINGBEAT_TICKS, Telegraph.Kind.DAMAGE), targets -> {
 			sound(boss, "wingbeat");
-			SkillFx.spawn(boss.level(), at, "shockwave", stage == 0 ? radius : WIND_RADIUS, 24, null);
+			DragonFx.spawn(boss, DragonFx.GUST, at, radius, 22, 0, 0);
+			if (stage >= 1) {
+				DragonFx.spawn(boss, DragonFx.GUST, at, WIND_RADIUS, 24, 0, 0);
+			}
 			blow(boss, at, targets, WINGBEAT_DAMAGE, WINGBEAT_PUSH[stage], WINGBEAT_LIFT[stage]);
 			if (stage >= 1) {
 				reflect(boss);
@@ -323,6 +312,7 @@ public final class EnderDragon {
 		Set<LivingEntity> hit = new HashSet<>();
 		BossBody.act(boss, BossAction.RUSH, run, SETTLE_TICKS);
 		sound(boss, "rush");
+		DragonFx.spawn(boss, DragonFx.RUSH, from, line.length(), run + DragonFx.LINGER, line.yaw(), 0);
 		int[] tick = new int[1];
 		BossSkills.start(boss, true, () -> {
 			if (BossGuard.halted(boss)) {
