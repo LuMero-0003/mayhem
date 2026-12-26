@@ -267,6 +267,21 @@ public class RaidGameTests {
 		}).thenSucceed();
 	}
 
+	/** 놓는 도중에 지우면(대기실 복귀) 블록도 보호도 남지 않는다 */
+	@GameTest(maxTicks = 400)
+	public void clearedWhilePlacingLeavesNothing(GameTestHelper helper) {
+		MinecraftServer server = helper.getLevel().getServer();
+		ArenaDefinition def = ArenaDefinition.get(server, CANYON).orElseThrow();
+		boolean[] placed = placeCanyon(helper, 105);
+		BlockPos ground = Arena.origin(105).offset(def.boss()).below();
+		Arena.clear(server, 105);
+		Arena.finishJobs();
+		check(helper, helper.getLevel().getBlockState(ground).isAir(), "blocks are gone");
+		check(helper, !Arena.isProtected(helper.getLevel(), ground), "nothing is protected");
+		check(helper, !placed[0], "a cancelled map is not reported");
+		helper.succeed();
+	}
+
 	/** 없는 맵이면 실패를 알린다 */
 	@GameTest(maxTicks = 400)
 	public void missingArenaReportsFailure(GameTestHelper helper) {
@@ -774,6 +789,79 @@ public class RaidGameTests {
 		tickRaid(helper, 60);
 		check(helper, state.phase() == com.mayhem.game.GamePhase.ENDED
 				&& state.winners().equals(names(players.subList(1, 2))), "hunters win, winners " + state.winners());
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	private static void leave(ServerPlayer player) {
+		player.connection.onDisconnect(new net.minecraft.network.DisconnectionDetails(net.minecraft.network.chat.Component.literal("test")));
+	}
+
+	/** 접속 끊김 탈락을 껐어도 토벌대가 모두 60초 넘게 나가 있으면 보스 승리. 한 명이라도 있으면 계속 */
+	@GameTest
+	public void allHuntersLeavingEndsRaid(GameTestHelper helper) {
+		MinecraftServer server = helper.getLevel().getServer();
+		lobby(server);
+		GameState state = GameState.get(server);
+		var before = state.battleRoyaleSettings();
+		state.setBattleRoyaleSettings(before.withOptions(new com.mayhem.game.BrOptions(10, false, false, false, 0, 0, 1, 0, true)));
+		List<ServerPlayer> players = sealRaid(helper, 2);
+		RaidState.get(server).setSettings(RaidSettings.DEFAULT);
+		leave(players.get(1));
+		tickRaid(helper, 1300);
+		check(helper, state.phase() == com.mayhem.game.GamePhase.RUNNING, "one hunter is still here");
+		leave(players.get(2));
+		tickRaid(helper, 1100);
+		check(helper, state.phase() == com.mayhem.game.GamePhase.RUNNING, "waits for the hunters");
+		tickRaid(helper, 200);
+		check(helper, state.phase() == com.mayhem.game.GamePhase.ENDED
+				&& state.winners().equals(names(players.subList(0, 1))), "the boss wins, winners " + state.winners());
+		endRaid(helper);
+		state.setBattleRoyaleSettings(before);
+		helper.succeed();
+	}
+
+	/** 봉인이 시작될 때 나가 있던 보스: 돌아오면 봉인 자세와 시작 컷씬. 다시 나갔다 와도 자세는 있고 컷씬은 한 번 */
+	@GameTest
+	public void bossAwayAtSealIsSealedOnReturn(GameTestHelper helper) {
+		MinecraftServer server = helper.getLevel().getServer();
+		List<ServerPlayer> players = startRaid(helper, 1);
+		ServerPlayer boss = players.getFirst();
+		check(helper, BossRaid.pickBoss(boss, GIANT), "boss picks");
+		leave(boss);
+		Arena.finishJobs();
+		check(helper, RaidState.get(server).phase() == RaidPhase.SEAL && com.mayhem.raid.RaidTestAccess.cutscene() == null, "sealed without a boss");
+		for (int i = 0; i < 2; i++) {
+			boss = rejoin(helper, boss);
+			tickRaid(helper, 1);
+			check(helper, action(boss).startsWith("sealed"), "sealed on return " + i + ", got " + action(boss));
+			check(helper, (com.mayhem.raid.RaidTestAccess.cutscene() == com.mayhem.raid.RaidCutscenes.Kind.INTRO) == (i == 0), "intro once, return " + i);
+			com.mayhem.raid.RaidTestAccess.skipCutscene(boss);
+			leave(boss);
+		}
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 판 기록 한 줄: 이긴 쪽, 인원, 결전 시간, 보스의 남은 체력, 토벌자마다 직업·피해·남은 목숨 */
+	@GameTest
+	public void logsTheRaidInOneLine(GameTestHelper helper) {
+		MinecraftServer server = helper.getLevel().getServer();
+		List<ServerPlayer> players = fightRaid(helper, 2);
+		tickRaid(helper, 100);
+		ServerPlayer boss = players.getFirst();
+		boss.setHealth(boss.getMaxHealth() / 2);
+		tickRaid(helper, 1);
+		com.mayhem.raid.RaidTestAccess.skipCutscene(boss);
+		GameState.get(server).updateStats(players.get(1).getUUID(), "Digger", s -> s.addDealt(1234, "w|minecraft:bow").addDeath());
+		String line = com.mayhem.raid.RaidTestAccess.logLine(server, false);
+		String health = Math.round(boss.getMaxHealth() / 2) + "/" + Math.round(boss.getMaxHealth());
+		check(helper, line.startsWith("winner=boss boss=mayhem:siege_giant hunters=2 end=fight fight=5s phase=2 health=" + health), "line " + line);
+		check(helper, line.contains("job=none lives=3 damage=1234 deaths=1 support=0"), "hunter in line " + line);
+		// 붕괴에 들어가면 결전 시간에 이어서 센다
+		tickRaid(helper, 100 + 40);
+		line = com.mayhem.raid.RaidTestAccess.logLine(server, true);
+		check(helper, line.startsWith("winner=hunters") && line.contains("end=collapse fight=1"), "collapse line " + line);
 		endRaid(helper);
 		helper.succeed();
 	}

@@ -46,6 +46,13 @@ public class RaidSupportGameTests {
 		List<ServerPlayer> players = fightRaid(helper, 2);
 		ServerPlayer giver = players.get(1);
 		players.get(2).setPos(giver.getX() + distance, giver.getY(), giver.getZ());
+		// 시험용 플레이어는 청크를 켜지 않는다: 갓 불러온 청크의 엔티티는 다음 tick까지 찾을 수 없어 아군이 빠지곤 했다
+		var entities = helper.getLevel().getEntityManager();
+		for (ServerPlayer player : players) {
+			if (!entities.canPositionTick(player.blockPosition())) {
+				entities.updateChunkStatus(player.chunkPosition(), net.minecraft.world.level.entity.Visibility.TICKING);
+			}
+		}
 		check(helper, AugmentService.giveAugment(giver, Mayhem.id(augment), 1) == 1, "gets " + augment);
 		return players;
 	}

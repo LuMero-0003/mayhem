@@ -37,6 +37,15 @@ public final class RaidTestAccess {
 		return RaidJobs.pick(hunter, job);
 	}
 
+	/** 지금 나오는 컷씬. 없으면 null */
+	public static RaidCutscenes.Kind cutscene() {
+		return RaidCutscenes.playing();
+	}
+
+	public static String logLine(net.minecraft.server.MinecraftServer server, boolean huntersWin) {
+		return RaidLog.line(server, huntersWin);
+	}
+
 	public static void skipCutscene(ServerPlayer boss) {
 		RaidCutscenes.skip();
 		BossGuard.endShift();

@@ -77,6 +77,8 @@ public final class BossRaid {
 	private static final int REPEL_LIMIT = 40;
 	private static final Map<UUID, Integer> REPELLED = ServerMemory.map();
 	private static boolean bossDead;
+	/** 시작 컷씬을 보여 주었다(봉인될 때 보스가 나가 있으면 돌아왔을 때) */
+	private static boolean introduced;
 	/** 결과가 나온 뒤 원래 월드로 돌아가기까지 남은 tick. 0이면 없음 */
 	private static int returning;
 
@@ -129,6 +131,7 @@ public final class BossRaid {
 		REPELLED.clear();
 		OFFERED.clear();
 		bossDead = false;
+		introduced = false;
 		returning = 0;
 		RaidCutscenes.skip();
 		Telegraphs.cancelAll();
@@ -328,7 +331,14 @@ public final class BossRaid {
 			grantStart(hunter);
 		}
 		announce(server, Component.translatable("mayhem.raid.sealed", raid.settings().sealSeconds()), null);
-		RaidTeams.boss(server).ifPresent(boss -> RaidCutscenes.play(boss, RaidCutscenes.Kind.INTRO));
+		RaidTeams.boss(server).ifPresent(BossRaid::introduce);
+	}
+
+	private static void introduce(ServerPlayer boss) {
+		if (!introduced) {
+			introduced = true;
+			RaidCutscenes.play(boss, RaidCutscenes.Kind.INTRO);
+		}
 	}
 
 	/** 지금 게임에서 나올 수 있는 증강인지: 보스전이면 보스전에서 뺀 것과 이 보스에게 쓸모없는 것을 거른다 */
@@ -487,7 +497,12 @@ public final class BossRaid {
 			RaidRefill.tick(server);
 			keepInside(server, raid);
 			// 나갔다 돌아온 보스(접속 처리가 모두 끝난 뒤)
-			RaidTeams.boss(server).ifPresent(boss -> definition(server).ifPresent(def -> BossBody.restore(boss, def)));
+			RaidTeams.boss(server).ifPresent(boss -> {
+				definition(server).ifPresent(def -> BossBody.restore(boss, def));
+				if (raid.phase() == RaidPhase.SEAL) {
+					introduce(boss);
+				}
+			});
 			BossBody.tick(server);
 		}
 		if (raid.phase().fighting()) {
@@ -529,7 +544,7 @@ public final class BossRaid {
 		});
 	}
 
-	/** 접속 끊김: 보스는 60초 뒤 토벌대 승리, 토벌자는 배틀로얄과 같은 시간(0이면 무한) 뒤 탈락 */
+	/** 접속 끊김: 보스는 60초 뒤 토벌대 승리, 토벌자는 배틀로얄과 같은 시간(0이면 탈락 없음, 모두 60초 동안 없으면 보스 승리) 뒤 탈락 */
 	private static void tickAbsent(MinecraftServer server, RaidState raid) {
 		int limit = GameState.get(server).battleRoyaleSettings().options().disconnectSeconds() * 20;
 		List<UUID> everyone = new ArrayList<>(raid.lives().keySet());
@@ -551,7 +566,9 @@ public final class BossRaid {
 				announce(server, Component.translatable("mayhem.raid.left_eliminated", raid.name(id)), null);
 			}
 		}
-		if (RaidTeams.hunterCount(server) == 0 && !raid.phase().fighting()) {
+		// 접속 끊김 탈락을 꺼 두어도 토벌대가 모두 보스와 같은 시간 동안 나가 있으면 끝낸다
+		if (RaidTeams.hunterCount(server) == 0 && !raid.phase().fighting() || limit <= 0 && raid.lives().entrySet().stream()
+				.allMatch(e -> e.getValue() <= 0 || ABSENT.getOrDefault(e.getKey(), 0) >= BOSS_ABSENT_TICKS)) {
 			finish(server, false);
 		}
 	}
@@ -854,6 +871,7 @@ public final class BossRaid {
 		List<UUID> winners = huntersWin ? List.copyOf(raid.lives().keySet()) : raid.bossId().stream().toList();
 		winners.stream().map(raid::name).forEach(state::addWinner);
 		String boss = raid.bossId().map(raid::name).orElse("?");
+		Mayhem.LOGGER.info("Boss raid result: {}", RaidLog.line(server, huntersWin));
 		raid.setPhase(RaidPhase.NONE);
 		Telegraphs.cancelAll();
 		returning = RETURN_TICKS;

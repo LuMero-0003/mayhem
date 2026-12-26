@@ -215,6 +215,7 @@ public class RaidClientGameTest implements FabricClientGameTest {
 			context.getInput().holdKeyFor(options -> options.keyJump, 8);
 		});
 		require(context.computeOnClient(mc -> mc.player.getYRot()) == yaw[0], "the sealed boss does not turn");
+		require(!guide(context, com.mayhem.client.raid.RaidGuide::showsMove), "nothing to learn while sealed");
 		context.takeScreenshot(TestScreenshotOptions.of("raid_seal_boss"));
 		world.getServer().runOnServer(s -> {
 			ServerPlayer hunter = s.getPlayerList().getPlayerByName("Hunter");
@@ -225,6 +226,8 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		context.takeScreenshot(TestScreenshotOptions.of("raid_seal_break"));
 		context.waitFor(mc -> com.mayhem.client.raid.TopView.active() && mc.player.getScale() > 6, 200);
 		context.waitTicks(20);
+		require(guide(context, com.mayhem.client.raid.RaidGuide::showsMove), "the boss is told how to move");
+		context.takeScreenshot(TestScreenshotOptions.of("raid_boss_move"));
 		// 주먹: 걷다가 때려도 휘두르는 동안 제자리이고 화면이 당겨지지 않는다
 		context.getInput().setCursorPos(960, 300);
 		context.getInput().holdKey(options -> options.keyRight);
@@ -236,6 +239,7 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		still(context, "punching", () -> context.waitTicks(6));
 		require(Math.abs(context.computeOnClient(mc -> mc.gameRenderer.mainCamera().getFov()) - fov) < 0.01, "same field of view while rooted");
 		context.getInput().releaseKey(options -> options.keyRight);
+		require(!guide(context, com.mayhem.client.raid.RaidGuide::showsMove), "gone after walking");
 		context.waitTicks(20);
 
 		context.getInput().setCursorPos(1700, 540);
@@ -388,6 +392,8 @@ public class RaidClientGameTest implements FabricClientGameTest {
 			land[1] = at.z;
 			me.teleportTo(giant.level(), at.x, at.y, at.z, Set.of(), 90F, 0F, true);
 			me.setHealth(me.getMaxHealth());
+			// 직업은 무작위다: 암살자의 회피를 끈다
+			me.getAttribute(com.mayhem.augment.ModAttributes.DODGE).setBaseValue(-1);
 			com.mayhem.raid.BossSkills.get("giant_leap").cast(giant, at.add(-1, 0, 0), 0);
 		});
 		context.waitTicks(10);
@@ -452,6 +458,7 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		context.waitTicks(3);
 		require(context.computeOnClient(mc -> mc.gui.screen() == null), "nothing left to choose in the arena");
 		require(context.computeOnClient(mc -> !com.mayhem.client.raid.TopView.boss()), "a hunter keeps the normal view");
+		require(guide(context, com.mayhem.client.raid.RaidGuide::showsTips), "a hunter sees the short tips");
 		context.takeScreenshot(TestScreenshotOptions.of("raid_seal_hunter"));
 		music(context, "seal music", 10, mc -> com.mayhem.client.raid.RaidMusic.audible(mc) && com.mayhem.client.raid.RaidMusic.phase() == -1);
 		context.getInput().pressKey(com.mayhem.client.AugmentKeys.RAID_READY);
@@ -467,6 +474,7 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		sceneOver(context);
 		context.waitTicks(3);
 		require(context.computeOnClient(mc -> mc.gui.screen() == null && mc.options.getCameraType().isFirstPerson()), "back to my own view");
+		require(!guide(context, com.mayhem.client.raid.RaidGuide::showsTips) && !guide(context, com.mayhem.client.raid.RaidGuide::showsMove), "no tips in the fight");
 		context.takeScreenshot(TestScreenshotOptions.of("raid_fight_hunter"));
 		staff(context, world);
 		// 예고: 토벌대에게만, 한꺼번에 여러 개가 떠도 한 번
@@ -843,5 +851,9 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		if (!condition) {
 			throw new AssertionError(message);
 		}
+	}
+
+	private static boolean guide(ClientGameTestContext context, java.util.function.Predicate<com.mayhem.network.RaidStatePayload> shown) {
+		return context.computeOnClient(mc -> shown.test(com.mayhem.client.raid.RaidHud.state()));
 	}
 }

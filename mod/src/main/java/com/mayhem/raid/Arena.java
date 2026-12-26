@@ -83,6 +83,11 @@ public final class Arena {
 	/** 한 tick에 한 번 부른다. 끝나면 true */
 	private interface Job {
 		boolean step();
+
+		/** 이 자리에 맵을 놓는 일인지 */
+		default boolean places(int slot) {
+			return false;
+		}
 	}
 
 	private static final Map<Integer, Placed> PLACED = ServerMemory.map();
@@ -129,6 +134,11 @@ public final class Arena {
 		int rows = Math.ceilDiv(def.size().getZ(), PIECE);
 		JOBS.add(new Job() {
 			private int next;
+
+			@Override
+			public boolean places(int at) {
+				return at == slot;
+			}
 
 			@Override
 			public boolean step() {
@@ -312,8 +322,9 @@ public final class Arena {
 		clear(server, slot, () -> { });
 	}
 
-	/** 보호를 바로 풀고 여러 tick에 나눠 지운다. */
+	/** 보호를 바로 풀고 여러 tick에 나눠 지운다. 아직 놓는 중이면 그 일은 알리지 않고 그만둔다. */
 	public static void clear(MinecraftServer server, int slot, Runnable done) {
+		JOBS.removeIf(job -> job.places(slot));
 		PLACED.remove(slot);
 		ServerLevel level = level(server);
 		if (level == null) {

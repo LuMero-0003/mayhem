@@ -76,6 +76,10 @@ public final class RaidCutscenes {
 		return playing != null;
 	}
 
+	static @Nullable Kind playing() {
+		return playing;
+	}
+
 	static void skip() {
 		playing = null;
 		level = null;

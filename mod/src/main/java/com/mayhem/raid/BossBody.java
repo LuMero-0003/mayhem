@@ -110,7 +110,20 @@ public final class BossBody {
 		if (row != null && !player.hasAttached(BOSS) && !player.isDeadOrDying()) {
 			body(player, boss, row);
 			player.setHealth(Math.max(1, lastHealth));
+			if (RaidState.get(player.level().getServer()).phase() == RaidPhase.SEAL) {
+				act(player, BossAction.SEALED, 0);
+			}
 		}
+	}
+
+	/** 판 기록용: 남은 체력/최대 체력. 나가 있으면 나갈 때의 체력 */
+	static String healthLine() {
+		return row == null ? "?" : Math.round(BossRaid.bossDown() ? 0 : lastHealth) + "/" + Math.round(row.health());
+	}
+
+	/** 판 기록용: 지금 강화 단계 */
+	static int currentStage() {
+		return stage;
 	}
 
 	private static void body(ServerPlayer player, BossDefinition boss, RaidScaling.Row scaling) {

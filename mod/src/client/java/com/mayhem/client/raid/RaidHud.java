@@ -104,6 +104,7 @@ public final class RaidHud implements HudElement {
 		age++;
 		BossBar.tick(state.boss());
 		RaidMusic.tick(minecraft, state);
+		RaidGuide.tick(minecraft, state);
 		explained &= state.phase() == RaidPhase.JOBS || state.phase() == RaidPhase.BUILD || state.phase() == RaidPhase.SEAL;
 		if (minecraft.player == null || minecraft.gui.screen() != null) {
 			return;
@@ -152,6 +153,7 @@ public final class RaidHud implements HudElement {
 		boolean debug = AugmentHud.hidden(minecraft);
 		if (!debug && state.phase() != RaidPhase.ROLL) {
 			top(graphics, font);
+			RaidGuide.draw(graphics, font, state);
 		}
 		if (state.me().respawn() > 0) {
 			respawn(graphics, font, state.me().respawn());
