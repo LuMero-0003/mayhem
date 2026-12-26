@@ -409,7 +409,7 @@ public class RaidGameTests {
 			for (BlockPos pos : BlockPos.betweenClosed(origin.offset(0, def.floor() + (int) Telegraph.ABOVE, 0),
 					origin.offset(def.size()).offset(-1, -2, -1))) {
 				double away = Math.hypot(pos.getX() - origin.getX() - def.boss().getX(), pos.getZ() - origin.getZ() - def.boss().getZ());
-				boolean stand = away < BossRaid.EDGE_RADIUS && !level.getBlockState(pos).getCollisionShape(level, pos).isEmpty()
+				boolean stand = away < def.radius() && !level.getBlockState(pos).getCollisionShape(level, pos).isEmpty()
 						&& level.getBlockState(pos.above()).getCollisionShape(level, pos.above()).isEmpty();
 				check(helper, !stand, "out of reach at " + pos.subtract(origin));
 			}
@@ -427,7 +427,7 @@ public class RaidGameTests {
 					}
 					top[x][z] = y;
 					// 바닥에서 처음 만나는 빈칸 위로 다시 막히면 지붕이다
-					if (Math.hypot(x - 48, z - 48) < 34 && y >= 0) {
+					if (Math.hypot(x - def.boss().getX(), z - def.boss().getZ()) < def.radius() - 11 && y >= 0) {
 						for (int below = y; below > def.floor() - 3; below--) {
 							check(helper, !level.getBlockState(origin.offset(x, below, z)).getCollisionShape(level,
 									origin.offset(x, below, z)).isEmpty(), "roof at " + x + "," + y + "," + z);

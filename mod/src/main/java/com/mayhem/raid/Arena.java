@@ -75,9 +75,8 @@ public final class Arena {
 	/** GameTest 서버에는 전용 차원이 없어 테스트 월드를 대신 쓴다. */
 	public static @Nullable ServerLevel testLevel;
 
-	/** 보이지 않는 벽의 안쪽·바깥 반지름(보스 자리 기준) */
-	private static final double WALL_INNER = BossRaid.EDGE_RADIUS;
-	private static final double WALL_OUTER = WALL_INNER + 2;
+	/** 보이지 않는 벽의 두께. 맵의 반지름({@link ArenaDefinition#radius})부터 */
+	private static final double WALL = 2;
 
 	/** 놓인 맵. solid = 무엇으로도 바꿀 수 없는 칸, decor = 부술 수는 없지만 그 자리에 놓을 수는 있는 얇은 장식 */
 	private record Placed(ServerLevel level, ArenaDefinition def, BlockPos origin, BitSet solid, BitSet decor) {
@@ -294,10 +293,10 @@ public final class Arena {
 		for (int x = column * PIECE; x < Math.min((column + 1) * PIECE, placed.def().size().getX()); x++) {
 			for (int z = row * PIECE; z < Math.min((row + 1) * PIECE, placed.def().size().getZ()); z++) {
 				double distance = Math.hypot(x - boss.getX(), z - boss.getZ());
-				if (distance > WALL_OUTER) {
+				if (distance > placed.def().radius() + WALL) {
 					continue;
 				}
-				for (int y = distance >= WALL_INNER ? 0 : barrierFrom(placed, x, z); y <= top; y++) {
+				for (int y = distance >= placed.def().radius() ? 0 : barrierFrom(placed, x, z); y <= top; y++) {
 					BlockPos pos = placed.origin().offset(x, y, z);
 					int index = placed.index(pos);
 					if (!placed.solid().get(index)) {

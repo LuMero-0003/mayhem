@@ -346,7 +346,7 @@ public class DragonGameTests {
 	@GameTest(maxTicks = 400)
 	public void endIsleLayoutIsValid(GameTestHelper helper) {
 		var def = ArenaDefinition.get(helper.getLevel().getServer(), com.mayhem.Mayhem.id("end_isle")).orElseThrow();
-		check(helper, def.pillars().size() == 8 && def.chests().size() == 8 && def.camps().size() == 4, "8 pillars, 8 chests, 4 camps");
+		check(helper, def.radius() == 60 && def.pillars().size() == 12 && def.chests().size() == 8 && def.camps().size() == 4, "radius 60, 12 pillars, 8 chests, 4 camps");
 		for (var a : def.pillars()) {
 			for (var b : def.pillars()) {
 				// 지름 5칸 기둥 사이의 빈 폭
@@ -633,17 +633,17 @@ public class DragonGameTests {
 		helper.succeed();
 	}
 
-	/** 맵의 (x, z)칸 바닥에 선다 */
+	/** 맵 가운데에서 (x, z)칸 떨어진 바닥에 선다 */
 	private static void standAt(ServerPlayer boss, int x, int z) {
 		var state = RaidState.get(boss.level().getServer());
-		boss.setPos(Vec3.atBottomCenterOf(Arena.origin(state.slot()).offset(x, 12, z)));
+		boss.setPos(Vec3.atBottomCenterOf(Arena.origin(state.slot()).offset(64 + x, 12, 64 + z)));
 	}
 
-	/** 안쪽 -z 기둥(48, 17)의 10칸 앞에 서서 기둥 너머로 28칸 */
+	/** 바깥쪽 기둥의 10칸 앞에 서서 기둥 너머로 28칸 */
 	@GameTest
 	public void rushPassesThroughPillars(GameTestHelper helper) {
 		ServerPlayer boss = dragon(helper, 1);
-		standAt(boss, 48, 7);
+		standAt(boss, 15, -45);
 		Vec3 from = boss.position();
 		BlockPos pillar = BlockPos.containing(from.add(0, 3, 10));
 		check(helper, Arena.isProtected(boss.level(), pillar), "a pillar in the way");
@@ -669,7 +669,7 @@ public class DragonGameTests {
 	@GameTest
 	public void rushEndsBesideThePillar(GameTestHelper helper) {
 		ServerPlayer boss = dragon(helper, 1);
-		standAt(boss, 48, 51);
+		standAt(boss, 11, -17);
 		Vec3 end = boss.position().add(0, 0, 28);
 		press(boss, 1, 0, 20);
 		tickRaid(helper, 46);
@@ -683,7 +683,7 @@ public class DragonGameTests {
 	@GameTest
 	public void rushPassesPlacedBlocks(GameTestHelper helper) {
 		ServerPlayer boss = dragon(helper, 1);
-		standAt(boss, 48, 34);
+		standAt(boss, 0, -14);
 		Vec3 from = boss.position();
 		var wall = planks(boss, -5, 5, 0, 1, 6, 6);
 		wall.addAll(planks(boss, -2, 2, 0, 1, 27, 29));
@@ -702,7 +702,7 @@ public class DragonGameTests {
 	public void secondRushIsHalfAsLong(GameTestHelper helper) {
 		ServerPlayer boss = dragon(helper, 1);
 		secondPhase(helper, boss);
-		standAt(boss, 48, 34);
+		standAt(boss, 0, -14);
 		Vec3 from = boss.position();
 		LivingEntity first = target(boss, 0, 10);
 		press(boss, 1, 0, 20);
@@ -726,7 +726,7 @@ public class DragonGameTests {
 	@GameTest
 	public void rushPushesSideways(GameTestHelper helper) {
 		ServerPlayer boss = dragon(helper, 1);
-		standAt(boss, 48, 34);
+		standAt(boss, 0, -14);
 		LivingEntity right = target(boss, 2, 10);
 		LivingEntity left = target(boss, -2, 12);
 		LivingEntity middle = target(boss, 0, 14);
@@ -928,7 +928,7 @@ public class DragonGameTests {
 		List<ServerPlayer> players = fightRaid(helper, 1, DRAGON);
 		ServerPlayer boss = ready(players.getFirst());
 		var state = RaidState.get(helper.getLevel().getServer());
-		check(helper, drop(helper, boss, 0, 38).size() == 2, "two at the edge");
+		check(helper, drop(helper, boss, 0, 53).size() == 2, "two at the edge");
 		boss.setHealth(2000);
 		while (state.phase() == RaidPhase.FIGHT) {
 			tickRaid(helper, 1);
@@ -946,14 +946,33 @@ public class DragonGameTests {
 	public void crystalsLandOnTheFloor(GameTestHelper helper) {
 		ServerPlayer boss = dragon(helper, 1);
 		var wall = planks(boss, -2, 2, 0, 1, 6, 10);
-		for (Vec3 at : List.of(new Vec3(0, 0, 8), new Vec3(11, 0, 11), new Vec3(0, 0, 80))) {
+		for (Vec3 at : List.of(new Vec3(0, 0, 8), new Vec3(11, 0, 11), new Vec3(0, 0, 95))) {
 			Vec3 spot = EndCrystals.spot(boss, boss.position().add(at), List.of());
 			AABB body = new AABB(spot.x - 0.8, spot.y + 0.01, spot.z - 0.8, spot.x + 0.8, spot.y + 2.2, spot.z + 0.8);
 			check(helper, spot.y == boss.getY() && !boss.level().getBlockCollisions(null, body).iterator().hasNext()
 					&& Arena.isProtected(boss.level(), BlockPos.containing(spot).below())
-					&& Math.hypot(spot.x - boss.getX(), spot.z - boss.getZ()) < BossRaid.EDGE_RADIUS, "on the free floor for " + at + ", " + spot);
+					&& Math.hypot(spot.x - boss.getX(), spot.z - boss.getZ()) < BossRaid.edge(boss.level().getServer()), "on the free floor for " + at + ", " + spot);
 		}
 		check(helper, wall.stream().noneMatch(pos -> boss.level().getBlockState(pos).isAir()), "the blocks stay");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 넓은 맵: 파성거인 맵의 끝(45칸)을 넘어도 그대로 있고, 60칸을 넘으면 되돌아온다 */
+	@GameTest
+	public void isleReachesSixtyBlocks(GameTestHelper helper) {
+		List<ServerPlayer> players = longFight(helper, 1);
+		ServerPlayer boss = players.getFirst();
+		ServerPlayer hunter = players.get(1);
+		Vec3 centre = boss.position();
+		Vec3 far = centre.add(0, 0, 56);
+		hunter.teleportTo(far.x, far.y, far.z);
+		tickRaid(helper, 2);
+		check(helper, hunter.position().distanceTo(far) < 0.1 && Arena.isProtected(hunter.level(), BlockPos.containing(far).below()), "stands at 56, " + hunter.position().subtract(centre));
+		check(helper, Arena.isProtected(hunter.level(), BlockPos.containing(centre.add(0, 3, 61))), "walled at 61");
+		hunter.teleportTo(centre.x, centre.y, centre.z + 62);
+		tickRaid(helper, 1);
+		check(helper, hunter.position().distanceTo(centre) < 60, "brought back, " + hunter.position().subtract(centre));
 		endRaid(helper);
 		helper.succeed();
 	}

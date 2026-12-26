@@ -281,7 +281,7 @@ public final class SiegeGiant {
 				feet.add(last);
 				return new Path(feet, pillars.stream().filter(p -> horizontal(p, next) < PILLAR_CONTACT + 2).findFirst().orElse(null));
 			}
-			if (centre != null && Math.hypot(next.x - centre.x, next.z - centre.z) > BossRaid.EDGE_RADIUS - 1) {
+			if (centre != null && Math.hypot(next.x - centre.x, next.z - centre.z) > BossRaid.edge(boss.level().getServer()) - 1) {
 				break;
 			}
 			last = new Vec3(next.x, y, next.z);

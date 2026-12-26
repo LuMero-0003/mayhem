@@ -421,10 +421,12 @@ def canyon():
 # ---------------------------------------------------------------- 엔드 섬(임시)
 
 def end_isle():
-    """공허에 뜬 둥근 섬. 정식 맵을 만들 때까지 쓰는 단순한 모양: 평평한 원판, 흑요석 기둥 8개, 진지 4곳."""
+    """공허에 뜬 둥근 섬. 정식 맵을 만들 때까지 쓰는 단순한 모양: 평평한 원판, 흑요석 기둥 12개, 진지 4곳."""
     random.seed(20261227)
     noise.seed_set(17)
-    size, height, c, floor = 96, 46, 48.0, 12
+    # 대형 맵: 반지름 60, 조각 4×4
+    size, height, c, floor, radius = 128, 46, 64.0, 12, 60
+    rim = radius + 2
     grid = Grid(size, height, size)
 
     def distance(x, z, px=c, pz=c):
@@ -434,19 +436,19 @@ def end_isle():
     for x in range(size):
         for z in range(size):
             r = distance(x, z)
-            if r > 47:
+            if r > rim:
                 continue
             # 아래로 갈수록 좁아지는 바닥
-            depth = 3 + int(7 * (1 - r / 47)) + int(2 * noise.noise(Vector((x * .12, z * .12, 4))))
+            depth = 3 + int(7 * (1 - r / rim)) + int(2 * noise.noise(Vector((x * .12, z * .12, 4))))
             for y in range(max(0, floor - depth), floor - 1):
                 grid.set(x, y, z, "end_stone")
             grid.set(x, floor - 1, z, "purpur_block" if abs(r - 9) < 0.6 else mix(ground, x, 0, z, scale=0.11, seed=3))
 
-    # 기둥: 안쪽 넷은 대각선, 바깥쪽 넷은 동서남북
+    # 기둥: 안쪽 넷은 대각선, 바깥쪽 여덟은 진지를 피해 엇갈리게
     pillars = []
-    for i in range(8):
-        a = math.pi / 4 * i
-        r = 31 if i % 2 == 0 else 16
+    for i in range(12):
+        a = math.pi / 4 + math.pi / 2 * i if i < 4 else math.pi / 8 + math.pi / 4 * i
+        r = 16 if i < 4 else 38
         px, pz = round(c + math.cos(a) * r), round(c + math.sin(a) * r)
         pillars.append((px, floor, pz))
         for x in range(px - 2, px + 3):
@@ -459,11 +461,11 @@ def end_isle():
     camps, chests = [], []
     for i in range(4):
         a = math.pi / 4 + i * math.pi / 2
-        x0, z0 = c + math.cos(a) * 37, c + math.sin(a) * 37
+        x0, z0 = c + math.cos(a) * 50, c + math.sin(a) * 50
         for x in range(size):
             for z in range(size):
                 d = distance(x, z, x0, z0)
-                if d < 5.6 and distance(x, z) < 47:
+                if d < 5.6 and distance(x, z) < rim:
                     grid.set(x, floor - 1, z, "purpur_block")
                     front = math.cos(math.atan2(z + 0.5 - z0, x + 0.5 - x0) - (a + math.pi))
                     if d > 4.6 and front < 0.3:
@@ -476,7 +478,7 @@ def end_isle():
 
     info = {"size": [size, height, size], "boss": [int(c), floor, int(c)], "camps": [list(p) for p in camps],
             "chests": [list(p) for p in chests], "pillars": [list(p) for p in pillars], "rubble": [], "floor": floor,
-            "build_height": floor + 8}
+            "build_height": floor + 8, "radius": radius}
     return grid, info
 
 
@@ -536,7 +538,7 @@ def save(name, grid, info):
             total += write_piece(os.path.join(folder, f"{x0 // PIECE}_{z0 // PIECE}.nbt"), grid, x0, z0)
     path = os.path.join(DATA, "mayhem", "boss_arena", name + ".json")
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    data = {k: info[k] for k in ("size", "boss", "camps", "chests", "pillars", "rubble", "floor", "build_height")}
+    data = {k: info[k] for k in ("size", "boss", "camps", "chests", "pillars", "rubble", "floor", "build_height", "radius") if k in info}
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write(json.dumps(data, indent=2) + "\n")
     print("SAVED", name, total, "blocks")

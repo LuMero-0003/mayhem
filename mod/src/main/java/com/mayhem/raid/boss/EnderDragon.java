@@ -378,7 +378,7 @@ public final class EnderDragon {
 
 	private static boolean inside(ServerPlayer boss, Vec3 at) {
 		Vec3 centre = BossRaid.centre(boss.level().getServer());
-		return centre == null || Math.hypot(at.x - centre.x, at.z - centre.z) <= BossRaid.EDGE_RADIUS - EDGE;
+		return centre == null || Math.hypot(at.x - centre.x, at.z - centre.z) <= BossRaid.edge(boss.level().getServer()) - EDGE;
 	}
 
 	/** to에서 가장 가까운, 몸이 들어가는 맵 바닥. 기둥과 놓은 블록을 피한다. 없으면 지금 자리 */
@@ -390,7 +390,7 @@ public final class EnderDragon {
 	static Vec3 landing(ServerPlayer boss, Vec3 aim, double half, double height, Predicate<Vec3> allowed) {
 		Vec3 centre = BossRaid.centre(boss.level().getServer());
 		Vec3 out = centre == null ? Vec3.ZERO : aim.subtract(centre).multiply(1, 0, 1);
-		double limit = BossRaid.EDGE_RADIUS - EDGE;
+		double limit = BossRaid.edge(boss.level().getServer()) - EDGE;
 		// 맵 밖을 가리키면 그쪽 가장자리에서부터 찾는다
 		Vec3 to = out.length() <= limit ? aim : centre.add(out.normalize().scale(limit)).multiply(1, 0, 1).add(0, aim.y, 0);
 		for (double r = 0; r <= LANDING_REACH; r += 0.5) {

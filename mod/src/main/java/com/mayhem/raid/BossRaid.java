@@ -53,8 +53,8 @@ public final class BossRaid {
 	private static final int RETURN_TICKS = 20 * 10;
 	/** 붕괴가 끝났을 때 남는 바닥 반지름 */
 	private static final double COLLAPSE_RADIUS = 11;
-	/** 이보다 바깥은 절벽: 넘어가면 안쪽으로 되돌린다 */
-	public static final double EDGE_RADIUS = 45;
+	/** 붕괴는 가장자리 배리어 바깥에서 시작한다 */
+	private static final double COLLAPSE_FROM = 7;
 	private static final float FALL_DAMAGE = 6F;
 	/** 결전 동안 보급이 다시 채워지는 간격(페이즈가 바뀔 때와 따로) */
 	private static final int RESUPPLY_TICKS = 20 * 60 * 5;
@@ -620,7 +620,7 @@ public final class BossRaid {
 		int total = raid.settings().collapseSeconds();
 		int second = (int) (ticks / 20);
 		if (second <= total) {
-			Arena.collapse(raid.slot(), radiusAt(second - 1, total), radiusAt(second, total));
+			Arena.collapse(raid.slot(), radiusAt(server, second - 1, total), radiusAt(server, second, total));
 			return;
 		}
 		ServerLevel level = Arena.level(server);
@@ -631,17 +631,17 @@ public final class BossRaid {
 		}
 	}
 
-	private static double radiusAt(int second, int total) {
-		return Mth.lerp(second / (double) total, 52, COLLAPSE_RADIUS);
+	private static double radiusAt(MinecraftServer server, int second, int total) {
+		return Mth.lerp(second / (double) total, edge(server) + COLLAPSE_FROM, COLLAPSE_RADIUS);
 	}
 
 	/** 지금 서 있을 수 있는 반지름 */
-	private static double radius(RaidState raid) {
+	private static double radius(MinecraftServer server, RaidState raid) {
 		if (raid.phase() != RaidPhase.COLLAPSE) {
-			return EDGE_RADIUS;
+			return edge(server);
 		}
 		int total = raid.settings().collapseSeconds();
-		return Math.min(EDGE_RADIUS, radiusAt((int) Math.min(total, raid.phaseTicks() / 20), total));
+		return Math.min(edge(server), radiusAt(server, (int) Math.min(total, raid.phaseTicks() / 20), total));
 	}
 
 	/** 맵 밖으로 나가거나 떨어진 참가자를 가장 가까운 안쪽 바닥으로 되돌린다. 떨어졌으면 피해 */
@@ -653,7 +653,7 @@ public final class BossRaid {
 		}
 		List<ServerPlayer> players = new ArrayList<>(RaidTeams.hunters(server));
 		RaidTeams.boss(server).ifPresent(players::add);
-		double radius = radius(raid);
+		double radius = radius(server, raid);
 		for (ServerPlayer player : players) {
 			if (player.level() != level || player.gameMode() == GameType.SPECTATOR || player.isDeadOrDying()) {
 				continue;
@@ -662,7 +662,7 @@ public final class BossRaid {
 			double dz = player.getZ() - centre.z;
 			double distance = Math.hypot(dx, dz);
 			boolean fell = player.getY() < Arena.origin(raid.slot()).getY();
-			if (!fell && distance <= EDGE_RADIUS) {
+			if (!fell && distance <= edge(server)) {
 				continue;
 			}
 			double back = Math.min(distance, Math.max(3, radius - 4)) / Math.max(0.01, distance);
@@ -785,6 +785,11 @@ public final class BossRaid {
 		return best;
 	}
 
+	/** 지금 맵에서 돌아다닐 수 있는 반지름. 넘어가면 안쪽으로 되돌린다 */
+	public static double edge(MinecraftServer server) {
+		return arena(server).map(ArenaDefinition::radius).orElse(0);
+	}
+
 	private static Optional<ArenaDefinition> arena(MinecraftServer server) {
 		return definition(server)
 				.flatMap(boss -> ArenaDefinition.get(server, boss.arena()));
@@ -812,7 +817,7 @@ public final class BossRaid {
 		Vec3 camp = Vec3.atBottomCenterOf(Arena.origin(raid.slot()).offset(def.camps().get(index % def.camps().size())));
 		double angle = (index / def.camps().size() * 2 + 1) * Math.PI / 4;
 		Vec3 spot = camp.add(Math.cos(angle) * 2, 0, Math.sin(angle) * 2);
-		double limit = radius(raid) - 4;
+		double limit = radius(server, raid) - 4;
 		Vec3 out = spot.subtract(centre).multiply(1, 0, 1);
 		if (out.length() > limit) {
 			spot = centre.add(out.normalize().scale(Math.max(3, limit)));

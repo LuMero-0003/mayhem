@@ -20,7 +20,9 @@ import net.minecraft.server.MinecraftServer;
  * boss·camps·chests는 서 있을 빈칸, pillars는 기둥 밑동 가운데, floor는 바닥 윗면, rubble은 쓰러진 기둥 토막(돌진과 도약에 부서진다. 기둥은 돌진에만), buildHeight는 블록을 놓을 수 있는 가장 높은 y.
  */
 public record ArenaDefinition(Vec3i size, BlockPos boss, List<BlockPos> camps, List<BlockPos> chests, List<BlockPos> pillars,
-		List<Rubble> rubble, int floor, int buildHeight) {
+		List<Rubble> rubble, int floor, int buildHeight, int radius) {
+	/** 중형(파성거인 맵) */
+	private static final int MEDIUM = 45;
 	/** 기둥 받침과 둘레 등불까지 */
 	private static final double PILLAR_RADIUS = 5;
 
@@ -48,7 +50,9 @@ public record ArenaDefinition(Vec3i size, BlockPos boss, List<BlockPos> camps, L
 			BlockPos.CODEC.listOf().optionalFieldOf("pillars", List.of()).forGetter(ArenaDefinition::pillars),
 			Rubble.CODEC.listOf().optionalFieldOf("rubble", List.of()).forGetter(ArenaDefinition::rubble),
 			Codec.INT.fieldOf("floor").forGetter(ArenaDefinition::floor),
-			Codec.INT.fieldOf("build_height").forGetter(ArenaDefinition::buildHeight)
+			Codec.INT.fieldOf("build_height").forGetter(ArenaDefinition::buildHeight),
+			// 돌아다닐 수 있는 거리(보스 자리 기준). 그 밖은 배리어
+			Codec.intRange(20, 62).optionalFieldOf("radius", MEDIUM).forGetter(ArenaDefinition::radius)
 	).apply(i, ArenaDefinition::new));
 
 	public static void register() {
