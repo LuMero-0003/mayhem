@@ -32,7 +32,7 @@ public final class DragonRig extends BossRig {
 	/** 목을 앞으로 숙인 각도(도). 더 들면 머리가 근접 공격에 닿지 않는다 */
 	private static final float NECK = 18;
 	/** 2페이즈의 두 목이 벌어진 각도 */
-	private static final float NECK_SPREAD = 35 * Mth.DEG_TO_RAD;
+	static final float NECK_SPREAD = 35 * Mth.DEG_TO_RAD;
 	/** 내리치는 데 걸리는 tick */
 	private static final float SWING = 3;
 	private static final float RECOVER = 8;

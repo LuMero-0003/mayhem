@@ -386,13 +386,15 @@ public class DragonGameTests {
 	public void clawClawBreath(GameTestHelper helper) {
 		ServerPlayer boss = dragon(helper, 1);
 		LivingEntity target = target(boss, 0, 6);
+		LivingEntity ahead = target(boss, 0, 14);
 		check(helper, attack(helper, boss, 14, target)[0] == 0, "time to dodge the claw");
 		check(helper, attack(helper, boss, 1, target)[0] == 8, "first claw");
 		check(helper, attack(helper, boss, 24, target)[0] == 8, "second claw");
 		// 49 tick에 숨 머금기 시작, 69부터 세 번
 		check(helper, attack(helper, boss, 29, target)[0] == 0, "inhaling");
-		float breath = attack(helper, boss, 22, target)[0];
-		check(helper, Math.abs(breath - 12) < 0.01, "three breath hits, got " + breath);
+		float[] breath = attack(helper, boss, 22, target, ahead);
+		check(helper, Math.abs(breath[1] - 12) < 0.01, "three breath hits, got " + breath[1]);
+		check(helper, breath[0] == 0, "it comes from the mouth: safe under the head, got " + breath[0]);
 		check(helper, BreathPatches.count() == 0, "no patch while it still breathes");
 		tickRaid(helper, 9);
 		check(helper, BreathPatches.count() == 1, "leaves a patch when the breath ends");
@@ -408,16 +410,18 @@ public class DragonGameTests {
 		Telegraph right = EnderDragon.breathCone(boss.position(), 0, 1, 1);
 		Vec3 front = boss.position().add(0, 0, 6);
 		check(helper, !left.contains(front) && !right.contains(front), "right in front is safe");
-		for (int angle : new int[] {-50, 50}) {
-			Vec3 side = boss.position().add(Vec3.directionFromRotation(0, angle).scale(10));
+		check(helper, !left.contains(boss.position().add(0, 0, 14)) && !right.contains(boss.position().add(0, 0, 14)), "all the way");
+		for (int angle : new int[] {-40, 40}) {
+			Vec3 side = boss.position().add(Vec3.directionFromRotation(0, angle).scale(13));
 			check(helper, left.contains(side) ^ right.contains(side), "one head covers " + angle);
 		}
 		secondPhase(helper, boss);
 		LivingEntity gap = target(boss, 0, 6);
-		LivingEntity side = target(boss, 4.5, 5.5);
+		Vec3 burnt = Vec3.directionFromRotation(0, 40).scale(13);
+		LivingEntity side = target(boss, burnt.x, burnt.z);
 		// 할퀴기 1·21, 숨 머금기 41~53, 브레스 83까지
 		float[] lost = attack(helper, boss, 83, gap, side);
-		check(helper, lost[0] == 16 && Math.abs(lost[1] - 28) < 0.01, "only claws in the gap, " + lost[0] + " and " + lost[1]);
+		check(helper, lost[0] == 16 && Math.abs(lost[1] - 12) < 0.01, "only claws in the gap, only breath out there, " + lost[0] + " and " + lost[1]);
 		check(helper, BreathPatches.count() == 2, "a patch for each head");
 		endRaid(helper);
 		helper.succeed();
@@ -428,11 +432,48 @@ public class DragonGameTests {
 	public void breathStopsAtWalls(GameTestHelper helper) {
 		ServerPlayer boss = dragon(helper, 1);
 		attack(helper, boss, UNTIL_BREATH);
-		var wall = planks(boss, -4, 4, 0, 1, 3, 3);
-		LivingEntity behind = target(boss, 0, 6);
+		var wall = planks(boss, -4, 4, 0, 1, 11, 11);
+		LivingEntity behind = target(boss, 0, 14);
 		check(helper, attack(helper, boss, 51, behind)[0] == 0 && BreathPatches.count() == 1, "the wall takes the breath");
 		check(helper, lost(helper, 40, behind)[0] == 0, "no patch behind it");
 		check(helper, wall.stream().noneMatch(pos -> boss.level().getBlockState(pos).isAir()), "the wall stands");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 머리가 기둥 너머로 나가도 그 뒤로 새지 않는다. 머리 밑에 쌓은 낮은 블록은 막지 못한다 */
+	@GameTest
+	public void neckBehindAPillarCannotBreathe(GameTestHelper helper) {
+		ServerPlayer boss = dragon(helper, 1);
+		Vec3 ahead = boss.position().add(0, 0, 14);
+		Telegraph cone = EnderDragon.breathCone(boss.position(), 0, 0, 0);
+		check(helper, cone.contains(ahead) && cone.reaches(boss.level(), ahead), "open");
+		planks(boss, -1, 1, 0, 1, 5, 8);
+		check(helper, cone.reaches(boss.level(), ahead), "low blocks under the head do not plug the mouth");
+		planks(boss, -1, 1, 2, 7, 5, 6);
+		check(helper, !cone.reaches(boss.level(), ahead), "a pillar across the neck does");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 판정이 시작하는 자리는 화면에서 불을 뿜는 입의 자리다 */
+	@GameTest
+	public void breathStartsAtTheMouth(GameTestHelper helper) {
+		ServerPlayer boss = dragon(helper, 1);
+		for (int stage = 0; stage < 2; stage++) {
+			if (stage == 1) {
+				secondPhase(helper, boss);
+			}
+			BossBody.act(boss, EnderDragon.BREATH, 0, 0, 0.5F);
+			tickRaid(helper, 1);
+			var action = boss.getAttached(BossBody.ACTION);
+			boss.setAttached(BossBody.ACTION, new com.mayhem.raid.BossAction(action.name(), 30, action.rest(), action.start() - 10, action.walk()));
+			for (int side : stage == 0 ? new int[] {0} : new int[] {-1, 1}) {
+				Vec3 from = EnderDragon.breathCone(boss.position(), 0, stage, side).at();
+				double off = BossParts.mouths(boss).stream().mapToDouble(m -> m.subtract(from).horizontalDistance()).min().orElse(99);
+				check(helper, off < 1, "phase " + (stage + 1) + " side " + side + " is " + off + " from a mouth");
+			}
+		}
 		endRaid(helper);
 		helper.succeed();
 	}
@@ -474,12 +515,12 @@ public class DragonGameTests {
 		double speed = boss.getAttributeValue(Attributes.MOVEMENT_SPEED);
 		attack(helper, boss, UNTIL_BREATH + 5);
 		check(helper, boss.getAttributeValue(Attributes.MOVEMENT_SPEED) < 1e-6, "rooted while inhaling");
-		LivingEntity first = target(boss, 0, 6);
-		LivingEntity later = target(boss, 10, 6);
+		LivingEntity first = target(boss, 0, 12.5);
+		LivingEntity later = target(boss, 5, 12.5);
 		float[] hit = lost(helper, 17, first, later);
-		check(helper, hit[0] == 4 && hit[1] == 0, "the first hit");
+		check(helper, hit[0] == 4 && hit[1] == 0, "the first hit, " + hit[0] + " and " + hit[1]);
 		check(helper, Math.abs(boss.getAttributeValue(Attributes.MOVEMENT_SPEED) - speed / 2) < 1e-4, "half speed");
-		boss.setPos(boss.getX() + 10, boss.getY(), boss.getZ());
+		boss.setPos(boss.getX() + 5, boss.getY(), boss.getZ());
 		boss.setYRot(90);
 		hit = lost(helper, 20, first, later);
 		check(helper, hit[0] == 0 && hit[1] == 8, "the rest from the new place, the same way, " + hit[0] + " and " + hit[1]);
@@ -1425,6 +1466,8 @@ public class DragonGameTests {
 		helper.startSequence().thenWaitUntil(() -> check(helper, placed[0], "placing")).thenExecute(() -> {
 			// 바이옴 경계는 시드에 따라 몇 칸 흔들리므로 모서리에서 조금 안쪽을 본다
 			for (BlockPos at : List.of(def.boss(), def.camps().getFirst(), new BlockPos(8, 0, 8))) {
+				// 놓은 뒤 내려간 청크는 생성기의 바이옴을 돌려준다
+				level.getChunk(origin.offset(at));
 				check(helper, level.getBiome(origin.offset(at)).is(com.mayhem.Mayhem.id("end_isle")), "its own sky at " + at);
 			}
 			int scenery = 0;
@@ -1493,7 +1536,7 @@ public class DragonGameTests {
 		attack(helper, boss, 15);
 		check(helper, shown(boss, DragonFx.CLAW).equals(List.of(8F)), "claw " + shown(boss, DragonFx.CLAW));
 		attack(helper, boss, 56);
-		check(helper, shown(boss, DragonFx.BREATH).contains(9F), "breath " + shown(boss, DragonFx.BREATH));
+		check(helper, shown(boss, DragonFx.BREATH).contains(8F), "breath " + shown(boss, DragonFx.BREATH));
 		tickRaid(helper, 100);
 		press(boss, 0, 0, 5);
 		tickRaid(helper, 23);

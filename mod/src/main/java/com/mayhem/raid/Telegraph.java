@@ -19,9 +19,10 @@ import net.minecraft.world.phys.shapes.CollisionContext;
  * <li>부채꼴: length = 반지름, width = 전체 각도(도)</li>
  * <li>직선: at에서 yaw 쪽으로 length, width = 폭</li>
  * </ul>
- * ticks 뒤에 들어간다. cover = 블록에 막히는 방식, follow = 따라다니는 엔티티의 id(없으면 -1).
+ * ticks 뒤에 들어간다. cover = 블록에 막히는 방식, follow = 따라다니는 엔티티의 id(없으면 -1),
+ * offset = 몸에서 시작하는 곳(내민 입)까지. 몸에서 바로 시작하면 0.
  */
-public record Telegraph(Shape shape, Vec3 at, float yaw, float length, float width, int ticks, Kind kind, Cover cover, int follow) {
+public record Telegraph(Shape shape, Vec3 at, float yaw, float length, float width, int ticks, Kind kind, Cover cover, int follow, Vec3 offset) {
 	/** 탑뷰에서는 높이를 조준할 수 없으므로 위아래로 긴 기둥으로 판정한다. 놓은 블록을 부수는 높이도 같다 */
 	public static final double BELOW = 5;
 	public static final double ABOVE = 12;
@@ -30,6 +31,10 @@ public record Telegraph(Shape shape, Vec3 at, float yaw, float length, float wid
 	private static final double COVER_HEIGHT = 1.5;
 	/** 위에서 비스듬히 쏘는 공격이 막은 것 뒤에서 닿지 않는 거리 */
 	private static final double SHADOW = 3;
+	/** 몸 밖에서 시작하는 공격: 이 높이에서 몸과 시작점 사이가 막혔으면(기둥) 나가지 않는다 */
+	private static final double NECK_HEIGHT = 5;
+	/** 머리 바로 밑에 놓은 블록은 막지 못한다 */
+	public static final double HEAD_ROOM = 1;
 
 	public enum Shape {
 		CIRCLE, RING, CONE, LINE;
@@ -61,23 +66,30 @@ public record Telegraph(Shape shape, Vec3 at, float yaw, float length, float wid
 			ByteBufCodecs.idMapper(Kind.BY_ID, Kind::ordinal), Telegraph::kind,
 			ByteBufCodecs.idMapper(Cover.BY_ID, Cover::ordinal), Telegraph::cover,
 			ByteBufCodecs.VAR_INT, Telegraph::follow,
+			Vec3.STREAM_CODEC, Telegraph::offset,
 			Telegraph::new);
 
 	public Telegraph(Shape shape, Vec3 at, float yaw, float length, float width, int ticks, Kind kind) {
-		this(shape, at, yaw, length, width, ticks, kind, Cover.NONE, -1);
+		this(shape, at, yaw, length, width, ticks, kind, Cover.NONE, -1, Vec3.ZERO);
 	}
 
 	public Telegraph covered(Cover cover) {
-		return new Telegraph(shape, at, yaw, length, width, ticks, kind, cover, follow);
+		return new Telegraph(shape, at, yaw, length, width, ticks, kind, cover, follow, offset);
+	}
+
+	/** 몸에서 offset만큼 떨어진 곳에서 시작한다 */
+	public Telegraph from(Vec3 offset) {
+		return new Telegraph(shape, at.subtract(this.offset).add(offset), yaw, length, width, ticks, kind, cover, follow, offset);
 	}
 
 	/** 다 찰 때까지 entity와 함께 움직인다. 방향은 그대로 */
 	public Telegraph following(Entity entity) {
-		return new Telegraph(shape, at, yaw, length, width, ticks, kind, cover, entity.getId());
+		return new Telegraph(shape, at, yaw, length, width, ticks, kind, cover, entity.getId(), offset);
 	}
 
-	public Telegraph at(Vec3 at) {
-		return new Telegraph(shape, at, yaw, length, width, ticks, kind, cover, follow);
+	/** 몸이 body로 옮겨 갔을 때 */
+	public Telegraph at(Vec3 body) {
+		return new Telegraph(shape, body.add(offset), yaw, length, width, ticks, kind, cover, follow, offset);
 	}
 
 	/** 발이 feet에 있으면 블록에 막히지 않고 닿는지. 범위 안인지는 보지 않는다 */
@@ -85,9 +97,20 @@ public record Telegraph(Shape shape, Vec3 at, float yaw, float length, float wid
 		Vec3 to = feet.add(0, COVER_HEIGHT, 0);
 		return switch (cover) {
 			case NONE -> true;
-			case SIGHT -> open(level, at.add(0, COVER_HEIGHT, 0), to);
+			case SIGHT -> free(level) && open(level, sight(to), to);
 			case SHADOW -> open(level, to.subtract(Vec3.directionFromRotation(0, yaw).scale(SHADOW)), to);
 		};
+	}
+
+	/** 몸에서 시작점까지 목을 뻗을 수 있는지 */
+	public boolean free(BlockGetter level) {
+		return offset.equals(Vec3.ZERO) || open(level, at.subtract(offset).add(0, NECK_HEIGHT, 0), at.add(0, NECK_HEIGHT, 0));
+	}
+
+	private Vec3 sight(Vec3 to) {
+		Vec3 from = at.add(0, COVER_HEIGHT, 0);
+		Vec3 way = to.subtract(from);
+		return offset.equals(Vec3.ZERO) ? from : from.add(way.scale(Math.min(1, HEAD_ROOM / Math.max(0.01, way.length()))));
 	}
 
 	private static boolean open(BlockGetter level, Vec3 from, Vec3 to) {

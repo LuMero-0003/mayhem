@@ -26,6 +26,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.Projectile;
@@ -57,10 +58,14 @@ public final class EnderDragon {
 
 	/** 브레스: 숨을 머금는 동안(예고) 제자리, 뿜는 동안 절반 속도 */
 	private static final int[] INHALE_TICKS = {20, 12};
-	private static final float[] BREATH_REACH = {9, 11};
+	/** 입에서부터 */
+	private static final float[] BREATH_REACH = {8, 9};
 	private static final float[] BREATH_ANGLE = {70, 45};
 	/** 2페이즈의 두 갈래가 가운데에서 벌어진 각도 */
 	private static final float BREATH_SPREAD = 37.5F;
+	/** 뿜는 자세({@link DragonRig})에서 몸 가운데부터 목이 갈라지는 곳까지, 거기서 입까지 */
+	private static final double NECK_ROOT = 2.25;
+	private static final double NECK_LENGTH = 5.85;
 	private static final float BREATH_DAMAGE = 4;
 	private static final int BREATH_HITS = 3;
 	/** 한 번 닿고 다음에 닿을 때까지 */
@@ -77,7 +82,7 @@ public final class EnderDragon {
 	private static final int RUSH_AGAIN_RUN = 7;
 	private static final float RUSH_LENGTH = 28;
 	private static final float RUSH_AGAIN_LENGTH = 14;
-	private static final float RUSH_WIDTH = 8;
+	public static final float RUSH_WIDTH = 8;
 	private static final float[] RUSH_DAMAGE = {12, 15};
 	private static final float RUSH_AGAIN_DAMAGE = 9;
 	private static final double[] RUSH_PUSH = {1.6, 1.85};
@@ -155,7 +160,7 @@ public final class EnderDragon {
 		Telegraph cone = new Telegraph(Telegraph.Shape.CONE, boss.position(), yaw, CLAW_REACH, CLAW_ANGLE, ticks, Telegraph.Kind.DAMAGE);
 		Telegraphs.cast(boss, cone.following(boss), targets -> {
 			sound(boss, "claw");
-			DragonFx.spawn(boss, DragonFx.CLAW, boss.position(), CLAW_REACH, 11, yaw, swing == 0 ? 30 : -30);
+			DragonFx.spawn(boss, DragonFx.CLAW, boss.position(), CLAW_REACH, 18, yaw, swing == 0 ? 30 : -30);
 			targets.forEach(target -> strike(boss, target, CLAW, CLAW_DAMAGE));
 		});
 		return true;
@@ -170,14 +175,20 @@ public final class EnderDragon {
 		breathe(boss, yaw, stage, 0);
 	}
 
-	/** 브레스가 닿는 범위. side = 1페이즈 0, 2페이즈는 왼쪽 머리 -1과 오른쪽 머리 1 */
+	/** 몸이 at에 있을 때 브레스가 닿는 범위. 입에서 시작한다. side = 1페이즈 0, 2페이즈는 왼쪽 머리 -1과 오른쪽 머리 1 */
 	public static Telegraph breathCone(Vec3 at, float yaw, int stage, int side) {
 		return breathCone(at, yaw, stage, side, 0, Telegraph.Kind.DAMAGE);
 	}
 
 	private static Telegraph breathCone(Vec3 at, float yaw, int stage, int side, int ticks, Telegraph.Kind kind) {
 		return new Telegraph(Telegraph.Shape.CONE, at, yaw + side * BREATH_SPREAD, BREATH_REACH[stage], BREATH_ANGLE[stage], ticks, kind)
-				.covered(Telegraph.Cover.SIGHT);
+				.covered(Telegraph.Cover.SIGHT).from(mouth(yaw, side));
+	}
+
+	/** 뿜는 동안 몸에서 입까지(수평) */
+	private static Vec3 mouth(float yaw, int side) {
+		return Vec3.directionFromRotation(0, yaw).scale(NECK_ROOT)
+				.add(Vec3.directionFromRotation(0, yaw + side * DragonRig.NECK_SPREAD * Mth.RAD_TO_DEG).scale(NECK_LENGTH));
 	}
 
 	/**
@@ -211,7 +222,10 @@ public final class EnderDragon {
 				sound(boss, beat > 0 ? "breath_on" : stage == 0 ? "breath" : "breath_2");
 				for (int each : sides) {
 					Telegraph flame = breathCone(boss.position(), yaw, stage, each);
-					DragonFx.spawn(boss, DragonFx.BREATH, flame.at(), flame.length(), BREATH_BEAT + 14, flame.yaw(), flame.width());
+					if (!flame.free(boss.level())) {
+						continue;
+					}
+					DragonFx.spawn(boss, DragonFx.BREATH, flame.at(), flame.length(), BREATH_BEAT + DragonFx.LINGER, flame.yaw(), flame.width());
 				}
 				hit.forEach(target -> burn(boss, target));
 				// 이번에 판이 끝났거나 쓰러졌으면 더 뿜지 않는다

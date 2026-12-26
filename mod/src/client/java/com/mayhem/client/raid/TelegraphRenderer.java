@@ -91,7 +91,7 @@ public final class TelegraphRenderer {
 	private static Shown follow(ClientLevel level, Shown shown) {
 		Telegraph telegraph = shown.telegraph();
 		Entity followed = followed(level, shown, 0);
-		if (followed == null || followed.position().distanceToSqr(telegraph.at()) < 0.01) {
+		if (followed == null || followed.position().add(telegraph.offset()).distanceToSqr(telegraph.at()) < 0.01) {
 			return shown;
 		}
 		Telegraph moved = telegraph.at(followed.position());
@@ -168,7 +168,7 @@ public final class TelegraphRenderer {
 			Entity followed = followed(Minecraft.getInstance().level, shown, partial);
 			if (followed != null) {
 				// 몸과 함께 매끄럽게. 높이는 칸을 맞춘 바닥 그대로
-				Vec3 body = followed.getPosition(partial);
+				Vec3 body = followed.getPosition(partial).add(shown.telegraph().offset());
 				at = new Vec3(body.x, at.y, body.z);
 			}
 			float time = ticks - shown.start() + partial;

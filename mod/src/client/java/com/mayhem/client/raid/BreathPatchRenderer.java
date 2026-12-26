@@ -25,18 +25,19 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
- * 바닥에 남은 용의 숨결 장판. 서버가 판정하는 칸을 그대로 보라색으로 덮는다. 공격 예고(테두리가 있는 빨강)와 헷갈리지 않게 테두리가 없다.
+ * 바닥에 남은 용의 숨결 장판. 서버가 판정하는 칸을 얼룩진 숨결 무늬로 덮고 바닐라 용의 숨결 입자를 피운다. 공격 예고(테두리가 있는 빨강)와 헷갈리지 않게 테두리가 없다.
  * 여러 장판이 겹친 칸도 한 번만 그린다(피해도 겹치지 않는다).
  */
 public final class BreathPatchRenderer {
-	private static final Identifier WHITE = Mayhem.id("textures/fx/white.png");
+	private static final Identifier HAZE = Mayhem.id("textures/fx/void_sheet.png");
 	private static final int FULL_BRIGHT = 0xF000F0;
-	private static final int RED = 0x8A;
-	private static final int GREEN = 0x2B;
-	private static final int BLUE = 0xE2;
+	/** 무늬 한 장이 덮는 칸 수 */
+	private static final int TILE = 4;
 	private static final float FADE = 6;
 	/** 이만큼의 칸마다 tick에 입자 하나 */
-	private static final int CELLS_PER_PARTICLE = 60;
+	private static final int CELLS_PER_PARTICLE = 14;
+	/** 넓은 비행 장판에서도 tick마다 이보다 많이 만들지 않는다 */
+	private static final int MAX_PARTICLES = 50;
 
 	private static final class Cell {
 		final float top;
@@ -116,8 +117,9 @@ public final class BreathPatchRenderer {
 		ticks++;
 		CELLS.values().removeIf(cell -> cell.end >= 0 && ticks - cell.end > FADE);
 		var random = minecraft.level.getRandom();
+		int spread = Math.max(CELLS_PER_PARTICLE, CELLS.size() / MAX_PARTICLES);
 		CELLS.forEach((key, cell) -> {
-			if (cell.end < 0 && random.nextInt(CELLS_PER_PARTICLE) == 0) {
+			if (cell.end < 0 && random.nextInt(spread) == 0) {
 				BlockPos pos = BlockPos.of(key);
 				minecraft.level.addParticle(PowerParticleOption.create(ParticleTypes.DRAGON_BREATH, 1F), pos.getX() + random.nextDouble(),
 						pos.getY() + cell.top + 0.1, pos.getZ() + random.nextDouble(), 0, 0.02, 0);
@@ -136,7 +138,7 @@ public final class BreathPatchRenderer {
 		PoseStack poseStack = context.poseStack();
 		poseStack.pushPose();
 		poseStack.translate(origin.getX() - camera.x, origin.getY() - camera.y, origin.getZ() - camera.z);
-		context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.entityTranslucentEmissive(WHITE),
+		context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.entityTranslucentEmissive(HAZE),
 				(pose, buffer) -> CELLS.forEach((key, cell) -> draw(pose, buffer, BlockPos.of(key), cell, origin, time)));
 		poseStack.popPose();
 	}
@@ -146,19 +148,22 @@ public final class BreathPatchRenderer {
 		float x = pos.getX() - origin.getX();
 		float y = pos.getY() - origin.getY() + cell.top + 0.015F;
 		float z = pos.getZ() - origin.getZ();
-		vertex(pose, buffer, x, y, z, 0, 0, alpha(pos.getX(), pos.getZ(), time) * fade);
-		vertex(pose, buffer, x, y, z + 1, 0, 1, alpha(pos.getX(), pos.getZ() + 1, time) * fade);
-		vertex(pose, buffer, x + 1, y, z + 1, 1, 1, alpha(pos.getX() + 1, pos.getZ() + 1, time) * fade);
-		vertex(pose, buffer, x + 1, y, z, 1, 0, alpha(pos.getX() + 1, pos.getZ(), time) * fade);
+		float u = Math.floorMod(pos.getX(), TILE) / (float) TILE;
+		float v = Math.floorMod(pos.getZ(), TILE) / (float) TILE;
+		float step = 1F / TILE;
+		vertex(pose, buffer, x, y, z, u, v, alpha(pos.getX(), pos.getZ(), time) * fade);
+		vertex(pose, buffer, x, y, z + 1, u, v + step, alpha(pos.getX(), pos.getZ() + 1, time) * fade);
+		vertex(pose, buffer, x + 1, y, z + 1, u + step, v + step, alpha(pos.getX() + 1, pos.getZ() + 1, time) * fade);
+		vertex(pose, buffer, x + 1, y, z, u + step, v, alpha(pos.getX() + 1, pos.getZ(), time) * fade);
 	}
 
 	/** 꼭짓점마다의 물결이라 칸 사이가 이어진다 */
 	private static float alpha(int x, int z, float time) {
-		return 0.42F + 0.08F * (float) Math.sin(x * 0.9 + z * 0.6 + time * 0.12);
+		return 0.75F + 0.1F * (float) Math.sin(x * 0.9 + z * 0.6 + time * 0.12);
 	}
 
 	private static void vertex(PoseStack.Pose pose, VertexConsumer buffer, float x, float y, float z, float u, float v, float alpha) {
-		buffer.addVertex(pose, x, y, z).setColor(RED, GREEN, BLUE, Math.round(alpha * 255)).setUv(u, v)
+		buffer.addVertex(pose, x, y, z).setColor(1F, 1F, 1F, alpha).setUv(u, v)
 				.setOverlay(OverlayTexture.NO_OVERLAY).setLight(FULL_BRIGHT).setNormal(pose, 0, 1, 0);
 	}
 }

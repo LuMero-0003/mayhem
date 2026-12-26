@@ -4,25 +4,21 @@ import com.mayhem.Mayhem;
 import com.mayhem.raid.boss.DragonCrystal;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.math.Axis;
 import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.entity.EndCrystalRenderer;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.client.renderer.entity.state.ThrownItemRenderState;
-import net.minecraft.client.renderer.item.ItemModelResolver;
+import net.minecraft.client.renderer.entity.state.EndCrystalRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.item.ItemDisplayContext;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
-/** 엔드 수정(임시 모습): 바닐라 엔드 수정 아이템을 크게 띄워 돌린다. 맞을수록 작아지고, 이어진 수정까지 보라색 광선을 그린다. */
+/** 엔드 수정: 바닐라 엔드 수정 엔티티의 모습 그대로(바닐라 렌더러에 맡긴다). 맞을수록 작아지고, 이어진 수정까지 보라색 광선을 그린다. */
 public class DragonCrystalRenderer extends EntityRenderer<DragonCrystal, DragonCrystalRenderer.State> {
 	private static final Identifier BEAM = Mayhem.id("textures/fx/void_beam.png");
 	private static final int FULL_BRIGHT = 0xF000F0;
@@ -31,17 +27,17 @@ public class DragonCrystalRenderer extends EntityRenderer<DragonCrystal, DragonC
 	/** 광선이 닿는 다른 수정까지의 거리를 넉넉히 */
 	private static final double REACH = 16;
 
-	public static class State extends ThrownItemRenderState {
-		float time;
+	public static class State extends EndCrystalRenderState {
 		float size;
 		@Nullable Vec3 beam;
 	}
 
-	private final ItemModelResolver items;
+	private final EndCrystalRenderer vanilla;
 
 	public DragonCrystalRenderer(EntityRendererProvider.Context context) {
 		super(context);
-		this.items = context.getItemModelResolver();
+		this.vanilla = new EndCrystalRenderer(context);
+		this.shadowRadius = 0.5F;
 	}
 
 	@Override
@@ -52,9 +48,7 @@ public class DragonCrystalRenderer extends EntityRenderer<DragonCrystal, DragonC
 	@Override
 	public void extractRenderState(DragonCrystal entity, State state, float partialTick) {
 		super.extractRenderState(entity, state, partialTick);
-		items.updateForNonLiving(state.item, new ItemStack(Items.END_CRYSTAL), ItemDisplayContext.FIXED, entity);
-		state.time = entity.tickCount + partialTick;
-		state.size = 1.6F + 0.6F * entity.hits() / DragonCrystal.MAX_HITS;
+		state.size = 0.75F + 0.35F * entity.hits() / DragonCrystal.MAX_HITS;
 		Entity link = entity.link();
 		state.beam = link == null ? null : link.position().subtract(entity.position());
 	}
@@ -67,10 +61,9 @@ public class DragonCrystalRenderer extends EntityRenderer<DragonCrystal, DragonC
 	@Override
 	public void submit(State state, PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState camera) {
 		poseStack.pushPose();
-		poseStack.translate(0, BEAM_HEIGHT + 0.12 * Math.sin(state.time * 0.12), 0);
-		poseStack.rotate(Axis.YP.rotationDegrees(state.time * 4));
 		poseStack.scale(state.size, state.size, state.size);
-		state.item.submit(poseStack, collector, FULL_BRIGHT, OverlayTexture.NO_OVERLAY, state.outlineColor);
+		// 이름표 등 공통 부분까지 바닐라가 그린다
+		vanilla.submit(state, poseStack, collector, camera);
 		poseStack.popPose();
 		if (state.beam != null) {
 			Vec3 from = new Vec3(0, BEAM_HEIGHT, 0);
@@ -79,14 +72,13 @@ public class DragonCrystalRenderer extends EntityRenderer<DragonCrystal, DragonC
 			Vec3 flat = way.cross(new Vec3(0, 1, 0)).normalize().scale(BEAM_HALF);
 			Vec3 tall = new Vec3(0, BEAM_HALF * 0.7, 0);
 			// 1초에 한 번 넘게 흐르는 물결
-			float flow = -(state.time * 0.06F % 1);
+			float flow = -(state.ageInTicks * 0.06F % 1);
 			float end = flow + (float) state.beam.length() / 5;
 			collector.submitCustomGeometry(poseStack, RenderTypes.entityTranslucentEmissive(BEAM), (pose, buffer) -> {
 				band(pose, buffer, from, to, flat, new Vec3(0, 1, 0), flow, end);
 				band(pose, buffer, from, to, tall, flat.normalize(), flow, end);
 			});
 		}
-		super.submit(state, poseStack, collector, camera);
 	}
 
 	/** 광선 텍스처를 길이로 되풀이한 띠(양면) */

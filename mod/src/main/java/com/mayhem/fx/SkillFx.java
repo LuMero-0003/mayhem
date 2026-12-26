@@ -102,7 +102,7 @@ public class SkillFx extends Entity {
 	/** 정해진 지점에 그대로 있고, 따라갈 대상은 시작점(손·머리 위)으로만 쓰는 이펙트 */
 	public static boolean anchored(String kind) {
 		return "grapple".equals(kind) || "giant_boulder".equals(kind)
-				|| kind.startsWith(DragonFx.PREFIX) && !DragonFx.BREATH.equals(kind);
+				|| kind.startsWith(DragonFx.PREFIX);
 	}
 
 	public Entity followed() {
