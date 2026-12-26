@@ -7,6 +7,12 @@ A mod for Minecraft with augment-based survival multiplayer, plus its launchers.
 >
 > Minecraft 공식 제품이 아니며, Mojang 또는 Microsoft의 승인을 받거나 제휴하지 않았습니다.
 
+## 게임 모드
+
+- **야생**: 증강을 모으며 정해 둔 목표를 달성합니다. 협동과 개인전이 있습니다.
+- **배틀로얄**: 줄어드는 자기장 안에서 마지막까지 살아남습니다. 팀전도 됩니다.
+- **보스전 (베타)**: 한 명이 거대한 보스가 되고, 나머지는 14개 직업 중 하나를 골라 토벌대로 맞섭니다. 첫 보스는 파성거인입니다.
+
 ## 설치
 
 Minecraft: Java Edition과 공식 런처가 필요합니다. [Releases](https://github.com/LuMero-0003/mayhem/releases/latest)에서 받으세요.
