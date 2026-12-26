@@ -35,6 +35,8 @@ public final class DamageNumbers {
 	private static final float MULTIPLIER_SCALE = 0.22F;
 	/** 보스전의 보스: 이보다 멀면 거리에 비례해 키워 화면에서 같은 크기로 보인다(칸) */
 	private static final double BOSS_NEAR = 7;
+	/** 보스가 보는 숫자: 탑뷰 카메라가 멀어 두 배로 */
+	private static final float BOSS_VIEW = 2;
 
 	private record Entry(Vec3 at, String text, float multiplier, boolean crit, float part, boolean boss, double drift) {
 		int color() {
@@ -91,6 +93,15 @@ public final class DamageNumbers {
 		LIVE.clear();
 	}
 
+	/** 글자를 키우는 배율. atBoss = 보스가 맞은 숫자 */
+	public static float zoom(boolean atBoss, Vec3 at) {
+		if (com.mayhem.client.raid.TopView.boss()) {
+			return BOSS_VIEW;
+		}
+		var player = Minecraft.getInstance().player;
+		return atBoss && player != null ? (float) Math.max(1, player.getEyePosition().distanceTo(at) / BOSS_NEAR) : 1F;
+	}
+
 	public static void tick(Minecraft minecraft) {
 		LIVE.removeIf(live -> ++live.age >= LIFE);
 		if (LIVE.isEmpty() || minecraft.level == null) {
@@ -104,8 +115,7 @@ public final class DamageNumbers {
 				// 처음엔 빠르게, 점점 느리게 떠오른다
 				Vec3 at = e.at().add(e.drift() * t, RISE * (1 - Math.pow(1 - t, 1.8)), 0);
 				float pop = e.crit() ? CRIT_SCALE * (1F + 0.35F * Math.max(0F, 1F - live.age / 4F)) : e.part() > 1 ? CRIT_SCALE : NUMBER_SCALE;
-				float far = e.boss() && minecraft.player != null
-						? (float) Math.max(1, minecraft.player.getEyePosition().distanceTo(at) / BOSS_NEAR) : 1F;
+				float far = zoom(e.boss(), at);
 				Gizmos.billboardText(e.text(), at,
 						TextGizmo.Style.forColorAndCentered(ARGB.multiplyAlpha(e.color(), alpha)).withScale(pop * far))
 						.setAlwaysOnTop();

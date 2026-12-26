@@ -191,6 +191,7 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		});
 		context.waitTicks(6);
 		context.takeScreenshot(TestScreenshotOptions.of("raid_part_numbers"));
+		require(context.computeOnClient(mc -> com.mayhem.client.fx.DamageNumbers.zoom(false, mc.player.getEyePosition())) == 1F, "normal numbers for hunters");
 		view(context, world, "raid_model_front", 40, 20, 28, -22F, 8F);
 		String[] names = {"giant_leap", "giant_fist", "giant_slam", "giant_upheaval", "giant_boulder", "giant_charge", "roar", "stun", "sealed"};
 		int[] ticks = {24, 9, 12, 16, 28, 18, 10, 60, 0};
@@ -585,6 +586,8 @@ public class RaidClientGameTest implements FabricClientGameTest {
 			ServerPlayer bot = s.getPlayerList().getPlayerByName("Hunter");
 			return bot.getHealth() + bot.getAbsorptionAmount();
 		});
+		context.takeScreenshot(TestScreenshotOptions.of("raid_boss_numbers"));
+		require(context.computeOnClient(mc -> com.mayhem.client.fx.DamageNumbers.zoom(false, mc.player.getEyePosition())) == 2F, "twice as large on the boss's screen");
 		require(after < before, "the fist hits the hunter, " + before + " -> " + after);
 		// 봇이 마지막 한 방
 		world.getServer().runOnServer(s -> {
