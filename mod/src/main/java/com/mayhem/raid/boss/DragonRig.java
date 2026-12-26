@@ -28,6 +28,8 @@ public final class DragonRig extends BossRig {
 	private static final float[] TIP_FOLD = {3, -31, -22};
 	private static final float[] SPREAD = {-30, 12, -8};
 	private static final float[] TIP_SPREAD = {-6, 0, 12};
+	/** 목을 앞으로 숙인 각도(도). 더 들면 머리가 근접 공격에 닿지 않는다 */
+	private static final float NECK = 18;
 	/** 2페이즈의 두 목이 벌어진 각도 */
 	private static final float NECK_SPREAD = 35 * Mth.DEG_TO_RAD;
 	/** 내리치는 데 걸리는 tick */
@@ -35,10 +37,10 @@ public final class DragonRig extends BossRig {
 	private static final float RECOVER = 8;
 
 	private final Joint body = joint(null, "body", 0, -12, 0, 0, 0, 0);
-	private final Joint neck = joint(body, "neck", 0, -26, -18, 50, 0, 0);
-	private final Joint head = joint(neck, "head", 0, -26, -48, -50, 0, 0);
-	private final Joint neck2 = joint(body, "neck2", 0, -26, -18, 50, 0, 0);
-	private final Joint head2 = joint(neck2, "head2", 0, -26, -48, -50, 0, 0);
+	private final Joint neck = joint(body, "neck", 0, -26, -18, NECK, 0, 0);
+	private final Joint head = joint(neck, "head", 0, -26, -48, -NECK, 0, 0);
+	private final Joint neck2 = joint(body, "neck2", 0, -26, -18, NECK, 0, 0);
+	private final Joint head2 = joint(neck2, "head2", 0, -26, -48, -NECK, 0, 0);
 	private final Joint jaw = joint(head, "jaw", 0, -18, -48, 0, 0, 0);
 	private final Joint jaw2 = joint(head2, "jaw2", 0, -18, -48, 0, 0, 0);
 	private final Joint leftWing = joint(body, "wing_left", 11, -31, -8, FOLD[0], FOLD[1], FOLD[2]);
@@ -51,13 +53,13 @@ public final class DragonRig extends BossRig {
 	private final Joint rightArm = joint(body, "leg_front_right", -9, -12, -12, 0, 0, 0);
 	private final Joint leftLeg = joint(body, "leg_back_left", 10, -12, 16, 0, 0, 0);
 	private final Joint rightLeg = joint(body, "leg_back_right", -10, -12, 16, 0, 0, 0);
-	private final Joint leftForearm = joint(leftArm, "shin_front_left", 18, 5, -17, 0, 0, 0);
-	private final Joint rightForearm = joint(rightArm, "shin_front_right", -18, 5, -17, 0, 0, 0);
-	private final Joint leftShin = joint(leftLeg, "shin_back_left", 18, 5, 14, 0, 0, 0);
-	private final Joint rightShin = joint(rightLeg, "shin_back_right", -18, 5, 14, 0, 0, 0);
+	private final Joint leftForearm = joint(leftArm, "shin_front_left", 15, 5, -17, 0, 0, 0);
+	private final Joint rightForearm = joint(rightArm, "shin_front_right", -15, 5, -17, 0, 0, 0);
+	private final Joint leftShin = joint(leftLeg, "shin_back_left", 15, 5, 14, 0, 0, 0);
+	private final Joint rightShin = joint(rightLeg, "shin_back_right", -15, 5, 14, 0, 0, 0);
 
 	public DragonRig() {
-		box(Part.TORSO, body, ALWAYS, -12, -36, -20, 24, 40, 48);
+		box(Part.TORSO, body, ALWAYS, -10, -36, -22, 20, 34, 48);
 		box(Part.TORSO, neck, ALWAYS, -7, -35, -48, 14, 18, 30);
 		box(Part.HEAD, head, ALWAYS, -9, -32, -77, 18, 14.5, 31);
 		box(Part.HEAD, jaw, ALWAYS, -6, -18.5, -77, 12, 5, 31);
@@ -68,16 +70,16 @@ public final class DragonRig extends BossRig {
 		box(Part.WING, leftTip, ALWAYS, 45, -33, -10, 27, 4, 38);
 		box(Part.WING, rightWing, ALWAYS, -46, -33, -11, 35, 4, 34);
 		box(Part.WING, rightTip, ALWAYS, -72, -33, -10, 27, 4, 38);
-		box(Part.TAIL, tail, ALWAYS, -7, -28, 23, 14, 15, 30);
+		box(Part.TAIL, tail, ALWAYS, -6, -27, 23, 12, 14, 30);
 		box(Part.TAIL, tailTip, ALWAYS, -8, -28, 52, 16, 16, 21);
-		box(Part.LEG, leftArm, ALWAYS, 8, -18, -24, 17, 28, 20);
-		box(Part.LEG, rightArm, ALWAYS, -25, -18, -24, 17, 28, 20);
-		box(Part.LEG, leftForearm, ALWAYS, 12, 5, -34, 14, 19, 21);
-		box(Part.LEG, rightForearm, ALWAYS, -26, 5, -34, 14, 19, 21);
-		box(Part.LEG, leftLeg, ALWAYS, 8, -18, 6, 17, 28, 18);
-		box(Part.LEG, rightLeg, ALWAYS, -25, -18, 6, 17, 28, 18);
-		box(Part.LEG, leftShin, ALWAYS, 12, 5, 5, 14, 19, 20);
-		box(Part.LEG, rightShin, ALWAYS, -26, 5, 5, 14, 19, 20);
+		box(Part.LEG, leftArm, ALWAYS, 7, -18, -24, 14, 28, 20);
+		box(Part.LEG, rightArm, ALWAYS, -21, -18, -24, 14, 28, 20);
+		box(Part.LEG, leftForearm, ALWAYS, 9, 5, -34, 14, 19, 21);
+		box(Part.LEG, rightForearm, ALWAYS, -23, 5, -34, 14, 19, 21);
+		box(Part.LEG, leftLeg, ALWAYS, 7, -18, 6, 14, 28, 18);
+		box(Part.LEG, rightLeg, ALWAYS, -21, -18, 6, 14, 28, 18);
+		box(Part.LEG, leftShin, ALWAYS, 9, 5, 5, 14, 19, 20);
+		box(Part.LEG, rightShin, ALWAYS, -23, 5, 5, 14, 19, 20);
 	}
 
 	@Override
@@ -172,15 +174,15 @@ public final class DragonRig extends BossRig {
 				body.xRot += 0.5F * open;
 			}
 			case INHALE -> {
-				breath(-0.55F * smooth(t / hit), 0);
+				breath(-0.2F * smooth(t / hit), 0);
 				jaws(0.25F * smooth(t / hit));
 			}
 			case EnderDragon.BREATH -> {
-				breath(-0.55F * (1 - smooth(t / 4)) + 0.12F * smooth(t / 4), 0.05F * Mth.sin(age * 1.9F));
+				breath(-0.2F * (1 - smooth(t / 4)) + 0.45F * smooth(t / 4), 0.05F * Mth.sin(age * 1.9F));
 				jaws(0.25F + 0.3F * smooth(t / 3));
 			}
 			case EnderDragon.BREATH + BossAction.END -> {
-				breath(0.12F * (1 - smooth(t / RECOVER)), 0);
+				breath(0.45F * (1 - smooth(t / RECOVER)), 0);
 				jaws(0.55F * (1 - smooth(t / RECOVER)));
 			}
 			default -> {
@@ -218,10 +220,10 @@ public final class DragonRig extends BossRig {
 	private void glide(float k, float age) {
 		spread(k, -0.1F + 0.06F * Mth.sin(age * 0.8F));
 		body.y -= 6 * k;
-		neck.xRot += 0.35F * k;
-		neck2.xRot += 0.35F * k;
-		head.xRot -= 0.35F * k;
-		head2.xRot -= 0.35F * k;
+		neck.xRot += 0.15F * k;
+		neck2.xRot += 0.15F * k;
+		head.xRot -= 0.15F * k;
+		head2.xRot -= 0.15F * k;
 		leftArm.xRot += 1.1F * k;
 		rightArm.xRot += 1.1F * k;
 		leftLeg.xRot += 1.2F * k;
@@ -236,10 +238,10 @@ public final class DragonRig extends BossRig {
 	private void lie(float k) {
 		body.y += 16 * k;
 		body.zRot += 0.06F * k;
-		neck.xRot -= 0.35F * k;
-		neck2.xRot -= 0.35F * k;
-		head.xRot += 0.35F * k;
-		head2.xRot += 0.35F * k;
+		neck.xRot += 0.2F * k;
+		neck2.xRot += 0.2F * k;
+		head.xRot -= 0.2F * k;
+		head2.xRot -= 0.2F * k;
 		// 몸이 내려간 만큼 다리를 접고 발은 바닥에 붙인다
 		leftArm.xRot -= 1.25F * k;
 		rightArm.xRot -= 1.25F * k;
@@ -254,10 +256,10 @@ public final class DragonRig extends BossRig {
 	/** 목을 들고 날개를 편다 */
 	private void roar(float k, float age) {
 		float shake = 0.04F * k * Mth.sin(age * 2.4F);
-		neck.xRot -= 0.9F * k;
-		neck2.xRot -= 0.9F * k;
-		head.xRot += 0.5F * k;
-		head2.xRot += 0.5F * k;
+		neck.xRot -= 0.5F * k;
+		neck2.xRot -= 0.5F * k;
+		head.xRot += 0.15F * k;
+		head2.xRot += 0.15F * k;
 		jaws(0.5F * k);
 		head.zRot += shake;
 		head2.zRot -= shake;

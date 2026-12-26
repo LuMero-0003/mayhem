@@ -339,11 +339,14 @@ public class DragonGameTests {
 	@GameTest
 	public void dragonHeadIsInReach(GameTestHelper helper) {
 		ServerPlayer boss = dragon(helper, 1);
-		check(helper, partAt(boss, 0, 2.9) == BossRig.Part.HEAD, "one head in front, got " + partAt(boss, 0, 2.9));
-		check(helper, partAt(boss, 2.2, 2.9) != BossRig.Part.HEAD, "only one");
+		check(helper, partAt(boss, 0, 4.2) == BossRig.Part.HEAD, "one head in front, got " + partAt(boss, 0, 4.2));
+		Vec3 eye = boss.position().add(0, 1.62, 7.5);
+		BossParts.Hit up = BossParts.clip(boss, eye, eye.add(0, 3, 0), 0);
+		check(helper, up != null && up.part() == BossRig.Part.HEAD, "a sword reaches it from the ground");
+		check(helper, partAt(boss, 2.2, 4.2) != BossRig.Part.HEAD, "only one");
 		secondPhase(helper, boss);
-		check(helper, partAt(boss, 2.2, 2.9) == BossRig.Part.HEAD && partAt(boss, -2.2, 2.9) == BossRig.Part.HEAD, "two heads");
-		check(helper, partAt(boss, 0, 2.9) != BossRig.Part.HEAD, "with a gap");
+		check(helper, partAt(boss, 2.2, 4.2) == BossRig.Part.HEAD && partAt(boss, -2.2, 4.2) == BossRig.Part.HEAD, "two heads");
+		check(helper, partAt(boss, 0, 4.2) != BossRig.Part.HEAD, "with a gap");
 		endRaid(helper);
 		helper.succeed();
 	}
@@ -1419,7 +1422,8 @@ public class DragonGameTests {
 		boolean[] placed = RaidGameTests.placeArena(helper, id, slot);
 		BlockPos origin = Arena.origin(slot);
 		helper.startSequence().thenWaitUntil(() -> check(helper, placed[0], "placing")).thenExecute(() -> {
-			for (BlockPos at : List.of(def.boss(), def.camps().getFirst(), new BlockPos(0, 0, 0))) {
+			// 바이옴 경계는 시드에 따라 몇 칸 흔들리므로 모서리에서 조금 안쪽을 본다
+			for (BlockPos at : List.of(def.boss(), def.camps().getFirst(), new BlockPos(8, 0, 8))) {
 				check(helper, level.getBiome(origin.offset(at)).is(com.mayhem.Mayhem.id("end_isle")), "its own sky at " + at);
 			}
 			int scenery = 0;

@@ -30,45 +30,49 @@ def block(p,k,x,y,z,w,h,d,rot=None):
 
 
 body = part('body',None,(0,-12,0))
-block(body,'hide',0,-15,0,26,26,41)
-block(body,'rump',0,-16,17,22,20,17)
-block(body,'belly',0,-2,0,20,20,34)
+# 가슴은 깊고 허리로 갈수록 가늘게
+block(body,'hide',0,-17,-8,20,23,25)
+block(body,'waist',0,-19,11,16,17,17)
+block(body,'rump',0,-19,20,17,17,12)
+block(body,'belly',0,-7,-5,15,10,26)
 closed = part('breast',body,(0,-12,-19),mask=1)
-block(closed,'bib',0,-7,-19,21,25,10,(-14,0,0))
+block(closed,'bib',0,-10,-19,17,21,10,(-14,0,0))
 split = part('split',body,(0,-14,-20),mask=6)
-block(split,'rift',0,-8,-24,16,32,11)
-block(split,'gemHeart',0,-3,-32,5,21,6,(-10,0,-9))
+block(split,'rift',0,-10,-23,13,27,10)
+block(split,'gemHeart',0,-6,-30,5,21,6,(-10,0,-9))
 for s in (-1,1):
-    block(split,'gemFlare',4.6*s,-1,-32.3,3,11,4,(6,0,18*s))
-    block(split,'rib',9*s,-6,-28,4,29,6,(0,0,19*s))
-    block(body,'guard',15*s,-22,-14,12,12,16,(10,0,14*s))
-    block(body,'pauldron',16*s,-26,-14,14,7,18,(12,0,19*s))
-    block(body,'crest',13*s,-30,-15,6,8,14,(25,0,10*s))
+    block(split,'gemFlare',4.2*s,-4,-30.3,3,11,4,(6,0,18*s))
+    block(split,'rib',7.5*s,-9,-27,3,24,6,(0,0,19*s))
+    block(body,'guard',12*s,-23,-13,9,11,14,(10,0,14*s))
+    block(body,'pauldron',12.6*s,-26.5,-13,11,6,16,(12,0,19*s))
+    block(body,'crest',10.6*s,-30,-14,5,7,12,(25,0,10*s))
     block(body,'gemBud',6*s,-35,-5,4,12,5,(-10,0,12*s))
 
-for i,(z,y,w,h) in enumerate([(-16,-30,22,13),(-6,-32,23,22),(5,-31,22,15),
-                               (15,-29,20,12),(24,-25,16,9)]):
+for i,(z,y,w,h) in enumerate([(-16,-30,17,13),(-6,-32,18,22),(5,-31,17,15),
+                               (15,-29,15,12),(24,-25,13,9)]):
     block(body,'saddle'+str(i),0,y+2,z,w,7,12,(9,0,0))
     block(body,'gemSpine'+str(i),0,y+2-h/2,z,6,h,6,(-10,0,0))
 
+# 목을 앞으로 숙인 각도. 머리는 근접 공격이 닿는 높이에 둔다(DragonRig.NECK)
+NECK = 18
 for suffix in ('','2'):
-    n = part('neck'+suffix,body,(0,-26,-18),(50,0,0),6 if suffix else 7)
-    h = part('head'+suffix,n,(0,-26,-48),(-50,0,0))
+    n = part('neck'+suffix,body,(0,-26,-18),(NECK,0,0),6 if suffix else 7)
+    h = part('head'+suffix,n,(0,-26,-48),(-NECK,0,0))
     j = part('jaw'+suffix,h,(0,-18,-48))
     # 갈라진 목은 안쪽을 좁혀 공통 뿌리에 연결한다.
-    block(n,'sinew',0,-26,-37,12,13,24)
+    block(n,'sinew',0,-26,-36,11,13,26)
     if not suffix:
         mail = part('gorget',n,(0,-19,-37),mask=1)
-        block(mail,'throat',0,-19,-37,11,9,25)
+        block(mail,'throat',0,-20,-36,9,8,26)
     torn = part('torn'+suffix,n,(0,-19,-37),mask=6)
     block(torn,'throatSplit',-2.6 if suffix else 2.6,-20,-38,6,7,21)
     block(n,'rootScar',-2.1 if suffix else 2.1,-26,-24,9,12,16)
     if not suffix:
         collar = part('collar',n,(0,-26,-23),mask=1)
-        block(collar,'collarPlate',0,-26,-24,19,18,14)
+        block(collar,'collarPlate',0,-26,-23,15,16,13)
         block(collar,'gemNeck',0,-38,-25,5,11,5,(30,0,0))
-    block(n,'nape',0,-32.2,-34,16,6,10)
-    block(n,'ridge',0,-32,-43,14,5,9)
+    block(n,'nape',0,-31.8,-34,13,5,10)
+    block(n,'ridge',0,-31.6,-43,12,4,9)
     if not suffix:
         block(n,'gemPin',0,-35,-43,3,7,3,(35,0,0))
     block(n,'gemBurr',0,-37,-35,4,9,4,(32,0,0))
@@ -97,11 +101,11 @@ for suffix in ('','2'):
 
 tail = part('tail',body,(0,-20,22),(-15,0,0))
 tip = part('tail_tip',tail,(0,-20,52),(-3,0,0))
-for i,(z,w) in enumerate([(29,15),(38,13),(47,11),(55,9)]):
+for i,(z,w) in enumerate([(29,13),(38,11),(47,9),(55,8)]):
     p = tail if i<3 else tip
     block(p,'coil'+str(i),0,-20,z,w,w,12)
     block(p,'gemScale'+str(i),0,-20-w/2,z,4,5,6,(-16,0,0))
-block(tip,'cuff',0,-20,59,12,12,5)
+block(tip,'cuff',0,-20,59,10,10,5)
 block(tip,'gemClub',0,-20,65,11,11,11)
 block(tip,'gemCross',0,-20,64.8,19,6,6)
 block(tip,'gemSpike',0,-20,65,6,19,6)
@@ -126,18 +130,18 @@ for side,s in [('left',1),('right',-1)]:
         label = end+'_'+side
         knee = -17 if front else 14
         leg = part('leg_'+label,body,(x*s,-12,z))
-        shin = part('shin_'+label,leg,(18*s,5,knee))
-        block(leg,'haunch',15*s,-5,z,13,22,14,(-16 if front else -9,0,-19*s))
-        block(leg,'amethyst',18*s,2,knee,14,11,14,(-19,0,-13*s))
+        shin = part('shin_'+label,leg,(15*s,5,knee))
+        block(leg,'haunch',12.5*s,-6,z,10,22,12,(-16 if front else -9,0,-19*s))
+        block(leg,'amethyst',15*s,2,knee,11,11,12,(-19,0,-13*s))
         if not front:
-            block(leg,'hipStone',16.4*s,-10,17,8,10,11,(30,0,24*s))
+            block(leg,'hipStone',14*s,-11,17,6,10,10,(30,0,24*s))
         ankle = -24 if front else 21
-        block(shin,'shin',19*s,12,(ankle+knee)/2,10,18,10,(-26 if front else 26,0,0))
-        block(shin,'greave' if front else 'heelStone',19*s,12,ankle-2,11,7,9,(-20,0,0))
-        block(shin,'paw',19*s,20,ankle-2.15,14,8,13)
+        block(shin,'shin',16*s,12,(ankle+knee)/2,8,18,8,(-26 if front else 26,0,0))
+        block(shin,'greave' if front else 'heelStone',16*s,12,ankle-2,9,7,8,(-20,0,0))
+        block(shin,'paw',16*s,20,ankle-2.15,12,8,13)
         for i in (-1,0,1):
-            block(shin,'toe',19*s+i*4.4,18.8,ankle-7.2,4,7,7)
-            block(shin,'claw',19*s+i*4.5,21.5,ankle-13.3+(i!=0),3,5,7)
+            block(shin,'toe',16*s+i*3.8,18.8,ankle-7.2,3,7,7)
+            block(shin,'claw',16*s+i*3.9,21.5,ankle-13.3+(i!=0),3,5,7)
 # 전개도의 빈 모서리에도 작은 부품을 넣는다.
 def pack(order):
     rows = [0]*512
@@ -337,7 +341,7 @@ def pixel(k,f,x,y,w,h,stage):
     val = 3.2 if top else 3-.9*y/max(1,h-1)
     if w>=12 and h>=8 and (x*2//w+y*2//h)%2:
         val -= .25
-    if k in ('sinew','hide','rump','skull','shin','haunch','hinge'):
+    if k in ('sinew','hide','waist','rump','skull','shin','haunch','hinge'):
         val -= .7
     if k in ('mouth','gullet','palate'):
         return blend(violet,.3+.5*top),0
@@ -414,7 +418,7 @@ def world(pt,p,pose):
 
 
 def angles(stage,mode):
-    pose = {'neck':(50,-35,0),'neck2':(50,35,0)} if stage else {}
+    pose = {'neck':(NECK,-35,0),'neck2':(NECK,35,0)} if stage else {}
     if mode in ('open','half'):
         blend = 1 if mode=='open' else .5
         for k,target in SPREAD.items():
@@ -424,9 +428,9 @@ def angles(stage,mode):
     if mode=='strike':
         pose.update(leg_front_left=(-90,0,0),shin_front_left=(40,0,0))
     if mode=='roar':
-        pose.update(neck=(20,pose.get('neck',(0,0,0))[1],0),neck2=(20,35,0),head=(-20,0,0),head2=(-20,0,0),jaw=(32,0,0),jaw2=(32,0,0))
+        pose.update(neck=(-11,pose.get('neck',(0,0,0))[1],0),neck2=(-11,35,0),head=(-9,0,0),head2=(-9,0,0),jaw=(32,0,0),jaw2=(32,0,0))
     if mode=='down':
-        pose.update(drop=16,neck=(37,0,0),head=(-37,0,0))
+        pose.update(drop=16,neck=(30,0,0),head=(-30,0,0))
         for k in PARTS:
             if k.startswith('leg_'):
                 # 무릎 높이를 5로 맞추고 발바닥은 수평으로 둔다.
