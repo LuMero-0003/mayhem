@@ -17,6 +17,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -233,13 +234,27 @@ public final class RaidHud implements HudElement {
 
 	private static void bossPanel(GuiGraphicsExtractor g, Font font) {
 		List<RaidStatePayload.Skill> skills = state.me().skills();
-		int left = (g.guiWidth() - skills.size() * (SLOT + SLOT_GAP) + SLOT_GAP) / 2;
+		var basic = state.me().basic();
+		int first = basic.isPresent() ? 1 : 0;
+		int left = (g.guiWidth() - (skills.size() + first) * (SLOT + SLOT_GAP) + SLOT_GAP) / 2;
+		int y = g.guiHeight() - SLOT - 8;
+		basic.ifPresent(skill -> {
+			slot(g, font, skill, left, y);
+			KeyMapping attack = Minecraft.getInstance().options.keyAttack;
+			if (attack.saveString().equals("key.mouse.left")) {
+				leftClick(g, left + SLOT - 10, y + SLOT - 12);
+			} else {
+				keyName(g, font, attack.getTranslatedKeyMessage(), left, y);
+			}
+		});
 		for (int i = 0; i < skills.size(); i++) {
-			slot(g, font, skills.get(i), i, left + i * (SLOT + SLOT_GAP), g.guiHeight() - SLOT - 8);
+			int x = left + (i + first) * (SLOT + SLOT_GAP);
+			slot(g, font, skills.get(i), x, y);
+			keyName(g, font, key(i), x, y);
 		}
 	}
 
-	private static void slot(GuiGraphicsExtractor g, Font font, RaidStatePayload.Skill skill, int index, int x, int y) {
+	private static void slot(GuiGraphicsExtractor g, Font font, RaidStatePayload.Skill skill, int x, int y) {
 		int remaining = Math.max(0, skill.remaining() - age);
 		int accent = remaining == 0 ? MayhemUi.ACCENT : MayhemUi.TEXT_MUTED;
 		g.fill(x, y, x + SLOT, y + SLOT, 0xD0101418);
@@ -251,7 +266,19 @@ public final class RaidHud implements HudElement {
 					x + SLOT / 2, y + 9, MayhemUi.TEXT);
 		}
 		MayhemUi.bevel(g, x, y, SLOT, SLOT, MayhemUi.withAlpha(accent, 0xC0), 0xA0000000);
-		Component key = key(index);
+	}
+
+	/** 왼쪽 단추에 색이 든 마우스(9×11) */
+	private static void leftClick(GuiGraphicsExtractor g, int x, int y) {
+		g.fill(x + 1, y, x + 8, y + 11, 0xFF101418);
+		g.fill(x, y + 1, x + 9, y + 10, 0xFF101418);
+		g.fill(x + 1, y + 1, x + 8, y + 10, MayhemUi.TEXT);
+		g.fill(x + 1, y + 1, x + 4, y + 5, MayhemUi.GOLD);
+		g.fill(x + 4, y + 1, x + 5, y + 5, 0xFF101418);
+		g.fill(x + 1, y + 5, x + 8, y + 6, 0xFF101418);
+	}
+
+	private static void keyName(GuiGraphicsExtractor g, Font font, Component key, int x, int y) {
 		// 스페이스처럼 긴 이름은 칸에 맞춰 줄인다
 		float scale = Math.min(1, (SLOT - 3F) / font.width(key));
 		var pose = g.pose();

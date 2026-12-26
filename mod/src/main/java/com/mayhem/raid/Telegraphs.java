@@ -17,7 +17,7 @@ import net.minecraft.world.phys.Vec3;
 
 /** 예고 후 시전: 범위를 먼저 보여 주고 시간이 다 차는 순간 그 안에 남아 있는 대상만 맞는다. 보스전 tick으로 센다. */
 public final class Telegraphs {
-	private static final class Cast {
+	static final class Cast {
 		final int id;
 		final ServerPlayer caster;
 		final ServerLevel level;
@@ -39,6 +39,11 @@ public final class Telegraphs {
 	private static int nextId;
 
 	private Telegraphs() {
+	}
+
+	/** 지금 떠 있는 예고 */
+	static List<Cast> casts() {
+		return List.copyOf(CASTS);
 	}
 
 	public static void register() {

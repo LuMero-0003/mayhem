@@ -139,6 +139,11 @@ public final class BossInput {
 		return now < chainUntil && slot == chainSlot ? 0 : Math.max(0, READY.getOrDefault(slot, 0) - now);
 	}
 
+	/** 다음 기본 공격까지 남은 tick */
+	public static int basicCooldown() {
+		return Math.max(0, nextBasic - now);
+	}
+
 	/** ticks 안에 이 스킬을 쿨다운 없이 한 번 더 쓸 수 있게 한다. 쓰지 않으면 원래 쿨다운이 그대로 흐른다. */
 	public static void again(ServerPlayer boss, String skill, int ticks) {
 		BossRaid.definition(boss.level().getServer()).ifPresent(def -> {

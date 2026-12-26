@@ -883,6 +883,7 @@ public class RaidGameTests {
 		MinecraftServer server = helper.getLevel().getServer();
 		List<ServerPlayer> players = fightRaid(helper, 1);
 		int slot = RaidState.get(server).slot();
+		players.forEach(p -> p.mainSupportingBlockPos = java.util.Optional.of(p.blockPosition().below()));
 		BossRaid.recover(server);
 		check(helper, RaidState.get(server).phase() == RaidPhase.NONE, "raid is void");
 		check(helper, GameState.get(server).phase() == com.mayhem.game.GamePhase.LOBBY, "back in the lobby");
@@ -891,6 +892,8 @@ public class RaidGameTests {
 		for (ServerPlayer p : players) {
 			check(helper, p.level() == server.overworld() && !p.blockPosition().closerThan(Arena.origin(slot).offset(48, 9, 48), 100),
 					"sent home");
+			// 밟던 블록의 좌표가 남으면 다음 tick에 원래 월드의 그 자리(먼 곳)를 만들며 서버가 0.5초쯤 멈춘다
+			check(helper, p.mainSupportingBlockPos.isEmpty(), "forgets the arena floor, " + p.mainSupportingBlockPos);
 		}
 		endRaid(helper);
 		helper.succeed();
@@ -3020,6 +3023,7 @@ public class RaidGameTests {
 				"boss bar " + view);
 		check(helper, view.me().skills().size() == 4 && view.me().skills().getLast().id().equals("giant_leap") && view.me().skills().getFirst().id().equals("giant_charge")
 				&& view.me().skills().getFirst().remaining() > 0 && view.me().skills().get(1).remaining() == 0, "cooldowns " + view.me());
+				check(helper, view.me().basic().filter(basic -> basic.id().equals("giant_fist") && basic.cooldown() == 31).isPresent(), "basic attack " + view.me());
 		view = com.mayhem.raid.RaidNetworking.view(hunter);
 		check(helper, view.me().role() == role[1] && view.me().lives() == 4 && view.me().skills().isEmpty(), "hunter " + view.me());
 		check(helper, com.mayhem.raid.RaidNetworking.view(watcher).me().role() == role[0], "late player watches");

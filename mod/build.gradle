@@ -70,6 +70,16 @@ loom {
 		server {
 			runDir "run/server"
 		}
+		// 보스전 내구 점검(2026-12-26): 싸우는 봇으로 여러 판을 이어 돌리고 tick 시간을 잰다. 개발 월드와 따로 쓰는 월드
+		raidSoak {
+			server()
+			source sourceSets.gametest
+			runDir "run/server"
+			programArgs "--world", "raid_soak", "--port", "25599"
+			vmArgs "-Dmayhem.raidSoak=true", "-Xmx4G"
+			// 예: gradlew runRaidSoak -Psoak="quick=true,real=0,rounds=1"
+			(project.findProperty("soak") ?: "").toString().tokenize(",").each { vmArgs "-Dmayhem.raidSoak." + it }
+		}
 	}
 }
 

@@ -5,6 +5,9 @@
 	"name": "Mayhem GameTests",
 	"environment": "*",
 	"entrypoints": {
+		"main": [
+			"com.mayhem.raid.RaidSoak"
+		],
 		"fabric-client-gametest": [
 			"com.mayhem.test.AugmentClientGameTest",
 			"com.mayhem.test.WorldReopenClientGameTest",

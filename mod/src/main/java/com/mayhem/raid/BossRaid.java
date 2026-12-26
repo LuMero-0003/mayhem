@@ -820,6 +820,8 @@ public final class BossRaid {
 		player.snapTo(to.x, to.y, to.z, yRot, xRot);
 		player.setDeltaMovement(Vec3.ZERO);
 		player.resetFallDistance();
+		// 밟던 블록의 좌표를 지운다: 남으면 바닐라가 다음 tick에 새 차원의 같은 자리(먼 곳)를 만들며 서버가 0.5초쯤 멈춘다
+		player.setOnGround(false);
 	}
 
 	/** 탈락자·늦게 들어온 사람: 맵 위에서 관전 */

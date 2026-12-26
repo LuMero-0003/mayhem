@@ -11,6 +11,7 @@ import com.mayhem.network.RaidStatePayload;
 import com.mayhem.raid.boss.SiegeGiant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Map;
 import java.util.UUID;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -127,10 +128,11 @@ public final class RaidNetworking {
 				}
 			});
 			return new RaidStatePayload.Me(RaidStatePayload.Role.BOSS, 0, 0, false,
-					raid.phase() == RaidPhase.PICK ? BossRaid.offered() : List.of(), skills);
+					raid.phase() == RaidPhase.PICK ? BossRaid.offered() : List.of(), BossRaid.definition(server).map(def ->
+					new RaidStatePayload.Skill(def.basic(), BossInput.basicCooldown(), def.basicInterval().get(BossBody.stage(viewer)))), skills);
 		}
 		return raid.hunter(player) ? new RaidStatePayload.Me(RaidStatePayload.Role.HUNTER, raid.lives(player),
-				(SpectatorHold.remaining(viewer) + 19) / 20, BossRaid.isReady(player), List.of(), List.of()) : RaidStatePayload.Me.WATCHER;
+				(SpectatorHold.remaining(viewer) + 19) / 20, BossRaid.isReady(player), List.of(), Optional.empty(), List.of()) : RaidStatePayload.Me.WATCHER;
 	}
 
 	/** 이 단계가 끝나기까지. 끝이 정해지지 않았으면 0 */
