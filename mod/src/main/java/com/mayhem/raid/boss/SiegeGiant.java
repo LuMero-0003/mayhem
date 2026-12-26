@@ -116,7 +116,7 @@ public final class SiegeGiant {
 	private static final float LEAP_CENTRE = 5;
 	private static final float LEAP_WAVE = 5;
 	private static final int LEAP_WAVE_TICKS = 8;
-	private static final float LEAP_DAMAGE = 16;
+	private static final float LEAP_DAMAGE = 14;
 	private static final int LEAP_STUN = 60;
 	/** 웅크림·솟음·머묾·낙하(tick), 높이 */
 	private static final int LEAP_CROUCH = SiegeGiantRig.LEAP_CROUCH;
@@ -322,7 +322,7 @@ public final class SiegeGiant {
 			for (LivingEntity target : Telegraphs.targets(boss, new Telegraph(Telegraph.Shape.LINE, from, line.yaw(),
 					(float) Math.min(left, step + 1), CHARGE_WIDTH, 0, Telegraph.Kind.DAMAGE))) {
 				if (hit.add(target)) {
-					struck |= melee(boss, target, CHARGE, 14);
+					struck |= melee(boss, target, CHARGE, 12);
 				}
 			}
 			if (struck) {

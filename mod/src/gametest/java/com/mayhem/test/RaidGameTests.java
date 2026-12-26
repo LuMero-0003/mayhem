@@ -934,13 +934,14 @@ public class RaidGameTests {
 
 	/** 파성거인: 독·물 감옥·익사 면역, 물 기술의 피해는 받는다 */
 	@GameTest
-	public void giantIgnoresPoisonAndDrowning(GameTestHelper helper) {
+	public void giantIgnoresPoisonBleedingAndDrowning(GameTestHelper helper) {
 		List<ServerPlayer> players = fightRaid(helper, 1);
 		ServerPlayer boss = plainBoss(helper, players);
 		ServerPlayer hunter = players.get(1);
 		boss.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.POISON, 100), hunter);
 		check(helper, !com.mayhem.combat.WaterPrison.apply(boss, 100, 2, hunter), "no water prison");
-		check(helper, boss.getActiveEffects().isEmpty(), "no poison, got " + boss.getActiveEffects());
+		boss.addEffect(new net.minecraft.world.effect.MobEffectInstance(com.mayhem.combat.Bleed.BLEEDING, 100), hunter);
+		check(helper, boss.getActiveEffects().isEmpty(), "no poison or bleeding, got " + boss.getActiveEffects());
 		boss.hurtServer(boss.level(), boss.damageSources().drown(), 10);
 		check(helper, boss.getHealth() == 3100F, "no drowning, health " + boss.getHealth());
 		com.mayhem.combat.AugmentDamage.deal(hunter, boss, boss.damageSources().drown(), 10, false);
@@ -1895,7 +1896,7 @@ public class RaidGameTests {
 		check(helper, java.util.Arrays.equals(lost, new float[4]) && !centre.hasEffect(com.mayhem.combat.Stun.EFFECT),
 				"a telegraph comes first " + java.util.Arrays.toString(lost));
 		lost = lost(helper, 5, here, centre, wave, outside);
-		check(helper, java.util.Arrays.equals(lost, new float[] {0, 16, 8, 0}), "centre and shockwave " + java.util.Arrays.toString(lost));
+		check(helper, java.util.Arrays.equals(lost, new float[] {0, 14, 7, 0}), "centre and shockwave " + java.util.Arrays.toString(lost));
 		check(helper, boss.position().distanceTo(from.add(10, 0, 0)) < 1.1, "landed at the cursor, moved " + boss.position().subtract(from));
 		check(helper, wall.stream().allMatch(pos -> boss.level().getBlockState(pos).isAir()), "crushes what was built there");
 		check(helper, BossInput.cooldown(3) > 0, "on cooldown");
@@ -1924,12 +1925,12 @@ public class RaidGameTests {
 		LivingEntity third = target(boss, 0, 18);
 		press(boss, 3, 0, 0);
 		float[] lost = lost(helper, 25, thrown, second, third);
-		check(helper, java.util.Arrays.equals(lost, new float[] {16, 0, 0}), "the centre first " + java.util.Arrays.toString(lost));
+		check(helper, java.util.Arrays.equals(lost, new float[] {14, 0, 0}), "the centre first " + java.util.Arrays.toString(lost));
 		thrown.setPos(boss.getX() + 13, boss.getY(), boss.getZ());
 		lost = lost(helper, 8, thrown, second, third);
-		check(helper, java.util.Arrays.equals(lost, new float[] {0, 8, 0}), "then the second wave " + java.util.Arrays.toString(lost));
+		check(helper, java.util.Arrays.equals(lost, new float[] {0, 7, 0}), "then the second wave " + java.util.Arrays.toString(lost));
 		lost = lost(helper, 8, thrown, second, third);
-		check(helper, java.util.Arrays.equals(lost, new float[] {0, 0, 8}), "then the third " + java.util.Arrays.toString(lost));
+		check(helper, java.util.Arrays.equals(lost, new float[] {0, 0, 7}), "then the third " + java.util.Arrays.toString(lost));
 		endRaid(helper);
 		helper.succeed();
 	}
@@ -1944,7 +1945,7 @@ public class RaidGameTests {
 		press(boss, 3, 0, 13);
 		tickRaid(helper, 34);
 		check(helper, boss.getZ() < origin.getZ() + 68 && !BossGuard.stunned(boss), "stops before the pillar, z " + (boss.getZ() - origin.getZ()));
-		tickRaid(helper, 240);
+		tickRaid(helper, 300);
 		boss.setPos(home);
 		press(boss, 3, -40, 0);
 		tickRaid(helper, 34);
@@ -2010,7 +2011,7 @@ public class RaidGameTests {
 		float[] lost = lost(helper, 18, hit, missed);
 		check(helper, lost[0] == 0 && boss.getX() == x, "a telegraph comes first");
 		lost = lost(helper, 13, hit, missed);
-		check(helper, lost[0] == 14 && lost[1] == 0, "14 once, got " + java.util.Arrays.toString(lost));
+		check(helper, lost[0] == 12 && lost[1] == 0, "12 once, got " + java.util.Arrays.toString(lost));
 		check(helper, Math.abs(boss.getX() - x - 20) < 0.6, "moved 20, got " + (boss.getX() - x));
 		check(helper, inside.stream().allMatch(p -> boss.level().getBlockState(p).isAir()), "placed blocks in the way are gone");
 		check(helper, outside.stream().allMatch(p -> boss.level().getBlockState(p).is(Blocks.OAK_PLANKS)), "others stay");
@@ -2132,6 +2133,52 @@ public class RaidGameTests {
 		check(helper, lost[0] == 0, "a telegraph comes first");
 		lost = lost(helper, 3, centre, edge, outside);
 		check(helper, lost[0] == 16 && lost[1] == 16 && lost[2] == 0, java.util.Arrays.toString(lost));
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 보스 공격의 25%는 방어력을 무시한다. 다른 공격은 그대로 */
+	@GameTest
+	public void bossHitsPierceArmor(GameTestHelper helper) {
+		ServerPlayer boss = giant(helper);
+		LivingEntity target = target(boss, 8, 0);
+		target.getAttribute(Attributes.ARMOR).setBaseValue(20);
+		target.getAttribute(Attributes.ARMOR_TOUGHNESS).setBaseValue(8);
+		SiegeGiant.melee(boss, target, "giant_fist", 9);
+		float lost = 200 - target.getHealth();
+		check(helper, Math.abs(lost - 4.056F) < 0.01F, "2.25 + 6.75 through full diamond, got " + lost);
+		target.setHealth(200);
+		target.damageCooldownTime = 0;
+		target.hurtServer(boss.level(), boss.damageSources().mobAttack(target(boss, 9, 0)), 9);
+		lost = 200 - target.getHealth();
+		check(helper, Math.abs(lost - 2.61F) < 0.01F, "others are stopped as before, got " + lost);
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 보스가 몸으로 때리는 공격은 근접 공격: 근접 피해 감소와 패링(드는 즉시 막기)이 통한다 */
+	@GameTest
+	public void bossPunchesAreMelee(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 1);
+		ServerPlayer boss = plainBoss(helper, players);
+		ServerPlayer hunter = players.get(1);
+		vulnerable(hunter);
+		hunter.snapTo(boss.getX() + 3, boss.getY(), boss.getZ(), 90, 0);
+		hunter.setYHeadRot(90);
+		hunter.getInventory().clearContent();
+		hunter.getAttribute(com.mayhem.augment.ModAttributes.MELEE_RESIST).setBaseValue(0.08);
+		SiegeGiant.melee(boss, hunter, "giant_fist", 10);
+		float lost = hunter.getMaxHealth() - hunter.getHealth();
+		check(helper, Math.abs(lost - 9.2F) < 0.01F, "8% less, got " + lost);
+		hunter.getAttribute(com.mayhem.augment.ModAttributes.MELEE_RESIST).setBaseValue(0);
+		hunter.setHealth(hunter.getMaxHealth());
+		hunter.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,
+				new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.SHIELD));
+		hunter.getAttribute(com.mayhem.augment.ModAttributes.SHIELD_PARRY).setBaseValue(1);
+		hunter.startUsingItem(net.minecraft.world.InteractionHand.MAIN_HAND);
+		SiegeGiant.melee(boss, hunter, "giant_fist", 10);
+		lost = hunter.getMaxHealth() - hunter.getHealth();
+		check(helper, Math.abs(lost - 5F) < 0.01F, "a parry blocks at once, got " + lost);
 		endRaid(helper);
 		helper.succeed();
 	}

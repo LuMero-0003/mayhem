@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
+import java.util.function.UnaryOperator;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.protocol.Packet;
@@ -170,6 +171,18 @@ public final class BossGuard {
 		BossDefinition def = BossBody.definition();
 		return amount * BossBody.damageScale() * BossParts.multiplier(boss, source) * (def != null && Frost.cold(source) ? def.coldTaken() : 1)
 				* RaidBalance.scale(source);
+	}
+
+	/** 보스 공격 피해에서 방어력을 무시하는 비율. 방어력을 많이 쌓은 탱커가 사실상 죽지 않던 문제(2026-12-26). 보호 인챈트·저항·피해 감소는 그대로 듣는다 */
+	public static final float ARMOR_PIERCE = 0.25F;
+
+	/** absorb = 방어력으로 줄어든 피해 */
+	public static float pierceArmor(DamageSource source, float amount, UnaryOperator<Float> absorb) {
+		if (!isBoss(source.getEntity())) {
+			return absorb.apply(amount);
+		}
+		float pierced = amount * ARMOR_PIERCE;
+		return pierced + absorb.apply(amount - pierced);
 	}
 
 	/** 보스의 공격을 방패로 막을 때 줄어드는 비율 */

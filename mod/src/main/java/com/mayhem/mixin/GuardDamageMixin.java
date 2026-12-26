@@ -2,6 +2,8 @@ package com.mayhem.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.mayhem.combat.Guards;
 import com.mayhem.raid.BossGuard;
 import java.util.Optional;
@@ -40,6 +42,12 @@ public abstract class GuardDamageMixin {
 			index = 2)
 	private double mayhem$allDirections(double angle) {
 		return Guards.perfectGuard((LivingEntity) (Object) this) ? 0 : angle;
+	}
+
+	/** 보스전의 보스 공격은 일부가 방어력을 무시한다 */
+	@WrapMethod(method = "getDamageAfterArmorAbsorb")
+	private float mayhem$bossPiercesArmor(DamageSource source, float damage, Operation<Float> original) {
+		return BossGuard.pierceArmor(source, damage, amount -> original.call(source, amount));
 	}
 
 	/** 보스전의 보스 공격은 방패로 다 막지 못한다 */

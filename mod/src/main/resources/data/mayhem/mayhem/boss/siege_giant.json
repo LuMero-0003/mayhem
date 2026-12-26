@@ -3,7 +3,7 @@
   "scale": 6.4,
   "speed": 0.9,
   "damage_taken": 1.0,
-  "immune_effects": ["minecraft:poison", "mayhem:water_prison"],
+  "immune_effects": ["minecraft:poison", "mayhem:bleeding", "mayhem:water_prison"],
   "immune_damage": ["minecraft:drown"],
   "cold_taken": 2.0,
   "parts": { "head": 1.2, "core": 1.5, "torso": 1.0, "back": 1.3, "leg": 0.8, "arm": 0.6 },
@@ -15,8 +15,8 @@
   "basic_interval": [44, 37, 28],
   "actives": [
     { "skill": "giant_charge", "cooldown": 240 },
-    { "skill": "giant_upheaval", "cooldown": 320 },
-    { "skill": "giant_boulder", "cooldown": 560 }
+    { "skill": "giant_upheaval", "cooldown": 280 },
+    { "skill": "giant_boulder", "cooldown": 440 }
   ],
-  "jump": { "skill": "giant_leap", "cooldown": 240 }
+  "jump": { "skill": "giant_leap", "cooldown": 300 }
 }

@@ -153,9 +153,11 @@ public final class Guards {
 		return ModAttributes.value(entity, attribute);
 	}
 
+	/** 보스전의 보스가 몸으로 때리는 스킬도 근접 공격이다 */
 	private static boolean melee(DamageSource source) {
 		AugmentDamage.Hit augment = AugmentDamage.current();
-		return (augment == null || augment.normalAttack()) && source.getDirectEntity() instanceof LivingEntity direct
+		return (augment == null || augment.normalAttack() || com.mayhem.raid.BossGuard.isBoss(source.getEntity()))
+				&& source.getDirectEntity() instanceof LivingEntity direct
 				&& direct == source.getEntity() && !source.is(DamageTypeTags.IS_PROJECTILE) && !source.is(DamageTypeTags.IS_EXPLOSION);
 	}
 
