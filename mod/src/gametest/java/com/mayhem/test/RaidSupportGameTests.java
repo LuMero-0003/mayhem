@@ -76,7 +76,7 @@ public class RaidSupportGameTests {
 		helper.succeed();
 	}
 
-	/** 치유의 종: 12칸 안을 10 회복, 쿨다운 20초. 자신에게 준 것은 세지 않는다 */
+	/** 치유의 종: 12칸 안을 7 회복, 쿨다운 30초. 자신에게 준 것은 세지 않는다 */
 	@GameTest
 	public void raidBellHealsMore(GameTestHelper helper) {
 		List<ServerPlayer> players = pair(helper, 11, "healing_touch");
@@ -85,10 +85,10 @@ public class RaidSupportGameTests {
 		giver.setHealth(5);
 		ally.setHealth(5);
 		use(helper, giver);
-		near(helper, ally.getHealth(), 15, "ally health");
-		near(helper, giver.getHealth(), 15, "own health");
-		near(helper, support(giver), 10, "support");
-		near(helper, SkillService.view(giver).slots().getFirst().cooldown(), 400, "cooldown");
+		near(helper, ally.getHealth(), 12, "ally health");
+		near(helper, giver.getHealth(), 12, "own health");
+		near(helper, support(giver), 7, "support");
+		near(helper, SkillService.view(giver).slots().getFirst().cooldown(), 600, "cooldown");
 		done(helper);
 	}
 
@@ -98,7 +98,7 @@ public class RaidSupportGameTests {
 		use(helper, players.get(1));
 		near(helper, players.get(2).getAbsorptionAmount(), 4, "absorption");
 		near(helper, support(players.get(1)), 4, "support");
-		near(helper, SkillService.view(players.get(1)).slots().getFirst().cooldown(), 900, "cooldown");
+		near(helper, SkillService.view(players.get(1)).slots().getFirst().cooldown(), 1200, "cooldown");
 		done(helper);
 	}
 
@@ -114,6 +114,7 @@ public class RaidSupportGameTests {
 		AugmentService.giveAugment(giver, Mayhem.id("guardian_dome"), 1);
 		check(helper, SkillService.useActive(giver, 1) == SkillService.Result.OK, "dome");
 		near(helper, DefenseSkills.domeScale(ally), 0.6, "dome");
+		near(helper, SkillService.view(giver).slots().get(1).cooldown(), 800, "dome cooldown");
 		done(helper);
 	}
 
@@ -183,6 +184,60 @@ public class RaidSupportGameTests {
 		hunter.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, boss.position().add(0, 2, 0));
 	}
 
+	/** 힐링 팩터: 보스전에서는 재생 효과 대신 5초마다 1(전투 밖 2) */
+	@GameTest
+	public void healingFactorIsHalvedInARaid(GameTestHelper helper) {
+		List<ServerPlayer> players = pair(helper, 5, "healing_factor");
+		ServerPlayer hunter = players.get(1);
+		check(helper, !hunter.hasEffect(MobEffects.REGENERATION), "no regeneration effect");
+		hunter.setHealth(5);
+		com.mayhem.augment.CombatTracker.mark(hunter);
+		tickRaid(helper, 100);
+		near(helper, hunter.getHealth(), 6, "in combat");
+		com.mayhem.augment.CombatTracker.clear(hunter);
+		tickRaid(helper, 100);
+		near(helper, hunter.getHealth(), 8, "out of combat");
+		done(helper);
+	}
+
+	/** 포탑 화살: 주인이 방금 때렸어도 들어가고, 보스전에서는 1.5배. 쿨다운 45초 */
+	@GameTest
+	public void turretIsNotBlockedByItsOwner(GameTestHelper helper) {
+		List<ServerPlayer> players = pair(helper, 5, "portable_turret");
+		ServerPlayer boss = plainBoss(helper, players);
+		ServerPlayer owner = players.get(1);
+		near(helper, com.mayhem.engineer.Turret.arrowDamage(owner), 4.5, "arrow damage");
+		check(helper, dealt(boss, owner) == 10, "first hit");
+		boss.setHealth(3000);
+		var arrow = new net.minecraft.world.entity.projectile.arrow.Arrow(boss.level(), 0, 0, 0, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ARROW), null);
+		arrow.setOwner(owner);
+		arrow.addTag("mayhem_turret_arrow");
+		boss.hurtServer(boss.level(), boss.damageSources().arrow(arrow, owner), 5);
+		check(helper, boss.getHealth() < 3000, "the arrow counts too");
+		use(helper, owner);
+		near(helper, SkillService.view(owner).slots().getFirst().cooldown(), 900, "cooldown");
+		done(helper);
+	}
+
+	/** 리라: 연타해도 빨라지지 않는다. 1초를 누르고 있어야 첫 효과가 나온다 */
+	@GameTest
+	public void tappingTheLyreDoesNothing(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 1);
+		ServerPlayer hunter = players.get(1);
+		var lyre = new net.minecraft.world.item.ItemStack(com.mayhem.item.ModItems.BARD_LYRE);
+		for (int tap = 0; tap < 10; tap++) {
+			for (int used = 0; used < 4; used++) {
+				lyre.getItem().onUseTick(hunter.level(), hunter, lyre, 72000 - used);
+			}
+		}
+		near(helper, hunter.getAbsorptionAmount(), 0, "absorption from tapping");
+		check(helper, !hunter.hasEffect(MobEffects.REGENERATION), "no regeneration from tapping");
+		lyre.getItem().onUseTick(hunter.level(), hunter, lyre, 72000 - 20);
+		near(helper, hunter.getAbsorptionAmount(), 1, "after one second");
+		check(helper, hunter.hasEffect(MobEffects.REGENERATION), "regeneration after one second");
+		done(helper);
+	}
+
 	/** 원시인은 직업 무기를 못 쓰고 제작도 못 하므로 보스전에서는 돌도끼를 준다 */
 	@GameTest
 	public void cavemanGetsAStoneAxeInARaid(GameTestHelper helper) {
@@ -221,6 +276,7 @@ public class RaidSupportGameTests {
 		near(helper, players.get(2).getAbsorptionAmount(), 6, "ally");
 		near(helper, players.get(1).getAbsorptionAmount(), 3, "self");
 		near(helper, support(players.get(1)), 6, "support");
+		near(helper, SkillService.view(players.get(1)).slots().getFirst().cooldown(), 600, "cooldown");
 		done(helper);
 	}
 
@@ -267,7 +323,7 @@ public class RaidSupportGameTests {
 		return 3000 - boss.getHealth();
 	}
 
-	/** 치유의 안개: 반경 5칸에 8초 동안 초당 1.5. 밖은 아니다 */
+	/** 치유의 안개: 반경 5칸에 8초 동안 초당 1. 밖은 아니다 */
 	@GameTest
 	public void mendingMistHealsInside(GameTestHelper helper) {
 		List<ServerPlayer> players = pair(helper, 4, "mending_mist");
@@ -275,13 +331,14 @@ public class RaidSupportGameTests {
 		ally.setHealth(2);
 		use(helper, players.get(1));
 		tickRaid(helper, 60);
-		near(helper, ally.getHealth(), 6.5, "3 seconds");
+		near(helper, SkillService.view(players.get(1)).slots().getFirst().cooldown(), 800, "cooldown");
+		near(helper, ally.getHealth(), 5, "3 seconds");
 		ally.setPos(ally.getX() + 4, ally.getY(), ally.getZ());
 		tickRaid(helper, 40);
-		near(helper, ally.getHealth(), 6.5, "outside");
+		near(helper, ally.getHealth(), 5, "outside");
 		ally.setPos(ally.getX() - 4, ally.getY(), ally.getZ());
 		tickRaid(helper, 40);
-		near(helper, ally.getHealth(), 9.5, "back inside");
+		near(helper, ally.getHealth(), 7, "back inside");
 		done(helper);
 	}
 

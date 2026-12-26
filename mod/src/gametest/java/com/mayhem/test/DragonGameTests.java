@@ -15,6 +15,7 @@ import static com.mayhem.test.RaidGameTests.vulnerable;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.mayhem.Mayhem;
 import com.mayhem.augment.AugmentService;
 import com.mayhem.augment.ModAttributes;
 import com.mayhem.combat.DamageHooks;
@@ -1381,6 +1382,22 @@ public class DragonGameTests {
 		hunter.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 60, 4));
 		float health = hunter.getHealth();
 		check(helper, !FixedDamage.deal(hunter, 2, players.getFirst(), "dragon_breath") && hunter.getHealth() == health, "protected right after coming back");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 드래곤에게 쓸모없는 증강은 이 보스전에서 나오지 않고, 다른 보스전에는 남아 있다 */
+	@GameTest
+	public void dragonLeavesOutUselessAugments(GameTestHelper helper) {
+		ServerPlayer boss = dragon(helper, 1);
+		var server = boss.level().getServer();
+		for (String name : List.of("poison_blade", "poison_flask", "trapper", "frozen_moment", "blade_ward", "guardian_orbs", "reflect_veil", "bomb_squad", "fire_extinguisher", "blaze_human", "exorcist", "tourniquet", "armor_shred", "piercing_thrust", "quake_step")) {
+			var id = Mayhem.id(name);
+			var def = com.mayhem.augment.AugmentRegistry.get(server, id).orElseThrow();
+			check(helper, def.bossRaid() && !BossRaid.allows(server, id, def), name + " is left out");
+		}
+		var kept = Mayhem.id("lethal_wound");
+		check(helper, BossRaid.allows(server, kept, com.mayhem.augment.AugmentRegistry.get(server, kept).orElseThrow()), "bleeding works on the dragon");
 		endRaid(helper);
 		helper.succeed();
 	}

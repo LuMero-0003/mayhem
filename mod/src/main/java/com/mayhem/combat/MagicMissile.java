@@ -40,7 +40,7 @@ public class MagicMissile extends Projectile {
 	public static final EntityType<MagicMissile> TYPE = Registry.register(BuiltInRegistries.ENTITY_TYPE, KEY,
 			EntityType.Builder.<MagicMissile>of(MagicMissile::new, MobCategory.MISC).sized(0.3F, 0.3F).noSave()
 					.clientTrackingRange(6).updateInterval(20).build(KEY));
-	public static final float DAMAGE = 6;
+	public static final float DAMAGE = 8;
 	public static final double RANGE = 20;
 	/** tick당 칸 */
 	public static final double SPEED = 2;

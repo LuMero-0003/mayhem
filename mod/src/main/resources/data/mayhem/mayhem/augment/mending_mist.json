@@ -11,7 +11,7 @@
     {
       "type": "active",
       "skill": "mending_mist",
-      "cooldown": 600
+      "cooldown": 800
     }
   ]
 }

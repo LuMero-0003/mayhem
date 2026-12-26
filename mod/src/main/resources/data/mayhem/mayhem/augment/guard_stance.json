@@ -9,6 +9,12 @@
       "type": "attribute",
       "attribute": "mayhem:guard_stance",
       "amount": 0.4
+    },
+    {
+      "type": "attribute",
+      "attribute": "mayhem:guard_stance",
+      "amount": -0.15,
+      "mode": "boss_raid"
     }
   ]
 }

@@ -15,14 +15,22 @@
     {
       "type": "mob_effect",
       "effect": "minecraft:regeneration",
-      "mode": "battle_royale"
+      "mode": "battle_royale",
+      "boss_raid": false
     },
     {
       "type": "mob_effect",
       "effect": "minecraft:regeneration",
       "amplifier": 1,
       "mode": "battle_royale",
-      "when": "out_of_combat"
+      "when": "out_of_combat",
+      "boss_raid": false
+    },
+    {
+      "type": "attribute",
+      "attribute": "mayhem:raid_regeneration",
+      "amount": 1,
+      "mode": "boss_raid"
     }
   ]
 }

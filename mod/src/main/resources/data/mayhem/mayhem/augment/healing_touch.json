@@ -10,8 +10,8 @@
       "skill": "healing_bell",
       "cooldown": 600,
       "raid": {
-        "cooldown": 400,
-        "power": 1.6667
+        "cooldown": 600,
+        "power": 1.16667
       }
     }
   ]

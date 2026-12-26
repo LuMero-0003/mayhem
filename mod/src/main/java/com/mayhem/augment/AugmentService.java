@@ -914,8 +914,9 @@ public final class AugmentService {
 			case com.mayhem.augment.effect.MobEffectEffect mob -> {
 				// 종족 4단계 강화: 상태 효과는 한 단계 높게(예: 돌고래의 가호 II)
 				com.mayhem.augment.effect.MobEffectEffect boosted = scale > 1 ? new com.mayhem.augment.effect.MobEffectEffect(
-						mob.effect(), Math.min(9, mob.amplifier() + 1), mob.mode(), mob.when()) : mob;
-				PersistentEffects.apply(player, boosted, multiplier > 0 && mob.mode().allows(battleRoyale));
+						mob.effect(), Math.min(9, mob.amplifier() + 1), mob.mode(), mob.when(), mob.bossRaid()) : mob;
+				PersistentEffects.apply(player, boosted, multiplier > 0 && mob.mode().allows(battleRoyale)
+						&& (mob.bossRaid() || !GameState.get(player.level().getServer()).bossRaid()));
 				return;
 			}
 			default -> {

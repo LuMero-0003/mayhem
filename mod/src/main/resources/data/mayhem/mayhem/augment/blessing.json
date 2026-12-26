@@ -8,10 +8,7 @@
     {
       "type": "active",
       "skill": "blessing",
-      "cooldown": 1200,
-      "raid": {
-        "cooldown": 900
-      }
+      "cooldown": 1200
     }
   ]
 }

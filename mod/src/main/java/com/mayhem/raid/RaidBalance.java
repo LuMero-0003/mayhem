@@ -37,6 +37,10 @@ public final class RaidBalance {
 	/** 추가 화살에 붙는 엔티티 태그 */
 	public static final String EXTRA_ARROW_TAG = "mayhem_extra_arrow";
 
+	/** 포탑 화살: 주인이 직접 때리는 공격의 무적 시간에 막히지 않는다 */
+	public static final String TURRET_ARROW_TAG = "mayhem_turret_arrow";
+	public static final float TURRET = 1.5F;
+
 	/** 맨손 증강 피해의 출처 이름 */
 	private static final Set<String> FIST_LABELS = Set.of("twin_fists", "inner_force", "finishing_blow", "hundred_fists");
 	/** 소환수가 주지만 피해 출처에 소환수가 남지 않는 것 */
@@ -48,6 +52,11 @@ public final class RaidBalance {
 	static boolean extraArrow(DamageSource source) {
 		Entity direct = source.getDirectEntity();
 		return direct != null && direct.entityTags().contains(EXTRA_ARROW_TAG);
+	}
+
+	static boolean turretArrow(DamageSource source) {
+		Entity direct = source.getDirectEntity();
+		return direct != null && direct.entityTags().contains(TURRET_ARROW_TAG);
 	}
 
 	/** 점화·빙결·위더·독·익사: 준 사람이 피해 출처에 남지 않는 지속 피해 */

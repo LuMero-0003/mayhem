@@ -70,7 +70,7 @@ public final class AugmentText {
 			lines.add(Component.literal(line).withColor(DESC));
 		}
 		String br = key(id) + ".desc.br";
-		if (battleRoyale && Language.getInstance().has(br)) {
+		if (battleRoyale && Language.getInstance().has(br) && !raid(key(id) + ".desc").endsWith(".raid")) {
 			lines.add(Component.translatable("mayhem.augment.br_bonus", Component.translatable(br)).withColor(BR_BONUS));
 		}
 		return lines;

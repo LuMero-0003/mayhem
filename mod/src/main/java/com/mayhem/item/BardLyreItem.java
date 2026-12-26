@@ -54,6 +54,10 @@ public class BardLyreItem extends Item {
 			return;
 		}
 		int used = getUseDuration(stack, entity) - remaining;
+		// 누른 순간에는 아무 일도 없다: 연타로 박자를 앞당기지 못하게
+		if (used == 0) {
+			return;
+		}
 		if (used % 10 == 0) {
 			float pitch = (float) Math.pow(2, (player.getRandom().nextInt(13) - 6) / 12.0);
 			level.playSound(null, player.getX(), player.getY(), player.getZ(), ModSounds.SKILL_LYRE, SoundSource.PLAYERS, 0.9F, pitch);

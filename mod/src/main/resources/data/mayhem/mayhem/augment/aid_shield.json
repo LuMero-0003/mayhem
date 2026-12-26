@@ -11,7 +11,7 @@
     {
       "type": "active",
       "skill": "aid_shield",
-      "cooldown": 400
+      "cooldown": 600
     }
   ]
 }

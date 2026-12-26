@@ -174,7 +174,7 @@ public final class Cleric {
 			return false;
 		}
 		if (healed.add(target.getUUID())) {
-			heal(user, target, RaidSupport.value(user, HOLY_WATER_HEAL, 5));
+			heal(user, target, RaidSupport.value(user, HOLY_WATER_HEAL, 4));
 		}
 		return true;
 	}

@@ -13,7 +13,7 @@
     {
       "type": "attribute",
       "attribute": "mayhem:trident_damage",
-      "amount": 0.5
+      "amount": 0.75
     }
   ],
   "kit": [

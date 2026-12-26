@@ -9,6 +9,12 @@
       "type": "attribute",
       "attribute": "mayhem:iron_body",
       "amount": 3
+    },
+    {
+      "type": "attribute",
+      "attribute": "mayhem:iron_body",
+      "amount": -1.5,
+      "mode": "boss_raid"
     }
   ]
 }

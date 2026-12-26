@@ -1279,7 +1279,7 @@ public class RaidGameTests {
 		helper.succeed();
 	}
 
-	/** 피해 6: 스킬 피해 증가를 받고, 보스에게는 맞은 부위 배율만(투사체 감소 없음). 덜 모으면 약하다. 활 증강은 붙지 않는다 */
+	/** 피해 8: 스킬 피해 증가를 받고, 보스에게는 맞은 부위 배율만(투사체 감소 없음). 덜 모으면 약하다. 활 증강은 붙지 않는다 */
 	@GameTest
 	public void staffMissileHurtsTheBossByPart(GameTestHelper helper) {
 		List<ServerPlayer> players = fightRaid(helper, 1);
@@ -1295,10 +1295,10 @@ public class RaidGameTests {
 		}
 		Vec3 front = new Vec3(0, 7, 12);
 		for (Case c : List.of(
-				new Case("chest", front, new Vec3(0, 7, 0), 20, 0, 6),
-				new Case("back", new Vec3(0, 7, -12), new Vec3(0, 7, 0), 20, 0, 7.8),
-				new Case("skill damage", front, new Vec3(0, 7, 0), 20, 0.1, 6.6),
-				new Case("half charge", front, new Vec3(0, 7, 0), 10, 0, 2.5))) {
+				new Case("chest", front, new Vec3(0, 7, 0), 20, 0, 8),
+				new Case("back", new Vec3(0, 7, -12), new Vec3(0, 7, 0), 20, 0, 10.4),
+				new Case("skill damage", front, new Vec3(0, 7, 0), 20, 0.1, 8.8),
+				new Case("half charge", front, new Vec3(0, 7, 0), 10, 0, 3.33))) {
 			aim(hunter, boss, c.from(), c.at());
 			hunter.getAttribute(com.mayhem.augment.ModAttributes.AUGMENT_DAMAGE).setBaseValue(c.bonus());
 			hunter.getAttribute(com.mayhem.combat.Archery.SPLIT).setBaseValue(1);
@@ -1832,7 +1832,7 @@ public class RaidGameTests {
 			press(boss, 0, 5, 0);
 			press(boss, 0, 5, 0);
 			check(helper, casts[0] == 1, "once, got " + casts[0]);
-			int cooldown = BossBody.cooldown(260);
+			int cooldown = BossBody.cooldown(320);
 			check(helper, BossInput.cooldown(0) == cooldown, "full cooldown, got " + BossInput.cooldown(0));
 			tickRaid(helper, 3);
 			check(helper, BossInput.cooldown(0) == cooldown - 3, "counts down");
@@ -2671,7 +2671,7 @@ public class RaidGameTests {
 		helper.succeed();
 	}
 
-	/** 전투맵은 언제나 어려움이고, 자연 회복은 1/4이다 */
+	/** 전투맵은 언제나 어려움이고, 자연 회복은 35%이다. 허기는 절반만 닳는다 */
 	@GameTest
 	public void raidsAreHardAndHealSlowly(GameTestHelper helper) {
 		var level = helper.getLevel();
@@ -2681,10 +2681,12 @@ public class RaidGameTests {
 		check(helper, level.getDifficulty() == net.minecraft.world.Difficulty.HARD, "hard, got " + level.getDifficulty());
 		hunter.setHealth(10);
 		hunter.healNaturally(1);
-		check(helper, hunter.getHealth() == 10.25F, "a quarter, " + hunter.getHealth());
+		check(helper, Math.abs(hunter.getHealth() - 10.35F) < 0.001, "35%, " + hunter.getHealth());
 		hunter.heal(1);
-		check(helper, hunter.getHealth() == 11.25F, "other healing is untouched, " + hunter.getHealth());
+		check(helper, Math.abs(hunter.getHealth() - 11.35F) < 0.001, "other healing is untouched, " + hunter.getHealth());
+		check(helper, com.mayhem.farm.Appetite.scale(hunter, 1) == 0.5F, "half the hunger, " + com.mayhem.farm.Appetite.scale(hunter, 1));
 		endRaid(helper);
+		check(helper, com.mayhem.farm.Appetite.scale(hunter, 1) == 1, "normal hunger outside");
 		check(helper, level.getDifficulty() == before, "back to " + before);
 		hunter.setHealth(10);
 		hunter.healNaturally(1);

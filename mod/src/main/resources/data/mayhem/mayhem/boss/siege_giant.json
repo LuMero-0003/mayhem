@@ -24,9 +24,9 @@
   "basic": "giant_fist",
   "basic_interval": [33, 30, 26],
   "actives": [
-    { "skill": "giant_charge", "cooldown": 260 },
-    { "skill": "giant_upheaval", "cooldown": 300 },
-    { "skill": "giant_boulder", "cooldown": 480 }
+    { "skill": "giant_charge", "cooldown": 320 },
+    { "skill": "giant_upheaval", "cooldown": 360 },
+    { "skill": "giant_boulder", "cooldown": 580 }
   ],
   "jump": { "skill": "giant_leap", "cooldown": [1200, 1000, 800] }
 }

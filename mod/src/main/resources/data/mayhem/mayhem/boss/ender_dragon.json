@@ -8,7 +8,12 @@
   "phase_tokens": 2,
   "immune_stun": true,
   "immune_effects": ["minecraft:poison"],
-  "excluded_augments": [],
+  "excluded_augments": [
+    "mayhem:armor_shred", "mayhem:blade_ward", "mayhem:blaze_human", "mayhem:bomb_squad",
+    "mayhem:exorcist", "mayhem:fire_extinguisher", "mayhem:frozen_moment", "mayhem:guardian_orbs",
+    "mayhem:piercing_thrust", "mayhem:poison_blade", "mayhem:poison_flask", "mayhem:quake_step",
+    "mayhem:reflect_veil", "mayhem:tourniquet", "mayhem:trapper"
+  ],
   "water_taken": 1.5,
   "parts": { "head": 1.5, "torso": 1.0, "tail": 0.8, "wing": 0.7, "leg": 0.8 },
   "shield_block": 0.5,

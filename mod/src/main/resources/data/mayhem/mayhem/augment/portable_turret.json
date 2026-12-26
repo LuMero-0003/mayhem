@@ -8,7 +8,10 @@
     {
       "type": "active",
       "skill": "turret",
-      "cooldown": 1800
+      "cooldown": 1800,
+      "raid": {
+        "cooldown": 900
+      }
     }
   ]
 }

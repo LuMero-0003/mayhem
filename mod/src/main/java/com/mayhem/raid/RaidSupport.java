@@ -99,8 +99,19 @@ public final class RaidSupport {
 		return BossRaid.participating(player) ? base * RADIUS_SCALE : base;
 	}
 
-	/** 허기로 저절로 회복하는 양에 곱하는 값: 회복 효과와 허기 관리가 중요해지게(2026-12-27, 임시). 허기는 그대로 닳는다 */
-	public static final float NATURAL_HEAL = 0.25F;
+	/** 허기로 저절로 회복하는 양에 곱하는 값: 회복 효과와 허기 관리가 중요해지게(2026-12-27, 임시) */
+	public static final float NATURAL_HEAL = 0.35F;
+	/** 허기가 닳는 속도에 곱하는 값 */
+	public static final float HUNGER = 0.5F;
+	/** 힐링 팩터({@code mayhem:raid_regeneration})가 회복시키는 간격. 전투 밖에서는 두 배로 회복한다 */
+	public static final int REGENERATION_TICKS = 100;
+
+	private static void regenerate(ServerPlayer player) {
+		float amount = (float) ModAttributes.value(player, ModAttributes.RAID_REGENERATION);
+		if (amount > 0 && standing(player)) {
+			player.heal(com.mayhem.augment.CombatTracker.inCombat(player) ? amount : amount * 2);
+		}
+	}
 
 	public static float naturalHeal(LivingEntity entity, float amount) {
 		return entity instanceof ServerPlayer player && BossRaid.participating(player) ? amount * NATURAL_HEAL : amount;
@@ -164,7 +175,7 @@ public final class RaidSupport {
 		return true;
 	}
 
-	/** 치유의 안개: 제자리 반경 5칸, 8초 동안 초당 1.5 회복 */
+	/** 치유의 안개: 제자리 반경 5칸, 8초 동안 초당 1 회복 */
 	public static boolean mendingMist(Skill.Context c) {
 		place(c, Kind.MIST);
 		Skills.sound(c.player(), ModSounds.SKILL_BLESSING, 1);
@@ -188,6 +199,9 @@ public final class RaidSupport {
 	/** 봉인·결전 동안 매 tick */
 	static void tick(MinecraftServer server) {
 		clock++;
+		if (clock % REGENERATION_TICKS == 0) {
+			RaidTeams.hunters(server).forEach(RaidSupport::regenerate);
+		}
 		ZONES.removeIf(zone -> {
 			ServerPlayer owner = server.getPlayerList().getPlayer(zone.owner);
 			if (owner == null || ++zone.age > zone.kind.ticks) {
@@ -213,7 +227,7 @@ public final class RaidSupport {
 				continue;
 			}
 			if (zone.kind == Kind.MIST) {
-				Cleric.heal(owner, ally, 0.75F * zone.power);
+				Cleric.heal(owner, ally, 0.5F * zone.power);
 				continue;
 			}
 			float cap = 8 * zone.power;

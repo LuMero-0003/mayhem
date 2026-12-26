@@ -353,7 +353,10 @@ public class RaidJobGameTests {
 		AugmentService.giveAugment(hunter, Mayhem.id("iron_body"), 1);
 		hunter.getInventory().setSelectedSlot(8);
 		double perSlot = com.mayhem.augment.ModAttributes.value(hunter, com.mayhem.augment.ModAttributes.IRON_BODY);
-		check(helper, com.mayhem.combat.Fighter.emptySlots(hunter) == 6 && perSlot > 0, "empty slots " + com.mayhem.combat.Fighter.emptySlots(hunter));
+		check(helper, com.mayhem.combat.Fighter.emptySlots(hunter) == 6 && perSlot == 1.5, "empty slots " + com.mayhem.combat.Fighter.emptySlots(hunter) + ", armor for each " + perSlot);
+		AugmentService.giveAugment(hunter, Mayhem.id("guard_stance"), 1);
+		double guard = com.mayhem.augment.ModAttributes.value(hunter, com.mayhem.augment.ModAttributes.GUARD_STANCE);
+		check(helper, Math.abs(guard - 0.25) < 1.0E-6, "guard " + guard);
 		endRaid(helper);
 		helper.succeed();
 	}
