@@ -185,7 +185,7 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		context.waitForScreen(com.mayhem.client.screen.BossPickScreen.class);
 		context.waitTicks(5);
 		context.takeScreenshot(TestScreenshotOptions.of("raid_pick"));
-		context.clickScreenButton("Choose");
+		chooseGiant(context);
 		phase(context, world, com.mayhem.raid.RaidPhase.JOBS);
 		// 토벌대가 직업을 고르는 동안 자기 보스의 설명창이 저절로 한 번 뜨고, H로 닫고 다시 연다
 		for (int i = 0; i < 2; i++) {
@@ -619,6 +619,15 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		});
 	}
 
+	/** 카드 순서는 무작위이므로 파성거인 카드의 버튼을 누른다 */
+	private static void chooseGiant(ClientGameTestContext context) {
+		context.runOnClient(mc -> mc.gui.screen().children().stream()
+				.filter(child -> child instanceof net.minecraft.client.gui.components.AbstractButton button && button.getMessage().getString().equals("Choose"))
+				.map(net.minecraft.client.gui.components.AbstractButton.class::cast)
+				.toList().get(com.mayhem.client.raid.RaidHud.state().me().offered().indexOf(com.mayhem.Mayhem.id("siege_giant")))
+				.onPress(new net.minecraft.client.input.MouseButtonInfo(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT, 0)));
+	}
+
 	/** 고르기부터 결과, 원래 월드, 그다음 배틀로얄 시작까지 한 판을 끊지 않고 */
 	static void wholeRound(ClientGameTestContext context, TestSingleplayerContext world) {
 		var d = com.mayhem.raid.RaidSettings.DEFAULT;
@@ -633,7 +642,7 @@ public class RaidClientGameTest implements FabricClientGameTest {
 			require(com.mayhem.command.MayhemCommand.doStartGame(s), "raid starts");
 		});
 		context.waitForScreen(com.mayhem.client.screen.BossPickScreen.class);
-		context.clickScreenButton("Choose");
+		chooseGiant(context);
 		botJob(context, world);
 		// 준비하지 않아도 봉인 시간이 지나면 풀린다
 		phase(context, world, com.mayhem.raid.RaidPhase.FIGHT);

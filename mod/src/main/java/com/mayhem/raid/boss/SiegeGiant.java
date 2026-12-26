@@ -839,7 +839,8 @@ public final class SiegeGiant {
 		return Math.hypot(a.x - b.x, a.z - b.z);
 	}
 
-	private static float yaw(ServerPlayer boss, Vec3 aim) {
+	/** 보스에서 조준 지점 쪽. 발밑이면 보고 있는 방향 */
+	static float yaw(ServerPlayer boss, Vec3 aim) {
 		double dx = aim.x - boss.getX();
 		double dz = aim.z - boss.getZ();
 		return dx * dx + dz * dz < 0.01 ? boss.getYRot() : (float) Math.toDegrees(Math.atan2(-dx, dz));

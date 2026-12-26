@@ -14,6 +14,10 @@ import net.minecraft.world.level.block.Blocks;
 public final class DragonRig extends BossRig {
 	/** 모델 배율 */
 	public static final float SIZE = 2;
+	/** 동작 이름. 브레스는 {@link EnderDragon#BREATH} */
+	static final String CLAW_LEFT = "dragon_claw_left";
+	static final String CLAW_RIGHT = "dragon_claw_right";
+	static final String INHALE = "dragon_inhale";
 	private static final int ALWAYS = 7;
 	private static final int SPLIT = 6;
 	/** 접은 날개의 각도와 펼친 끝마디의 각도 */
@@ -115,9 +119,33 @@ public final class DragonRig extends BossRig {
 			case BossAction.ROAR -> roar(smooth(t / 6) * (1 - smooth((t - hit - 14) / RECOVER)), age);
 			case BossAction.SHIFT -> roar(smooth(t / 4) * (1 - smooth((t - hit + 9) / 9)), age);
 			case BossAction.STUN -> lie(smooth(t / 5) * (1 - smooth((t - hit + 10) / 10)));
+			case CLAW_LEFT -> claw(leftArm, 1, windup(t, hit), strike(t, hit));
+			case CLAW_RIGHT -> claw(rightArm, -1, windup(t, hit), strike(t, hit));
+			case INHALE -> breath(-0.55F * smooth(t / hit), 0);
+			case EnderDragon.BREATH -> breath(-0.55F * (1 - smooth(t / 4)) + 0.12F * smooth(t / 4), 0.05F * Mth.sin(age * 1.9F));
+			case EnderDragon.BREATH + BossAction.END -> breath(0.12F * (1 - smooth(t / RECOVER)), 0);
 			default -> {
 			}
 		}
+	}
+
+	/** 앞발을 들었다가 안쪽으로 할퀸다. side = 왼발 1, 오른발 -1 */
+	private void claw(Joint arm, int side, float up, float down) {
+		arm.xRot -= 1.1F * up + 0.7F * down;
+		arm.zRot += side * (-0.5F * up + 0.6F * down);
+		body.yRot += side * (0.12F * up - 0.16F * down);
+		neck.yRot -= side * (0.12F * up - 0.16F * down);
+		neck2.yRot -= side * (0.12F * up - 0.16F * down);
+	}
+
+	/** lift = 목을 드는 각도(음수가 위), shake = 뿜는 동안의 떨림 */
+	private void breath(float lift, float shake) {
+		neck.xRot += lift;
+		neck2.xRot += lift;
+		head.xRot -= lift * 0.6F;
+		head2.xRot -= lift * 0.6F;
+		head.yRot += shake;
+		head2.yRot -= shake;
 	}
 
 	/** 엎드려 머리를 바닥에 늘어뜨린다 */

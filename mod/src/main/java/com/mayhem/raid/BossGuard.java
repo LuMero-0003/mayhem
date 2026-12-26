@@ -9,6 +9,7 @@ import com.mayhem.combat.KeraunosBolt;
 import com.mayhem.combat.TimedModifiers;
 import com.mayhem.combat.WaterPrison;
 import com.mayhem.mixin.LivingEntityHurtAccessor;
+import com.mayhem.raid.boss.EnderDragon;
 import com.mayhem.skill.FallGuard;
 import java.util.List;
 import java.util.Map;
@@ -219,6 +220,11 @@ public final class BossGuard {
 
 	/** 보스의 공격을 막은 방패는 잠시 쓸 수 없다. 무력화를 막거나 줄이는 증강은 그대로 적용된다({@code mixin/BlocksAttacksMixin}) */
 	public static void onShielded(LivingEntity blocker, DamageSource source) {
+		AugmentDamage.Hit hit = AugmentDamage.current();
+		if (hit != null && EnderDragon.BREATH.equals(hit.label())) {
+			// 여러 번 나눠 맞는 공격은 계속 막고 있을 수 있다
+			return;
+		}
 		BossDefinition def = isBoss(source.getEntity()) ? BossBody.definition() : null;
 		ItemStack shield = blocker.getItemBlockingWith();
 		if (def != null && def.shieldDisable() > 0 && shield != null && blocker.level() instanceof ServerLevel level) {

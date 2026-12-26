@@ -1,5 +1,6 @@
 package com.mayhem.test;
 
+import static com.mayhem.test.RaidGameTests.aimAt;
 import static com.mayhem.test.RaidGameTests.castAt;
 import static com.mayhem.test.RaidGameTests.check;
 import static com.mayhem.test.RaidGameTests.endRaid;
@@ -15,6 +16,7 @@ import static com.mayhem.test.RaidGameTests.vulnerable;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mayhem.augment.AugmentService;
+import com.mayhem.augment.ModAttributes;
 import com.mayhem.combat.KeraunosBolt;
 import com.mayhem.game.GameState;
 import com.mayhem.raid.ArenaDefinition;
@@ -30,6 +32,7 @@ import com.mayhem.raid.FixedDamage;
 import com.mayhem.raid.RaidTestAccess;
 import com.mayhem.raid.Telegraph;
 import com.mayhem.raid.Telegraphs;
+import com.mayhem.raid.boss.EnderDragon;
 import com.mayhem.raid.boss.SiegeGiant;
 import com.mojang.serialization.JsonOps;
 import java.io.IOException;
@@ -42,6 +45,7 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -334,5 +338,177 @@ public class DragonGameTests {
 			}
 		}
 		RaidGameTests.layoutIsValid(helper, com.mayhem.Mayhem.id("end_isle"), 113);
+	}
+
+	/** 기본 공격을 누른 채 +z를 조준하고 있는 동안 표적이 잃은 체력 */
+	private static float[] attack(GameTestHelper helper, ServerPlayer boss, int ticks, LivingEntity... targets) {
+		float[] lost = new float[targets.length];
+		for (int i = 0; i < ticks; i++) {
+			aimAt(boss, 0, 6, true);
+			float[] now = lost(helper, 1, targets);
+			for (int j = 0; j < now.length; j++) {
+				lost[j] += now[j];
+			}
+		}
+		aimAt(boss, 0, 6, false);
+		return lost;
+	}
+
+	/** 두 번 할퀴고 숨을 머금기 시작할 때까지(1페이즈) */
+	private static final int UNTIL_BREATH = 49;
+
+	@GameTest
+	public void clawClawBreath(GameTestHelper helper) {
+		ServerPlayer boss = dragon(helper, 1);
+		LivingEntity target = target(boss, 0, 6);
+		check(helper, attack(helper, boss, 14, target)[0] == 0, "time to dodge the claw");
+		check(helper, attack(helper, boss, 1, target)[0] == 8, "first claw");
+		check(helper, attack(helper, boss, 24, target)[0] == 8, "second claw");
+		// 49 tick에 숨 머금기 시작, 69부터 세 번
+		check(helper, attack(helper, boss, 29, target)[0] == 0, "inhaling");
+		float breath = attack(helper, boss, 22, target)[0];
+		check(helper, Math.abs(breath - 12) < 0.01, "three breath hits, got " + breath);
+		check(helper, BreathPatches.count() == 0, "no patch while it still breathes");
+		tickRaid(helper, 9);
+		check(helper, BreathPatches.count() == 1, "leaves a patch when the breath ends");
+		check(helper, BossInput.basicCooldown() > 50, "a long pause after the breath, " + BossInput.basicCooldown());
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void twoHeadsLeaveAGap(GameTestHelper helper) {
+		ServerPlayer boss = dragon(helper, 1);
+		Telegraph left = EnderDragon.breathCone(boss.position(), 0, 1, -1);
+		Telegraph right = EnderDragon.breathCone(boss.position(), 0, 1, 1);
+		Vec3 front = boss.position().add(0, 0, 6);
+		check(helper, !left.contains(front) && !right.contains(front), "right in front is safe");
+		for (int angle : new int[] {-50, 50}) {
+			Vec3 side = boss.position().add(Vec3.directionFromRotation(0, angle).scale(10));
+			check(helper, left.contains(side) ^ right.contains(side), "one head covers " + angle);
+		}
+		secondPhase(helper, boss);
+		LivingEntity gap = target(boss, 0, 6);
+		LivingEntity side = target(boss, 4.5, 5.5);
+		// 할퀴기 1·21, 숨 머금기 41~53, 브레스 83까지
+		float[] lost = attack(helper, boss, 83, gap, side);
+		check(helper, lost[0] == 16 && Math.abs(lost[1] - 28) < 0.01, "only claws in the gap, " + lost[0] + " and " + lost[1]);
+		check(helper, BreathPatches.count() == 2, "a patch for each head");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 두 칸 벽 뒤에는 브레스도 장판도 없고, 벽은 그대로다 */
+	@GameTest
+	public void breathStopsAtWalls(GameTestHelper helper) {
+		ServerPlayer boss = dragon(helper, 1);
+		attack(helper, boss, UNTIL_BREATH);
+		var wall = planks(boss, -4, 4, 0, 1, 3, 3);
+		LivingEntity behind = target(boss, 0, 6);
+		check(helper, attack(helper, boss, 51, behind)[0] == 0 && BreathPatches.count() == 1, "the wall takes the breath");
+		check(helper, lost(helper, 40, behind)[0] == 0, "no patch behind it");
+		check(helper, wall.stream().noneMatch(pos -> boss.level().getBlockState(pos).isAir()), "the wall stands");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 머리를 겨눈 근접 공격 10이 들어가는 양 */
+	private static float headTaken(ServerPlayer boss, ServerPlayer hunter) {
+		for (double y = 1; y < 10; y += 0.2) {
+			Vec3 eye = boss.position().add(0, y, 10);
+			BossParts.Hit hit = BossParts.clip(boss, eye, eye.add(0, 0, -12), 0);
+			if (hit != null && hit.part() == BossRig.Part.HEAD) {
+				hunter.snapTo(eye.x, eye.y - hunter.getEyeHeight(), eye.z, 180, 0);
+				hunter.setYHeadRot(180);
+				hunter.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_SWORD));
+				return BossGuard.modify(boss, hunter.damageSources().playerAttack(hunter), 10);
+			}
+		}
+		return 0;
+	}
+
+	@GameTest
+	public void inhalingHeadTakesDouble(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 1, DRAGON);
+		ServerPlayer boss = ready(players.getFirst());
+		ServerPlayer hunter = players.get(1);
+		check(helper, headTaken(boss, hunter) == 15, "usually 1.5, got " + headTaken(boss, hunter));
+		attack(helper, boss, UNTIL_BREATH + 10);
+		check(helper, headTaken(boss, hunter) == 20, "2 while inhaling, got " + headTaken(boss, hunter));
+		tickRaid(helper, 11);
+		check(helper, headTaken(boss, hunter) == 15, "1.5 again once it breathes, got " + headTaken(boss, hunter));
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 머금는 동안은 제자리, 뿜는 동안은 절반 속도. 브레스는 몸을 따라가고 방향은 그대로다 */
+	@GameTest
+	public void breathMovesAtHalfSpeed(GameTestHelper helper) {
+		ServerPlayer boss = dragon(helper, 1);
+		tickRaid(helper, 1);
+		double speed = boss.getAttributeValue(Attributes.MOVEMENT_SPEED);
+		attack(helper, boss, UNTIL_BREATH + 5);
+		check(helper, boss.getAttributeValue(Attributes.MOVEMENT_SPEED) < 1e-6, "rooted while inhaling");
+		LivingEntity first = target(boss, 0, 6);
+		LivingEntity later = target(boss, 10, 6);
+		float[] hit = lost(helper, 17, first, later);
+		check(helper, hit[0] == 4 && hit[1] == 0, "the first hit");
+		check(helper, Math.abs(boss.getAttributeValue(Attributes.MOVEMENT_SPEED) - speed / 2) < 1e-4, "half speed");
+		boss.setPos(boss.getX() + 10, boss.getY(), boss.getZ());
+		boss.setYRot(90);
+		hit = lost(helper, 20, first, later);
+		check(helper, hit[0] == 0 && hit[1] == 8, "the rest from the new place, the same way, " + hit[0] + " and " + hit[1]);
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 3초 쉬면 다시 첫 할퀴기부터 */
+	@GameTest
+	public void idleClawStartsOver(GameTestHelper helper) {
+		ServerPlayer boss = dragon(helper, 1);
+		attack(helper, boss, 26);
+		tickRaid(helper, 62);
+		LivingEntity target = target(boss, 0, 6);
+		check(helper, attack(helper, boss, 15, target)[0] == 8, "a claw, not the breath");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 할퀴기를 막은 방패는 내려가지만 브레스는 나눠 맞으므로 그대로 막고 있을 수 있다 */
+	@GameTest
+	public void breathDoesNotDisableShields(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 1, DRAGON);
+		ServerPlayer boss = ready(players.getFirst());
+		ServerPlayer hunter = players.get(1);
+		vulnerable(hunter);
+		hunter.getInventory().clearContent();
+		hunter.snapTo(boss.getX(), boss.getY(), boss.getZ() + 6, 180, 0);
+		hunter.setYHeadRot(180);
+		hunter.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.SHIELD));
+		hunter.getAttribute(ModAttributes.SHIELD_TRAINING).setBaseValue(1);
+		hunter.startUsingItem(InteractionHand.MAIN_HAND);
+		EnderDragon.burn(boss, hunter);
+		float blocked = hunter.getMaxHealth() - hunter.getHealth();
+		check(helper, hunter.isUsingItem() && !hunter.getCooldowns().isOnCooldown(hunter.getMainHandItem()), "the shield stays up");
+		EnderDragon.strike(boss, hunter, "dragon_claw", 8);
+		check(helper, hunter.getCooldowns().isOnCooldown(hunter.getMainHandItem()), "a claw knocks it down");
+		hunter.setHealth(hunter.getMaxHealth());
+		EnderDragon.burn(boss, hunter);
+		float open = hunter.getMaxHealth() - hunter.getHealth();
+		check(helper, blocked > 0 && Math.abs(blocked * 2 - open) < 0.01F, "blocked half: " + blocked + " of " + open);
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 할퀴기는 놓은 블록을 부수지 않고, 블록에 막히지도 않는다 */
+	@GameTest
+	public void clawsLeavePlacedBlocks(GameTestHelper helper) {
+		ServerPlayer boss = dragon(helper, 1);
+		var wall = planks(boss, -4, 4, 0, 1, 3, 3);
+		LivingEntity behind = target(boss, 0, 6);
+		check(helper, attack(helper, boss, 15, behind)[0] == 8, "reaches over the wall");
+		check(helper, wall.size() == 18 && wall.stream().noneMatch(pos -> boss.level().getBlockState(pos).isAir()), "the wall stands");
+		endRaid(helper);
+		helper.succeed();
 	}
 }
