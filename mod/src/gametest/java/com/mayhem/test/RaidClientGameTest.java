@@ -587,7 +587,7 @@ public class RaidClientGameTest implements FabricClientGameTest {
 			return bot.getHealth() + bot.getAbsorptionAmount();
 		});
 		context.takeScreenshot(TestScreenshotOptions.of("raid_boss_numbers"));
-		require(context.computeOnClient(mc -> com.mayhem.client.fx.DamageNumbers.zoom(false, mc.player.getEyePosition())) == 2F, "twice as large on the boss's screen");
+		require(context.computeOnClient(mc -> com.mayhem.client.fx.DamageNumbers.zoom(false, mc.player.getEyePosition())) == 5F, "five times as large on the boss's screen");
 		require(after < before, "the fist hits the hunter, " + before + " -> " + after);
 		// 봇이 마지막 한 방
 		world.getServer().runOnServer(s -> {
