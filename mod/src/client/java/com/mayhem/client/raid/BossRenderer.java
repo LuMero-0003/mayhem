@@ -17,6 +17,7 @@ import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * 보스가 된 플레이어를 스킨 대신 보스 모델로 그린다(이름표·갑옷·든 아이템 없음). 모델 크기는 size로 정하고 크기 속성은 되돌린다.
@@ -90,7 +91,7 @@ public class BossRenderer extends LivingEntityRenderer<AbstractClientPlayer, Bos
 
 	@Override
 	public boolean shouldRender(AbstractClientPlayer player, Frustum frustum, double x, double y, double z, float partialTick) {
-		return shown(player) && super.shouldRender(player, frustum, x, y, z, partialTick);
+		return shown(player) && (FlightView.path(player) != null || super.shouldRender(player, frustum, x, y, z, partialTick));
 	}
 
 	@Override
@@ -105,6 +106,14 @@ public class BossRenderer extends LivingEntityRenderer<AbstractClientPlayer, Bos
 		state.id = player.getId();
 		state.stage = Math.clamp(player.getAttachedOrElse(BossBody.STAGE, 0), 0, STAGES - 1);
 		state.action = player.getAttached(BossBody.ACTION);
+		Vec3 flying = FlightView.at(player, partialTick);
+		if (flying != null) {
+			state.x = flying.x;
+			state.y = flying.y;
+			state.z = flying.z;
+			state.bodyRot = FlightView.path(player).yaw();
+			state.yRot = 0;
+		}
 		state.actionAge = state.action == null ? 0 : Math.max(0, player.level().getGameTime() - state.action.start() + partialTick);
 	}
 

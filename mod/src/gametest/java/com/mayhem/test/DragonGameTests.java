@@ -1098,7 +1098,7 @@ public class DragonGameTests {
 		tickRaid(helper, FIRST_LANE);
 		com.mayhem.raid.boss.FlightTestAccess.heading(null);
 		var lanes = RaidTestAccess.telegraphs();
-		check(helper, lanes.size() == 1 && off(lanes.getFirst(), at) < 0.01 && Math.abs(lanes.getFirst().yaw()) < 0.1 && lanes.getFirst().width() == 7,
+		check(helper, lanes.size() == 1 && off(lanes.getFirst(), at) < 0.01 && Math.abs(lanes.getFirst().yaw()) < 0.1 && lanes.getFirst().width() == 9.1F,
 				"through its victim, wherever the cursor is, " + lanes);
 		check(helper, lanes.getFirst().contains(centre.add(0, 0, 58)) && lanes.getFirst().contains(centre.add(0, 0, -58)), "from edge to edge");
 		tickRaid(helper, 20);
@@ -1446,6 +1446,35 @@ public class DragonGameTests {
 			check(helper, scenery > 2000, "something to look at outside, " + scenery);
 			Arena.clear(server, slot, () -> { });
 		}).thenSucceed();
+	}
+
+	/** 지나가는 길을 한 번에 알려 주고(화면은 그 길로 프레임마다 그린다), 몸은 언제나 그 길 위에 있다 */
+	@GameTest(maxTicks = 400)
+	public void flightFollowsASharedPath(GameTestHelper helper) {
+		ServerPlayer boss = dragon(helper, 1);
+		fly(boss, 0, 0, 0);
+		int passing = 0;
+		BossFlight.Path last = null;
+		for (int i = 0; i < 69; i++) {
+			tickRaid(helper, 1);
+			BossFlight flight = boss.getAttached(BossFlight.STATE);
+			if (flight.hidden()) {
+				check(helper, flight.path() == null, "no path while hidden");
+				continue;
+			}
+			BossFlight.Path path = flight.path();
+			double off = java.util.stream.IntStream.rangeClosed(0, path.ticks() * 2).mapToDouble(t -> path.at(t / 2F).distanceTo(boss.position())).min().orElseThrow();
+			check(helper, off < 0.1, "on its path, " + off);
+			if (path.from().y == path.to().y) {
+				passing++;
+				check(helper, last == null || last.equals(path), "one path for the whole pass");
+				last = path;
+			}
+		}
+		check(helper, passing == 16, "passes for 16 ticks, " + passing);
+		com.mayhem.raid.boss.FlightTestAccess.heading(null);
+		endRaid(helper);
+		helper.succeed();
 	}
 
 	/** 날아오는 방향은 매번 무작위. 커서와 상관없고 언제나 대상을 지난다 */

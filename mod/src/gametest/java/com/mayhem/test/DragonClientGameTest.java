@@ -75,6 +75,15 @@ public class DragonClientGameTest implements FabricClientGameTest {
 		context.takeScreenshot(TestScreenshotOptions.of("raid_dragon_lane"));
 		require(!hittable(world), "skills miss it in the sky");
 		context.waitFor(mc -> com.mayhem.client.raid.BossRenderer.shown(mc.player), 30);
+		// 한 tick에 7칸 넘게 움직이므로 프레임 사이도 이어져야 한다
+		require(context.computeOnClient(mc -> {
+			var path = mc.player.getAttached(com.mayhem.raid.BossFlight.STATE).path();
+			var a = com.mayhem.client.raid.FlightView.at(mc.player, 0);
+			var b = com.mayhem.client.raid.FlightView.at(mc.player, 0.5F);
+			var c = com.mayhem.client.raid.FlightView.at(mc.player, 1);
+			double pace = path.from().distanceTo(path.to()) / path.ticks();
+			return Math.abs(a.distanceTo(b) - pace / 2) < 0.01 && Math.abs(b.distanceTo(c) - pace / 2) < 0.01;
+		}), "drawn between ticks while it passes");
 		context.waitTicks(6);
 		context.takeScreenshot(TestScreenshotOptions.of("raid_dragon_pass"));
 		require(hittable(world), "skills hit it while it passes");

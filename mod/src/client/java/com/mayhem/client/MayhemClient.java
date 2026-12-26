@@ -142,6 +142,7 @@ public class MayhemClient implements ClientModInitializer {
 			MinimapHud.tick(client);
 			com.mayhem.client.raid.RaidHud.tick(client);
 			com.mayhem.client.raid.BossSounds.tick(client);
+			com.mayhem.client.raid.FlightView.tick(client);
 			AugmentKeys.tick(client);
 			VisualCueManager.tick();
 			ClientSkillState.tick();

@@ -44,8 +44,8 @@ final class FlightOfTheEnd {
 	private static final float DIVE_DAMAGE = 14;
 	private static final float DAMAGE = 12;
 	/** 띠의 폭과, 가운데 줄에서 옆으로 떨어진 거리(페이즈마다) */
-	private static final float[] WIDTH = {7, 5};
-	private static final double[][] LANES = {{0}, {-4.5, 4.5}};
+	private static final float[] WIDTH = {9.1F, 6.5F};
+	private static final double[][] LANES = {{0}, {-5.85, 5.85}};
 	/** 지나갈 때의 높이와, 보이지 않는 동안 머무는 높이 */
 	private static final double HEIGHT = 9;
 	private static final double AWAY = 20;
@@ -84,7 +84,8 @@ final class FlightOfTheEnd {
 			return false;
 		}
 		BossBody.act(boss, EnderDragon.FLIGHT, RISE, TAKEOFF - RISE);
-		boss.setAttached(BossFlight.STATE, new BossFlight(focus, false));
+		Vec3 from = boss.position();
+		show(boss, focus, new BossFlight.Path(from, from.add(0, AWAY, 0), boss.getYRot(), RISE));
 		EnderDragon.sound(boss, "takeoff");
 		BossSkills.start(boss, true, new FlightOfTheEnd(boss, stage, focus)::step);
 		return true;
@@ -136,8 +137,11 @@ final class FlightOfTheEnd {
 		// 예고가 다 차는 tick에 닿는다
 		int left = (stage == 0 ? LAND - 1 : DIVE) - descent;
 		if (left < LAND) {
-			show();
-			EnderDragon.place(boss, to.add(0, DROP * left / LAND, 0));
+			Vec3 at = to.add(0, DROP * left / LAND, 0);
+			if (BossFlight.hidden(boss)) {
+				show(boss, focus, new BossFlight.Path(at, to, boss.getYRot(), Math.max(1, left)));
+			}
+			EnderDragon.place(boss, at);
 		}
 		if (left > 0) {
 			return false;
@@ -162,10 +166,8 @@ final class FlightOfTheEnd {
 		EnderDragon.place(boss, focus.add(0, AWAY, 0));
 	}
 
-	private void show() {
-		if (BossFlight.hidden(boss)) {
-			boss.setAttached(BossFlight.STATE, new BossFlight(focus, false));
-		}
+	private static void show(ServerPlayer boss, Vec3 focus, BossFlight.Path path) {
+		boss.setAttached(BossFlight.STATE, new BossFlight(focus, false, path));
 	}
 
 	/** 시전한 자리에서 바깥으로 퍼지는 고리 하나. 보이는 고리와 지우는 고리가 같다 */
@@ -235,7 +237,11 @@ final class FlightOfTheEnd {
 	/** 예고가 찼을 때 안에 있었고 지금 브레스가 지나가는 자리에도 있으면 맞는다 */
 	private void sweep(int i) {
 		if (i == 0) {
-			show();
+			// 사라지는 신호가 늦게 닿아도 멈춰 보이지 않게 조금 더 간다
+			Telegraph lane = lanes.getFirst();
+			Vec3 pace = Vec3.directionFromRotation(0, lane.yaw()).scale(lane.length() / SWEEP);
+			Vec3 start = middle.add(0, HEIGHT, 0);
+			show(boss, focus, new BossFlight.Path(start, start.add(pace.scale(SWEEP + 2)), lane.yaw(), SWEEP + 2));
 			EnderDragon.sound(boss, "flyby");
 		}
 		for (Telegraph lane : lanes) {

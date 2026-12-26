@@ -111,20 +111,24 @@ block(tip,'gemCross',0,-20,64.8,19,6,6)
 block(tip,'gemSpike',0,-20,65,6,19,6)
 block(tip,'gemEnd',0,-20,70,7,7,6)
 
+# 날개 배율. 손목(45)이 정확히 57에 온다(DragonRig와 같게)
+W = 46/34
+def wx(v): return 11+(v-11)*W
+def wz(v): return -8+(v+8)*W
 SPREAD = {'wing_left': (-30,12,-8), 'wing_left_tip': (-6,0,12)}
 for side,s in [('left',1),('right',-1)]:
     wing = part('wing_'+side,body,(11*s,-31,-8),(-69,-43*s,-26*s))
-    wrist = part(wing+'_tip',wing,(45*s,-31,-8),(3,-31*s,-22*s))
-    block(wing,'spar',28*s,-31,-8,37,5,5)
-    block(wing,'wrist',45*s,-31,-8,7,7,7)
-    block(wing,'socket',15*s,-31.3,-1,9,4,17)
-    block(wing,'webBase'+side,23.1*s,-31.1,1.1,8,1,18)
-    block(wing,'webIn'+side,36*s,-31,-8+16,18,1,32)
-    block(wrist,'webOut'+side,58.15*s,-31.15,-7.9+18,26,1,36)
-    block(wrist,'rim',58*s,-31.2,-3,29,4,4,(0,-22*s,0))
-    block(wing,'strut',41*s,-30.7,8,3,3,34,(0,12*s,0))
-    block(wrist,'finger',45*s,-31,10,4,4,40)
-    block(wrist,'spur',56*s,-31,4,3,3,31,(0,44*s,0))
+    wrist = part(wing+'_tip',wing,(57*s,-31,-8),(3,-31*s,-22*s))
+    block(wing,'spar',wx(28)*s,-31,-8,50,6,6)
+    block(wing,'wrist',57*s,-31,-8,8,8,8)
+    block(wing,'socket',15*s,-31.3,-1,9,4,18)
+    block(wing,'webBase'+side,23.5*s,-31.1,wz(1.1),20,1,24)
+    block(wing,'webIn'+side,wx(36)*s,-31,wz(8),24,1,43)
+    block(wrist,'webOut'+side,wx(58.15)*s,-31.15,wz(10.1),35,1,49)
+    block(wrist,'rim',wx(58)*s,-31.2,wz(-3),39,5,5,(0,-22*s,0))
+    block(wing,'strut',wx(41)*s,-30.7,wz(8),4,4,46,(0,12*s,0))
+    block(wrist,'finger',57*s,-31,wz(10),5,5,54)
+    block(wrist,'spur',wx(56)*s,-31,wz(4),4,4,42,(0,44*s,0))
     for end,z,x in [('front',-12,9),('back',16,10)]:
         front = end=='front'
         label = end+'_'+side
@@ -265,6 +269,8 @@ def pixel(k,f,x,y,w,h,stage):
         outer = 'Out' in k
         a = x if k.endswith('left') else w-1-x
         b = h-1-y
+        # 무늬는 원래 크기의 칸으로 센다
+        a,b = int(a/W),int(b/W)
         if outer:
             start = round(a*.4)
             end = 35-(a//4)*3
@@ -272,7 +278,7 @@ def pixel(k,f,x,y,w,h,stage):
             lit = b in (line,line+1) or a in (7,8) and 11<=b<=18 or a in (15,16) and 11<=b<=15
         else:
             start = 0
-            a += 6 if "Base" in k else 14
+            a += 0 if "Base" in k else 14
             end = 20+(a//5)*2
             line = 12 if a<7 else 9 if a<17 else 13 if a<25 else 17
             lit = b in (line,line+1) or (a in (6,7) and 9<=b<=13 or

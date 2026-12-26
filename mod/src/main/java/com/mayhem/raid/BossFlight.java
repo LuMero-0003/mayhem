@@ -1,6 +1,7 @@
 package com.mayhem.raid;
 
 import com.mayhem.Mayhem;
+import java.util.Optional;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
@@ -15,13 +16,30 @@ import org.jspecify.annotations.Nullable;
  *
  * @param focus 보스의 카메라가 대신 보는 곳(전장 가운데)
  * @param hidden 보이지도 맞지도 않는 동안
+ * @param path 보이는 동안 나는 길. 화면은 순간이동하는 몸 대신 이 길로 프레임마다 그린다
  */
-public record BossFlight(Vec3 focus, boolean hidden) {
+public record BossFlight(Vec3 focus, boolean hidden, @Nullable Path path) {
+	/** from에서 to까지 ticks 동안 곧게 */
+	public record Path(Vec3 from, Vec3 to, float yaw, int ticks) {
+		private static final StreamCodec<io.netty.buffer.ByteBuf, Path> CODEC = StreamCodec.composite(Vec3.STREAM_CODEC, Path::from,
+				Vec3.STREAM_CODEC, Path::to, ByteBufCodecs.FLOAT, Path::yaw, ByteBufCodecs.VAR_INT, Path::ticks, Path::new);
+
+		public Vec3 at(float age) {
+			return from.lerp(to, Math.clamp(age / ticks, 0F, 1F));
+		}
+	}
+
 	private static final StreamCodec<io.netty.buffer.ByteBuf, BossFlight> CODEC = StreamCodec.composite(
-			Vec3.STREAM_CODEC, BossFlight::focus, ByteBufCodecs.BOOL, BossFlight::hidden, BossFlight::new);
+			Vec3.STREAM_CODEC, BossFlight::focus, ByteBufCodecs.BOOL, BossFlight::hidden,
+			ByteBufCodecs.optional(Path.CODEC), flight -> Optional.ofNullable(flight.path()),
+			(focus, hidden, path) -> new BossFlight(focus, hidden, path.orElse(null)));
 	public static final AttachmentType<BossFlight> STATE = AttachmentRegistry.<BossFlight>builder()
 			.syncWith(CODEC.cast(), AttachmentSyncPredicate.all())
 			.buildAndRegister(Mayhem.id("raid_boss_flight"));
+
+	public BossFlight(Vec3 focus, boolean hidden) {
+		this(focus, hidden, null);
+	}
 
 	public static void init() {
 	}

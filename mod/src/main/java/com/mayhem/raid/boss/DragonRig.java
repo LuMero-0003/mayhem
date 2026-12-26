@@ -44,9 +44,9 @@ public final class DragonRig extends BossRig {
 	private final Joint jaw = joint(head, "jaw", 0, -18, -48, 0, 0, 0);
 	private final Joint jaw2 = joint(head2, "jaw2", 0, -18, -48, 0, 0, 0);
 	private final Joint leftWing = joint(body, "wing_left", 11, -31, -8, FOLD[0], FOLD[1], FOLD[2]);
-	private final Joint leftTip = joint(leftWing, "wing_left_tip", 45, -31, -8, TIP_FOLD[0], TIP_FOLD[1], TIP_FOLD[2]);
+	private final Joint leftTip = joint(leftWing, "wing_left_tip", 57, -31, -8, TIP_FOLD[0], TIP_FOLD[1], TIP_FOLD[2]);
 	private final Joint rightWing = joint(body, "wing_right", -11, -31, -8, FOLD[0], -FOLD[1], -FOLD[2]);
-	private final Joint rightTip = joint(rightWing, "wing_right_tip", -45, -31, -8, TIP_FOLD[0], -TIP_FOLD[1], -TIP_FOLD[2]);
+	private final Joint rightTip = joint(rightWing, "wing_right_tip", -57, -31, -8, TIP_FOLD[0], -TIP_FOLD[1], -TIP_FOLD[2]);
 	private final Joint tail = joint(body, "tail", 0, -20, 22, -15, 0, 0);
 	private final Joint tailTip = joint(tail, "tail_tip", 0, -20, 52, -3, 0, 0);
 	private final Joint leftArm = joint(body, "leg_front_left", 9, -12, -12, 0, 0, 0);
@@ -66,10 +66,10 @@ public final class DragonRig extends BossRig {
 		box(Part.TORSO, neck2, SPLIT, -7, -35, -48, 14, 18, 30);
 		box(Part.HEAD, head2, SPLIT, -9, -32, -77, 18, 14.5, 31);
 		box(Part.HEAD, jaw2, SPLIT, -6, -18.5, -77, 12, 5, 31);
-		box(Part.WING, leftWing, ALWAYS, 11, -33, -11, 35, 4, 34);
-		box(Part.WING, leftTip, ALWAYS, 45, -33, -10, 27, 4, 38);
-		box(Part.WING, rightWing, ALWAYS, -46, -33, -11, 35, 4, 34);
-		box(Part.WING, rightTip, ALWAYS, -72, -33, -10, 27, 4, 38);
+		box(Part.WING, leftWing, ALWAYS, 11, -33, -12, 47, 4, 46);
+		box(Part.WING, leftTip, ALWAYS, 57, -33, -11, 36, 4, 51);
+		box(Part.WING, rightWing, ALWAYS, -58, -33, -12, 47, 4, 46);
+		box(Part.WING, rightTip, ALWAYS, -93, -33, -11, 36, 4, 51);
 		box(Part.TAIL, tail, ALWAYS, -6, -27, 23, 12, 14, 30);
 		box(Part.TAIL, tailTip, ALWAYS, -8, -28, 52, 16, 16, 21);
 		box(Part.LEG, leftArm, ALWAYS, 7, -18, -24, 14, 28, 20);
