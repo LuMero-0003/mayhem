@@ -52,6 +52,11 @@ public final class RaidTestAccess {
 		BossBody.endAct(boss, BossAction.UNSEAL);
 	}
 
+	/** 지금 떠 있는 예고 */
+	public static java.util.List<Telegraph> telegraphs() {
+		return Telegraphs.casts().stream().map(cast -> cast.shape).toList();
+	}
+
 	/** 지금 판의 보스 정의만 바꾼다(몸은 그대로) */
 	public static void define(BossDefinition def) {
 		BossBody.define(def);

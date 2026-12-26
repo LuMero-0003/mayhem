@@ -2,6 +2,7 @@ package com.mayhem.combat;
 
 import com.mayhem.game.ClearService;
 import com.mayhem.pet.TamerBonus;
+import com.mayhem.raid.BossFlight;
 import com.mayhem.raid.BossGuard;
 import com.mayhem.raid.RaidTeams;
 import com.mayhem.raid.boss.DragonCrystal;
@@ -30,7 +31,7 @@ public final class Targets {
 		if (e == attacker || !e.isAlive() || e.isSpectator() || e instanceof ArmorStand) {
 			return false;
 		}
-		if (e instanceof DragonCrystal && BossGuard.isBoss(attacker)) {
+		if (BossFlight.hidden(e) || e instanceof DragonCrystal && BossGuard.isBoss(attacker)) {
 			return false;
 		}
 		boolean pvp = ClearService.pvpNow(attacker.level().getServer());

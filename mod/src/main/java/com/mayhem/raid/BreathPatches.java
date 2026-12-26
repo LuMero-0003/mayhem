@@ -125,7 +125,11 @@ public final class BreathPatches {
 	static void tick() {
 		now++;
 		PATCHES.removeIf(patch -> {
-			if (now < patch.until && !patch.boss.isRemoved()) {
+			if (patch.until == Integer.MAX_VALUE && (patch.boss.isRemoved() || !BossFlight.flying(patch.boss))) {
+				// 나는 도중에 끊겼다
+				patch.until = now + LASTS;
+			}
+			if (now < patch.until) {
 				return false;
 			}
 			hide(patch);

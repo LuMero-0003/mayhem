@@ -75,6 +75,7 @@
     "LivingEntityLootMixin",
     "LivingEntityRidingMixin",
     "LivingEntityStealthMixin",
+    "LivingEntityRaidFlightMixin",
     "LivingEntityStunMixin",
     "LivingEntityTimeAccessor",
     "LootEntryWeightMixin",

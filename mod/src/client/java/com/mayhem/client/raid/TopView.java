@@ -2,6 +2,7 @@ package com.mayhem.client.raid;
 
 import com.mayhem.network.BossInputPayload;
 import com.mayhem.network.BossSkillPayload;
+import com.mayhem.raid.BossFlight;
 import com.mayhem.raid.BossGuard;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
@@ -33,8 +34,15 @@ public final class TopView {
 	/** 커서 광선은 보스 머리 위 이 높이부터 살핀다(카메라가 절벽 속에 있을 때) */
 	private static final double RAY_TOP = 9;
 
+	/** 나는 동안 전장을 넓게 보는 높이 */
+	private static final double FLIGHT_HEIGHT = 60;
+
 	private static double height = START_HEIGHT;
 	private static double shownHeight = START_HEIGHT;
+	/** 카메라가 몸 대신 focus를 보는 정도(0~1)와 그 직전 값 */
+	private static double away;
+	private static double awayBefore;
+	private static Vec3 focus = Vec3.ZERO;
 	private static boolean on;
 	private static CameraType before = CameraType.FIRST_PERSON;
 	private static boolean sentAttacking;
@@ -78,6 +86,8 @@ public final class TopView {
 			return;
 		}
 		on = false;
+		away = 0;
+		awayBefore = 0;
 		held = false;
 		sentAttacking = false;
 		minecraft.options.setCameraType(before);
@@ -96,9 +106,15 @@ public final class TopView {
 		}
 		// F5로 바꿔도 되돌린다: 3인칭이라야 자기 몸이 보이고 손·조준점이 사라진다
 		minecraft.options.setCameraType(CameraType.THIRD_PERSON_BACK);
-		shownHeight += (height - shownHeight) * 0.4;
-		ticks++;
 		LocalPlayer player = minecraft.player;
+		BossFlight flight = player.getAttached(BossFlight.STATE);
+		if (flight != null) {
+			focus = flight.focus();
+		}
+		awayBefore = away;
+		away = Math.clamp(away + (flight != null ? 0.1 : -0.1), 0, 1);
+		shownHeight += ((flight != null ? Math.max(height, FLIGHT_HEIGHT) : height) - shownHeight) * (flight != null || away > 0 ? 0.2 : 0.4);
+		ticks++;
 		com.mayhem.raid.BossAction action = player.getAttached(com.mayhem.raid.BossBody.ACTION);
 		held = action != null && action.holdsFacing(player.level().getGameTime());
 		walking = action != null && action.walk() > 0;
@@ -183,9 +199,9 @@ public final class TopView {
 	}
 
 	/** 카메라가 있을 곳. 벽에 막혀 당겨지지 않는다. */
-	public static Vec3 cameraAt(Vec3 feet) {
+	public static Vec3 cameraAt(Vec3 feet, float partialTicks) {
 		double rad = Math.toRadians(PITCH);
-		return feet.add(0, shownHeight, shownHeight / Math.tan(rad));
+		return feet.lerp(focus, Mth.smoothstep((float) Mth.lerp(partialTicks, awayBefore, away))).add(0, shownHeight, shownHeight / Math.tan(rad));
 	}
 
 	/** 화면 기준 입력(왼쪽, 앞)을 보스가 보는 방향 기준으로 바꾼다 */
@@ -194,6 +210,12 @@ public final class TopView {
 		float cos = (float) Math.cos(rad);
 		float sin = (float) Math.sin(rad);
 		return new Vec2(input.x * cos - input.y * sin, input.y * cos + input.x * sin);
+	}
+
+	/** 조준하는 바닥의 높이: 나는 동안에는 몸이 아니라 전장 */
+	private static double floor(LocalPlayer player) {
+		BossFlight flight = player.getAttached(BossFlight.STATE);
+		return flight == null ? player.getY() : flight.focus().y;
 	}
 
 	/** 커서가 가리키는 지점: 전투맵 블록과 만나는 곳, 없으면 보스 발 높이의 평면 */
@@ -206,12 +228,13 @@ public final class TopView {
 		double aspect = (double) minecraft.getWindow().getWidth() / minecraft.getWindow().getHeight();
 		Vec3 ray = vec(camera.forwardVector()).add(vec(camera.leftVector()).scale(-x * tan * aspect)).add(vec(camera.upVector()).scale(y * tan));
 		Vec3 from = camera.position();
-		Vec3 plane = atHeight(from, ray, player.getY());
+		double floor = floor(player);
+		Vec3 plane = atHeight(from, ray, floor);
 		if (plane == null) {
 			return player.position();
 		}
-		Vec3 top = from.y > player.getY() + RAY_TOP ? atHeight(from, ray, player.getY() + RAY_TOP) : from;
-		Vec3 end = atHeight(from, ray, player.getY() - RAY_TOP);
+		Vec3 top = from.y > floor + RAY_TOP ? atHeight(from, ray, floor + RAY_TOP) : from;
+		Vec3 end = atHeight(from, ray, floor - RAY_TOP);
 		BlockHitResult hit = minecraft.level.clip(new ClipContext(top, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
 		return hit.getType() == HitResult.Type.BLOCK && !hit.isInside() ? hit.getLocation() : plane;
 	}

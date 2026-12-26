@@ -18,6 +18,9 @@ public final class DragonRig extends BossRig {
 	static final String CLAW_LEFT = "dragon_claw_left";
 	static final String CLAW_RIGHT = "dragon_claw_right";
 	static final String INHALE = "dragon_inhale";
+	/** 종말의 비행: 지나가는 동안과 내려오는 동안. 솟구치는 것은 {@link EnderDragon#FLIGHT} */
+	static final String FLY = "dragon_flight_pass";
+	static final String LAND = "dragon_flight_land";
 	private static final int ALWAYS = 7;
 	private static final int SPLIT = 6;
 	/** 접은 날개의 각도와 펼친 끝마디의 각도 */
@@ -136,6 +139,16 @@ public final class DragonRig extends BossRig {
 			case BossAction.RUSH -> glide(1, age);
 			case BossAction.RUSH + BossAction.END -> glide(1 - smooth(t / RECOVER), age);
 			case EnderDragon.CRYSTAL -> roar(smooth(t / 8) * (1 - smooth((t - hit) / RECOVER)), age);
+			case EnderDragon.FLIGHT -> {
+				glide(smooth(t / 5), age);
+				body.xRot -= 0.9F * smooth(t / 5);
+			}
+			case FLY -> glide(1, age);
+			case LAND -> {
+				float open = 1 - smooth((t - hit + 3) / 3);
+				glide(open, age);
+				body.xRot += 0.5F * open;
+			}
 			case INHALE -> breath(-0.55F * smooth(t / hit), 0);
 			case EnderDragon.BREATH -> breath(-0.55F * (1 - smooth(t / 4)) + 0.12F * smooth(t / 4), 0.05F * Mth.sin(age * 1.9F));
 			case EnderDragon.BREATH + BossAction.END -> breath(0.12F * (1 - smooth(t / RECOVER)), 0);

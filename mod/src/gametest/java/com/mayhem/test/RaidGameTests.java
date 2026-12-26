@@ -882,7 +882,7 @@ public class RaidGameTests {
 		helper.succeed();
 	}
 
-	private static ServerPlayer rejoin(GameTestHelper helper, ServerPlayer old) {
+	static ServerPlayer rejoin(GameTestHelper helper, ServerPlayer old) {
 		MinecraftServer server = helper.getLevel().getServer();
 		var cookie = net.minecraft.server.network.CommonListenerCookie.createInitial(old.getGameProfile(), false);
 		ServerPlayer player = new ServerPlayer(server, helper.getLevel(), old.getGameProfile(),

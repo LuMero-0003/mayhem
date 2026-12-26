@@ -2,6 +2,7 @@ package com.mayhem.raid;
 
 import com.mayhem.Mayhem;
 import com.mayhem.ServerMemory;
+import com.mayhem.engineer.Engineer;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.Deque;
@@ -495,6 +496,44 @@ public final class Arena {
 				}
 			}
 		}
+	}
+
+	/**
+	 * from에서 수평으로 inner 이상 outer 미만 떨어진 칸의 놓은 것을 아이템 없이 지운다. 덫·지뢰·액체도 지우고 지뢰는 터지지 않는다.
+	 *
+	 * @return 지운 칸 수
+	 */
+	public static int sweep(int slot, Vec3 from, double inner, double outer) {
+		Placed placed = PLACED.get(slot);
+		if (placed == null) {
+			return 0;
+		}
+		ServerLevel level = placed.level();
+		int swept = 0;
+		for (int x = 0; x < placed.def().size().getX(); x++) {
+			for (int z = 0; z < placed.def().size().getZ(); z++) {
+				double distance = Math.hypot(placed.origin().getX() + x + 0.5 - from.x, placed.origin().getZ() + z + 0.5 - from.z);
+				if (distance < inner || distance >= outer) {
+					continue;
+				}
+				for (int y = 0; y <= placed.def().buildHeight(); y++) {
+					BlockPos pos = placed.origin().offset(x, y, z);
+					BlockState state = level.getBlockState(pos);
+					if (state.isAir() || isProtected(level, pos) || isDecor(level, pos, state)) {
+						continue;
+					}
+					if (swept++ % 4 == 0) {
+						level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, state), pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
+								8, 0.3, 0.3, 0.3, 0.15);
+					}
+					if (state.is(Engineer.LANDMINE)) {
+						Engineer.Mines.get(level).remove(pos);
+					}
+					level.setBlock(pos, Blocks.AIR.defaultBlockState(), QUIET);
+				}
+			}
+		}
+		return swept;
 	}
 
 	/** 그 칸 기둥에서 가장 위의 디딜 곳(발 위치). 없으면 받은 높이 그대로 */

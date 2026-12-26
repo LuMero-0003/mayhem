@@ -2,11 +2,13 @@ package com.mayhem.client.raid;
 
 import com.mayhem.raid.BossAction;
 import com.mayhem.raid.BossBody;
+import com.mayhem.raid.BossFlight;
 import com.mayhem.raid.RaidCutscenes;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
@@ -79,6 +81,16 @@ public class BossRenderer extends LivingEntityRenderer<AbstractClientPlayer, Bos
 		if (state.acting(BossAction.SEALED)) {
 			SealChains.submit(poseStack, collector, state.ageInTicks, -1, state.lightCoords);
 		}
+	}
+
+	/** 하늘로 사라진 동안에는 그리지 않는다 */
+	public static boolean shown(AbstractClientPlayer player) {
+		return !BossFlight.hidden(player);
+	}
+
+	@Override
+	public boolean shouldRender(AbstractClientPlayer player, Frustum frustum, double x, double y, double z, float partialTick) {
+		return shown(player) && super.shouldRender(player, frustum, x, y, z, partialTick);
 	}
 
 	@Override

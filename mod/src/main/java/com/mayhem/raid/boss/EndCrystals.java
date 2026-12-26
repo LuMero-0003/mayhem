@@ -3,6 +3,7 @@ package com.mayhem.raid.boss;
 import com.mayhem.ServerMemory;
 import com.mayhem.raid.Arena;
 import com.mayhem.raid.BossBody;
+import com.mayhem.raid.BossFlight;
 import com.mayhem.raid.BossGuard;
 import com.mayhem.raid.BossRaid;
 import com.mayhem.raid.FixedDamage;
@@ -183,9 +184,9 @@ public final class EndCrystals {
 		return true;
 	}
 
-	/** 모두 깨졌으면 추락시킨다. 페이즈가 바뀌는 중이면 끝난 뒤에 */
+	/** 모두 깨졌으면 추락시킨다. 페이즈가 바뀌거나 나는 중이면 끝난 뒤에 */
 	private static void topple(ServerPlayer boss) {
-		if (toppleLater && !BossGuard.shifting(boss)) {
+		if (toppleLater && !BossGuard.shifting(boss) && !BossFlight.flying(boss)) {
 			toppleLater = false;
 			BossGuard.topple(boss, TOPPLE_TICKS);
 		}

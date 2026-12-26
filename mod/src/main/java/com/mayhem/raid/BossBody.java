@@ -4,6 +4,7 @@ import com.mayhem.Mayhem;
 import com.mayhem.augment.AugmentService;
 import com.mayhem.combat.Targets;
 import com.mayhem.fx.SkillFx;
+import com.mayhem.raid.boss.EnderDragon;
 import java.util.List;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
@@ -24,6 +25,7 @@ import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -72,6 +74,7 @@ public final class BossBody {
 	}
 
 	public static void init() {
+		BossFlight.init();
 	}
 
 	static void forget() {
@@ -110,9 +113,19 @@ public final class BossBody {
 		if (row != null && !player.hasAttached(BOSS) && !player.isDeadOrDying()) {
 			body(player, boss, row);
 			player.setHealth(Math.max(1, lastHealth));
+			settle(player);
 			if (RaidState.get(player.level().getServer()).phase() == RaidPhase.SEAL) {
 				act(player, BossAction.SEALED, 0);
 			}
+		}
+	}
+
+	/** 하늘에서 나갔던 보스는 가까운 바닥에 */
+	private static void settle(ServerPlayer player) {
+		Vec3 centre = BossRaid.centre(player.level().getServer());
+		if (centre != null && player.level().noCollision(player, player.getBoundingBox().expandTowards(0, -3, 0))) {
+			Vec3 at = EnderDragon.landing(player, new Vec3(player.getX(), centre.y, player.getZ()));
+			BossRaid.teleport(player, player.level(), at.equals(player.position()) ? centre : at);
 		}
 	}
 
@@ -153,6 +166,7 @@ public final class BossBody {
 
 	/** 원래 몸으로. 보스가 아니면 아무것도 하지 않는다. */
 	public static void remove(ServerPlayer player) {
+		player.removeAttached(BossFlight.STATE);
 		if (player.removeAttached(BOSS) == null) {
 			return;
 		}
@@ -215,7 +229,7 @@ public final class BossBody {
 	/** 블록을 통과해 움직이는 중인지. 양쪽 사이드에서 쓴다 */
 	public static boolean phasing(Player player) {
 		BossAction action = player.getAttached(ACTION);
-		return action != null && action.name().equals(BossAction.RUSH);
+		return BossFlight.flying(player) || action != null && action.name().equals(BossAction.RUSH);
 	}
 
 	private static void roar(ServerPlayer boss) {
@@ -283,7 +297,7 @@ public final class BossBody {
 			return;
 		}
 		BossDefinition.Phases phases = definition.phases();
-		while (RaidTeams.fighting(server) && stage < phases.at().size() && lastHealth <= boss.getMaxHealth() * phases.at().get(stage)) {
+		while (RaidTeams.fighting(server) && !BossFlight.flying(boss) && stage < phases.at().size() && lastHealth <= boss.getMaxHealth() * phases.at().get(stage)) {
 			stage++;
 			shift(boss);
 			for (ServerPlayer hunter : RaidTeams.hunters(server)) {

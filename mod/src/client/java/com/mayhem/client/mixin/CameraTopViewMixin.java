@@ -43,7 +43,7 @@ public abstract class CameraTopViewMixin {
 	private void mayhem$align(float partialTicks, CallbackInfo ci) {
 		if (mayhem$topView()) {
 			setRotation(TopView.YAW, TopView.PITCH);
-			setPosition(TopView.cameraAt(entity.getPosition(partialTicks)));
+			setPosition(TopView.cameraAt(entity.getPosition(partialTicks), partialTicks));
 		}
 		Cutscenes.View view = Cutscenes.view(position, yRot, xRot, partialTicks);
 		if (view != null) {

@@ -21,10 +21,12 @@ import com.mayhem.combat.DamageHooks;
 import com.mayhem.combat.KeraunosBolt;
 import com.mayhem.combat.Targets;
 import com.mayhem.game.GameState;
+import com.mayhem.network.BossInputPayload;
 import com.mayhem.raid.Arena;
 import com.mayhem.raid.ArenaDefinition;
 import com.mayhem.raid.BossBody;
 import com.mayhem.raid.BossDefinition;
+import com.mayhem.raid.BossFlight;
 import com.mayhem.raid.BossGuard;
 import com.mayhem.raid.BossInput;
 import com.mayhem.raid.BossParts;
@@ -69,6 +71,7 @@ import net.minecraft.world.entity.projectile.arrow.Arrow;
 import net.minecraft.world.entity.projectile.arrow.ThrownTrident;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -184,6 +187,7 @@ public class DragonGameTests {
 	public void heldPatchesVanishTogether(GameTestHelper helper) {
 		ServerPlayer boss = plainBoss(helper, fightRaid(helper, 1));
 		Telegraph line = new Telegraph(Telegraph.Shape.LINE, boss.position(), 0, 10, 3, 0, Telegraph.Kind.DAMAGE);
+		boss.setAttached(BossFlight.STATE, new BossFlight(boss.position(), false));
 		BreathPatches.hold(boss, line);
 		tickRaid(helper, 100);
 		BreathPatches.hold(boss, line);
@@ -973,6 +977,292 @@ public class DragonGameTests {
 		hunter.teleportTo(centre.x, centre.y, centre.z + 62);
 		tickRaid(helper, 1);
 		check(helper, hunter.position().distanceTo(centre) < 60, "brought back, " + hunter.position().subtract(centre));
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 비행이 시작된 뒤 첫 띠가 뜨는 tick, 띠 하나의 길이, 1페이즈의 착지가 끝나는 tick */
+	private static final int FIRST_LANE = 21;
+	private static final int PASS = 50;
+	private static final int LANDED = 181;
+
+	private static void aim(ServerPlayer boss, Vec3 at) {
+		BossInput.input(boss, new BossInputPayload(at.x, at.y, at.z, false));
+	}
+
+	/** 띠의 가운데 줄에서 point까지의 수평 거리 */
+	private static double off(Telegraph lane, Vec3 point) {
+		Vec3 way = Vec3.directionFromRotation(0, lane.yaw());
+		Vec3 to = point.subtract(lane.at());
+		return Math.abs(to.x * way.z - to.z * way.x);
+	}
+
+	@GameTest
+	public void flightPatchesVanishAfterItEnds(GameTestHelper helper) {
+		List<ServerPlayer> players = longFight(helper, 1);
+		ServerPlayer boss = players.getFirst();
+		press(boss, 3, 5, 5);
+		tickRaid(helper, FIRST_LANE);
+		check(helper, BossFlight.hidden(boss) && !boss.isPickable()
+				&& !boss.hurtServer(boss.level(), boss.damageSources().playerAttack(players.get(1)), 50), "gone and untouchable");
+		tickRaid(helper, 150);
+		check(helper, BreathPatches.count() == 3, "all three passes still burn, " + BreathPatches.count());
+		tickRaid(helper, 10);
+		check(helper, !boss.hasAttached(BossFlight.STATE) && BreathPatches.count() == 3, "landed");
+		tickRaid(helper, 57);
+		check(helper, BreathPatches.count() == 3, "not yet");
+		tickRaid(helper, 4);
+		check(helper, BreathPatches.count() == 0, "all at once, three seconds after landing");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 떠오르는 동안의 폭풍은 놓은 것만 모두 지운다. 사람은 건드리지 않는다 */
+	@GameTest
+	public void stormClearsEveryPlacedBlock(GameTestHelper helper) {
+		List<ServerPlayer> players = longFight(helper, 1);
+		ServerPlayer boss = players.getFirst();
+		ServerPlayer hunter = players.get(1);
+		var level = boss.level();
+		var def = ArenaDefinition.get(level.getServer(), com.mayhem.Mayhem.id("end_isle")).orElseThrow();
+		BlockPos origin = Arena.origin(RaidState.get(level.getServer()).slot());
+		BlockPos feet = boss.blockPosition();
+		standAt(boss, -40, 0);
+		var placed = java.util.Map.of(feet.offset(-37, 0, 0), Blocks.COBBLESTONE, feet.offset(57, 0, 0), Blocks.COBBLESTONE,
+				feet.offset(4, def.buildHeight() - def.floor(), 0), Blocks.COBBLESTONE, feet.offset(5, 0, 3), com.mayhem.engineer.Engineer.TRAP,
+				feet.offset(5, 0, 5), com.mayhem.engineer.Engineer.LANDMINE, feet.offset(5, 0, 7), Blocks.WATER);
+		placed.forEach((pos, block) -> level.setBlock(pos, block.defaultBlockState(), 2));
+		check(helper, placed.entrySet().stream().allMatch(e -> level.getBlockState(e.getKey()).is(e.getValue())), "all placed");
+		vulnerable(hunter);
+		hunter.setPos(Vec3.atBottomCenterOf(feet.offset(5, 0, 4)));
+		hunter.setDeltaMovement(0.1, 0, 0);
+		float health = hunter.getHealth();
+		press(boss, 3, 5, 5);
+		tickRaid(helper, 5);
+		check(helper, !level.getBlockState(feet.offset(57, 0, 0)).isAir(), "it spreads, not all at once");
+		tickRaid(helper, FIRST_LANE - 5);
+		placed.forEach((pos, block) -> check(helper, level.getBlockState(pos).isAir(), block + " is gone"));
+		check(helper, level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new AABB(feet).inflate(70)).isEmpty(), "drops nothing");
+		check(helper, hunter.getHealth() == health && hunter.getDeltaMovement().x == 0.1, "only blocks");
+		check(helper, def.pillars().stream().noneMatch(at -> level.getBlockState(origin.offset(at)).isAir())
+				&& def.chests().stream().allMatch(at -> level.getBlockState(origin.offset(at)).is(Blocks.CHEST)), "the map stays");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 폭풍 뒤에 쌓은 벽은 남아서 바로 뒤를 지켜 준다 */
+	@GameTest
+	public void blocksAfterTheStormStopTheBreath(GameTestHelper helper) {
+		List<ServerPlayer> players = longFight(helper, 1);
+		ServerPlayer boss = players.getFirst();
+		Vec3 centre = boss.position();
+		players.get(1).setPos(centre.add(0, 0, 20));
+		press(boss, 3, 0, 40);
+		tickRaid(helper, FIRST_LANE);
+		boss.setPos(centre);
+		LivingEntity behind = target(boss, 0, 20);
+		LivingEntity further = target(boss, 0, 24);
+		var wall = planks(boss, -3, 3, 0, 1, 18, 18);
+		float[] lost = lost(helper, 41, behind, further);
+		check(helper, lost[0] == 0 && lost[1] == 12, "safe right behind the wall only, " + lost[0] + " and " + lost[1]);
+		check(helper, wall.stream().noneMatch(pos -> boss.level().getBlockState(pos).isAir()), "the wall stands");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 띠는 대상을 지나 커서 쪽으로. 예고 때와 지나갈 때 모두 있어야 맞는다 */
+	@GameTest
+	public void flightCrossesItsVictim(GameTestHelper helper) {
+		List<ServerPlayer> players = longFight(helper, 1);
+		ServerPlayer boss = players.getFirst();
+		Vec3 centre = boss.position();
+		Vec3 at = centre.add(0, 0, 20);
+		players.get(1).setPos(at);
+		LivingEntity stays = target(boss, 0, 20);
+		LivingEntity leaves = target(boss, 1, 22);
+		LivingEntity comes = target(boss, 20, 20);
+		press(boss, 3, 0, 40);
+		tickRaid(helper, FIRST_LANE);
+		var lanes = RaidTestAccess.telegraphs();
+		check(helper, lanes.size() == 1 && off(lanes.getFirst(), at) < 0.01 && Math.abs(lanes.getFirst().yaw()) < 0.1 && lanes.getFirst().width() == 7,
+				"through its victim, towards the cursor, " + lanes);
+		check(helper, lanes.getFirst().contains(centre.add(0, 0, 58)) && lanes.getFirst().contains(centre.add(0, 0, -58)), "from edge to edge");
+		tickRaid(helper, 20);
+		leaves.setPos(centre.add(20, 0, 0));
+		float[] first = lost(helper, 6, stays);
+		check(helper, first[0] == 0, "time to leave");
+		comes.setPos(at.add(1, 0, 2));
+		float[] lost = lost(helper, 15, stays, leaves, comes);
+		check(helper, lost[0] == 12 && lost[1] == 0 && lost[2] == 0, "12 once, " + lost[0] + ", " + lost[1] + ", " + lost[2]);
+		aim(boss, at.add(20, 0, 0));
+		tickRaid(helper, 9);
+		lanes = RaidTestAccess.telegraphs();
+		check(helper, lanes.size() == 1 && off(lanes.getFirst(), at) < 0.01 && Math.abs(lanes.getFirst().yaw() + 90) < 0.1, "the next one turns, " + lanes);
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void flightPicksEveryoneOnce(GameTestHelper helper) {
+		List<ServerPlayer> players = longFight(helper, 3);
+		ServerPlayer boss = players.getFirst();
+		Vec3 centre = boss.position();
+		players.get(1).setPos(centre.add(30, 0, 0));
+		players.get(2).setPos(centre.add(0, 0, 30));
+		players.get(3).setPos(centre.add(-30, 0, 6));
+		press(boss, 3, 5, -12);
+		java.util.Set<Integer> crossed = new java.util.HashSet<>();
+		tickRaid(helper, FIRST_LANE);
+		for (int pass = 0; pass < 3; pass++) {
+			Telegraph lane = RaidTestAccess.telegraphs().getFirst();
+			for (int i = 1; i <= 3; i++) {
+				if (off(lane, players.get(i).position()) < 0.01) {
+					crossed.add(i);
+				}
+			}
+			tickRaid(helper, PASS);
+		}
+		check(helper, crossed.size() == 3, "each of them once, " + crossed);
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 모두 부활을 기다리는 중이면 가운데를 가로지르고 끝까지 간다 */
+	@GameTest
+	public void flightWithNobodyLeft(GameTestHelper helper) {
+		List<ServerPlayer> players = longFight(helper, 1);
+		ServerPlayer boss = players.getFirst();
+		Vec3 centre = boss.position();
+		players.get(1).setPos(centre.add(25, 0, 10));
+		players.get(1).setHealth(0);
+		press(boss, 3, 0, 15);
+		tickRaid(helper, FIRST_LANE);
+		check(helper, off(RaidTestAccess.telegraphs().getFirst(), centre) < 0.01, "across the middle");
+		tickRaid(helper, LANDED - FIRST_LANE);
+		check(helper, !BossFlight.flying(boss) && boss.position().distanceTo(centre.add(0, 0, 15)) < 0.1, "lands at the cursor, " + boss.position().subtract(centre));
+		players.get(1).setHealth(20);
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 2페이즈: 나란한 두 줄 사이는 안전하고, 끝에는 급강하 */
+	@GameTest
+	public void twoLanesAndADive(GameTestHelper helper) {
+		List<ServerPlayer> players = longFight(helper, 1);
+		ServerPlayer boss = players.getFirst();
+		secondPhase(helper, boss);
+		Vec3 centre = boss.position();
+		players.get(1).setPos(centre.add(0, 0, -30));
+		LivingEntity near = target(boss, 0, 14);
+		LivingEntity far = target(boss, 0, 18);
+		LivingEntity left = target(boss, 4.5, -5);
+		LivingEntity right = target(boss, -4.5, -5);
+		press(boss, 3, 0, 10);
+		float[] lost = lost(helper, 62, near, far, left, right);
+		check(helper, lost[0] == 0 && lost[1] == 0 && lost[2] == 12 && lost[3] == 12, "safe between the lanes, " + java.util.Arrays.toString(lost));
+		lost = lost(helper, 132, near, far);
+		check(helper, lost[0] == 0 && lost[1] == 0 && BossFlight.flying(boss), "time to leave before the dive, " + lost[0] + " and " + lost[1]);
+		check(helper, BreathPatches.count() == 6, "two patches a pass, " + BreathPatches.count());
+		lost = lost(helper, 1, near, far);
+		check(helper, lost[0] == 14 && lost[1] == 0, "14 within six blocks, " + lost[0] + " and " + lost[1]);
+		check(helper, !BossFlight.flying(boss) && boss.position().distanceTo(centre.add(0, 0, 10)) < 0.1, "lands with the hit");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 내릴 자리가 막혀 있으면 옆 바닥. 놓은 블록은 그대로 */
+	@GameTest
+	public void diveLandsBesideWhatIsThere(GameTestHelper helper) {
+		List<ServerPlayer> players = longFight(helper, 1);
+		ServerPlayer boss = players.getFirst();
+		secondPhase(helper, boss);
+		Vec3 centre = boss.position();
+		press(boss, 3, 0, 10);
+		tickRaid(helper, FIRST_LANE);
+		boss.setPos(centre);
+		var wall = planks(boss, -2, 2, 0, 1, 9, 11);
+		tickRaid(helper, 175);
+		double off = boss.position().distanceTo(centre.add(0, 0, 10));
+		check(helper, !BossFlight.flying(boss) && off > 2 && off < 6, "beside the blocks, " + off);
+		standsFree(helper, boss, centre.y);
+		check(helper, wall.stream().noneMatch(pos -> boss.level().getBlockState(pos).isAir()), "they stay");
+		boss.setPos(centre);
+		tickRaid(helper, BossInput.cooldown(3));
+		press(boss, 3, 11, 11);
+		tickRaid(helper, 196);
+		off = boss.position().distanceTo(centre.add(11, 0, 11));
+		check(helper, !BossFlight.flying(boss) && off > 3 && off < 7, "beside the pillar, " + off);
+		standsFree(helper, boss, centre.y);
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 지나갈 때는 맞고, 그때 50%가 돼도 페이즈는 착지한 다음에 바뀐다 */
+	@GameTest
+	public void phaseWaitsForTheLanding(GameTestHelper helper) {
+		List<ServerPlayer> players = longFight(helper, 1);
+		ServerPlayer boss = players.getFirst();
+		press(boss, 3, 5, 5);
+		tickRaid(helper, 52);
+		boss.setHealth(boss.getMaxHealth() * 0.5F + 1);
+		check(helper, !BossFlight.hidden(boss) && boss.isPickable()
+				&& boss.hurtServer(boss.level(), boss.damageSources().playerAttack(players.get(1)), 50), "can be hit while it passes");
+		check(helper, boss.getHealth() < boss.getMaxHealth() * 0.5F, "under half");
+		tickRaid(helper, LANDED - 52 - 1);
+		check(helper, BossBody.stage(boss) == 0 && !BossGuard.shifting(boss), "not in the air");
+		tickRaid(helper, 1);
+		check(helper, BossBody.stage(boss) == 1 && BossGuard.shifting(boss), "right after landing");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void toppleWaitsForTheLanding(GameTestHelper helper) {
+		List<ServerPlayer> players = longFight(helper, 1);
+		ServerPlayer boss = players.getFirst();
+		var crystals = drop(helper, boss, 0, 14);
+		press(boss, 3, 5, 5);
+		tickRaid(helper, 20);
+		breakCrystals(helper, players.get(1), crystals.toArray(DragonCrystal[]::new));
+		check(helper, EndCrystals.alive().isEmpty() && BossFlight.flying(boss) && !BossGuard.stunned(boss), "it flies on");
+		tickRaid(helper, LANDED - 60);
+		check(helper, !BossFlight.flying(boss) && BossGuard.stunned(boss), "falls over once it lands");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 비행 중에 나갔다 오면 바닥에 서 있고, 남긴 장판은 나간 때부터 3초 뒤 사라진다 */
+	@GameTest
+	public void leavingInTheAir(GameTestHelper helper) {
+		List<ServerPlayer> players = longFight(helper, 1);
+		ServerPlayer boss = players.getFirst();
+		double ground = boss.getY();
+		press(boss, 3, 5, 5);
+		tickRaid(helper, 100);
+		check(helper, BreathPatches.count() == 1, "one pass so far");
+		boss.connection.onDisconnect(new net.minecraft.network.DisconnectionDetails(net.minecraft.network.chat.Component.literal("test")));
+		tickRaid(helper, 5);
+		check(helper, BreathPatches.count() == 1, "burns on");
+		ServerPlayer again = RaidGameTests.rejoin(helper, boss);
+		tickRaid(helper, 1);
+		check(helper, BossGuard.isBoss(again) && !BossFlight.flying(again) && !BossBody.phasing(again), "not flying any more");
+		standsFree(helper, again, ground);
+		tickRaid(helper, 57);
+		check(helper, BreathPatches.count() == 0, "burnt out");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void flightEndsWithTheRaid(GameTestHelper helper) {
+		List<ServerPlayer> players = longFight(helper, 1);
+		ServerPlayer boss = players.getFirst();
+		double ground = boss.getY();
+		press(boss, 3, 5, 5);
+		tickRaid(helper, 100);
+		BossRaid.finish(helper.getLevel().getServer(), true);
+		check(helper, !BossFlight.flying(boss) && BreathPatches.count() == 0 && RaidTestAccess.telegraphs().isEmpty(), "nothing goes on");
+		standsFree(helper, boss, ground);
 		endRaid(helper);
 		helper.succeed();
 	}

@@ -130,15 +130,19 @@ public final class EnderDragon {
 		BossSkills.register(RUSH, EnderDragon::rush);
 		BossSkills.register(CRYSTAL, EnderDragon::crystal);
 		DragonCrystal.register();
-		for (String skill : List.of(BREATH, FLIGHT)) {
-			BossSkills.register(skill, (boss, aim, stage) -> false);
-		}
+		BossSkills.register(FLIGHT, FlightOfTheEnd::cast);
+		BossSkills.register(BREATH, (boss, aim, stage) -> false);
 	}
 
 	public static void forget() {
 		swings = 0;
 		lastSwing = 0;
 		EndCrystals.forget();
+	}
+
+	/** 판이 끝났다: 날고 있으면 내려놓는다 */
+	public static void land(ServerPlayer boss) {
+		FlightOfTheEnd.stop(boss);
 	}
 
 	// ---- 할퀴기와 브레스 ----
@@ -363,8 +367,12 @@ public final class EnderDragon {
 		BossGuard.move(() -> boss.connection.send(new ClientboundSetEntityMotionPacket(boss.getId(), step)));
 	}
 
-	private static void place(ServerPlayer boss, Vec3 at) {
-		boss.teleportTo(boss.level(), at.x, at.y, at.z, Set.of(), boss.getYRot(), boss.getXRot(), true);
+	static void place(ServerPlayer boss, Vec3 at) {
+		place(boss, at, boss.getYRot());
+	}
+
+	static void place(ServerPlayer boss, Vec3 at, float yaw) {
+		boss.teleportTo(boss.level(), at.x, at.y, at.z, Set.of(), yaw, boss.getXRot(), true);
 	}
 
 	/** from에서 forward 쪽으로 맵 안에 남아 있는 만큼(최대 length) */
@@ -382,7 +390,7 @@ public final class EnderDragon {
 	}
 
 	/** to에서 가장 가까운, 몸이 들어가는 맵 바닥. 기둥과 놓은 블록을 피한다. 없으면 지금 자리 */
-	static Vec3 landing(ServerPlayer boss, Vec3 to) {
+	public static Vec3 landing(ServerPlayer boss, Vec3 to) {
 		return landing(boss, to, BODY, boss.getBbHeight(), at -> true);
 	}
 
@@ -433,13 +441,13 @@ public final class EnderDragon {
 		return hurt(boss, target, skill, amount, boss.damageSources().playerAttack(boss));
 	}
 
-	private static void sound(ServerPlayer boss, SoundEvent sound) {
+	static void sound(ServerPlayer boss, SoundEvent sound) {
 		boss.level().playSound(null, boss.getX(), boss.getY(), boss.getZ(), sound, SoundSource.PLAYERS, LOUD, 1F);
 	}
 
 	/** 막아도 방패가 무력화되지 않는 공격: 여러 번 나눠 맞거나 하늘에서 떨어지는 것 */
 	public static boolean sparesShield(String skill) {
-		return BREATH.equals(skill) || CRYSTAL.equals(skill);
+		return BREATH.equals(skill) || CRYSTAL.equals(skill) || FLIGHT.equals(skill);
 	}
 
 	static boolean hurt(ServerPlayer boss, LivingEntity target, String skill, float amount, DamageSource source) {

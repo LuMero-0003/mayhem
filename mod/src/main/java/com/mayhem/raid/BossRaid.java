@@ -655,7 +655,7 @@ public final class BossRaid {
 		RaidTeams.boss(server).ifPresent(players::add);
 		double radius = radius(server, raid);
 		for (ServerPlayer player : players) {
-			if (player.level() != level || player.gameMode() == GameType.SPECTATOR || player.isDeadOrDying()) {
+			if (player.level() != level || player.gameMode() == GameType.SPECTATOR || player.isDeadOrDying() || BossFlight.flying(player)) {
 				continue;
 			}
 			double dx = player.getX() - centre.x;
@@ -903,6 +903,7 @@ public final class BossRaid {
 		Telegraphs.cancelAll();
 		BreathPatches.clear();
 		EndCrystals.forget();
+		RaidTeams.boss(server).ifPresent(com.mayhem.raid.boss.EnderDragon::land);
 		returning = RETURN_TICKS;
 		// 결과 화면은 컷씬이 끝난 뒤에 열리므로(클라이언트) 그만큼 더 머문다. 결과보다 먼저 보낸다
 		RaidTeams.boss(server).filter(player -> BossGuard.isBoss(player) && !player.isDeadOrDying()).ifPresent(player -> {

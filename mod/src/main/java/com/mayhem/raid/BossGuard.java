@@ -134,7 +134,7 @@ public final class BossGuard {
 			// 큰 몸이 블록에 끼이거나 턱에서 내려올 때
 			return false;
 		}
-		if (shifting(boss) && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+		if ((shifting(boss) || BossFlight.hidden(boss)) && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
 			return false;
 		}
 		BossDefinition def = BossBody.definition();
@@ -307,7 +307,7 @@ public final class BossGuard {
 
 	/** 그 보스만의 약점: 기절 면역이어도 쓰러뜨린다 */
 	public static void topple(ServerPlayer boss, int ticks) {
-		if (isBoss(boss) && !shifting(boss)) {
+		if (isBoss(boss) && !shifting(boss) && !BossFlight.flying(boss)) {
 			if (now + ticks > stunnedUntil) {
 				stunnedUntil = now + ticks;
 				BossBody.act(boss, BossAction.STUN, ticks);
