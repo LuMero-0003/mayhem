@@ -99,7 +99,7 @@ public final class BossInput {
 			if (slot == chainSlot) {
 				chainUntil = 0;
 			}
-			READY.put(slot, now + BossBody.cooldown(active.cooldown()));
+			READY.put(slot, now + BossBody.cooldown(active.cooldown(BossBody.stage(boss))));
 		}
 	}
 

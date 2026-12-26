@@ -81,12 +81,12 @@ public class RaidJobScreen extends RaidStageScreen {
 		for (int i = 0; i < shown.size(); i++) {
 			addRenderableWidget(new CardButton(shown.get(i), i));
 		}
-		Button redraw = button(Component.translatable("mayhem.raid.job.redraw", RaidHud.jobs().canRedraw() ? 1 : 0), JOB_X, 320, 90, 20,
+		Button redraw = button(Component.translatable("mayhem.raid.job.redraw", RaidHud.jobs().redraws()), JOB_X, 320, 90, 20,
 				MayhemButton.Style.NORMAL, b -> {
 					b.active = false;
 					ClientPlayNetworking.send(RaidActionPayload.REDRAW);
 				});
-		redraw.active = RaidHud.jobs().canRedraw();
+		redraw.active = RaidHud.jobs().redraws() > 0;
 		addRenderableWidget(redraw);
 		done = button(Component.translatable("mayhem.raid.job.done"), 296, 320, 186, 20, MayhemButton.Style.PRIMARY, b -> {
 			b.active = false;

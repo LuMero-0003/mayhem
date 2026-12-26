@@ -70,7 +70,7 @@
 
 **Interfaces:**
 - Produces:
-  - `record BossDefinition.Body(float scale, float speed, float damageTaken, float health)` — JSON `scale`, `speed`, `damage_taken`, `health`(기본 1)
+  - `record BossDefinition.Body(float scale, float speed, float damageTaken, float armor, float health)` — 이미 있는 묶음에 JSON `health`(기본 1)를 더한다
   - `record BossDefinition.Phases(List<Float> at, float speed, int tokens)` — JSON `phases`(기본 `[0.66, 0.33]`, 내림차순, 1~2개), `speed_per_phase`, `phase_tokens`(기본 1)
   - `BossDefinition.body()`, `.phases()`. `basic_interval`의 길이는 `phases.at().size() + 1`이어야 하고 아니면 데이터 오류
   - `RaidStatePayload.Boss`에 `List<Float> marks`(페이즈가 바뀌는 비율)
@@ -544,11 +544,11 @@ public void crystalsStayUntilBroken(GameTestHelper helper) {
 	float health = boss.getHealth();
 	tickRaid(helper, 400);
 	check(helper, EndCrystals.alive().size() == 2, "still there after 20 seconds");
-	// 3150 × 0.05% × 2개 × 20초
-	check(helper, Math.abs(boss.getHealth() - health - 63) < 4, "healed " + (boss.getHealth() - health));
+	// 2700 × 0.05% × 2개 × 20초
+	check(helper, Math.abs(boss.getHealth() - health - 54) < 4, "healed " + (boss.getHealth() - health));
 	health = boss.getHealth();
 	breakCrystal(helper, crystals.get(0), hunter);
-	check(helper, !BossGuard.stunned(boss) && health - boss.getHealth() > 20, "1% each (31.5, less what the crystals heal meanwhile), no fall yet");
+	check(helper, !BossGuard.stunned(boss) && health - boss.getHealth() > 20, "1% each (27, less what the crystals heal meanwhile), no fall yet");
 	breakCrystal(helper, crystals.get(1), hunter);
 	check(helper, EndCrystals.alive().isEmpty() && BossGuard.stunned(boss), "falls when the last one breaks");
 	endRaid(helper);

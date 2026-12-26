@@ -14,13 +14,13 @@ import net.minecraft.world.item.ItemStack;
 /**
  * S2C: 토벌자의 직업 화면(서버 계산, 바뀐 때만). 고르는 중이 아니면 offered가 비어 있다.
  *
- * @param canRedraw 다시 뽑기가 남았는지
+ * @param redraws 남은 다시 뽑기 수
  * @param seconds   고를 수 있는 남은 시간
  * @param party     토벌대 전원(나 포함)과 고른 직업
  */
-public record RaidJobsPayload(List<Card> offered, boolean canRedraw, int seconds, List<Member> party) implements CustomPacketPayload {
+public record RaidJobsPayload(List<Card> offered, int redraws, int seconds, List<Member> party) implements CustomPacketPayload {
 	public static final Type<RaidJobsPayload> TYPE = new Type<>(Mayhem.id("raid_jobs"));
-	public static final RaidJobsPayload NONE = new RaidJobsPayload(List.of(), false, 0, List.of());
+	public static final RaidJobsPayload NONE = new RaidJobsPayload(List.of(), 0, 0, List.of());
 
 	/** @param augment 기본 증강과 그 아이콘, kit 직업 기본템 */
 	public record Card(Identifier id, Identifier augment, Optional<Identifier> icon, List<String> tags, List<ItemStack> kit) {
@@ -54,7 +54,7 @@ public record RaidJobsPayload(List<Card> offered, boolean canRedraw, int seconds
 
 	public static final StreamCodec<RegistryFriendlyByteBuf, RaidJobsPayload> CODEC = StreamCodec.composite(
 			Card.CODEC.apply(ByteBufCodecs.list(8)), RaidJobsPayload::offered,
-			ByteBufCodecs.BOOL, RaidJobsPayload::canRedraw,
+			ByteBufCodecs.VAR_INT, RaidJobsPayload::redraws,
 			ByteBufCodecs.VAR_INT, RaidJobsPayload::seconds,
 			Member.CODEC.apply(ByteBufCodecs.collection(ArrayList::new, 256)), RaidJobsPayload::party,
 			RaidJobsPayload::new);

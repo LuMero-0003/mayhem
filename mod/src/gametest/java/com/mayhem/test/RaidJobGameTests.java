@@ -142,9 +142,9 @@ public class RaidJobGameTests {
 		return players;
 	}
 
-	/** 서로 다른 카드 3장, 다시 뽑기는 한 번이고 앞의 3장은 나오지 않는다. 고르기 전에는 준비할 수 없다 */
+	/** 서로 다른 카드 3장, 다시 뽑기는 두 번이고 앞에 나온 카드는 나오지 않는다. 고르기 전에는 준비할 수 없다 */
 	@GameTest
-	public void threeJobCardsAndOneRedraw(GameTestHelper helper) {
+	public void threeJobCardsAndTwoRedraws(GameTestHelper helper) {
 		ServerPlayer hunter = jobRaid(helper, 1).get(1);
 		var server = helper.getLevel().getServer();
 		check(helper, RaidJobs.ids(server).size() == 14, "14 jobs, got " + RaidJobs.ids(server));
@@ -157,11 +157,16 @@ public class RaidJobGameTests {
 		List<Identifier> second = RaidJobs.offered(hunter);
 		check(helper, Set.copyOf(second).size() == 3 && second.stream().noneMatch(first::contains), first + " -> " + second);
 		RaidNetworking.action(hunter, RaidActionPayload.REDRAW);
-		check(helper, RaidJobs.offered(hunter).equals(second), "only one redraw");
+		List<Identifier> third = RaidJobs.offered(hunter);
+		check(helper, Set.copyOf(third).size() == 3 && third.stream().noneMatch(id -> first.contains(id) || second.contains(id)),
+				first + " -> " + second + " -> " + third);
+		check(helper, RaidJobs.view(hunter).redraws() == 0, "none left");
+		RaidNetworking.action(hunter, RaidActionPayload.REDRAW);
+		check(helper, RaidJobs.offered(hunter).equals(third), "only two redraws");
 		RaidNetworking.action(hunter, new RaidActionPayload(Optional.of(first.getFirst())));
 		check(helper, RaidJobs.id(hunter).isEmpty(), "that card is gone");
-		RaidNetworking.action(hunter, new RaidActionPayload(Optional.of(second.get(1))));
-		check(helper, RaidJobs.id(hunter).equals(Optional.of(second.get(1))), "job " + RaidJobs.id(hunter));
+		RaidNetworking.action(hunter, new RaidActionPayload(Optional.of(third.get(1))));
+		check(helper, RaidJobs.id(hunter).equals(Optional.of(third.get(1))), "job " + RaidJobs.id(hunter));
 		check(helper, AugmentService.data(hunter).tokens() == RaidState.get(server).settings().startTokens(), "tokens with the job");
 		BossRaid.ready(hunter);
 		check(helper, BossRaid.readyCount() == 1, "ready");
@@ -528,7 +533,7 @@ public class RaidJobGameTests {
 	public void partySeesTheJobs(GameTestHelper helper) {
 		List<ServerPlayer> players = jobRaid(helper, 2);
 		ServerPlayer hunter = players.get(1);
-		check(helper, RaidJobs.view(hunter).offered().size() == 3 && RaidJobs.view(hunter).canRedraw(), "choosing");
+		check(helper, RaidJobs.view(hunter).offered().size() == 3 && RaidJobs.view(hunter).redraws() == 2, "choosing");
 		RaidTestAccess.take(hunter, Mayhem.id("lancer"));
 		BossRaid.ready(hunter);
 		var view = RaidJobs.view(players.get(2));
@@ -557,7 +562,7 @@ public class RaidJobGameTests {
 	public void onlyTheBossGetsTheDetails(GameTestHelper helper) {
 		List<ServerPlayer> players = jobRaid(helper, 2);
 		var detail = RaidNetworking.detail(players.getFirst());
-		check(helper, detail.id().equals(Optional.of(Mayhem.id("siege_giant"))) && detail.basic().equals("giant_fist") && detail.basicTicks() == 27,
+		check(helper, detail.id().equals(Optional.of(Mayhem.id("siege_giant"))) && detail.basic().equals("giant_fist") && detail.basicTicks() == 33,
 				"basic " + detail);
 		check(helper, detail.cooldownCut() == 5, "two hunters cut 5%, got " + detail.cooldownCut());
 		check(helper, detail.parts().equals(java.util.Map.of("head", 1.2F, "core", 1.5F, "torso", 1F, "back", 1.3F, "leg", 0.8F, "arm", 0.6F))

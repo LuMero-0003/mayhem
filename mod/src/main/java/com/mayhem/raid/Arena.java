@@ -104,12 +104,21 @@ public final class Arena {
 
 	/** 부술 수 있는 맵 구조물(기둥·쓰러진 토막)의 블록인지 */
 	public static boolean isStructure(Level level, BlockPos pos) {
+		return inStructure(level, pos, false);
+	}
+
+	/** 그 가운데 쓰러진 토막의 블록인지 */
+	public static boolean isRubble(Level level, BlockPos pos) {
+		return inStructure(level, pos, true);
+	}
+
+	private static boolean inStructure(Level level, BlockPos pos, boolean rubbleOnly) {
 		Placed placed = at(level, pos);
 		if (placed == null || !isProtected(level, pos)) {
 			return false;
 		}
 		BlockState state = level.getBlockState(pos);
-		return placed.def().structures().stream().anyMatch(structure -> partOf(placed, structure, pos, state));
+		return placed.def().structures().stream().anyMatch(structure -> !(rubbleOnly && structure.pillar()) && partOf(placed, structure, pos, state));
 	}
 
 	/**

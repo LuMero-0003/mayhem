@@ -362,7 +362,7 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		context.takeScreenshot(TestScreenshotOptions.of("raid_job_reveal"));
 		context.waitFor(mc -> !mc.gui.screen().children().isEmpty(), 80);
 		var before = context.computeOnClient(mc -> com.mayhem.client.raid.RaidHud.jobs().offered().stream().map(card -> card.id()).toList());
-		context.clickScreenButton("Redraw 1");
+		context.clickScreenButton("Redraw 2");
 		context.waitFor(mc -> com.mayhem.client.raid.RaidHud.jobs().offered().stream().noneMatch(card -> before.contains(card.id())), 40);
 		context.waitTicks(3);
 		var job = context.computeOnClient(mc -> com.mayhem.client.raid.RaidHud.jobs().offered().get(1).id());

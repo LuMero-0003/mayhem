@@ -34,12 +34,13 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 /**
- * 토벌자 직업: 카드 3장을 내밀고(다시 뽑기 1번), 고르면 기본 증강·고유 효과·고유 흉갑·기본템·시작 선택권을 준다.
+ * 토벌자 직업: 카드 3장을 내밀고(다시 뽑기 2번), 고르면 기본 증강·고유 효과·고유 흉갑·기본템·시작 선택권을 준다.
  * 고른 직업은 {@link RaidState#job}에 남아 판이 끝날 때까지 유지된다. 고르지 않은 카드는 서버가 꺼지면 판이 무효라 저장하지 않는다.
  */
 public final class RaidJobs {
 	public static final ResourceKey<Registry<RaidJob>> KEY = ResourceKey.createRegistryKey(Mayhem.id("raid_job"));
 	public static final int CHOICES = 3;
+	private static final int REDRAWS = 2;
 	/** 고르는 시간. 컷씬 동안은 흐르지 않고, 앞의 2초는 보스 카드를 보여 준다 */
 	public static final int PICK_TICKS = 32 * 20;
 
@@ -55,11 +56,14 @@ public final class RaidJobs {
 
 	private static final class Offer {
 		private List<Identifier> cards;
-		private boolean redrawn;
+		/** 앞에 나온 카드까지 모두: 다시 뽑아도 나오지 않는다 */
+		private final List<Identifier> seen;
+		private int redraws = REDRAWS;
 		private int left = PICK_TICKS;
 
 		private Offer(List<Identifier> cards) {
 			this.cards = cards;
+			seen = new ArrayList<>(cards);
 		}
 	}
 
@@ -144,14 +148,15 @@ public final class RaidJobs {
 		return offer == null ? List.of() : offer.cards;
 	}
 
-	/** 카드 3장을 앞에 나오지 않은 것으로 바꾼다(한 번) */
+	/** 카드 3장을 앞에 나오지 않은 것으로 바꾼다({@link #REDRAWS}번) */
 	public static boolean redraw(ServerPlayer player) {
 		Offer offer = OFFERS.get(player.getUUID());
-		if (offer == null || offer.redrawn) {
+		if (offer == null || offer.redraws <= 0) {
 			return false;
 		}
-		offer.redrawn = true;
-		offer.cards = draw(player.level().getServer(), offer.cards);
+		offer.redraws--;
+		offer.cards = draw(player.level().getServer(), offer.seen);
+		offer.seen.addAll(offer.cards);
 		return true;
 	}
 
@@ -298,6 +303,6 @@ public final class RaidJobs {
 		List<RaidJobsPayload.Member> party = new ArrayList<>();
 		new java.util.TreeMap<>(raid.lives()).keySet().forEach(id ->
 				party.add(new RaidJobsPayload.Member(raid.name(id), raid.job(id), BossRaid.isReady(id))));
-		return new RaidJobsPayload(cards, offer != null && !offer.redrawn, offer == null ? 0 : (offer.left + 19) / 20, party);
+		return new RaidJobsPayload(cards, offer == null ? 0 : offer.redraws, offer == null ? 0 : (offer.left + 19) / 20, party);
 	}
 }

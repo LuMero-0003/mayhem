@@ -58,7 +58,8 @@ public final class BossBody {
 	private static final Identifier CAST = Mayhem.id("raid_boss_cast");
 	private static final Identifier PULL = Mayhem.id("raid_boss_pull");
 	private static final List<Holder<Attribute>> CHANGED = List.of(Attributes.MAX_HEALTH, Attributes.SCALE, Attributes.MOVEMENT_SPEED,
-			Attributes.STEP_HEIGHT, Attributes.KNOCKBACK_RESISTANCE, Attributes.EXPLOSION_KNOCKBACK_RESISTANCE, Attributes.JUMP_STRENGTH);
+			Attributes.STEP_HEIGHT, Attributes.KNOCKBACK_RESISTANCE, Attributes.EXPLOSION_KNOCKBACK_RESISTANCE, Attributes.JUMP_STRENGTH,
+			Attributes.ARMOR);
 
 	private static RaidScaling.@Nullable Row row;
 	private static float damageTaken = 1;
@@ -128,14 +129,15 @@ public final class BossBody {
 
 	private static void body(ServerPlayer player, BossDefinition boss, RaidScaling.Row scaling) {
 		row = scaling;
-		damageTaken = boss.damageTaken();
+		damageTaken = boss.body().damageTaken();
 		definition = boss;
 		RaidState.get(player.level().getServer()).boss().ifPresent(id -> player.setAttached(BOSS, id));
 		if (stage > 0) {
 			player.setAttached(STAGE, stage);
 		}
 		modify(player, Attributes.MAX_HEALTH, BODY, scaling.health() - player.getAttributeBaseValue(Attributes.MAX_HEALTH), Operation.ADD_VALUE);
-		modify(player, Attributes.SCALE, BODY, boss.scale() - player.getAttributeBaseValue(Attributes.SCALE), Operation.ADD_VALUE);
+		modify(player, Attributes.SCALE, BODY, boss.body().scale() - player.getAttributeBaseValue(Attributes.SCALE), Operation.ADD_VALUE);
+		modify(player, Attributes.ARMOR, BODY, boss.body().armor(), Operation.ADD_VALUE);
 		speed(player, boss);
 		// 큰 몸은 한 칸 턱을 그냥 넘는다
 		modify(player, Attributes.STEP_HEIGHT, BODY, 2, Operation.ADD_VALUE);
@@ -147,7 +149,7 @@ public final class BossBody {
 
 	/** 페이즈마다 빨라지는 이동 속도 */
 	private static void speed(ServerPlayer player, BossDefinition boss) {
-		modify(player, Attributes.MOVEMENT_SPEED, BODY, boss.speed() * (1 + boss.speedPerPhase() * stage) - 1, Operation.ADD_MULTIPLIED_BASE);
+		modify(player, Attributes.MOVEMENT_SPEED, BODY, boss.body().speed() * (1 + boss.speedPerPhase() * stage) - 1, Operation.ADD_MULTIPLIED_BASE);
 	}
 
 	/** 원래 몸으로. 보스가 아니면 아무것도 하지 않는다. */

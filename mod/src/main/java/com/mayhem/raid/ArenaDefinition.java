@@ -17,7 +17,7 @@ import net.minecraft.server.MinecraftServer;
 
 /**
  * 전투맵 좌표({@code data/<ns>/mayhem/boss_arena/<id>.json}, 생성기 {@code mod/tools/gen_boss_arenas.py}). 모두 맵 모서리 기준.
- * boss·camps·chests는 서 있을 빈칸, pillars는 기둥 밑동 가운데, floor는 바닥 윗면, rubble은 쓰러진 기둥 토막(돌진과 도약에 부서진다), buildHeight는 블록을 놓을 수 있는 가장 높은 y.
+ * boss·camps·chests는 서 있을 빈칸, pillars는 기둥 밑동 가운데, floor는 바닥 윗면, rubble은 쓰러진 기둥 토막(돌진과 도약에 부서진다. 기둥은 돌진에만), buildHeight는 블록을 놓을 수 있는 가장 높은 y.
  */
 public record ArenaDefinition(Vec3i size, BlockPos boss, List<BlockPos> camps, List<BlockPos> chests, List<BlockPos> pillars,
 		List<Rubble> rubble, int floor, int buildHeight) {

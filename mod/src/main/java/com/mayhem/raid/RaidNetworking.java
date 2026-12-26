@@ -124,7 +124,7 @@ public final class RaidNetworking {
 			BossRaid.definition(server).ifPresent(def -> {
 				List<BossDefinition.Active> all = def.skills();
 				for (int i = 0; i < all.size(); i++) {
-					skills.add(new RaidStatePayload.Skill(all.get(i).skill(), BossInput.cooldown(i), BossBody.cooldown(all.get(i).cooldown())));
+					skills.add(new RaidStatePayload.Skill(all.get(i).skill(), BossInput.cooldown(i), BossBody.cooldown(all.get(i).cooldown(BossBody.stage(viewer)))));
 				}
 			});
 			return new RaidStatePayload.Me(RaidStatePayload.Role.BOSS, 0, 0, false,

@@ -68,24 +68,24 @@ public final class SiegeGiant {
 	/** 몸이 부수는 높이(발밑부터) */
 	private static final int BREAK_HEIGHT = 12;
 
-	/** 주먹: 앞쪽 부채꼴(페이즈마다) */
-	private static final float[] FIST_REACH = {10, 11, 12};
-	private static final float[] FIST_ANGLE = {92, 140, 140};
+	/** 주먹: 앞쪽 부채꼴. 3페이즈만 한 칸 멀리 닿고 각도는 같다 */
+	private static final float[] FIST_REACH = {10, 10, 11};
+	private static final float FIST_ANGLE = 92;
 	private static final float SLAM_RADIUS = 8;
-	/** 주먹·내려찍기가 떨어지기까지(페이즈별). 2026-12-27에 15% 빠르게 하고, 대신 내려찍은 뒤의 간격을 늘렸다 */
-	private static final int[] FIST_TICKS = {16, 13, 10};
-	private static final int[] SLAM_TICKS = {21, 17, 13};
+	/** 주먹·내려찍기가 떨어지기까지(페이즈별). 0.33(18 / 24)과 0.34(16 / 21)의 중간. 내려찍은 뒤에는 간격이 SLAM_PAUSE배 */
+	private static final int[] FIST_TICKS = {17, 14, 11};
+	private static final int[] SLAM_TICKS = {23, 19, 14};
 	private static final int SLAM_PAUSE = 3;
 	/** 이만큼 치지 않으면 내려찍기까지 세던 수를 잊는다 */
 	private static final int COMBO_TICKS = 60;
-	/** 충격파 고리: 2페이즈는 내려찍기, 3페이즈는 주먹마다. 주먹의 고리는 안쪽을 비워 피할 자리를 둔다 */
+	/** 충격파 고리: 2페이즈는 내려찍기, 3페이즈는 주먹마다. 주먹의 고리는 안쪽을 비워 등 뒤에 피할 자리를 둔다 */
 	private static final float RING_INNER = 7;
-	private static final float FIST_RING_INNER = 9;
+	private static final float FIST_RING_INNER = 10;
 	private static final float RING_OUTER = 12;
 
 	private static final float CHARGE_LENGTH = 25;
-	/** 페이즈별 예고(tick). 2026-12-27에 20% 빠르게 */
-	private static final int[] CHARGE_TICKS = {30, 22, 17};
+	/** 페이즈별 예고(tick). 0.33(36)과 0.34(30)의 중간 */
+	private static final int[] CHARGE_TICKS = {33, 24, 19};
 	/** 돌진 예고음의 길이: 끝나는 순간이 출발 */
 	private static final int CHARGE_SOUND = 18;
 	private static final float CHARGE_WIDTH = 8.4F;
@@ -140,7 +140,7 @@ public final class SiegeGiant {
 	private static final float LEAP_CENTRE = 6;
 	private static final float LEAP_WAVE = 6;
 	private static final int LEAP_WAVE_TICKS = 8;
-	private static final float LEAP_DAMAGE = 16;
+	private static final float LEAP_DAMAGE = 14;
 	private static final int LEAP_STUN = 60;
 	/** 웅크림·솟음·머묾·낙하(tick), 높이 */
 	private static final int LEAP_CROUCH = SiegeGiantRig.LEAP_CROUCH;
@@ -209,11 +209,11 @@ public final class SiegeGiant {
 			BossInput.stretch(SLAM_PAUSE);
 		}
 		Telegraph shape = slam ? new Telegraph(Telegraph.Shape.CIRCLE, at, 0, SLAM_RADIUS, 0, ticks, Telegraph.Kind.DAMAGE)
-				: new Telegraph(Telegraph.Shape.CONE, at, yaw(boss, aim), FIST_REACH[stage], FIST_ANGLE[stage], ticks, Telegraph.Kind.DAMAGE);
+				: new Telegraph(Telegraph.Shape.CONE, at, yaw(boss, aim), FIST_REACH[stage], FIST_ANGLE, ticks, Telegraph.Kind.DAMAGE);
 		Telegraphs.cast(boss, shape, targets -> {
 			breakPlaced(boss, shape);
 			targets.forEach(target -> {
-				if (melee(boss, target, FIST, slam ? 15 : 10)) {
+				if (melee(boss, target, FIST, slam ? 13 : 9)) {
 					BossGuard.push(target, at, slam ? 0.8 : 0.65, slam ? 0.38 : 0.3);
 				}
 			});
@@ -229,7 +229,7 @@ public final class SiegeGiant {
 			Telegraph ring = new Telegraph(Telegraph.Shape.RING, at, 0, RING_OUTER, slam ? RING_INNER : FIST_RING_INNER, ticks, Telegraph.Kind.DAMAGE);
 			Telegraphs.cast(boss, ring, targets -> {
 				targets.forEach(target -> {
-					if (melee(boss, target, FIST, 5)) {
+					if (melee(boss, target, FIST, 4)) {
 						BossGuard.push(target, at, 0.45, 0.25);
 					}
 				});
@@ -257,13 +257,14 @@ public final class SiegeGiant {
 	private record Path(List<Vec3> feet, @Nullable Vec3 pillar) {
 	}
 
-	/** 쓰러진 토막은 부수고 지나가므로 없는 것으로 본다. over면 기둥도 넘어간다(도약) */
-	private static Path path(ServerPlayer boss, Telegraph line, boolean over) {
+	/** 쓰러진 토막은 부수고 지나가므로 없는 것으로 본다. rams면 기둥에 부딪히고(돌진), 아니면 벽처럼 그 앞에서 멈춘다(도약) */
+	private static Path path(ServerPlayer boss, Telegraph line, boolean rams) {
 		ServerLevel level = boss.level();
 		MinecraftServer server = level.getServer();
 		Vec3 forward = Vec3.directionFromRotation(0, line.yaw());
 		Vec3 centre = BossRaid.centre(server);
-		List<Vec3> pillars = over ? List.of() : pillars(server, level);
+		List<Vec3> pillars = rams ? pillars(server, level) : List.of();
+		Predicate<BlockPos> wall = pos -> Arena.isProtected(level, pos) && !(rams ? Arena.isStructure(level, pos) : Arena.isRubble(level, pos));
 		List<Vec3> feet = new ArrayList<>();
 		Vec3 last = line.at();
 		double y = last.y;
@@ -274,8 +275,8 @@ public final class SiegeGiant {
 				feet.add(last);
 				return new Path(feet, pillar);
 			}
-			y = ground(next.x, y, next.z, pos -> wall(level, pos), level);
-			if (blocked(level, next.x, y, next.z)) {
+			y = ground(next.x, y, next.z, wall, level);
+			if (blocked(next.x, y, next.z, wall)) {
 				// 튀어나온 돌에 어깨가 먼저 걸려도 기둥은 기둥
 				feet.add(last);
 				return new Path(feet, pillars.stream().filter(p -> horizontal(p, next) < PILLAR_CONTACT + 2).findFirst().orElse(null));
@@ -295,14 +296,9 @@ public final class SiegeGiant {
 	}
 
 	/** 디딜 수 없는 높이의 맵 블록에 몸이 닿는지 */
-	private static boolean blocked(ServerLevel level, double x, double y, double z) {
+	private static boolean blocked(double x, double y, double z, Predicate<BlockPos> wall) {
 		return BlockPos.betweenClosedStream(BlockPos.containing(x - BODY, y + 3, z - BODY), BlockPos.containing(x + BODY, y + 10, z + BODY))
-				.anyMatch(pos -> wall(level, pos));
-	}
-
-	/** 보스가 부술 수 없는 맵 블록 */
-	private static boolean wall(ServerLevel level, BlockPos pos) {
-		return Arena.isProtected(level, pos) && !Arena.isStructure(level, pos);
+				.anyMatch(wall);
 	}
 
 	/** 아직 서 있는 맵 기둥(붕괴로 사라진 것 제외)의 가운데 */
@@ -313,7 +309,7 @@ public final class SiegeGiant {
 	}
 
 	private static void run(ServerPlayer boss, Telegraph line, boolean chain, boolean landing) {
-		Path path = path(boss, line, false);
+		Path path = path(boss, line, true);
 		ServerLevel level = boss.level();
 		Vec3 forward = Vec3.directionFromRotation(0, line.yaw());
 		// 예고 동안 옆으로 걸어 나온 만큼은 달리는 동안 되돌린다
@@ -359,13 +355,13 @@ public final class SiegeGiant {
 			breakPlaced(boss, new Telegraph(Telegraph.Shape.LINE, from, line.yaw(), (float) Math.min(left, step + BREAK_AHEAD), CHARGE_WIDTH, 0,
 					Telegraph.Kind.DAMAGE));
 			smash(boss, new Telegraph(Telegraph.Shape.LINE, from, line.yaw(), (float) Math.min(left, step + BREAK_AHEAD), CHARGE_WIDTH, 0,
-					Telegraph.Kind.DAMAGE), false);
+					Telegraph.Kind.DAMAGE));
 			// 몸 앞쪽까지 맞지만 예고한 범위를 넘지는 않는다
 			boolean struck = false;
 			Set<LivingEntity> held = Set.copyOf(carried.keySet());
 			for (LivingEntity target : Telegraphs.targets(boss, new Telegraph(Telegraph.Shape.LINE, from, line.yaw(),
 					(float) Math.min(left, step + 1), CHARGE_WIDTH, 0, Telegraph.Kind.DAMAGE))) {
-				if (hit.add(target) && melee(boss, target, CHARGE, 14)) {
+				if (hit.add(target) && melee(boss, target, CHARGE, 12)) {
 					struck = true;
 					if (target.isAlive()) {
 						target.stopRiding();
@@ -421,9 +417,9 @@ public final class SiegeGiant {
 		}
 	}
 
-	/** 범위에 닿은 맵 구조물을 부순다 */
-	private static void smash(ServerPlayer boss, Telegraph shape, boolean pillars) {
-		for (Vec3 at : Arena.demolish(boss.level(), shape, pillars)) {
+	/** 범위에 닿은 쓰러진 토막을 부순다. 기둥은 돌진으로 부딪혔을 때만 무너진다({@link #crash}) */
+	private static void smash(ServerPlayer boss, Telegraph shape) {
+		for (Vec3 at : Arena.demolish(boss.level(), shape, false)) {
 			sound(boss, at, ModSounds.SKILL_GIANT_WALL_BREAK);
 			dust(boss.level(), at, 2.5);
 		}
@@ -434,7 +430,7 @@ public final class SiegeGiant {
 		BossBody.act(boss, LANDING, LANDING_TICKS, REST);
 		Telegraphs.cast(boss, circle, targets -> {
 			breakPlaced(boss, circle);
-			targets.forEach(target -> melee(boss, target, CHARGE, 9));
+			targets.forEach(target -> melee(boss, target, CHARGE, 8));
 			slamSound(boss, circle.at());
 			SkillFx.spawn(boss.level(), circle.at(), "shockwave", LANDING_RADIUS, 24, null);
 		});
@@ -524,7 +520,7 @@ public final class SiegeGiant {
 					return false;
 				}
 				if (target.isAlive() && !hit.contains(target) && Telegraphs.targets(boss, line).contains(target)
-						&& melee(boss, target, UPHEAVAL, 11)) {
+						&& melee(boss, target, UPHEAVAL, 10)) {
 					hit.add(target);
 					launch(target);
 				}
@@ -644,7 +640,7 @@ public final class SiegeGiant {
 			return rock.isRemoved();
 		});
 		Telegraphs.release(boss, new Telegraph(Telegraph.Shape.CIRCLE, at, 0, BOULDER_RADIUS, 0, ticks, Telegraph.Kind.DAMAGE), targets -> {
-			targets.stream().filter(hit::add).forEach(target -> hurt(boss, target, BOULDER, 18, boss.damageSources().thrown(boss, boss)));
+			targets.stream().filter(hit::add).forEach(target -> hurt(boss, target, BOULDER, 16, boss.damageSources().thrown(boss, boss)));
 			SkillFx.spawn(boss.level(), at, "shockwave", BOULDER_RADIUS, 34, null);
 			dust(boss.level(), at, 2.5);
 			sound(boss, at, ModSounds.SKILL_GIANT_BOULDER);
@@ -654,13 +650,13 @@ public final class SiegeGiant {
 
 	// ---- 거인의 도약(점프 스킬) ----
 
-	/** 커서 쪽으로 높이 뛰어올랐다가 내려찍는다. 기둥과 쓰러진 토막 위로 내리면 부수고, 절벽과 진지는 넘지 못한다 */
+	/** 커서 쪽으로 높이 뛰어올랐다가 내려찍는다. 쓰러진 토막 위로 내리면 부수고, 기둥·절벽·진지는 넘지 못해 그 앞에 내린다 */
 	private static boolean leap(ServerPlayer boss, Vec3 aim, int stage) {
 		ServerLevel level = boss.level();
 		Vec3 from = boss.position();
 		Vec3 to = BossInput.within(boss, aim, LEAP_RANGE);
 		Vec3 land = path(boss, new Telegraph(Telegraph.Shape.LINE, from, yaw(boss, to), (float) horizontal(from, to), CHARGE_WIDTH, 0,
-				Telegraph.Kind.DAMAGE), true).feet().getLast();
+				Telegraph.Kind.DAMAGE), false).feet().getLast();
 		BossBody.act(boss, LEAP, LEAP_TICKS, REST + stage * LEAP_WAVE_TICKS);
 		Telegraphs.cast(boss, new Telegraph(Telegraph.Shape.CIRCLE, land, 0, LEAP_CENTRE, 0, LEAP_TICKS, Telegraph.Kind.SPECIAL), targets -> {
 			for (LivingEntity target : targets) {
@@ -710,7 +706,7 @@ public final class SiegeGiant {
 			}
 			if (air == LEAP_RISE + LEAP_HANG) {
 				breakPlaced(boss, new Telegraph(Telegraph.Shape.CIRCLE, land, 0, LEAP_BODY, 0, 0, Telegraph.Kind.DAMAGE));
-				smash(boss, new Telegraph(Telegraph.Shape.CIRCLE, land, 0, LEAP_CENTRE, 0, 0, Telegraph.Kind.DAMAGE), true);
+				smash(boss, new Telegraph(Telegraph.Shape.CIRCLE, land, 0, LEAP_CENTRE, 0, 0, Telegraph.Kind.DAMAGE));
 			}
 			Vec3 step = leapAt(from, land, air).subtract(leapAt(from, land, air - 1));
 			BossGuard.move(() -> boss.connection.send(new ClientboundSetEntityMotionPacket(boss.getId(), step)));
