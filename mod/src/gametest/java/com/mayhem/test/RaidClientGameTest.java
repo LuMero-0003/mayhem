@@ -468,6 +468,7 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		context.waitTicks(3);
 		require(context.computeOnClient(mc -> mc.gui.screen() == null && mc.options.getCameraType().isFirstPerson()), "back to my own view");
 		context.takeScreenshot(TestScreenshotOptions.of("raid_fight_hunter"));
+		staff(context, world);
 		// 예고: 토벌대에게만, 한꺼번에 여러 개가 떠도 한 번
 		HEARD.clear();
 		world.getServer().runOnServer(s -> {
@@ -539,6 +540,40 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		});
 	}
 
+	/** 지팡이: 모았다가 놓으면 미사일이 날아가 블록에서 터진다. 놓은 블록만 철 도구로 캐지고 맵 블록은 금도 가지 않는다 */
+	private static void staff(ClientGameTestContext context, TestSingleplayerContext world) {
+		var hand = net.minecraft.world.InteractionHand.MAIN_HAND;
+		var before = new net.minecraft.world.item.ItemStack[1];
+		var wall = world.getServer().computeOnServer(s -> {
+			var p = s.getPlayerList().getPlayers().getFirst();
+			before[0] = p.getMainHandItem();
+			var centre = s.getPlayerList().getPlayerByName("Giant").position().subtract(p.position());
+			float yaw = (float) Math.toDegrees(Math.atan2(-centre.x, centre.z));
+			p.connection.teleport(p.getX(), p.getY(), p.getZ(), yaw, 0);
+			p.setItemInHand(hand, new net.minecraft.world.item.ItemStack(com.mayhem.item.ModItems.ELEMENTAL_STAFF));
+			var at = net.minecraft.core.BlockPos.containing(p.getEyePosition().add(net.minecraft.world.phys.Vec3.directionFromRotation(0, yaw).scale(9)));
+			p.level().setBlock(at, net.minecraft.world.level.block.Blocks.COBBLESTONE.defaultBlockState(), 3);
+			return at;
+		});
+		context.waitTicks(10);
+		require(context.computeOnClient(mc -> {
+			var stone = mc.level.getBlockState(wall);
+			var below = mc.player.blockPosition().below();
+			float mined = stone.getDestroyProgress(mc.player, mc.level, wall);
+			return Math.abs(mined - 0.1F) < 1.0E-4F && mc.level.getBlockState(below).getDestroyProgress(mc.player, mc.level, below) == 0;
+		}), "placed cobblestone breaks as with an iron pickaxe, the map does not crack");
+		context.getInput().holdKeyFor(options -> options.keyUse, 24);
+		context.waitFor(mc -> !mc.level.getEntitiesOfClass(com.mayhem.combat.MagicMissile.class,
+				mc.player.getBoundingBox().inflate(20)).isEmpty(), 10);
+		context.waitFor(mc -> java.util.stream.StreamSupport.stream(mc.level.entitiesForRendering().spliterator(), false)
+				.anyMatch(e -> e instanceof com.mayhem.fx.SkillFx fx && fx.kind().startsWith(com.mayhem.combat.MagicMissile.BURST)), 10);
+		world.getServer().runOnServer(s -> {
+			var p = s.getPlayerList().getPlayers().getFirst();
+			p.setItemInHand(hand, before[0]);
+			p.level().removeBlock(wall, false);
+		});
+	}
+
 	/** 고르기부터 결과, 원래 월드, 그다음 배틀로얄 시작까지 한 판을 끊지 않고 */
 	static void wholeRound(ClientGameTestContext context, TestSingleplayerContext world) {
 		var d = com.mayhem.raid.RaidSettings.DEFAULT;
@@ -571,6 +606,8 @@ public class RaidClientGameTest implements FabricClientGameTest {
 			ServerPlayer boss = s.getPlayerList().getPlayers().getFirst();
 			ServerPlayer bot = s.getPlayerList().getPlayerByName("Hunter");
 			bot.teleportTo(boss.level(), boss.getX(), boss.getY(), boss.getZ() - 3.5, Set.of(), 0F, 0F, true);
+			// 직업은 무작위다: 암살자의 회피를 끈다
+			bot.getAttribute(com.mayhem.augment.ModAttributes.DODGE).setBaseValue(-1);
 			return bot.getHealth() + bot.getAbsorptionAmount();
 		});
 		context.getInput().setCursorPos(960, 300);

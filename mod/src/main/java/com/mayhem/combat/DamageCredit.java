@@ -236,7 +236,8 @@ public final class DamageCredit {
 		Source category;
 		String key;
 		if (attacker != null) {
-			if (augment != null) {
+			// 지팡이의 마법 미사일은 증강이 아니라 무기로 적는다
+			if (augment != null && !(source.getDirectEntity() instanceof MagicMissile)) {
 				String label = augment.label();
 				if (label.startsWith("effect:")) {
 					category = Source.EFFECT;

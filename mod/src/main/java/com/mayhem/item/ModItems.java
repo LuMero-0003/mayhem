@@ -204,6 +204,12 @@ public final class ModItems {
 	private ModItems() {
 	}
 
+	/** 보스전 원소술사·시공술사의 주 무기(raid_job의 kit) */
+	public static final Item ELEMENTAL_STAFF = register("elemental_staff",
+			new Item.Properties().stacksTo(1).component(BOUND, net.minecraft.util.Unit.INSTANCE), StaffItem::new);
+	public static final Item CHRONO_STAFF = register("chrono_staff",
+			new Item.Properties().stacksTo(1).component(BOUND, net.minecraft.util.Unit.INSTANCE), StaffItem::new);
+
 	static Item register(String path, Item.Properties properties,
 			java.util.function.Function<Item.Properties, Item> factory) {
 		ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, Mayhem.id(path));

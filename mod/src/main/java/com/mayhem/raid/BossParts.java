@@ -127,7 +127,8 @@ public final class BossParts {
 			return 1;
 		}
 		Hit hit = find(boss, source);
-		boolean resisted = shot(source) && (hit == null || !def.projectiles().weak().contains(hit.part().id()));
+		// 지팡이의 마법 미사일은 투사체 감소를 받지 않는다
+		boolean resisted = shot(source) && !(source.getDirectEntity() instanceof com.mayhem.combat.MagicMissile) && (hit == null || !def.projectiles().weak().contains(hit.part().id()));
 		float projectile = resisted ? def.projectiles().taken() : 1;
 		if (hit == null) {
 			return projectile;

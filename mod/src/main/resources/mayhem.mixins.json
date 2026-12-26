@@ -12,6 +12,7 @@
     "ArenaLevelMixin",
     "ArrowShootMixin",
     "AttackRangeMixin",
+    "PlayerArenaMiningMixin",
     "BaseFireBlockMixin",
     "BatAccessor",
     "BeeAccessor",

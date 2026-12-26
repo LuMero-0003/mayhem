@@ -24,6 +24,10 @@ public final class CritTooltip {
 
 	public static void register() {
 		ItemTooltipCallback.EVENT.register((stack, context, flag, lines) -> {
+			if (stack.getItem() instanceof com.mayhem.item.StaffItem) {
+				lines.add(Math.min(1, lines.size()), Component.translatable("item.mayhem.staff_info", Math.round(com.mayhem.combat.MagicMissile.DAMAGE),
+						Math.round(com.mayhem.combat.MagicMissile.RANGE)).withStyle(ChatFormatting.GRAY));
+			}
 			double bonus = Crits.weaponBonus(stack);
 			if (bonus <= 0) {
 				return;

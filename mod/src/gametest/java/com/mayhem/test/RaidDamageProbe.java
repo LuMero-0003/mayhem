@@ -45,7 +45,7 @@ import net.minecraft.world.phys.Vec3;
  * 보스전 화력 측정 도구(테스트 묶음에는 들어 있지 않다. 실행은 {@code tools/raid_damage.ps1}).
  * 가만히 선 보스를 봇 한 명이 쉬지 않고 때린 초당 피해 = 이론상 최대치. 회피·접근 시간은 들어 있지 않다.
  * 입력: 환경 변수 {@code RAID_BUILDS} 파일, 한 줄에 "이름;방식;증강,증강;초".
- * 방식 = sword / bow / fist / trident(던지기) / spear(찌르기) / mace(뛰어서 치기) / none(본인은 안 때림).
+ * 방식 = sword / bow / staff / fist / trident(던지기) / spear(찌르기) / mace(뛰어서 치기) / none(본인은 안 때림).
  * 이름에 "+back"이 있으면 등 뒤에서 친다. 이름이 "직업id/…"이면 그 직업의 기본 증강·흉갑·기본템으로 시작한다(직업이 없는 줄과 한 파일에 섞지 않는다).
  */
 public class RaidDamageProbe {
@@ -118,7 +118,8 @@ public class RaidDamageProbe {
 		boolean bow = b.style().equals("bow");
 		for (int i = 0; i < inventory.getContainerSize(); i++) {
 			ItemStack stack = inventory.getItem(i);
-			boolean fits = bow ? stack.getItem() instanceof net.minecraft.world.item.BowItem
+			boolean fits = b.style().equals("staff") ? stack.getItem() instanceof com.mayhem.item.StaffItem
+					: bow ? stack.getItem() instanceof net.minecraft.world.item.BowItem
 					: b.style().equals("trident") ? stack.is(Items.TRIDENT)
 					: b.style().equals("spear") ? stack.has(DataComponents.PIERCING_WEAPON)
 					: b.style().equals("mace") ? stack.is(Items.MACE)
@@ -160,7 +161,7 @@ public class RaidDamageProbe {
 	}
 
 	private static double rank(ItemStack stack) {
-		return stack.getItem() instanceof net.minecraft.world.item.BowItem ? stack.is(Items.BOW) ? 0 : 1
+		return stack.getItem() instanceof com.mayhem.item.StaffItem ? 1 : stack.getItem() instanceof net.minecraft.world.item.BowItem ? stack.is(Items.BOW) ? 0 : 1
 				: stack.get(DataComponents.ATTRIBUTE_MODIFIERS).compute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE, 1,
 						EquipmentSlot.MAINHAND)
 				* stack.get(DataComponents.ATTRIBUTE_MODIFIERS).compute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_SPEED, 4,
@@ -175,7 +176,8 @@ public class RaidDamageProbe {
 			hunter.damageCooldownTime = 0;
 			hunter.hurtServer(hunter.level(), boss.damageSources().playerAttack(boss), 1);
 		}
-		boolean bow = b.style().equals("bow");
+		boolean staff = b.style().equals("staff");
+		boolean bow = b.style().equals("bow") || staff;
 		boolean trident = b.style().equals("trident");
 		double away = bow ? 14 : trident ? 7 : b.style().equals("none") ? 10 : 3.4;
 		// "+back": 보스의 등 뒤에서
@@ -216,7 +218,7 @@ public class RaidDamageProbe {
 			ItemStack weapon = hunter.getMainHandItem();
 			if (!hunter.isUsingItem()) {
 				weapon.use(hunter.level(), hunter, InteractionHand.MAIN_HAND);
-			} else if (hunter.getTicksUsingItem() >= Math.ceil(20 * Archery.drawScale(hunter, weapon))) {
+			} else if (hunter.getTicksUsingItem() >= (staff ? 20 : Math.ceil(20 * Archery.drawScale(hunter, weapon)))) {
 				hunter.releaseUsingItem();
 			}
 		} else if (trident) {

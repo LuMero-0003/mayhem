@@ -162,6 +162,7 @@ public class Mayhem implements ModInitializer {
 		com.mayhem.augment.Olympus.register();
 		com.mayhem.wild.Triaina.register();
 		com.mayhem.combat.Keraunos.register();
+		com.mayhem.combat.MagicMissile.register();
 		com.mayhem.pet.Cerberus.register();
 		com.mayhem.raid.RaidDimension.register();
 		com.mayhem.raid.Arena.register();

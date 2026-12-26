@@ -18,6 +18,9 @@
   ],
   "kit": [
     {
+      "item": "mayhem:elemental_staff"
+    },
+    {
       "item": "minecraft:iron_sword"
     }
   ],

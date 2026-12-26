@@ -40,6 +40,9 @@ public final class CombatClient {
 		Registry.register(BuiltInClientRegistries.ENTITY_RENDERER, ResourceKey.create(
 				net.minecraft.client.core.registries.ClientRegistries.ENTITY_RENDERER, com.mayhem.combat.Keraunos.BOLT_KEY.identifier()),
 				(EntityRendererProvider<com.mayhem.combat.KeraunosBolt>) KeraunosBoltRenderer::new);
+		Registry.register(BuiltInClientRegistries.ENTITY_RENDERER, ResourceKey.create(
+				net.minecraft.client.core.registries.ClientRegistries.ENTITY_RENDERER, com.mayhem.combat.MagicMissile.KEY.identifier()),
+				(EntityRendererProvider<com.mayhem.combat.MagicMissile>) MagicMissileRenderer::new);
 		// 하데스의 케르베로스(전용 블록 모델)
 		net.fabricmc.fabric.api.client.rendering.v1.ModelLayerRegistry.registerModelLayer(CerberusModel.LAYER, CerberusModel::createLayer);
 		Registry.register(BuiltInClientRegistries.ENTITY_RENDERER, ResourceKey.create(

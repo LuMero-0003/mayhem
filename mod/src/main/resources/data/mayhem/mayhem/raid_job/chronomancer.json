@@ -18,6 +18,9 @@
   ],
   "kit": [
     {
+      "item": "mayhem:chrono_staff"
+    },
+    {
       "item": "minecraft:iron_sword"
     },
     {

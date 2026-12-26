@@ -130,6 +130,9 @@ public final class Crits {
 		if (source.getDirectEntity() instanceof net.minecraft.world.entity.projectile.arrow.AbstractArrow projectile) {
 			return projectile.getWeaponItem() == null ? net.minecraft.world.item.ItemStack.EMPTY : projectile.getWeaponItem();
 		}
+		if (source.getDirectEntity() instanceof MagicMissile missile) {
+			return missile.getWeaponItem();
+		}
 		return attacker.getMainHandItem();
 	}
 

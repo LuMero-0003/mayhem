@@ -279,8 +279,8 @@ public class RaidJobGameTests {
 				new Outfit("lancer", "knight_lance", 13, 1, Items.DIAMOND_SPEAR, air),
 				new Outfit("captain", "poseidon", 11, 0, Items.TRIDENT, air),
 				new Outfit("marksman", "elf_bow", 9, 0, item("elf_bow"), air),
-				new Outfit("elementalist", "meteor", 9, 0, Items.IRON_SWORD, Items.SHIELD),
-				new Outfit("chronomancer", "phase_shift", 9, 0, Items.IRON_SWORD, air),
+				new Outfit("elementalist", "meteor", 9, 0, item("elemental_staff"), Items.SHIELD),
+				new Outfit("chronomancer", "phase_shift", 9, 0, item("chrono_staff"), air),
 				new Outfit("priest", "healing_touch", 11, 0, Items.IRON_SWORD, Items.SHIELD),
 				new Outfit("summoner", "golem_guard", 10, 0, Items.IRON_SWORD, air),
 				new Outfit("engineer", "portable_turret", 14, 1, Items.IRON_SWORD, air));
@@ -304,6 +304,9 @@ public class RaidJobGameTests {
 			check(helper, hunter.getItemBySlot(EquipmentSlot.HEAD).isEmpty() && hunter.getItemBySlot(EquipmentSlot.LEGS).isEmpty(), "no other armor");
 			check(helper, hunter.getInventory().countItem(Items.COBBLESTONE) == 128 && hunter.getInventory().countItem(Items.COOKED_BEEF) == 16,
 					outfit.job() + " has the common kit");
+			if (outfit.first() == item("elemental_staff") || outfit.first() == item("chrono_staff")) {
+				check(helper, hunter.getInventory().getItem(1).is(Items.IRON_SWORD), outfit.job() + " keeps the sword in the second slot");
+			}
 			// 카드에는 고유 흉갑이 보이지 않는다
 			RaidTestAccess.offerOnly(hunter, Mayhem.id(outfit.job()));
 			var card = RaidJobs.view(hunter).offered().getFirst();

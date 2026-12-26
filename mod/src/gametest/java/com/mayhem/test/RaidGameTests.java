@@ -738,6 +738,11 @@ public class RaidGameTests {
 	@GameTest
 	public void telegraphFindsEverySurface(GameTestHelper helper) {
 		BlockPos base = helper.absolutePos(new BlockPos(3, 1, 3));
+		// 판정이 아래 5칸까지 닿으므로 밑의 빈 곳을 메운다
+		for (int y = -7; y < 0; y++) {
+			helper.getLevel().setBlock(base.above(y), Blocks.STONE.defaultBlockState(), 3);
+			helper.getLevel().setBlock(base.east().above(y), Blocks.STONE.defaultBlockState(), 3);
+		}
 		for (int y = 0; y < 12; y++) {
 			helper.getLevel().setBlock(base.above(y), (y < 8 ? Blocks.STONE : Blocks.AIR).defaultBlockState(), 3);
 			helper.getLevel().setBlock(base.east().above(y), (y == 0 || y == 6 ? Blocks.STONE : Blocks.AIR).defaultBlockState(), 3);
@@ -1073,6 +1078,135 @@ public class RaidGameTests {
 		boss.setYHeadRot(0);
 		boss.setYBodyRot(0);
 		return boss;
+	}
+
+	/** 전투맵에서는 손에 든 것과 관계없이 그 블록에 맞는 철 도구로 캔다. 맵 블록은 캐지지 않는다 */
+	@GameTest(maxTicks = 400)
+	public void arenaMiningUsesIronTools(GameTestHelper helper) {
+		var level = helper.getLevel();
+		ArenaDefinition def = ArenaDefinition.get(level.getServer(), CANYON).orElseThrow();
+		boolean[] placed = placeCanyon(helper, 111);
+		BlockPos boss = Arena.origin(111).offset(def.boss());
+		helper.startSequence().thenWaitUntil(() -> check(helper, placed[0], "placing")).thenExecute(() -> {
+			ServerPlayer player = player(helper);
+			player.setOnGround(true);
+			var hand = net.minecraft.world.InteractionHand.MAIN_HAND;
+			var stone = Blocks.COBBLESTONE.defaultBlockState();
+			float bare = stone.getDestroyProgress(player, level, boss);
+			check(helper, Math.abs(bare - 1F / 2 / 100) < 1.0E-5F && !player.hasCorrectToolForDrops(stone), "outside the arena as usual, " + bare);
+			player.setPos(Vec3.atBottomCenterOf(boss));
+			record Case(net.minecraft.world.level.block.Block block, net.minecraft.world.item.Item tool) {
+			}
+			for (Case c : List.of(new Case(Blocks.COBBLESTONE, net.minecraft.world.item.Items.IRON_PICKAXE),
+					new Case(Blocks.OAK_PLANKS, net.minecraft.world.item.Items.IRON_AXE),
+					new Case(Blocks.DIRT, net.minecraft.world.item.Items.IRON_SHOVEL),
+					new Case(Blocks.HAY_BLOCK, net.minecraft.world.item.Items.IRON_HOE),
+					new Case(Blocks.OAK_LEAVES, net.minecraft.world.item.Items.SHEARS),
+					new Case(Blocks.COBWEB, net.minecraft.world.item.Items.IRON_SWORD))) {
+				var state = c.block().defaultBlockState();
+				level.setBlock(boss, state, 3);
+				float speed = new net.minecraft.world.item.ItemStack(c.tool()).getDestroySpeed(state);
+				float expected = speed / state.getDestroySpeed(level, boss) / 30;
+				for (var held : List.of(net.minecraft.world.item.Items.AIR, net.minecraft.world.item.Items.IRON_SWORD,
+						net.minecraft.world.item.Items.STICK)) {
+					player.setItemInHand(hand, new net.minecraft.world.item.ItemStack(held));
+					float progress = state.getDestroyProgress(player, level, boss);
+					check(helper, speed > 1 && Math.abs(progress - expected) < 1.0E-5F, c.block() + " with " + held + ": " + progress + ", not " + expected);
+					check(helper, player.hasCorrectToolForDrops(state), c.block() + " drops with " + held);
+				}
+			}
+			check(helper, !player.hasCorrectToolForDrops(Blocks.OBSIDIAN.defaultBlockState()), "iron does not mine obsidian");
+			player.setItemInHand(hand, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_PICKAXE));
+			level.setBlock(boss, stone, 3);
+			check(helper, Math.abs(stone.getDestroyProgress(player, level, boss) - 8F / 2 / 30) < 1.0E-5F, "a better tool keeps its speed");
+			player.setItemInHand(hand, net.minecraft.world.item.ItemStack.EMPTY);
+			player.gameMode.destroyBlock(boss);
+			check(helper, level.getBlockState(boss).isAir(), "broken");
+			BlockPos ground = boss.below();
+			check(helper, level.getBlockState(ground).getDestroyProgress(player, level, ground) == 0, "the map does not even crack");
+			player.gameMode.destroyBlock(ground);
+			check(helper, !level.getBlockState(ground).isAir(), "the map stays");
+			player.discard();
+			Arena.clear(level.getServer(), 111);
+		}).thenSucceed();
+	}
+
+	private static net.minecraft.world.item.ItemStack staff(String name) {
+		return new net.minecraft.world.item.ItemStack(
+				net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(com.mayhem.Mayhem.id(name)));
+	}
+
+	/** ticks 동안 모았다가 놓는다. 나간 것이 없으면 null */
+	private static net.minecraft.world.entity.projectile.Projectile cast(ServerPlayer hunter, String name, int ticks) {
+		var staff = staff(name);
+		hunter.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, staff);
+		staff.releaseUsing(hunter.level(), hunter, staff.getUseDuration(hunter) - ticks);
+		return hunter.level().getEntitiesOfClass(net.minecraft.world.entity.projectile.Projectile.class,
+				hunter.getBoundingBox().inflate(4), p -> p.getOwner() == hunter && p.isAlive()).stream().findFirst().orElse(null);
+	}
+
+	/** 마법 미사일: 떨어지지 않고 곧게 20칸까지. 거의 모으지 않으면 나가지 않는다 */
+	@GameTest
+	public void staffMissileFliesStraightForTwentyBlocks(GameTestHelper helper) {
+		ServerPlayer hunter = player(helper);
+		hunter.setPos(hunter.getX() + 0.5, 300, hunter.getZ() + 0.5);
+		hunter.setXRot(0);
+		hunter.setYRot(0);
+		for (String name : List.of("elemental_staff", "chrono_staff")) {
+			check(helper, cast(hunter, name, 1) == null, name + " needs a charge");
+			var missile = cast(hunter, name, 20);
+			check(helper, missile != null, name + " shoots");
+			Vec3 from = missile.position();
+			Vec3 last = from;
+			for (int i = 0; i < 60 && missile.isAlive(); i++) {
+				missile.tick();
+				last = missile.position();
+				check(helper, Math.abs(last.y - from.y) < 1.0E-3, "no gravity, at " + last);
+			}
+			check(helper, !missile.isAlive() && Math.abs(last.distanceTo(from) - 20) < 0.01, name + " went " + last.distanceTo(from));
+		}
+		check(helper, staff("elemental_staff").has(com.mayhem.item.ModItems.BOUND) && !staff("elemental_staff").isDamageableItem(), "bound, never breaks");
+		hunter.discard();
+		helper.succeed();
+	}
+
+	/** 피해 6: 스킬 피해 증가를 받고, 보스에게는 맞은 부위 배율만(투사체 감소 없음). 덜 모으면 약하다. 활 증강은 붙지 않는다 */
+	@GameTest
+	public void staffMissileHurtsTheBossByPart(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 1);
+		ServerPlayer hunter = players.get(1);
+		ServerPlayer boss = standingGiant(helper, players, 0);
+		String[] logged = new String[1];
+		com.mayhem.combat.DamageCredit.CREDITED.register(credit -> {
+			if (credit.attacker() == hunter) {
+				logged[0] = com.mayhem.game.GameResults.logKey(credit);
+			}
+		});
+		record Case(String name, Vec3 from, Vec3 at, int charge, double bonus, double lost) {
+		}
+		Vec3 front = new Vec3(0, 7, 12);
+		for (Case c : List.of(
+				new Case("chest", front, new Vec3(0, 7, 0), 20, 0, 6),
+				new Case("back", new Vec3(0, 7, -12), new Vec3(0, 7, 0), 20, 0, 7.8),
+				new Case("skill damage", front, new Vec3(0, 7, 0), 20, 0.1, 6.6),
+				new Case("half charge", front, new Vec3(0, 7, 0), 10, 0, 2.5))) {
+			aim(hunter, boss, c.from(), c.at());
+			hunter.getAttribute(com.mayhem.augment.ModAttributes.AUGMENT_DAMAGE).setBaseValue(c.bonus());
+			hunter.getAttribute(com.mayhem.combat.Archery.SPLIT).setBaseValue(1);
+			tickRaid(helper, 20);
+			boss.setHealth(3100F);
+			var missile = cast(hunter, "elemental_staff", c.charge());
+			check(helper, missile != null, "shot");
+			check(helper, com.mayhem.combat.MagicMissileTestAccess.strike((com.mayhem.combat.MagicMissile) missile, boss), c.name() + " reaches the boss");
+			float lost = 3100F - boss.getHealth();
+			check(helper, Math.abs(lost - c.lost()) < 0.02, c.name() + " lost " + lost + ", not " + c.lost());
+			check(helper, hunter.level().getEntitiesOfClass(net.minecraft.world.entity.projectile.Projectile.class,
+					hunter.getBoundingBox().inflate(4), p -> p.getOwner() == hunter && p.isAlive()).isEmpty(), "one missile only");
+		}
+		// 피해 로그에는 무기로 남는다
+		check(helper, "w|mayhem:elemental_staff".equals(logged[0]), "logged as " + logged[0]);
+		endRaid(helper);
+		helper.succeed();
 	}
 
 	/** at = 보스 발밑 기준. 눈이 from에 오도록 서서 at을 본다 */
@@ -1418,7 +1552,7 @@ public class RaidGameTests {
 	public void telegraphShapes(GameTestHelper helper) {
 		Telegraph circle = shape(Telegraph.Shape.CIRCLE, 0, 4, 0);
 		check(helper, circle.contains(new Vec3(0, 0, 3.9)) && !circle.contains(new Vec3(0, 0, 4.1)), "circle");
-		check(helper, circle.contains(new Vec3(0, 12, 0)) && !circle.contains(new Vec3(0, 13, 0)) && !circle.contains(new Vec3(0, -4, 0)),
+		check(helper, circle.contains(new Vec3(0, 12, 0)) && !circle.contains(new Vec3(0, 13, 0)) && circle.contains(new Vec3(0, -5, 0)) && !circle.contains(new Vec3(0, -6, 0)),
 				"a tall column");
 		Telegraph ring = shape(Telegraph.Shape.RING, 0, 6, 3);
 		check(helper, !ring.contains(new Vec3(2, 0, 0)) && ring.contains(new Vec3(5, 0, 0)), "ring");
@@ -2165,6 +2299,31 @@ public class RaidGameTests {
 		aimAt(boss, 5, 0, true);
 		float[] lost = lost(helper, 20, top);
 		check(helper, lost[0] == 9, "hit on top of a tower, lost " + lost[0]);
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 블록 위에 선 거인: 발보다 다섯 칸 아래의 블록과 대상까지 맞고, 그보다 아래는 그대로다 */
+	@GameTest
+	public void giantReachesBelowItsFeet(GameTestHelper helper) {
+		ServerPlayer boss = giant(helper);
+		double floor = boss.getY();
+		List<BlockPos> beside = planks(boss, 3, 3, 0, 0, 0, 0);
+		LivingEntity target = target(boss, 4, 0);
+		target.setNoGravity(true);
+		for (int height : new int[] {1, 5, 6}) {
+			boolean reached = height <= 5;
+			beside.forEach(pos -> boss.level().setBlockAndUpdate(pos, Blocks.OAK_PLANKS.defaultBlockState()));
+			boss.setNoGravity(true);
+			boss.setPos(boss.getX(), floor + height, boss.getZ());
+			aimAt(boss, 5, 0, true);
+			float[] lost = lost(helper, 20, target);
+			aimAt(boss, 5, 0, false);
+			check(helper, lost[0] > 0 == reached, height + " above the target, lost " + lost[0]);
+			check(helper, beside.stream().allMatch(pos -> boss.level().getBlockState(pos).isAir() == reached), height + " above the block");
+			target.setHealth(target.getMaxHealth());
+			tickRaid(helper, 40);
+		}
 		endRaid(helper);
 		helper.succeed();
 	}

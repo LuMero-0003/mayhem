@@ -105,7 +105,8 @@ public class AugmentClientGameTest implements FabricClientGameTest {
 			world.getServer().runCommand("mayhem augment give @a mayhem:burning_pick");
 			world.getServer().runCommand("mayhem augment give @a mayhem:sharp_edge");
 			world.getServer().runCommand("mayhem augment give @a mayhem:vampiric_strike");
-			context.waitFor(mc -> ClientAugmentState.roster().players().getFirst().owned().size() == 4);
+			// 무작위로 고른 카드가 증강을 더 주는 카드일 수도 있다
+			context.waitFor(mc -> ClientAugmentState.roster().players().getFirst().owned().size() >= 4);
 			require(context.computeOnClient(mc -> com.mayhem.client.AugmentText.descriptionLines(Mayhem.id("burning_pick"), true).size()
 					== com.mayhem.client.AugmentText.descriptionLines(Mayhem.id("burning_pick"), false).size() + 1),
 					"battle royale bonus line only in battle royale");

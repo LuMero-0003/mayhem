@@ -75,6 +75,10 @@ public final class ModSounds {
 	public static final Holder<SoundEvent> SKILL_SPEAR_PIERCE = register("skill.spear_pierce");
 	public static final Holder<SoundEvent> SKILL_FIST_SWING = register("skill.fist_swing");
 	public static final Holder<SoundEvent> SKILL_FIST_HIT = register("skill.fist_hit");
+	public static final Holder<SoundEvent> SKILL_STAFF_CHARGE = register("skill.staff_charge");
+	public static final Holder<SoundEvent> SKILL_STAFF_READY = register("skill.staff_ready");
+	public static final Holder<SoundEvent> SKILL_STAFF_SHOOT = register("skill.staff_shoot");
+	public static final Holder<SoundEvent> SKILL_STAFF_HIT = register("skill.staff_hit");
 	public static final Holder<SoundEvent> SKILL_UPPERCUT = register("skill.uppercut");
 	public static final Holder<SoundEvent> SKILL_INNER_FORCE = register("skill.inner_force");
 	public static final Holder<SoundEvent> SKILL_FINISHING_BLOW = register("skill.finishing_blow");

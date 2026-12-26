@@ -1025,6 +1025,50 @@
     ],
     "subtitle": "subtitles.mayhem.skill.fist_hit"
   },
+  "skill.staff_charge": {
+    "sounds": [
+      {
+        "name": "minecraft:block.amethyst_block.resonate",
+        "type": "event",
+        "volume": 0.8,
+        "pitch": 1.2
+      }
+    ],
+    "subtitle": "subtitles.mayhem.skill.staff_charge"
+  },
+  "skill.staff_ready": {
+    "sounds": [
+      {
+        "name": "minecraft:block.amethyst_block.chime",
+        "type": "event",
+        "volume": 1.0,
+        "pitch": 1.5
+      }
+    ],
+    "subtitle": "subtitles.mayhem.skill.staff_ready"
+  },
+  "skill.staff_shoot": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.illusioner.cast_spell",
+        "type": "event",
+        "volume": 0.7,
+        "pitch": 1.6
+      }
+    ],
+    "subtitle": "subtitles.mayhem.skill.staff_shoot"
+  },
+  "skill.staff_hit": {
+    "sounds": [
+      {
+        "name": "minecraft:block.amethyst_cluster.break",
+        "type": "event",
+        "volume": 1.0,
+        "pitch": 0.8
+      }
+    ],
+    "subtitle": "subtitles.mayhem.skill.staff_hit"
+  },
   "skill.uppercut": {
     "sounds": [
       {

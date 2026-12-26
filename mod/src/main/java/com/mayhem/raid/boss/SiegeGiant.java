@@ -679,7 +679,7 @@ public final class SiegeGiant {
 		Vec3 wall = null;
 		int feet = Mth.floor(shape.at().y + 0.01);
 		for (BlockPos column : columns(shape)) {
-			for (int i = 0; i <= BREAK_HEIGHT; i++) {
+			for (int i = -(int) Telegraph.BELOW; i <= BREAK_HEIGHT; i++) {
 				BlockPos pos = column.atY(feet + i);
 				BlockState state = level.getBlockState(pos);
 				if (state.isAir() || Arena.isProtected(level, pos) || state.getDestroySpeed(level, pos) < 0

@@ -174,6 +174,7 @@ public class SkillFxRenderer extends EntityRenderer<SkillFx, SkillFxRenderer.Sta
 			case "boss_phase", "pillar_break" -> SkillFxRaid.submit(state, poseStack, collector, camera);
 			case "seal_break" -> com.mayhem.client.raid.SealChains.submit(poseStack, collector, state.ageInTicks,
 					state.time - com.mayhem.raid.RaidCutscenes.CHAINS_BREAK, state.lightCoords);
+			case com.mayhem.combat.MagicMissile.BURST + 0, com.mayhem.combat.MagicMissile.BURST + 1 -> SkillFxArcane.submit(state, poseStack, collector, camera);
 			case com.mayhem.combat.Fighter.HUNDRED_FX -> SkillFxFist.submit(state, poseStack, collector, camera);
 			default -> SkillFxExtra.submit(state, poseStack, collector, camera);
 		}

@@ -1,0 +1,35 @@
+{
+  "model": {
+    "type": "minecraft:condition",
+    "property": "minecraft:using_item",
+    "on_false": {
+      "type": "minecraft:model",
+      "model": "mayhem:item/chrono_staff"
+    },
+    "on_true": {
+      "type": "minecraft:range_dispatch",
+      "property": "minecraft:use_duration",
+      "scale": 0.05,
+      "entries": [
+        {
+          "threshold": 0.4,
+          "model": {
+            "type": "minecraft:model",
+            "model": "mayhem:item/chrono_staff_charging_0"
+          }
+        },
+        {
+          "threshold": 0.99,
+          "model": {
+            "type": "minecraft:model",
+            "model": "mayhem:item/chrono_staff_charging_1"
+          }
+        }
+      ],
+      "fallback": {
+        "type": "minecraft:model",
+        "model": "mayhem:item/chrono_staff"
+      }
+    }
+  }
+}

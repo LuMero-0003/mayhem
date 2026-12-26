@@ -9,7 +9,11 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.entity.event.v1.ServerEntityLevelChangeEvents;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
@@ -72,13 +76,7 @@ public final class Arena {
 	/** 놓인 맵. solid = 무엇으로도 바꿀 수 없는 칸, decor = 부술 수는 없지만 그 자리에 놓을 수는 있는 얇은 장식 */
 	private record Placed(ServerLevel level, ArenaDefinition def, BlockPos origin, BitSet solid, BitSet decor) {
 		int index(BlockPos pos) {
-			int x = pos.getX() - origin.getX();
-			int y = pos.getY() - origin.getY();
-			int z = pos.getZ() - origin.getZ();
-			if (x < 0 || y < 0 || z < 0 || x >= def.size().getX() || y >= def.size().getY() || z >= def.size().getZ()) {
-				return -1;
-			}
-			return (x * def.size().getZ() + z) * def.size().getY() + y;
+			return ArenaMap.index(origin, def.size(), pos);
 		}
 	}
 
@@ -102,6 +100,9 @@ public final class Arena {
 				JOBS.remove(job);
 			}
 		});
+		PayloadTypeRegistry.clientboundPlay().register(ArenaMap.TYPE, ArenaMap.CODEC);
+		ServerEntityLevelChangeEvents.AFTER_PLAYER_CHANGE_LEVEL.register((player, from, to) -> sendMap(player));
+		ServerPlayerEvents.JOIN.register(Arena::sendMap);
 		PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, blockEntity) -> !isProtected(level, pos) && !isDecor(level, pos, state));
 	}
 
@@ -413,6 +414,36 @@ public final class Arena {
 		}
 		int index = placed.index(pos);
 		return index >= 0 && placed.solid().get(index);
+	}
+
+	/** 클라이언트: 서버가 보낸, 지금 있는 전투맵 */
+	private static @Nullable ArenaMap clientMap;
+
+	public static void clientMap(@Nullable ArenaMap map) {
+		clientMap = map;
+	}
+
+	private static void sendMap(ServerPlayer player) {
+		Placed placed = at(player.level(), player.blockPosition());
+		if (placed != null && ServerPlayNetworking.canSend(player, ArenaMap.TYPE)) {
+			ServerPlayNetworking.send(player, new ArenaMap(placed.origin(), new BlockPos(placed.def().size().getX(), placed.def().size().getY(), placed.def().size().getZ()),
+					(BitSet) placed.solid().clone(), (BitSet) placed.decor().clone()));
+		}
+	}
+
+	/** 전투맵에 있는지. 양쪽 사이드에서 쓴다 */
+	static boolean inside(Player player) {
+		return player.level().isClientSide() ? player.level().dimension() == RaidDimension.KEY : at(player.level(), player.blockPosition()) != null;
+	}
+
+	/** 부술 수 없는 맵 블록인지. 양쪽 사이드에서 쓴다 */
+	public static boolean unbreakable(Level level, BlockPos pos, BlockState state) {
+		if (!level.isClientSide()) {
+			return isProtected(level, pos) || isDecor(level, pos, state);
+		}
+		ArenaMap map = clientMap;
+		int index = map == null || level.dimension() != RaidDimension.KEY ? -1 : ArenaMap.index(map.origin(), map.size(), pos);
+		return index >= 0 && (map.solid().get(index) || map.decor().get(index) && thin(level, pos, state));
 	}
 
 	/** 맵에 원래 있던 얇은 장식이면 true. 그 자리에 다른 블록을 놓았으면 false */

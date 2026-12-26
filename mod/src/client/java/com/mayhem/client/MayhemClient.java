@@ -68,6 +68,7 @@ public class MayhemClient implements ClientModInitializer {
 				(payload, context) -> ClientSkillState.apply(payload));
 		ClientPlayNetworking.registerGlobalReceiver(com.mayhem.network.VisualCuePayload.TYPE,
 				(payload, context) -> VisualCueManager.play(payload.cue(), payload.ticks()));
+		ClientPlayNetworking.registerGlobalReceiver(com.mayhem.raid.ArenaMap.TYPE, (payload, context) -> com.mayhem.raid.Arena.clientMap(payload));
 		ClientPlayNetworking.registerGlobalReceiver(com.mayhem.network.RaidRollPayload.TYPE,
 				(payload, context) -> com.mayhem.client.raid.BossRollOverlay.accept(payload));
 		ClientPlayNetworking.registerGlobalReceiver(com.mayhem.network.RaidJobsPayload.TYPE,
