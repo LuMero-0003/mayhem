@@ -14,13 +14,17 @@ import static com.mayhem.test.RaidGameTests.vulnerable;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.mayhem.augment.AugmentService;
 import com.mayhem.combat.KeraunosBolt;
 import com.mayhem.game.GameState;
+import com.mayhem.raid.ArenaDefinition;
 import com.mayhem.raid.BossBody;
 import com.mayhem.raid.BossDefinition;
 import com.mayhem.raid.BossGuard;
 import com.mayhem.raid.BossInput;
+import com.mayhem.raid.BossParts;
 import com.mayhem.raid.BossRegistry;
+import com.mayhem.raid.BossRig;
 import com.mayhem.raid.BreathPatches;
 import com.mayhem.raid.FixedDamage;
 import com.mayhem.raid.RaidTestAccess;
@@ -46,6 +50,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.projectile.arrow.ThrownTrident;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.Vec3;
 
 /** 엔더 드래곤과, 그것을 위해 보스마다 다르게 만든 공통 규칙. */
 public class DragonGameTests {
@@ -248,5 +253,86 @@ public class DragonGameTests {
 		}
 		endRaid(helper);
 		helper.succeed();
+	}
+
+	private static final Identifier DRAGON = com.mayhem.Mayhem.id("ender_dragon");
+
+	/** 봉인을 풀고 +z를 보며 가만히 선 드래곤 */
+	static ServerPlayer dragon(GameTestHelper helper, int hunters) {
+		return ready(fightRaid(helper, hunters, DRAGON).getFirst());
+	}
+
+	/** 남은 동작을 지우고 +z를 보게 한다 */
+	static ServerPlayer ready(ServerPlayer boss) {
+		vulnerable(boss);
+		BossBody.act(boss, "ready", 0);
+		boss.removeAttached(BossBody.ACTION);
+		boss.setYRot(0);
+		boss.setYHeadRot(0);
+		boss.setYBodyRot(0);
+		return boss;
+	}
+
+	/** 체력을 2페이즈로 내리고 전환 장면을 건너뛴다 */
+	static void secondPhase(GameTestHelper helper, ServerPlayer boss) {
+		boss.setHealth(boss.getMaxHealth() * 0.49F);
+		tickRaid(helper, 1);
+		RaidTestAccess.skipCutscene(boss);
+		check(helper, BossBody.stage(boss) == 1, "second phase");
+		ready(boss);
+	}
+
+	@GameTest
+	public void dragonHasItsOwnBody(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 3, DRAGON);
+		ServerPlayer boss = ready(players.getFirst());
+		check(helper, Math.abs(boss.getMaxHealth() - 8190) < 1, "90% of the table, got " + boss.getMaxHealth());
+		tickRaid(helper, 1);
+		int tokens = AugmentService.data(players.get(1)).tokens();
+		double speed = boss.getAttributeValue(Attributes.MOVEMENT_SPEED);
+		boss.setHealth(4000);
+		tickRaid(helper, 1);
+		check(helper, BossBody.stage(boss) == 1 && AugmentService.data(players.get(1)).tokens() == tokens + 2, "one phase, two tokens");
+		RaidTestAccess.skipCutscene(boss);
+		ready(boss);
+		tickRaid(helper, 1);
+		check(helper, Math.abs(boss.getAttributeValue(Attributes.MOVEMENT_SPEED) - speed * 1.15) < 1e-4, "faster");
+		boss.setHealth(1000);
+		tickRaid(helper, 1);
+		check(helper, BossBody.stage(boss) == 1, "no third phase");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	private static BossRig.Part partAt(ServerPlayer boss, double x, double y) {
+		Vec3 from = boss.position().add(x, y, 9);
+		BossParts.Hit hit = BossParts.clip(boss, from, from.add(0, 0, -5.5), 0);
+		return hit == null ? null : hit.part();
+	}
+
+	/** 머리는 손이 닿는 높이에 있고 2페이즈에는 좌우로 둘이다 */
+	@GameTest
+	public void dragonHeadIsInReach(GameTestHelper helper) {
+		ServerPlayer boss = dragon(helper, 1);
+		check(helper, partAt(boss, 0, 2.9) == BossRig.Part.HEAD, "one head in front, got " + partAt(boss, 0, 2.9));
+		check(helper, partAt(boss, 2.2, 2.9) != BossRig.Part.HEAD, "only one");
+		secondPhase(helper, boss);
+		check(helper, partAt(boss, 2.2, 2.9) == BossRig.Part.HEAD && partAt(boss, -2.2, 2.9) == BossRig.Part.HEAD, "two heads");
+		check(helper, partAt(boss, 0, 2.9) != BossRig.Part.HEAD, "with a gap");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	@GameTest(maxTicks = 400)
+	public void endIsleLayoutIsValid(GameTestHelper helper) {
+		var def = ArenaDefinition.get(helper.getLevel().getServer(), com.mayhem.Mayhem.id("end_isle")).orElseThrow();
+		check(helper, def.pillars().size() == 8 && def.chests().size() == 8 && def.camps().size() == 4, "8 pillars, 8 chests, 4 camps");
+		for (var a : def.pillars()) {
+			for (var b : def.pillars()) {
+				// 지름 5칸 기둥 사이의 빈 폭
+				check(helper, a.equals(b) || Math.sqrt(a.distSqr(b)) - 5 >= 9, "room between pillars " + a + " and " + b);
+			}
+		}
+		RaidGameTests.layoutIsValid(helper, com.mayhem.Mayhem.id("end_isle"), 113);
 	}
 }

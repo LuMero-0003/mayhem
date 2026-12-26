@@ -2,7 +2,8 @@ package com.mayhem.client.raid;
 
 import com.mayhem.raid.BossAction;
 import com.mayhem.raid.BossBody;
-import com.mayhem.raid.boss.SiegeGiantRig;
+import com.mayhem.raid.BossParts;
+import com.mayhem.raid.BossRig;
 import java.util.HashMap;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
@@ -70,7 +71,8 @@ public final class BossSounds {
 	}
 
 	private static void step(Minecraft minecraft, Player player, Identifier boss) {
-		int now = Mth.floor(player.walkAnimation.position() * SiegeGiantRig.STRIDE / Mth.PI);
+		BossRig rig = BossParts.rig(player);
+		int now = rig == null ? 0 : Mth.floor(player.walkAnimation.position() * rig.stride() / Mth.PI);
 		Integer before = STEPS.put(player.getId(), now);
 		BossAction action = player.getAttached(BossBody.ACTION);
 		if (before == null || before == now || !player.onGround() || player.walkAnimation.speed() < STEP_MIN_SPEED

@@ -1,0 +1,25 @@
+{
+  "arena": "mayhem:end_isle",
+  "scale": 4.0,
+  "speed": 1.0,
+  "speed_per_phase": 0.15,
+  "health": 0.9,
+  "phases": [0.5],
+  "phase_tokens": 2,
+  "immune_stun": true,
+  "immune_effects": ["minecraft:poison"],
+  "excluded_augments": [],
+  "water_taken": 1.5,
+  "parts": { "head": 1.5, "torso": 1.0, "tail": 0.8, "wing": 0.7, "leg": 0.8 },
+  "shield_block": 0.5,
+  "shield_disable": 5,
+  "pull_slow": 0.5,
+  "basic": "dragon_claw",
+  "basic_interval": [24, 20],
+  "actives": [
+    { "skill": "dragon_wingbeat", "cooldown": 260 },
+    { "skill": "dragon_rush", "cooldown": 220 },
+    { "skill": "dragon_crystal", "cooldown": 480 }
+  ],
+  "jump": { "skill": "dragon_flight", "cooldown": 1500 }
+}

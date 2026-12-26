@@ -1,7 +1,7 @@
 """보스전 전투맵 생성기. Blender로 형태를 만들고(변형·회전·깨짐) 블록으로 바꿔 구조물 파일로 저장한다.
 
 실행(Blender 5.2, 화면 없음):
-  blender --background --factory-startup --python mod/tools/gen_boss_arenas.py -- canyon [--preview <폴더>] [--write]
+  blender --background --factory-startup --python mod/tools/gen_boss_arenas.py -- <canyon|end_isle> [--preview <폴더>] [--write]
 
 - 좌표: Blender (x, y, z) = 마인크래프트 (x, z, y). 1단위 = 1블록, 블록 중심에서 안팎을 판정한다.
 - 결과: mod/src/main/resources/data/mayhem/structure/boss_arena/<맵>/<x>_<z>.nbt (32칸 조각, 공기는 넣지 않음)
@@ -418,6 +418,68 @@ def canyon():
     return grid, info
 
 
+# ---------------------------------------------------------------- 엔드 섬(임시)
+
+def end_isle():
+    """공허에 뜬 둥근 섬. 정식 맵을 만들 때까지 쓰는 단순한 모양: 평평한 원판, 흑요석 기둥 8개, 진지 4곳."""
+    random.seed(20261227)
+    noise.seed_set(17)
+    size, height, c, floor = 96, 46, 48.0, 12
+    grid = Grid(size, height, size)
+
+    def distance(x, z, px=c, pz=c):
+        return math.hypot(x + 0.5 - px, z + 0.5 - pz)
+
+    ground = [("end_stone_bricks", 5), ("end_stone", 4)]
+    for x in range(size):
+        for z in range(size):
+            r = distance(x, z)
+            if r > 47:
+                continue
+            # 아래로 갈수록 좁아지는 바닥
+            depth = 3 + int(7 * (1 - r / 47)) + int(2 * noise.noise(Vector((x * .12, z * .12, 4))))
+            for y in range(max(0, floor - depth), floor - 1):
+                grid.set(x, y, z, "end_stone")
+            grid.set(x, floor - 1, z, "purpur_block" if abs(r - 9) < 0.6 else mix(ground, x, 0, z, scale=0.11, seed=3))
+
+    # 기둥: 안쪽 넷은 대각선, 바깥쪽 넷은 동서남북
+    pillars = []
+    for i in range(8):
+        a = math.pi / 4 * i
+        r = 31 if i % 2 == 0 else 16
+        px, pz = round(c + math.cos(a) * r), round(c + math.sin(a) * r)
+        pillars.append((px, floor, pz))
+        for x in range(px - 2, px + 3):
+            for z in range(pz - 2, pz + 3):
+                if math.hypot(x - px, z - pz) < 2.6:
+                    for y in range(floor, floor + 14):
+                        grid.set(x, y, z, "crying_obsidian" if random.random() < 0.06 else "obsidian")
+
+    # 진지: 뒤가 막힌 낮은 담과 불빛
+    camps, chests = [], []
+    for i in range(4):
+        a = math.pi / 4 + i * math.pi / 2
+        x0, z0 = c + math.cos(a) * 37, c + math.sin(a) * 37
+        for x in range(size):
+            for z in range(size):
+                d = distance(x, z, x0, z0)
+                if d < 5.6 and distance(x, z) < 47:
+                    grid.set(x, floor - 1, z, "purpur_block")
+                    front = math.cos(math.atan2(z + 0.5 - z0, x + 0.5 - x0) - (a + math.pi))
+                    if d > 4.6 and front < 0.3:
+                        grid.set(x, floor, z, "end_stone_bricks")
+        camps.append((int(x0), floor, int(z0)))
+        for k in (-1, 1):
+            b = a + k * math.pi / 2
+            chests.append((int(x0 + math.cos(b) * 3), floor, int(z0 + math.sin(b) * 3)))
+            grid.set(int(x0 + math.cos(a + k * 0.8) * 3.4), floor, int(z0 + math.sin(a + k * 0.8) * 3.4), "end_rod")
+
+    info = {"size": [size, height, size], "boss": [int(c), floor, int(c)], "camps": [list(p) for p in camps],
+            "chests": [list(p) for p in chests], "pillars": [list(p) for p in pillars], "rubble": [], "floor": floor,
+            "build_height": floor + 8}
+    return grid, info
+
+
 # ---------------------------------------------------------------- 저장
 
 def nbt_string(s):
@@ -592,7 +654,7 @@ def main():
             if "version.json" in z.namelist():
                 DATA_VERSION = json.loads(z.read("version.json"))["world_version"]
     reset()
-    grid, info = {"canyon": canyon}[name]()
+    grid, info = {"canyon": canyon, "end_isle": end_isle}[name]()
     print("BUILT", name, int((grid.cells > 0).sum()), "blocks, data version", DATA_VERSION, json.dumps(info))
     if "--write" in args:
         save(name, grid, info)

@@ -125,6 +125,6 @@ public class BossRenderer extends LivingEntityRenderer<AbstractClientPlayer, Bos
 
 	@Override
 	protected AABB getBoundingBoxForCulling(AbstractClientPlayer player, float partialTick) {
-		return super.getBoundingBoxForCulling(player, partialTick).inflate(7, 3, 7);
+		return super.getBoundingBoxForCulling(player, partialTick).inflate(12, 5, 12);
 	}
 }

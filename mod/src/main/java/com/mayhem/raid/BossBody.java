@@ -22,7 +22,7 @@ import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Block;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -232,7 +232,8 @@ public final class BossBody {
 			target.stopRiding();
 			BossGuard.fling(target, boss.position(), SHIFT_PUSH, SHIFT_LIFT);
 		}
-		for (var block : List.of(Blocks.SMOOTH_SANDSTONE, Blocks.DEEPSLATE)) {
+		BossRig rig = BossParts.rig(boss);
+		for (var block : rig == null ? List.<Block>of() : rig.debris()) {
 			boss.level().sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, block.defaultBlockState()), boss.getX(), boss.getY() + 7,
 					boss.getZ(), 160, 2.8, 2.8, 2.8, 0.2);
 		}

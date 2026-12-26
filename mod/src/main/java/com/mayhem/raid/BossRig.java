@@ -3,6 +3,7 @@ package com.mayhem.raid;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.util.Mth;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -60,6 +61,11 @@ public abstract class BossRig {
 			zRot = restZ;
 		}
 
+		/** 회전 전 절대 좌표 */
+		public Vec3 pivot() {
+			return pivot;
+		}
+
 		/** 부모 관절 기준 위치(모델 파트의 x·y·z) */
 		public Vec3 offset() {
 			return (parent == null ? pivot : pivot.subtract(parent.pivot)).add(x, y, z);
@@ -79,7 +85,8 @@ public abstract class BossRig {
 		}
 	}
 
-	record Box(Part part, Joint joint, AABB box, int stages) {
+	/** 부위 판정 상자. box는 회전 전 절대 좌표, stages는 단계 비트 */
+	public record Box(Part part, Joint joint, AABB box, int stages) {
 	}
 
 	/** 뼈대에 맞은 곳: 부위와 모델 좌표 */
@@ -93,6 +100,18 @@ public abstract class BossRig {
 	public abstract float pixel();
 
 	protected abstract void animate(Pose pose);
+
+	/** 걸음 위치 → 다리 각도. π마다 한 발을 딛는다(발소리도 이것으로 맞춘다) */
+	public float stride() {
+		return 0.3F;
+	}
+
+	/** 페이즈가 바뀔 때 겉에서 떨어지는 블록 */
+	public abstract List<Block> debris();
+
+	public final List<Box> boxes() {
+		return List.copyOf(boxes);
+	}
 
 	/** 몸통의 뒤쪽을 등으로 나누는지 */
 	public boolean hasBack() {

@@ -1,6 +1,7 @@
 package com.mayhem.raid;
 
 import com.mayhem.ServerMemory;
+import com.mayhem.raid.boss.EnderDragon;
 import com.mayhem.raid.boss.SiegeGiant;
 import java.util.HashMap;
 import java.util.List;
@@ -23,11 +24,13 @@ public final class BossSkills {
 
 	static void init() {
 		SiegeGiant.register();
+		EnderDragon.register();
 	}
 
 	static void forget() {
 		JOBS.clear();
 		SiegeGiant.forget();
+		EnderDragon.forget();
 	}
 
 	/** 등록하고 그 id의 이전 동작을 돌려준다. null이면 지운다. */

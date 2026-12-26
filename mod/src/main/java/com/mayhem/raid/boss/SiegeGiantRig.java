@@ -3,7 +3,10 @@ package com.mayhem.raid.boss;
 import com.mayhem.raid.BossAction;
 import com.mayhem.raid.BossRig;
 import com.mayhem.raid.RaidCutscenes;
+import java.util.List;
 import net.minecraft.util.Mth;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 
 /**
  * 파성거인의 뼈대와 자세. 모양은 클라이언트의 생성된 SiegeGiantGeometry이고 관절의 기본 위치·각도는 {@code tools/gen_siege_giant.py}의
@@ -21,8 +24,6 @@ public final class SiegeGiantRig extends BossRig {
 	private static final float SWING = 3;
 	private static final float RECOVER = 9;
 	private static final int ALWAYS = 7;
-	/** 걸음 위치 → 다리 각도. π마다 한 발을 딛는다(발소리도 이것으로 맞춘다) */
-	public static final float STRIDE = 0.3F;
 
 	private final Joint hips = joint(null, "hips", 0, -8, 0, 0, 0, 0);
 	private final Joint torso = joint(hips, "torso", 0, -13, 0, 5, 0, 0);
@@ -67,6 +68,11 @@ public final class SiegeGiantRig extends BossRig {
 	}
 
 	@Override
+	public List<Block> debris() {
+		return List.of(Blocks.SMOOTH_SANDSTONE, Blocks.DEEPSLATE);
+	}
+
+	@Override
 	protected void animate(Pose pose) {
 		float age = pose.age();
 		float breath = Mth.sin(age * 0.07F);
@@ -78,7 +84,7 @@ public final class SiegeGiantRig extends BossRig {
 			return;
 		}
 		head.yRot += Math.clamp(pose.headYaw(), -35F, 35F) * Mth.DEG_TO_RAD;
-		walk(pose.walkPos() * STRIDE, Math.min(1F, pose.walkSpeed()));
+		walk(pose.walkPos() * stride(), Math.min(1F, pose.walkSpeed()));
 		if (pose.action() != null) {
 			act(pose.action(), pose.actionAge(), age);
 		}

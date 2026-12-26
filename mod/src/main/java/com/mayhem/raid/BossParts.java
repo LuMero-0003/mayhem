@@ -3,6 +3,7 @@ package com.mayhem.raid;
 import com.mayhem.Mayhem;
 import com.mayhem.combat.AugmentDamage;
 import com.mayhem.raid.BossRig.Part;
+import com.mayhem.raid.boss.DragonRig;
 import com.mayhem.raid.boss.SiegeGiantRig;
 import com.mayhem.skill.SkillService;
 import java.util.Map;
@@ -27,7 +28,8 @@ import org.jspecify.annotations.Nullable;
  * 범위 스킬·지속 피해에는 부위가 없다. 플레이어 히트박스 밖의 부위도 조준·투사체에 맞는다({@link #pick}).
  */
 public final class BossParts {
-	private static final Map<Identifier, Supplier<BossRig>> RIGS = Map.of(Mayhem.id("siege_giant"), SiegeGiantRig::new);
+	private static final Map<Identifier, Supplier<BossRig>> RIGS = Map.of(Mayhem.id("siege_giant"), SiegeGiantRig::new,
+			Mayhem.id("ender_dragon"), DragonRig::new);
 	private static final double REACH = 12;
 	/** 핵을 조준할 때 늘어나는 근접 사거리(칸) */
 	public static final double CORE_REACH = 1.5;
@@ -68,13 +70,18 @@ public final class BossParts {
 		}
 	}
 
-	private static @Nullable Posed posed(Player boss) {
+	/** 이 보스의 새 뼈대. 없으면 null */
+	public static @Nullable BossRig rig(Player boss) {
 		Identifier id = boss.getAttached(BossBody.BOSS);
 		Supplier<BossRig> supplier = id == null ? null : RIGS.get(id);
-		if (supplier == null) {
+		return supplier == null ? null : supplier.get();
+	}
+
+	private static @Nullable Posed posed(Player boss) {
+		BossRig rig = rig(boss);
+		if (rig == null) {
 			return null;
 		}
-		BossRig rig = supplier.get();
 		int stage = Math.clamp(boss.getAttachedOrElse(BossBody.STAGE, 0), 0, 2);
 		BossAction action = boss.getAttached(BossBody.ACTION);
 		rig.pose(new BossRig.Pose(boss.tickCount, stage, Mth.wrapDegrees(boss.getYHeadRot() - boss.yBodyRot),

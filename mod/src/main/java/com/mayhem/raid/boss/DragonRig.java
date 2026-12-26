@@ -1,0 +1,172 @@
+package com.mayhem.raid.boss;
+
+import com.mayhem.raid.BossAction;
+import com.mayhem.raid.BossRig;
+import java.util.List;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+
+/**
+ * 엔더 드래곤의 뼈대와 자세. 네 발로 걷고 머리를 낮게 내민다. 2페이즈에는 목이 좌우로 갈라져 머리가 둘이다.
+ * 공격 동작은 타격 순간이 예고가 다 차는 때({@link BossAction#ticks})와 맞는다.
+ */
+public final class DragonRig extends BossRig {
+	/** 모델 배율 */
+	public static final float SIZE = 2;
+	private static final int ALWAYS = 7;
+	private static final int SPLIT = 6;
+	/** 접은 날개의 각도와 펼친 끝마디의 각도 */
+	private static final float FOLD = 80;
+	private static final float TIP_FOLD = -160;
+	/** 2페이즈의 두 목이 벌어진 각도 */
+	private static final float NECK_SPREAD = 35 * Mth.DEG_TO_RAD;
+	/** 내리치는 데 걸리는 tick */
+	private static final float SWING = 3;
+	private static final float RECOVER = 8;
+
+	private final Joint body = joint(null, "body", 0, -12, 0, 0, 0, 0);
+	private final Joint neck = joint(body, "neck", 0, -26, -18, 50, 0, 0);
+	private final Joint head = joint(neck, "head", 0, -26, -48, -50, 0, 0);
+	private final Joint neck2 = joint(body, "neck2", 0, -26, -18, 50, 0, 0);
+	private final Joint head2 = joint(neck2, "head2", 0, -26, -48, -50, 0, 0);
+	private final Joint leftWing = joint(body, "wing_left", 11, -31, -8, 0, 0, FOLD);
+	private final Joint leftTip = joint(leftWing, "wing_left_tip", 33, -31, -8, 0, 0, TIP_FOLD);
+	private final Joint rightWing = joint(body, "wing_right", -11, -31, -8, 0, 0, -FOLD);
+	private final Joint rightTip = joint(rightWing, "wing_right_tip", -33, -31, -8, 0, 0, -TIP_FOLD);
+	private final Joint tail = joint(body, "tail", 0, -20, 22, -15, 0, 0);
+	private final Joint tailTip = joint(tail, "tail_tip", 0, -20, 52, -5, 0, 0);
+	private final Joint leftArm = joint(body, "leg_front_left", 9, -12, -12, 0, 0, 0);
+	private final Joint rightArm = joint(body, "leg_front_right", -9, -12, -12, 0, 0, 0);
+	private final Joint leftLeg = joint(body, "leg_back_left", 10, -12, 16, 0, 0, 0);
+	private final Joint rightLeg = joint(body, "leg_back_right", -10, -12, 16, 0, 0, 0);
+
+	public DragonRig() {
+		box(Part.TORSO, body, ALWAYS, -11, -32, -18, 22, 26, 40);
+		box(Part.TORSO, neck, ALWAYS, -5, -31, -48, 10, 10, 30);
+		box(Part.HEAD, head, ALWAYS, -7, -32, -66, 14, 12, 18);
+		box(Part.TORSO, neck2, SPLIT, -5, -31, -48, 10, 10, 30);
+		box(Part.HEAD, head2, SPLIT, -7, -32, -66, 14, 12, 18);
+		box(Part.WING, leftWing, ALWAYS, 11, -32, -10, 22, 3, 36);
+		box(Part.WING, leftTip, ALWAYS, 33, -32, -8, 34, 2, 30);
+		box(Part.WING, rightWing, ALWAYS, -33, -32, -10, 22, 3, 36);
+		box(Part.WING, rightTip, ALWAYS, -67, -32, -8, 34, 2, 30);
+		box(Part.TAIL, tail, ALWAYS, -6, -26, 22, 12, 12, 30);
+		box(Part.TAIL, tailTip, ALWAYS, -4, -24, 52, 8, 8, 30);
+		box(Part.LEG, leftArm, ALWAYS, 5, -12, -17, 9, 36, 10);
+		box(Part.LEG, rightArm, ALWAYS, -14, -12, -17, 9, 36, 10);
+		box(Part.LEG, leftLeg, ALWAYS, 5, -12, 10, 11, 36, 12);
+		box(Part.LEG, rightLeg, ALWAYS, -16, -12, 10, 11, 36, 12);
+	}
+
+	@Override
+	public float pixel() {
+		return SIZE / 16;
+	}
+
+	@Override
+	public boolean hasBack() {
+		return false;
+	}
+
+	@Override
+	public List<Block> debris() {
+		return List.of(Blocks.OBSIDIAN, Blocks.CRYING_OBSIDIAN);
+	}
+
+	@Override
+	protected void animate(Pose pose) {
+		float age = pose.age();
+		float breath = Mth.sin(age * 0.06F);
+		neck.xRot += 0.03F * breath;
+		neck2.xRot += 0.03F * Mth.sin(age * 0.06F + 1.4F);
+		tail.yRot += 0.12F * Mth.sin(age * 0.05F);
+		tailTip.yRot += 0.18F * Mth.sin(age * 0.05F - 0.8F);
+		if (pose.stage() > 0) {
+			neck.yRot -= NECK_SPREAD;
+			neck2.yRot += NECK_SPREAD;
+		}
+		if (pose.deathTime() > 0) {
+			lie(smooth(pose.deathTime() / 18F));
+			return;
+		}
+		float swing = Mth.cos(pose.walkPos() * stride()) * Math.min(1F, pose.walkSpeed());
+		leftArm.xRot += 0.5F * swing;
+		rightLeg.xRot += 0.5F * swing;
+		rightArm.xRot -= 0.5F * swing;
+		leftLeg.xRot -= 0.5F * swing;
+		body.zRot += 0.02F * swing;
+		if (pose.action() != null) {
+			act(pose.action(), pose.actionAge(), age);
+		}
+	}
+
+	private void act(BossAction action, float t, float age) {
+		float hit = action.ticks();
+		switch (action.name()) {
+			case BossAction.SEALED -> lie(1);
+			case BossAction.UNSEAL -> {
+				float up = smooth((t - 20) / 14);
+				lie(1 - up);
+				roar(smooth((t - 32) / 6) * (1 - smooth((t - hit + 12) / 10)), age);
+			}
+			case BossAction.DEATH -> lie(smooth(t / 40));
+			case BossAction.TRIUMPH -> roar(smooth((t - 14) / 8) * (1 - smooth((t - hit + 22) / 14)), age);
+			case BossAction.ROAR -> roar(smooth(t / 6) * (1 - smooth((t - hit - 14) / RECOVER)), age);
+			case BossAction.SHIFT -> roar(smooth(t / 4) * (1 - smooth((t - hit + 9) / 9)), age);
+			case BossAction.STUN -> lie(smooth(t / 5) * (1 - smooth((t - hit + 10) / 10)));
+			default -> {
+			}
+		}
+	}
+
+	/** 엎드려 머리를 바닥에 늘어뜨린다 */
+	private void lie(float k) {
+		body.y += 16 * k;
+		body.zRot += 0.06F * k;
+		neck.xRot -= 0.35F * k;
+		neck2.xRot -= 0.35F * k;
+		head.xRot += 0.35F * k;
+		head2.xRot += 0.35F * k;
+		// 몸이 내려간 만큼 다리를 접는다
+		leftArm.xRot -= 1.25F * k;
+		rightArm.xRot -= 1.25F * k;
+		leftLeg.xRot += 1.25F * k;
+		rightLeg.xRot += 1.25F * k;
+	}
+
+	/** 목을 들고 날개를 편다 */
+	private void roar(float k, float age) {
+		float shake = 0.04F * k * Mth.sin(age * 2.4F);
+		neck.xRot -= 0.9F * k;
+		neck2.xRot -= 0.9F * k;
+		head.xRot += 0.5F * k;
+		head2.xRot += 0.5F * k;
+		head.zRot += shake;
+		head2.zRot -= shake;
+		spread(k, -0.35F);
+	}
+
+	/** 날개를 편다. lift = 다 폈을 때 수평에서 올라간 각도(음수가 위) */
+	private void spread(float k, float lift) {
+		leftWing.zRot += (lift - FOLD * Mth.DEG_TO_RAD) * k;
+		rightWing.zRot -= (lift - FOLD * Mth.DEG_TO_RAD) * k;
+		leftTip.zRot -= TIP_FOLD * Mth.DEG_TO_RAD * k;
+		rightTip.zRot += TIP_FOLD * Mth.DEG_TO_RAD * k;
+	}
+
+	/** 타격 직전까지 커졌다가 내리치는 동안 0으로 */
+	private static float windup(float t, float hit) {
+		return smooth(t / Math.max(1, hit - SWING)) * (1 - smooth((t - hit + SWING) / SWING));
+	}
+
+	/** 타격 순간 1, 잠깐 머문 뒤 되돌아온다 */
+	private static float strike(float t, float hit) {
+		return smooth((t - hit + SWING) / SWING) * (1 - smooth((t - hit - 2) / RECOVER));
+	}
+
+	private static float smooth(float x) {
+		float k = Math.clamp(x, 0F, 1F);
+		return k * k * (3 - 2 * k);
+	}
+}

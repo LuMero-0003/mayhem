@@ -219,11 +219,15 @@ public class RaidGameTests {
 
 	/** 테스트 서버에는 전용 차원이 없어 테스트 월드의 먼 자리에 놓는다 */
 	private static boolean[] placeCanyon(GameTestHelper helper, int slot) {
+		return placeArena(helper, CANYON, slot);
+	}
+
+	static boolean[] placeArena(GameTestHelper helper, Identifier arena, int slot) {
 		boolean[] result = new boolean[2];
 		Arena.testLevel = helper.getLevel();
 		// 앞선 실행이 도중에 실패했으면 다시 쓰는 테스트 월드에 남은 블록이 맵으로 보호된다
 		Arena.clear(helper.getLevel().getServer(), slot);
-		Arena.place(helper.getLevel().getServer(), CANYON, slot, ok -> {
+		Arena.place(helper.getLevel().getServer(), arena, slot, ok -> {
 			result[0] = true;
 			result[1] = ok;
 		});
@@ -391,11 +395,15 @@ public class RaidGameTests {
 	/** 보스-진지 거리, 지붕 없음, 걸어서 이어지는 길 */
 	@GameTest(maxTicks = 400)
 	public void canyonLayoutIsValid(GameTestHelper helper) {
+		layoutIsValid(helper, CANYON, 109);
+	}
+
+	static void layoutIsValid(GameTestHelper helper, Identifier arena, int slot) {
 		MinecraftServer server = helper.getLevel().getServer();
 		var level = helper.getLevel();
-		ArenaDefinition def = ArenaDefinition.get(server, CANYON).orElseThrow();
-		boolean[] placed = placeCanyon(helper, 109);
-		BlockPos origin = Arena.origin(109);
+		ArenaDefinition def = ArenaDefinition.get(server, arena).orElseThrow();
+		boolean[] placed = placeArena(helper, arena, slot);
+		BlockPos origin = Arena.origin(slot);
 		helper.startSequence().thenWaitUntil(() -> check(helper, placed[0], "placing")).thenExecute(() -> {
 			// 보스 공격이 닿지 않는 높이에는 설 곳이 없다
 			for (BlockPos pos : BlockPos.betweenClosed(origin.offset(0, def.floor() + (int) Telegraph.ABOVE, 0),
@@ -446,7 +454,7 @@ public class RaidGameTests {
 			for (BlockPos camp : def.camps()) {
 				check(helper, seen[camp.getX()][camp.getZ() + 1], "no way to camp " + camp);
 			}
-			Arena.clear(server, 109, () -> { });
+			Arena.clear(server, slot, () -> { });
 		}).thenSucceed();
 	}
 
@@ -480,16 +488,24 @@ public class RaidGameTests {
 
 	/** 고르고 맵이 놓여 봉인 단계가 될 때까지 */
 	static List<ServerPlayer> sealRaid(GameTestHelper helper, int hunters) {
+		return sealRaid(helper, hunters, GIANT);
+	}
+
+	static List<ServerPlayer> sealRaid(GameTestHelper helper, int hunters, Identifier boss) {
 		MinecraftServer server = helper.getLevel().getServer();
 		List<ServerPlayer> players = startRaid(helper, hunters);
-		check(helper, BossRaid.pickBoss(players.getFirst(), GIANT), "boss picks");
+		check(helper, BossRaid.pickBoss(players.getFirst(), boss), "boss picks");
 		Arena.finishJobs();
 		check(helper, RaidState.get(server).phase() == RaidPhase.SEAL, "sealed, got " + RaidState.get(server).phase());
 		return players;
 	}
 
 	static List<ServerPlayer> fightRaid(GameTestHelper helper, int hunters) {
-		List<ServerPlayer> players = sealRaid(helper, hunters);
+		return fightRaid(helper, hunters, GIANT);
+	}
+
+	static List<ServerPlayer> fightRaid(GameTestHelper helper, int hunters, Identifier boss) {
+		List<ServerPlayer> players = sealRaid(helper, hunters, boss);
 		players.stream().skip(1).forEach(BossRaid::ready);
 		// 체력은 표준 제한시간(15분)의 것으로, 진행은 시험용 짧은 시간으로
 		RaidState state = RaidState.get(helper.getLevel().getServer());

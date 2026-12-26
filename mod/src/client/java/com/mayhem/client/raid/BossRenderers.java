@@ -2,10 +2,12 @@ package com.mayhem.client.raid;
 
 import com.mayhem.Mayhem;
 import com.mayhem.raid.BossBody;
+import com.mayhem.raid.boss.DragonRig;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Function;
 import net.fabricmc.fabric.api.client.rendering.v1.ModelLayerRegistry;
+import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.world.entity.Entity;
@@ -25,6 +27,12 @@ public final class BossRenderers {
 		Identifier giant = Mayhem.id("siege_giant");
 		PROVIDERS.put(giant, context -> new BossRenderer(context, giant, new SiegeGiantModel(context.bakeLayer(SiegeGiantModel.LAYER)),
 				com.mayhem.raid.boss.SiegeGiantRig.SIZE, 3.2F));
+		// 임시 모습: 정식 모델을 만들면 바꾼다
+		Identifier dragon = Mayhem.id("ender_dragon");
+		ModelLayerLocation layer = new ModelLayerLocation(dragon, "main");
+		ModelLayerRegistry.registerModelLayer(layer, () -> RigBoxModel.create(new DragonRig()));
+		PROVIDERS.put(dragon, context -> new BossRenderer(context, dragon, new RigBoxModel(context.bakeLayer(layer), new DragonRig()),
+				DragonRig.SIZE, 3.2F));
 	}
 
 	public static void reload(EntityRendererProvider.Context context) {
