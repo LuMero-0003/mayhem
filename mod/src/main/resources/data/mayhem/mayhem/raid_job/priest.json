@@ -4,6 +4,10 @@
     "alchemist",
     "musician"
   ],
+  "avoid": {
+    "tags": ["swordsman", "fighter", "spearman", "archer", "assassin", "weak_point", "lumberjack"],
+    "augments": ["mayhem:poseidon", "mayhem:trident_master", "mayhem:mace_mastery", "mayhem:berserk", "mayhem:blood_rage", "mayhem:blood_magic", "mayhem:blood_pact", "mayhem:kill_aura", "mayhem:glass_cannon"]
+  },
   "augment": "mayhem:healing_touch",
   "effects": [
     {

@@ -4,6 +4,10 @@
     "builder",
     "blacksmith"
   ],
+  "avoid": {
+    "tags": ["swordsman", "fighter", "spearman", "archer", "assassin", "blood"],
+    "augments": ["mayhem:poseidon", "mayhem:trident_master", "mayhem:mace_mastery"]
+  },
   "augment": "mayhem:portable_turret",
   "effects": [
     {

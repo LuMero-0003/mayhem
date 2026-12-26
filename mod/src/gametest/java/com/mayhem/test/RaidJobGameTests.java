@@ -431,6 +431,58 @@ public class RaidJobGameTests {
 		helper.succeed();
 	}
 
+	/** 직업과 반대되는 증강은 덜 나온다. 하나 고르면 그 계열은 돌아온다 */
+	@GameTest
+	public void clashingAugmentsAreRare(GameTestHelper helper) {
+		var server = helper.getLevel().getServer();
+		List<ServerPlayer> players = jobRaid(helper, 2);
+		ServerPlayer assassin = players.get(1);
+		RaidTestAccess.take(assassin, Mayhem.id("assassin"));
+		for (String name : List.of("iron_skin", "elf_bow", "trident_master", "mace_mastery")) {
+			check(helper, AugmentRegistry.get(server, Mayhem.id(name)).isPresent() && AugmentService.clashing(assassin, Mayhem.id(name)), name + " clashes");
+		}
+		for (String name : List.of("serrated_arrow", "excalibur", "acrobat", "battle_standard", "aid_shield")) {
+			check(helper, AugmentRegistry.get(server, Mayhem.id(name)).isPresent() && !AugmentService.clashing(assassin, Mayhem.id(name)), name + " is fine");
+		}
+		AugmentService.giveAugment(assassin, Mayhem.id("iron_skin"), 1);
+		check(helper, !AugmentService.clashing(assassin, Mayhem.id("shield_training")), "guardians are back");
+		check(helper, AugmentService.clashing(assassin, Mayhem.id("elf_bow")), "bows are not");
+
+		ServerPlayer marksman = players.get(2);
+		RaidTestAccess.take(marksman, Mayhem.id("marksman"));
+		var job = RaidJobs.of(marksman).orElseThrow();
+		int clashing = 0;
+		for (int round = 0; round < 200; round++) {
+			AugmentService.clear(marksman);
+			AugmentService.grantTokens(marksman, 1);
+			check(helper, AugmentService.open(marksman) == AugmentService.Result.OK, "opened " + round);
+			clashing += (int) AugmentService.data(marksman).offer().orElseThrow().slots().stream()
+					.filter(slot -> job.clashes(slot.augment(), AugmentRegistry.get(server, slot.augment()).orElseThrow())).count();
+		}
+		// 가중치가 같으면 90장 안팎, 1/5이면 25장 안팎
+		check(helper, clashing > 0 && clashing < 50, clashing + " clashing cards in 200 offers");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 반대되는 계열은 있는 시너지·증강이고 직업의 시너지와 겹치지 않는다 */
+	@GameTest
+	public void avoidListsAreValid(GameTestHelper helper) {
+		var server = helper.getLevel().getServer();
+		Set<String> synergies = new java.util.HashSet<>();
+		AugmentRegistry.synergies(server).listElementIds().forEach(key -> synergies.add(key.identifier().getPath()));
+		for (Identifier id : RaidJobs.ids(server)) {
+			var job = RaidJobs.get(server, id).orElseThrow();
+			check(helper, !job.avoid().tags().isEmpty() && synergies.containsAll(job.avoid().tags()), id + " tags " + job.avoid().tags());
+			check(helper, job.avoid().tags().stream().noneMatch(job.tags()::contains), id + " avoids itself");
+			for (Identifier augment : job.avoid().augments()) {
+				check(helper, AugmentRegistry.get(server, augment).isPresent(), id + " avoids unknown " + augment);
+			}
+			check(helper, !job.clashes(job.augment(), AugmentRegistry.get(server, job.augment()).orElseThrow()), id + " base augment");
+		}
+		helper.succeed();
+	}
+
 	private static long suits(net.minecraft.server.MinecraftServer server, com.mayhem.raid.RaidJob job, ServerPlayer hunter) {
 		return AugmentService.data(hunter).offer().orElseThrow().slots().stream()
 				.filter(slot -> job.suits(AugmentRegistry.get(server, slot.augment()).orElseThrow())).count();

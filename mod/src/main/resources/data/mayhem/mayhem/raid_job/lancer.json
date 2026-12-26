@@ -3,6 +3,10 @@
     "spearman",
     "warrior"
   ],
+  "avoid": {
+    "tags": ["archer", "fighter", "swordsman", "assassin", "lumberjack"],
+    "augments": ["mayhem:poseidon", "mayhem:trident_master", "mayhem:mace_mastery"]
+  },
   "augment": "mayhem:knight_lance",
   "effects": [
     {

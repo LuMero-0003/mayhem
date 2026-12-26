@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Predicate;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -296,8 +297,8 @@ public final class AugmentService {
 		Set<Identifier> exclude = new HashSet<>();
 		offer.slots().forEach(slot -> exclude.add(slot.augment()));
 		AugmentOffer.Slot current = offer.slots().get(slotIndex);
-		List<Identifier> picked = pickRandom(player.level().getServer(), withJobCard(player, offer.slots(), slotIndex,
-				candidates(player.level().getServer(), data, current.tierOr(offer.tier()), exclude)), 1, player.getRandom());
+		List<Identifier> picked = pickRandom(player, withJobCard(player, offer.slots(), slotIndex,
+				candidates(player.level().getServer(), data, current.tierOr(offer.tier()), exclude)), 1);
 		if (picked.isEmpty()) {
 			return Result.NO_CANDIDATES;
 		}
@@ -401,8 +402,7 @@ public final class AugmentService {
 			return Result.NO_CANDIDATES;
 		}
 		PlayerAugmentData data = data(player);
-		List<Identifier> picked = pickRandom(player.level().getServer(), candidates(player.level().getServer(), data, tier, Set.of()), OFFER_SIZE,
-				player.getRandom());
+		List<Identifier> picked = pickRandom(player, candidates(player.level().getServer(), data, tier, Set.of()), OFFER_SIZE);
 		if (picked.isEmpty()) {
 			return Result.NO_CANDIDATES;
 		}
@@ -597,8 +597,8 @@ public final class AugmentService {
 		Set<Identifier> exclude = new HashSet<>();
 		slots.forEach(slot -> exclude.add(slot.augment()));
 		int index = player.getRandom().nextInt(slots.size());
-		List<Identifier> picked = pickRandom(player.level().getServer(), withJobCard(player, slots, index,
-				candidates(player.level().getServer(), data, upper, exclude)), 1, player.getRandom());
+		List<Identifier> picked = pickRandom(player, withJobCard(player, slots, index,
+				candidates(player.level().getServer(), data, upper, exclude)), 1);
 		if (picked.isEmpty()) {
 			return slots;
 		}
@@ -624,8 +624,8 @@ public final class AugmentService {
 				: (current == AugmentTier.DIAMOND ? AugmentTier.GOLD : AugmentTier.IRON);
 		Set<Identifier> exclude = new HashSet<>();
 		slots.forEach(slot -> exclude.add(slot.augment()));
-		List<Identifier> picked = pickRandom(player.level().getServer(), withJobCard(player, slots, index,
-				candidates(player.level().getServer(), data, target, exclude)), 1, player.getRandom());
+		List<Identifier> picked = pickRandom(player, withJobCard(player, slots, index,
+				candidates(player.level().getServer(), data, target, exclude)), 1);
 		if (picked.isEmpty()) {
 			return slots;
 		}
@@ -1058,7 +1058,7 @@ public final class AugmentService {
 		List<Identifier> matching = job.isPresent() ? suiting(server, job.get(), pool)
 				: random.nextDouble() < synergyBias ? sharingSynergies(server, data, pool) : List.of();
 		if (matching.isEmpty() || count <= 0) {
-			return pickRandom(server, data, pool, count, random);
+			return pickRandom(player, data, pool, count);
 		}
 		int fitting = Math.min(count, job.isPresent() && random.nextDouble() < SECOND_JOB_CARD ? 2 : 1);
 		List<Identifier> left = new ArrayList<>(matching);
@@ -1066,7 +1066,7 @@ public final class AugmentService {
 		List<Identifier> result = new ArrayList<>(left.subList(0, Math.min(fitting, left.size())));
 		List<Identifier> rest = new ArrayList<>(pool);
 		rest.removeAll(result);
-		result.addAll(pickRandom(server, data, rest, count - result.size(), random));
+		result.addAll(pickRandom(player, data, rest, count - result.size()));
 		// 보정 카드가 늘 같은 자리에 있지 않게 섞는다
 		net.minecraft.util.Util.shuffle(result, random);
 		return result;
@@ -1096,6 +1096,27 @@ public final class AugmentService {
 			}
 		}
 		return slots;
+	}
+
+	/** 보스전 직업과 반대되는 증강이 나올 가중치 배율(2026-12-26, 임시) */
+	private static final double CLASHING_WEIGHT = 0.2;
+
+	/** id가 고른 직업과 반대되어 덜 나오는지. 반대되는 증강을 이미 골랐으면 그 계열(같은 시너지)은 보통 확률로 돌아온다 */
+	public static boolean clashing(ServerPlayer player, Identifier id) {
+		return clashes(player).test(id);
+	}
+
+	private static Predicate<Identifier> clashes(ServerPlayer player) {
+		RaidJob job = RaidJobs.of(player).orElse(null);
+		if (job == null) {
+			return id -> false;
+		}
+		MinecraftServer server = player.level().getServer();
+		Set<String> back = new HashSet<>();
+		for (Identifier owned : data(player).owned().keySet()) {
+			AugmentRegistry.get(server, owned).filter(def -> job.clashes(owned, def)).ifPresent(def -> back.addAll(def.tags()));
+		}
+		return id -> AugmentRegistry.get(server, id).map(def -> job.clashes(id, def) && def.tags().stream().noneMatch(back::contains)).orElse(false);
 	}
 
 	private static List<Identifier> suiting(MinecraftServer server, RaidJob job, List<Identifier> pool) {
@@ -1131,18 +1152,21 @@ public final class AugmentService {
 	public static final double PAIRED_WEIGHT = 4;
 
 	/** 서로 다른 count개를 증강 가중치(weight, 기본 1)에 비례해 뽑는다. */
-	private static List<Identifier> pickRandom(MinecraftServer server, List<Identifier> pool, int count, RandomSource random) {
-		return pickRandom(server, null, pool, count, random);
+	private static List<Identifier> pickRandom(ServerPlayer player, List<Identifier> pool, int count) {
+		return pickRandom(player, null, pool, count);
 	}
 
-	/** data가 있으면 짝 증강을 가진 경우 가중치를 {@link #PAIRED_WEIGHT}배로 */
-	private static List<Identifier> pickRandom(MinecraftServer server, PlayerAugmentData data, List<Identifier> pool, int count,
-			RandomSource random) {
+	/** 직업과 반대되면 {@link #CLASHING_WEIGHT}배, data가 있으면 짝 증강을 가진 경우 {@link #PAIRED_WEIGHT}배 */
+	private static List<Identifier> pickRandom(ServerPlayer player, PlayerAugmentData data, List<Identifier> pool, int count) {
+		MinecraftServer server = player.level().getServer();
+		RandomSource random = player.getRandom();
+		Predicate<Identifier> clashes = clashes(player);
 		List<Identifier> copy = new ArrayList<>(pool);
 		List<Identifier> result = new ArrayList<>();
 		while (!copy.isEmpty() && result.size() < count) {
 			double[] weights = copy.stream().mapToDouble(id -> AugmentRegistry.get(server, id).map(def -> def.weight()
-					* (data != null && def.paired().stream().anyMatch(p -> data.stacks(p) > 0) ? PAIRED_WEIGHT : 1)).orElse(1.0))
+					* (data != null && def.paired().stream().anyMatch(p -> data.stacks(p) > 0) ? PAIRED_WEIGHT : 1)
+					* (clashes.test(id) ? CLASHING_WEIGHT : 1)).orElse(1.0))
 					.toArray();
 			double roll = random.nextDouble() * java.util.Arrays.stream(weights).sum();
 			int index = 0;

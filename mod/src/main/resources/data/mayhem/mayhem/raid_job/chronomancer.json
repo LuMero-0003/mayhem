@@ -4,6 +4,10 @@
     "voidwalker",
     "mystic"
   ],
+  "avoid": {
+    "tags": ["guardian", "crusher", "swordsman", "fighter", "spearman", "archer", "lumberjack"],
+    "augments": ["mayhem:poseidon", "mayhem:trident_master"]
+  },
   "augment": "mayhem:phase_shift",
   "effects": [
     {

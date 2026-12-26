@@ -3,6 +3,10 @@
     "assassin",
     "weak_point"
   ],
+  "avoid": {
+    "tags": ["guardian", "crusher", "archer", "fighter", "spearman"],
+    "augments": ["mayhem:poseidon", "mayhem:trident_master"]
+  },
   "augment": "mayhem:dual_blades",
   "effects": [
     {

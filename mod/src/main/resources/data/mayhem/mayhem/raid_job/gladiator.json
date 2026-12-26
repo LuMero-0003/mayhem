@@ -3,6 +3,10 @@
     "swordsman",
     "warrior"
   ],
+  "avoid": {
+    "tags": ["archer", "fighter", "spearman", "assassin", "engineer"],
+    "augments": ["mayhem:poseidon", "mayhem:trident_master"]
+  },
   "augment": "mayhem:warlord",
   "effects": [
     {

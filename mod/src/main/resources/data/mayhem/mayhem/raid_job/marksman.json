@@ -3,6 +3,10 @@
     "archer",
     "weak_point"
   ],
+  "avoid": {
+    "tags": ["guardian", "crusher", "swordsman", "fighter", "spearman", "lumberjack"],
+    "augments": ["mayhem:poseidon", "mayhem:trident_master"]
+  },
   "augment": "mayhem:elf_bow",
   "effects": [
     {

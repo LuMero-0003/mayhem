@@ -4,6 +4,10 @@
     "lumberjack",
     "thunder"
   ],
+  "avoid": {
+    "tags": ["swordsman", "fighter", "spearman", "assassin"],
+    "augments": ["mayhem:mace_mastery", "mayhem:elf_bow"]
+  },
   "augment": "mayhem:poseidon",
   "effects": [
     {

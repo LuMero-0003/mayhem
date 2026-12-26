@@ -3,6 +3,10 @@
     "fighter",
     "survivor"
   ],
+  "avoid": {
+    "tags": ["archer", "swordsman", "spearman", "lumberjack", "engineer"],
+    "augments": ["mayhem:poseidon", "mayhem:trident_master", "mayhem:mace_mastery", "mayhem:shield_training"]
+  },
   "augment": "mayhem:hundred_fists",
   "effects": [
     {

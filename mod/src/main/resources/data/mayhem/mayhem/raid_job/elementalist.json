@@ -4,6 +4,10 @@
     "cryomancer",
     "thunder"
   ],
+  "avoid": {
+    "tags": ["guardian", "swordsman", "fighter", "spearman", "archer", "lumberjack"],
+    "augments": ["mayhem:poseidon", "mayhem:trident_master", "mayhem:mace_mastery"]
+  },
   "augment": "mayhem:meteor",
   "effects": [
     {

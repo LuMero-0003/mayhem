@@ -3,6 +3,10 @@
     "summoner",
     "tamer"
   ],
+  "avoid": {
+    "tags": ["swordsman", "fighter", "spearman", "archer", "assassin", "lumberjack"],
+    "augments": ["mayhem:poseidon", "mayhem:trident_master", "mayhem:mace_mastery"]
+  },
   "augment": "mayhem:golem_guard",
   "effects": [
     {

@@ -3,6 +3,10 @@
     "blood",
     "survivor"
   ],
+  "avoid": {
+    "tags": ["archer", "fighter", "spearman", "cleric", "engineer"],
+    "augments": ["mayhem:poseidon", "mayhem:trident_master"]
+  },
   "augment": "mayhem:blood_pact",
   "effects": [
     {

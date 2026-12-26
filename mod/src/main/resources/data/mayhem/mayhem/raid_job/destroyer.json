@@ -3,6 +3,10 @@
     "crusher",
     "warrior"
   ],
+  "avoid": {
+    "tags": ["archer", "fighter", "spearman", "assassin", "weak_point"],
+    "augments": ["mayhem:poseidon", "mayhem:trident_master"]
+  },
   "augment": "mayhem:earthquake",
   "effects": [
     {

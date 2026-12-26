@@ -2,6 +2,10 @@
   "tags": [
     "guardian"
   ],
+  "avoid": {
+    "tags": ["archer", "fighter", "spearman", "assassin", "weak_point"],
+    "augments": ["mayhem:poseidon", "mayhem:trident_master", "mayhem:glass_cannon"]
+  },
   "augment": "mayhem:juggernaut",
   "effects": [
     {
