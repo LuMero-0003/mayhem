@@ -11,8 +11,9 @@ import net.minecraft.network.codec.StreamCodec;
  * @param ticks 타격까지(예고 시간). 기절은 기절 시간
  * @param rest  타격 뒤에도 제자리에 멈춰 있는 시간. 음수면 타격보다 그만큼 먼저 풀린다(던진 바위)
  * @param start 시작한 때(gameTime)
+ * @param walk  그동안의 이동 속도 비율(0 = 제자리). 몸은 어느 쪽이든 돌리지 못한다
  */
-public record BossAction(String name, int ticks, int rest, long start) {
+public record BossAction(String name, int ticks, int rest, long start, float walk) {
 	public static final String SEALED = "sealed";
 	public static final String ROAR = "roar";
 	public static final String STUN = "stun";
@@ -32,9 +33,10 @@ public record BossAction(String name, int ticks, int rest, long start) {
 			ByteBufCodecs.VAR_INT, BossAction::ticks,
 			ByteBufCodecs.VAR_INT, BossAction::rest,
 			ByteBufCodecs.VAR_LONG, BossAction::start,
+			ByteBufCodecs.FLOAT, BossAction::walk,
 			BossAction::new);
 
-	/** 봉인 중이거나 공격(기절)이 끝나지 않아 몸을 돌리지도 움직이지도 못한다 */
+	/** 봉인 중이거나 공격(기절)이 끝나지 않아 몸을 돌리지 못한다. walk가 0이면 움직이지도 못한다 */
 	public boolean holdsFacing(long now) {
 		return name.equals(SEALED) || !name.equals(ROAR) && now - start < ticks + rest;
 	}

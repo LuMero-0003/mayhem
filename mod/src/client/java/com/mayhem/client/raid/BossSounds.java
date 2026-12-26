@@ -74,7 +74,7 @@ public final class BossSounds {
 		Integer before = STEPS.put(player.getId(), now);
 		BossAction action = player.getAttached(BossBody.ACTION);
 		if (before == null || before == now || !player.onGround() || player.walkAnimation.speed() < STEP_MIN_SPEED
-				|| action != null && action.holdsFacing(player.level().getGameTime())) {
+				|| action != null && action.walk() == 0 && action.holdsFacing(player.level().getGameTime())) {
 			return;
 		}
 		// 전용 음원에 바닐라의 묵직한 발소리를 겹친다

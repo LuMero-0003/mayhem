@@ -175,19 +175,24 @@ public final class BossBody {
 
 	/** 공격 동작: 타격까지 ticks, 그 뒤 rest tick 동안도 움직이지 못한다 */
 	public static void act(ServerPlayer boss, String name, int ticks, int rest) {
+		act(boss, name, ticks, rest, 0);
+	}
+
+	/** walk = 끝날 때까지의 이동 속도 비율 */
+	public static void act(ServerPlayer boss, String name, int ticks, int rest, float walk) {
 		if (boss.hasAttached(BOSS)) {
-			BossAction action = new BossAction(name, ticks, rest, boss.level().getGameTime());
+			BossAction action = new BossAction(name, ticks, rest, boss.level().getGameTime(), walk);
 			boss.setAttached(ACTION, action);
 			rooted = action.holdsFacing(action.start()) ? ticks + rest : 0;
 			root(boss);
 		}
 	}
 
-	/** 봉인·예고·공격 중에는 걷지도 뛰지도 못한다. 돌진은 서버가 보내는 속도로 움직인다. */
+	/** 봉인·예고·공격 중에는 뛰지 못하고, 걸으며 하는 공격이 아니면 걷지도 못한다. 돌진은 서버가 보내는 속도로 움직인다. */
 	private static void root(ServerPlayer boss) {
 		BossAction action = boss.getAttached(ACTION);
 		boolean on = rooted > 0 || action != null && action.name().equals(BossAction.SEALED) || Telegraphs.rooting(boss) || BossSkills.busy();
-		toggle(boss, Attributes.MOVEMENT_SPEED, CAST, -1, on);
+		toggle(boss, Attributes.MOVEMENT_SPEED, CAST, action == null ? -1 : action.walk() - 1, on);
 		toggle(boss, Attributes.JUMP_STRENGTH, CAST, -1, on);
 	}
 
@@ -239,12 +244,11 @@ public final class BossBody {
 
 	private static void toggle(ServerPlayer player, Holder<Attribute> attribute, Identifier id, double amount, boolean on) {
 		AttributeInstance instance = player.getAttribute(attribute);
-		if (on != instance.hasModifier(id)) {
-			if (on) {
-				modify(player, attribute, id, amount, Operation.ADD_MULTIPLIED_TOTAL);
-			} else {
-				instance.removeModifier(id);
-			}
+		AttributeModifier now = instance.getModifier(id);
+		if (!on) {
+			instance.removeModifier(id);
+		} else if (now == null || now.amount() != amount) {
+			modify(player, attribute, id, amount, Operation.ADD_MULTIPLIED_TOTAL);
 		}
 	}
 

@@ -901,7 +901,7 @@ public class RaidGameTests {
 
 	// ---- 보스의 몸 ----
 
-	private static void vulnerable(ServerPlayer player) {
+	static void vulnerable(ServerPlayer player) {
 		player.getAbilities().invulnerable = false;
 		player.connection.handleAcceptPlayerLoad(new net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket());
 	}
@@ -1551,7 +1551,7 @@ public class RaidGameTests {
 		boss.setHealth(3100F);
 		hunter.connection.handleAttack(new net.minecraft.network.protocol.game.ServerboundAttackPacket(boss.getId()));
 		check(helper, boss.getHealth() == 3100F, "too far from a standing giant");
-		boss.setAttached(BossBody.ACTION, new com.mayhem.raid.BossAction("giant_charge", 18, 100, boss.level().getGameTime() - 20));
+		boss.setAttached(BossBody.ACTION, new com.mayhem.raid.BossAction("giant_charge", 18, 100, boss.level().getGameTime() - 20, 0));
 		hunter.connection.handleAttack(new net.minecraft.network.protocol.game.ServerboundAttackPacket(boss.getId()));
 		check(helper, boss.getHealth() < 3100F, "the ram is in reach");
 		endRaid(helper);
@@ -1661,7 +1661,7 @@ public class RaidGameTests {
 	 * 보스 앞 3칸에 표적을 세우고 원형 4칸 예고(9 tick, 피해 6)를 띄운다. calls = onHit이 불린 수.
 	 * mock 플레이어는 크리에이티브로 보여 대상에서 빠지므로 표적은 몹이다.
 	 */
-	private static LivingEntity castAt(ServerPlayer boss, int[] calls) {
+	static LivingEntity castAt(ServerPlayer boss, int[] calls) {
 		LivingEntity target = dummy(boss, 3, 0);
 		Telegraphs.cast(boss, new Telegraph(Telegraph.Shape.CIRCLE, boss.position(), 0, 4, 0, 9, Telegraph.Kind.DAMAGE), hit -> {
 			calls[0]++;
@@ -1751,11 +1751,11 @@ public class RaidGameTests {
 	// ---- 보스 입력 ----
 
 	/** 보스가 (dx, dz)쪽을 조준한다 */
-	private static void aimAt(ServerPlayer boss, double dx, double dz, boolean attacking) {
+	static void aimAt(ServerPlayer boss, double dx, double dz, boolean attacking) {
 		BossInput.input(boss, new BossInputPayload(boss.getX() + dx, boss.getY(), boss.getZ() + dz, attacking));
 	}
 
-	private static void press(ServerPlayer boss, int slot, double dx, double dz) {
+	static void press(ServerPlayer boss, int slot, double dx, double dz) {
 		BossInput.skill(boss, new BossSkillPayload(slot, boss.getX() + dx, boss.getY(), boss.getZ() + dz));
 	}
 
@@ -1900,7 +1900,7 @@ public class RaidGameTests {
 	// ---- 파성거인 ----
 
 	/** 피해량을 그대로 볼 수 있는 표적(방어력 0, 체력 200, 밀리지 않음) */
-	private static LivingEntity target(ServerPlayer boss, double x, double z) {
+	static LivingEntity target(ServerPlayer boss, double x, double z) {
 		LivingEntity target = dummy(boss, x, z);
 		target.getAttribute(Attributes.ARMOR).setBaseValue(0);
 		target.getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(1);
@@ -1910,7 +1910,7 @@ public class RaidGameTests {
 	}
 
 	/** ticks 동안 표적이 잃은 체력 */
-	private static float[] lost(GameTestHelper helper, int ticks, LivingEntity... targets) {
+	static float[] lost(GameTestHelper helper, int ticks, LivingEntity... targets) {
 		float[] lost = new float[targets.length];
 		for (int i = 0; i < targets.length; i++) {
 			lost[i] = targets[i].getHealth();
@@ -1927,7 +1927,7 @@ public class RaidGameTests {
 	}
 
 	/** 토벌대가 놓은 것처럼 판자를 세운다: 보스에서 x·z 범위, 발밑에서 y 범위 */
-	private static List<BlockPos> planks(ServerPlayer boss, int x1, int x2, int y1, int y2, int z1, int z2) {
+	static List<BlockPos> planks(ServerPlayer boss, int x1, int x2, int y1, int y2, int z1, int z2) {
 		List<BlockPos> placed = new java.util.ArrayList<>();
 		for (BlockPos pos : BlockPos.betweenClosed(boss.blockPosition().offset(x1, y1, z1), boss.blockPosition().offset(x2, y2, z2))) {
 			if (boss.level().getBlockState(pos).isAir()) {

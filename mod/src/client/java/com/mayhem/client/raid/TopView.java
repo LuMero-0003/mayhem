@@ -41,6 +41,8 @@ public final class TopView {
 	private static int ticks;
 	private static com.mayhem.raid.@Nullable BossAction lastAction;
 	private static boolean held;
+	/** 몸은 돌리지 못해도 걸을 수는 있는 공격 */
+	private static boolean walking;
 
 	private TopView() {
 	}
@@ -99,9 +101,10 @@ public final class TopView {
 		LocalPlayer player = minecraft.player;
 		com.mayhem.raid.BossAction action = player.getAttached(com.mayhem.raid.BossBody.ACTION);
 		held = action != null && action.holdsFacing(player.level().getGameTime());
+		walking = action != null && action.walk() > 0;
 		if (action != lastAction) {
 			lastAction = action;
-			if (held) {
+			if (held()) {
 				// 걷거나 뛰던 힘으로 미끄러지지 않고 바로 멈춘다
 				player.setDeltaMovement(0, player.getDeltaMovement().y, 0);
 			}
@@ -157,7 +160,7 @@ public final class TopView {
 
 	/** 봉인·공격 중이라 움직이는 키를 무시한다 */
 	public static boolean held() {
-		return held && boss();
+		return held && !walking && boss();
 	}
 
 	public static void zoom(double scroll) {

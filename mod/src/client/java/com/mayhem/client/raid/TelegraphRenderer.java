@@ -25,8 +25,10 @@ import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import org.jspecify.annotations.Nullable;
 
 /**
  * 보스 공격 예고를 바닥에 그린다. 서버 판정과 같은 함수로 1/4칸마다 안인지 확인해 칠하므로 보이는 범위가 곧 판정이다.
@@ -64,6 +66,7 @@ public final class TelegraphRenderer {
 				ticks++;
 			}
 			SHOWN.values().removeIf(shown -> minecraft.level == null || ticks - shown.start() > shown.telegraph().ticks() + AFTER);
+			SHOWN.replaceAll((id, shown) -> follow(minecraft.level, shown));
 		});
 		LevelRenderEvents.COLLECT_SUBMITS.register(TelegraphRenderer::submit);
 	}
@@ -82,6 +85,22 @@ public final class TelegraphRenderer {
 		Telegraph telegraph = payload.telegraph().get();
 		SHOWN.put(payload.id(), new Shown(telegraph, cells(level, telegraph), ticks));
 		warn(telegraph.at());
+	}
+
+	/** 따라다니는 예고: 따라갈 몸이 움직였으면 그 자리의 바닥에 다시 맞춘다. 다 찬 뒤에는 그 자리에 남는다 */
+	private static Shown follow(ClientLevel level, Shown shown) {
+		Telegraph telegraph = shown.telegraph();
+		Entity followed = followed(level, shown, 0);
+		if (followed == null || followed.position().distanceToSqr(telegraph.at()) < 0.01) {
+			return shown;
+		}
+		Telegraph moved = telegraph.at(followed.position());
+		return new Shown(moved, cells(level, moved), shown.start());
+	}
+
+	private static @Nullable Entity followed(ClientLevel level, Shown shown, float partial) {
+		Telegraph telegraph = shown.telegraph();
+		return telegraph.follow() < 0 || ticks - shown.start() + partial >= telegraph.ticks() ? null : level.getEntity(telegraph.follow());
 	}
 
 	/** 맞을 수 있는 토벌대에게만 */
@@ -125,6 +144,9 @@ public final class TelegraphRenderer {
 						if (!Double.isFinite(top)) {
 							top = shape.max(Direction.Axis.Y);
 						}
+						if (!t.reaches(level, new Vec3(x, ground.getY() + top, z))) {
+							continue;
+						}
 						cells.add(new Cell((float) (x - CELL / 2 - at.x), (float) (ground.getY() + top + 0.02 - at.y),
 								(float) (z - CELL / 2 - at.z), (float) progress, edge));
 					}
@@ -143,6 +165,12 @@ public final class TelegraphRenderer {
 		PoseStack poseStack = context.poseStack();
 		for (Shown shown : SHOWN.values()) {
 			Vec3 at = shown.telegraph().at();
+			Entity followed = followed(Minecraft.getInstance().level, shown, partial);
+			if (followed != null) {
+				// 몸과 함께 매끄럽게. 높이는 칸을 맞춘 바닥 그대로
+				Vec3 body = followed.getPosition(partial);
+				at = new Vec3(body.x, at.y, body.z);
+			}
 			float time = ticks - shown.start() + partial;
 			poseStack.pushPose();
 			poseStack.translate(at.x - camera.x, at.y - camera.y, at.z - camera.z);

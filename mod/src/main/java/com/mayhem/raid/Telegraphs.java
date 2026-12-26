@@ -11,6 +11,7 @@ import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -21,7 +22,8 @@ public final class Telegraphs {
 		final int id;
 		final ServerPlayer caster;
 		final ServerLevel level;
-		final Telegraph shape;
+		/** 따라다니는 예고는 매 tick 자리가 바뀐다 */
+		Telegraph shape;
 		final Consumer<List<LivingEntity>> onHit;
 		/** 다 찰 때까지 시전자가 멈춰 있어야 하는지 */
 		final boolean roots;
@@ -114,6 +116,12 @@ public final class Telegraphs {
 
 	static void tick() {
 		cancelIf(cast -> cast.caster.isDeadOrDying() || cast.caster.isRemoved() || cast.caster.level() != cast.level);
+		for (Cast cast : CASTS) {
+			Entity followed = cast.shape.follow() < 0 ? null : cast.level.getEntity(cast.shape.follow());
+			if (followed != null) {
+				cast.shape = cast.shape.at(followed.position());
+			}
+		}
 		List<Cast> ready = new ArrayList<>();
 		CASTS.removeIf(cast -> {
 			if (--cast.left > 0) {
@@ -133,7 +141,8 @@ public final class Telegraphs {
 		Vec3 at = shape.at();
 		double reach = shape.reach() + 2;
 		AABB box = new AABB(at.x - reach, at.y - Telegraph.BELOW - 1, at.z - reach, at.x + reach, at.y + Telegraph.ABOVE + 1, at.z + reach);
-		return caster.level().getEntitiesOfClass(LivingEntity.class, box, e -> Targets.canHit(caster, e) && touches(shape, e));
+		return caster.level().getEntitiesOfClass(LivingEntity.class, box, e -> Targets.canHit(caster, e) && touches(shape, e)
+				&& shape.reaches(caster.level(), e.position()));
 	}
 
 	/** 플레이어 크기까지는 발 가운데가 기준(보이는 그대로), 더 큰 몸은 넘치는 만큼 너그럽게 */

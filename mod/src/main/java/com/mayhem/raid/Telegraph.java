@@ -4,7 +4,12 @@ import java.util.function.IntFunction;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.util.ByIdMap;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
 
 /**
  * 공격 예고 하나의 모양. 서버 판정과 클라이언트 그림이 같은 {@link #contains}를 쓴다.
@@ -14,12 +19,17 @@ import net.minecraft.world.phys.Vec3;
  * <li>부채꼴: length = 반지름, width = 전체 각도(도)</li>
  * <li>직선: at에서 yaw 쪽으로 length, width = 폭</li>
  * </ul>
- * ticks 뒤에 들어간다.
+ * ticks 뒤에 들어간다. cover = 블록에 막히는 방식, follow = 따라다니는 엔티티의 id(없으면 -1).
  */
-public record Telegraph(Shape shape, Vec3 at, float yaw, float length, float width, int ticks, Kind kind) {
+public record Telegraph(Shape shape, Vec3 at, float yaw, float length, float width, int ticks, Kind kind, Cover cover, int follow) {
 	/** 탑뷰에서는 높이를 조준할 수 없으므로 위아래로 긴 기둥으로 판정한다. 놓은 블록을 부수는 높이도 같다 */
 	public static final double BELOW = 5;
 	public static final double ABOVE = 12;
+
+	/** 막혔는지 보는 높이(발에서). 한 칸을 쌓아서는 막히지 않고 두 칸이면 막힌다 */
+	private static final double COVER_HEIGHT = 1.5;
+	/** 위에서 비스듬히 쏘는 공격이 막은 것 뒤에서 닿지 않는 거리 */
+	private static final double SHADOW = 3;
 
 	public enum Shape {
 		CIRCLE, RING, CONE, LINE;
@@ -34,6 +44,13 @@ public record Telegraph(Shape shape, Vec3 at, float yaw, float length, float wid
 		private static final IntFunction<Kind> BY_ID = ByIdMap.continuous(Kind::ordinal, values(), ByIdMap.OutOfBoundsStrategy.ZERO);
 	}
 
+	/** 막히지 않음 / 시작한 곳에서 보여야 맞음 / 위에서 쏘므로 막은 것 바로 뒤만 안전 */
+	public enum Cover {
+		NONE, SIGHT, SHADOW;
+
+		private static final IntFunction<Cover> BY_ID = ByIdMap.continuous(Cover::ordinal, values(), ByIdMap.OutOfBoundsStrategy.ZERO);
+	}
+
 	public static final StreamCodec<io.netty.buffer.ByteBuf, Telegraph> CODEC = StreamCodec.composite(
 			ByteBufCodecs.idMapper(Shape.BY_ID, Shape::ordinal), Telegraph::shape,
 			Vec3.STREAM_CODEC, Telegraph::at,
@@ -42,7 +59,41 @@ public record Telegraph(Shape shape, Vec3 at, float yaw, float length, float wid
 			ByteBufCodecs.FLOAT, Telegraph::width,
 			ByteBufCodecs.VAR_INT, Telegraph::ticks,
 			ByteBufCodecs.idMapper(Kind.BY_ID, Kind::ordinal), Telegraph::kind,
+			ByteBufCodecs.idMapper(Cover.BY_ID, Cover::ordinal), Telegraph::cover,
+			ByteBufCodecs.VAR_INT, Telegraph::follow,
 			Telegraph::new);
+
+	public Telegraph(Shape shape, Vec3 at, float yaw, float length, float width, int ticks, Kind kind) {
+		this(shape, at, yaw, length, width, ticks, kind, Cover.NONE, -1);
+	}
+
+	public Telegraph covered(Cover cover) {
+		return new Telegraph(shape, at, yaw, length, width, ticks, kind, cover, follow);
+	}
+
+	/** 다 찰 때까지 entity와 함께 움직인다. 방향은 그대로 */
+	public Telegraph following(Entity entity) {
+		return new Telegraph(shape, at, yaw, length, width, ticks, kind, cover, entity.getId());
+	}
+
+	public Telegraph at(Vec3 at) {
+		return new Telegraph(shape, at, yaw, length, width, ticks, kind, cover, follow);
+	}
+
+	/** 발이 feet에 있으면 블록에 막히지 않고 닿는지. 범위 안인지는 보지 않는다 */
+	public boolean reaches(BlockGetter level, Vec3 feet) {
+		Vec3 to = feet.add(0, COVER_HEIGHT, 0);
+		return switch (cover) {
+			case NONE -> true;
+			case SIGHT -> open(level, at.add(0, COVER_HEIGHT, 0), to);
+			case SHADOW -> open(level, to.subtract(Vec3.directionFromRotation(0, yaw).scale(SHADOW)), to);
+		};
+	}
+
+	private static boolean open(BlockGetter level, Vec3 from, Vec3 to) {
+		return level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty()))
+				.getType() == HitResult.Type.MISS;
+	}
 
 	public boolean contains(Vec3 point) {
 		double dy = point.y - at.y;
@@ -69,7 +120,7 @@ public record Telegraph(Shape shape, Vec3 at, float yaw, float length, float wid
 	}
 
 	/** 그 자리에서 판정 높이 안에 있는, 위가 비어 있는 단단한 칸 모두(위에서부터). 예고는 이 칸들 위에 그린다. */
-	public java.util.List<net.minecraft.core.BlockPos> surfaces(net.minecraft.world.level.BlockGetter level, int x, int z) {
+	public java.util.List<net.minecraft.core.BlockPos> surfaces(BlockGetter level, int x, int z) {
 		java.util.List<net.minecraft.core.BlockPos> found = new java.util.ArrayList<>();
 		int bottom = net.minecraft.util.Mth.floor(at.y - BELOW) - 1;
 		var pos = new net.minecraft.core.BlockPos.MutableBlockPos(x, net.minecraft.util.Mth.floor(at.y + ABOVE), z);

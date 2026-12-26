@@ -30,6 +30,8 @@ public final class BossInput {
 	private static int nextBasic;
 	/** 방금 한 기본 공격 뒤의 간격에 곱하는 값 */
 	private static int stretch = 1;
+	/** 0이 아니면 그 대신 쓰는 간격 */
+	private static int pause;
 	private static int now;
 	/** 이어 쓰기 */
 	private static int chainSlot;
@@ -53,6 +55,7 @@ public final class BossInput {
 		heardAt = 0;
 		nextBasic = 0;
 		stretch = 1;
+		pause = 0;
 		now = 0;
 		chainUntil = 0;
 	}
@@ -117,6 +120,7 @@ public final class BossInput {
 		BossDefinition def = BossRaid.definition(server).orElse(null);
 		if (boss != null && def != null && BossGuard.isBoss(boss) && free(boss)) {
 			stretch = 1;
+			pause = 0;
 			if (cast(boss, def.basic())) {
 				nextBasic = now + basicInterval(def, boss);
 			}
@@ -128,9 +132,14 @@ public final class BossInput {
 		stretch = times;
 	}
 
+	/** 기본 공격 스킬이 부른다: 이번 공격의 간격은 ticks */
+	public static void pause(int ticks) {
+		pause = ticks;
+	}
+
 	/** 지금 세고 있는(다 셌으면 보통의) 기본 공격 간격 */
 	static int basicInterval(BossDefinition def, ServerPlayer boss) {
-		return def.basicInterval().get(BossBody.stage(boss)) * stretch;
+		return pause > 0 ? pause : def.basicInterval().get(BossBody.stage(boss)) * stretch;
 	}
 
 	/** 페이즈가 바뀌었다: 모든 쿨다운 초기화 */
@@ -139,6 +148,7 @@ public final class BossInput {
 		chainUntil = 0;
 		nextBasic = 0;
 		stretch = 1;
+		pause = 0;
 	}
 
 	/** 모든 스킬의 남은 쿨다운을 ticks만큼 줄인다 */
