@@ -2235,7 +2235,7 @@
 	"boss.skill.giant_boulder": "Boulder Throw",
 	"boss.skill.giant_charge.desc": "Charge 20 blocks towards the cursor. 12 damage, breaks placed blocks.",
 	"boss.skill.giant_upheaval.desc": "The ground ahead erupts for 16 blocks. 10 damage, launches. Stone walls stay for 6 seconds.",
-	"boss.skill.giant_boulder.desc": "Throw a boulder at the cursor. 16 damage within 5 blocks.",
+	"boss.skill.giant_boulder.desc": "Throw a boulder at the cursor. 16 damage within 5 blocks. Against 4 or more hunters, rocks also fall on those far away.",
 	"boss.skill.giant_leap": "Giant's Leap",
 	"boss.skill.giant_leap.desc": "Leap up to 14 blocks toward the cursor. Centre 5 blocks: 14 damage, thrown out, stunned 3 s. Shockwave 5 blocks further: 7.",
 	"mayhem.result.boss_name": "[Boss] %s",

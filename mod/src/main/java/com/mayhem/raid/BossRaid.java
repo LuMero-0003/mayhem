@@ -308,8 +308,7 @@ public final class BossRaid {
 	private static void embody(MinecraftServer server) {
 		RaidSettings settings = RaidState.get(server).settings();
 		RaidScaling.Row table = RaidScaling.row(RaidTeams.hunterCount(server));
-		RaidScaling.Row row = new RaidScaling.Row(table.health() * settings.healthPercent() / 100F * RaidScaling.timeScale(settings.fightSeconds()),
-				table.cooldownCut());
+		RaidScaling.Row row = table.withHealth(table.health() * settings.healthPercent() / 100F * RaidScaling.timeScale(settings.fightSeconds()));
 		RaidTeams.boss(server).ifPresentOrElse(boss -> definition(server).ifPresent(def -> BossBody.apply(boss, def, row)),
 				() -> BossBody.reserve(row));
 	}
@@ -545,6 +544,7 @@ public final class BossRaid {
 			return;
 		}
 		raid.setLives(id, left);
+		BossInput.hasten(BossBody.killRefund());
 		FALLEN.put(id, new Fallen(player.position(), player.getYRot(), player.getXRot()));
 		if (left > 0) {
 			player.sendSystemMessage(Component.translatable("mayhem.br.lives_left", left));

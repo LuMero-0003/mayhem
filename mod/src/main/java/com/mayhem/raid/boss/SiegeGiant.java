@@ -12,10 +12,12 @@ import com.mayhem.raid.BossInput;
 import com.mayhem.raid.BossRaid;
 import com.mayhem.raid.BossSkills;
 import com.mayhem.raid.RaidState;
+import com.mayhem.raid.RaidTeams;
 import com.mayhem.raid.Telegraph;
 import com.mayhem.raid.Telegraphs;
 import com.mayhem.skill.ModSounds;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -109,6 +111,7 @@ public final class SiegeGiant {
 	private static final int UPHEAVAL_SOUND = 4;
 	private static final int WALL_TICKS = 120;
 	private static final int BOULDER_TICKS = 28;
+	private static final float BOULDER_RADIUS = 5;
 	/** 2페이즈부터 하늘에서 더 떨어지는 바위: 던진 바위에서의 거리와 하나마다 늦어지는 시간 */
 	private static final double ROCKFALL_GAP = 10;
 	private static final int ROCKFALL_DELAY = 5;
@@ -498,13 +501,26 @@ public final class SiegeGiant {
 	private static boolean boulder(ServerPlayer boss, Vec3 aim, int stage) {
 		Vec3 to = BossInput.within(boss, aim, 26);
 		sound(boss, boss.position(), ModSounds.SKILL_GIANT_THROW);
-		BossBody.act(boss, BOULDER, BOULDER_TICKS, REST + 2 * stage * ROCKFALL_DELAY);
-		drop(boss, to, BOULDER_TICKS, true);
+		List<Vec3> spots = new ArrayList<>(List.of(to));
 		// 2페이즈: 좌우로 둘, 3페이즈: 앞뒤로 둘 더
 		float yaw = yaw(boss, to);
 		for (int i = 0; i < 2 * stage; i++) {
 			Vec3 side = Vec3.directionFromRotation(0, yaw + new int[] {90, -90, 0, 180}[i]);
-			drop(boss, to.add(side.scale(ROCKFALL_GAP)), BOULDER_TICKS + (i + 1) * ROCKFALL_DELAY, false);
+			spots.add(to.add(side.scale(ROCKFALL_GAP)));
+		}
+		// 토벌자가 많으면 커서에서 먼 토벌자의 발밑에도. 다른 바위와 범위가 겹치는 사람은 건너뛴다
+		int limit = spots.size() + BossBody.extraTargets();
+		RaidTeams.hunters(boss.level().getServer()).stream()
+				.filter(hunter -> hunter.level() == boss.level() && hunter.isAlive() && !hunter.isSpectator())
+				.map(ServerPlayer::position).sorted(Comparator.comparingDouble((Vec3 at) -> horizontal(at, to)).reversed())
+				.forEach(at -> {
+					if (spots.size() < limit && spots.stream().allMatch(spot -> horizontal(at, spot) >= 2 * BOULDER_RADIUS)) {
+						spots.add(at);
+					}
+				});
+		BossBody.act(boss, BOULDER, BOULDER_TICKS, REST + (spots.size() - 1) * ROCKFALL_DELAY);
+		for (int i = 0; i < spots.size(); i++) {
+			drop(boss, spots.get(i), BOULDER_TICKS + i * ROCKFALL_DELAY, i == 0);
 		}
 		return true;
 	}
@@ -512,16 +528,16 @@ public final class SiegeGiant {
 	/** thrown = 보스가 던진 바위. 아니면 하늘에서 떨어진다 */
 	private static void drop(ServerPlayer boss, Vec3 to, int ticks, boolean thrown) {
 		Vec3 at = new Vec3(to.x, ground(boss.level(), to.x, to.y, to.z), to.z);
-		SkillFx rock = SkillFx.spawn(boss.level(), at, "giant_boulder", 5, ticks, thrown ? boss : null);
+		SkillFx rock = SkillFx.spawn(boss.level(), at, "giant_boulder", BOULDER_RADIUS, ticks, thrown ? boss : null);
 		BossSkills.start(boss, false, () -> {
 			if (BossGuard.halted(boss)) {
 				rock.discard();
 			}
 			return rock.isRemoved();
 		});
-		Telegraphs.cast(boss, new Telegraph(Telegraph.Shape.CIRCLE, at, 0, 5, 0, ticks, Telegraph.Kind.DAMAGE), targets -> {
+		Telegraphs.cast(boss, new Telegraph(Telegraph.Shape.CIRCLE, at, 0, BOULDER_RADIUS, 0, ticks, Telegraph.Kind.DAMAGE), targets -> {
 			targets.forEach(target -> hurt(boss, target, BOULDER, 16, boss.damageSources().thrown(boss, boss)));
-			SkillFx.spawn(boss.level(), at, "shockwave", 5, 34, null);
+			SkillFx.spawn(boss.level(), at, "shockwave", BOULDER_RADIUS, 34, null);
 			dust(boss.level(), at, 2.5);
 			sound(boss, at, ModSounds.SKILL_GIANT_BOULDER);
 		});

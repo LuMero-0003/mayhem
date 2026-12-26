@@ -124,6 +124,11 @@ public final class BossInput {
 		nextBasic = 0;
 	}
 
+	/** 모든 스킬의 남은 쿨다운을 ticks만큼 줄인다 */
+	static void hasten(int ticks) {
+		READY.replaceAll((slot, ready) -> ready - ticks);
+	}
+
 	/** 결전이 시작된 뒤 지난 보스전 tick */
 	public static int now() {
 		return now;

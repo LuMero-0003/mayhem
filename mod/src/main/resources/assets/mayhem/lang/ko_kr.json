@@ -2235,7 +2235,7 @@
 	"boss.skill.giant_boulder": "낙석 투척",
 	"boss.skill.giant_charge.desc": "커서 쪽으로 20칸 돌진합니다. 피해 12, 놓은 블록을 뚫습니다.",
 	"boss.skill.giant_upheaval.desc": "앞 16칸의 땅이 차례로 솟습니다. 피해 10, 띄우기. 돌벽이 6초 남습니다.",
-	"boss.skill.giant_boulder.desc": "커서 위치에 바위를 던집니다. 반경 5칸 피해 16.",
+	"boss.skill.giant_boulder.desc": "커서 위치에 바위를 던집니다. 반경 5칸 피해 16. 토벌자가 4명 이상이면 멀리 있는 토벌자의 발밑에도 떨어집니다.",
 	"boss.skill.giant_leap": "거인의 도약",
 	"boss.skill.giant_leap.desc": "커서 쪽으로 최대 14칸 뛰어올라 내려찍습니다. 가운데 5칸 피해 14, 밖으로 날리고 3초 기절. 둘레 5칸 충격파 피해 7.",
 	"mayhem.result.boss_name": "[보스] %s",

@@ -183,7 +183,8 @@ public final class RaidState extends SavedData {
 		names.clear();
 		names.putAll(players);
 		lives.clear();
-		players.keySet().stream().filter(id -> !id.equals(bossPlayer)).forEach(id -> lives.put(id, settings.lives()));
+		int each = settings.lives() + RaidScaling.extraLives(players.size() - 1);
+		players.keySet().stream().filter(id -> !id.equals(bossPlayer)).forEach(id -> lives.put(id, each));
 		slot = slot % SLOTS + 1;
 		setPhase(RaidPhase.PICK);
 	}

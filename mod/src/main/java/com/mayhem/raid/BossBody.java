@@ -273,6 +273,15 @@ public final class BossBody {
 		return definition;
 	}
 
+	/** 인원 보정: 던지는 스킬이 커서 말고 더 노리는 토벌자 수 */
+	public static int extraTargets() {
+		return row == null ? 0 : row.extraTargets();
+	}
+
+	static int killRefund() {
+		return row == null ? 0 : row.killRefund();
+	}
+
 	/** 인원 보정을 적용한 액티브 쿨다운(tick) */
 	public static int cooldown(int ticks) {
 		return Math.round(ticks * (1 - (row == null ? 0 : row.cooldownCut())));

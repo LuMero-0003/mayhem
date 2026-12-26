@@ -598,7 +598,7 @@ public class RaidGameTests {
 		MinecraftServer server = helper.getLevel().getServer();
 		List<ServerPlayer> players = fightRaid(helper, 2);
 		GameState state = GameState.get(server);
-		for (int i = 0; i < 3; i++) {
+		for (int i = 0; i < 5; i++) {
 			die(players.get(1 + i % 2));
 			tickRaid(helper, 1);
 			check(helper, state.phase() == com.mayhem.game.GamePhase.RUNNING, "goes on after death " + (i + 1));
@@ -615,8 +615,11 @@ public class RaidGameTests {
 	public void simultaneousDeathWinsForHunters(GameTestHelper helper) {
 		MinecraftServer server = helper.getLevel().getServer();
 		List<ServerPlayer> players = fightRaid(helper, 1);
-		die(players.get(1));
-		tickRaid(helper, 1);
+		for (int i = 0; i < 3; i++) {
+			die(players.get(1));
+			tickRaid(helper, 1);
+		}
+		check(helper, RaidState.get(server).lives(players.get(1).getUUID()) == 1, "on the last life");
 		die(players.get(1));
 		die(players.getFirst());
 		tickRaid(helper, 1);
@@ -740,9 +743,9 @@ public class RaidGameTests {
 	@GameTest
 	public void scalingTable(GameTestHelper helper) {
 		check(helper, RaidScaling.row(1).equals(new Row(3500, 0F)), "1");
-		check(helper, RaidScaling.row(4).equals(new Row(11900, 0.15F)), "4");
-		check(helper, RaidScaling.row(8).equals(new Row(23100, 0.32F)), "8");
-		check(helper, RaidScaling.row(10).equals(new Row(28700, 0.35F)), "10 = 23100 + 2 x 2800");
+		check(helper, RaidScaling.row(4).equals(new Row(11900, 0.15F, 1, 40)), "4");
+		check(helper, RaidScaling.row(8).equals(new Row(23100, 0.32F, 3, 60)), "8");
+		check(helper, RaidScaling.row(10).equals(new Row(28700, 0.35F, 3, 60)), "10 = 23100 + 2 x 2800");
 		helper.succeed();
 	}
 
@@ -2144,6 +2147,55 @@ public class RaidGameTests {
 		helper.succeed();
 	}
 
+	/** 토벌자가 많으면 커서에서 먼 토벌자의 발밑에도 바위가 떨어진다(6명 = 2개). 뭉쳐 있으면 한 번만 */
+	@GameTest
+	public void moreHuntersMoreBoulders(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 6);
+		ServerPlayer boss = players.getFirst();
+		double[][] spots = {{18, 1}, {-20, 0}, {-21, 1}, {-19, 1}, {-20, 2}, {0, 20}};
+		for (int i = 0; i < spots.length; i++) {
+			players.get(i + 1).setPos(boss.getX() + spots[i][0], boss.getY(), boss.getZ() + spots[i][1]);
+		}
+		press(boss, 2, 20, 0);
+		List<Vec3> rocks = boss.level().getEntitiesOfClass(com.mayhem.fx.SkillFx.class, boss.getBoundingBox().inflate(60),
+				fx -> fx.kind().equals("giant_boulder")).stream().map(fx -> fx.position().subtract(boss.position())).toList();
+		check(helper, rocks.size() == 3, "the cursor and two more, got " + rocks);
+		check(helper, rocks.stream().anyMatch(at -> Math.hypot(at.x - 20, at.z) < 1), "at the cursor " + rocks);
+		check(helper, rocks.stream().filter(at -> Math.hypot(at.x + 20, at.z - 1) < 3).count() == 1, "one for the group " + rocks);
+		check(helper, rocks.stream().anyMatch(at -> Math.hypot(at.x, at.z - 20) < 1), "one for the other " + rocks);
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 토벌자를 쓰러뜨리면 스킬 쿨다운이 줄어든다: 4~5명 2초, 6명부터 3초, 그보다 적으면 없음 */
+	@GameTest
+	public void killsShortenCooldowns(GameTestHelper helper) {
+		int[][] expected = {{3, 0}, {4, 40}, {6, 60}};
+		for (int[] row : expected) {
+			List<ServerPlayer> players = fightRaid(helper, row[0]);
+			press(players.getFirst(), 2, 20, 0);
+			int before = BossInput.cooldown(2);
+			check(helper, before > 100, "on cooldown, " + before);
+			die(players.get(1));
+			check(helper, before - BossInput.cooldown(2) == row[1], row[0] + " hunters: " + row[1] + " ticks less, got " + (before - BossInput.cooldown(2)));
+			endRaid(helper);
+		}
+		helper.succeed();
+	}
+
+	/** 혼자면 목숨 +2, 둘이면 +1 */
+	@GameTest
+	public void fewHuntersGetMoreLives(GameTestHelper helper) {
+		int[] extra = {2, 1, 0, 0};
+		for (int hunters = 1; hunters <= 4; hunters++) {
+			List<ServerPlayer> players = startRaid(helper, hunters);
+			int lives = RaidState.get(helper.getLevel().getServer()).lives(players.get(1).getUUID());
+			check(helper, lives == FAST.lives() + extra[hunters - 1], hunters + " hunters: got " + lives);
+			endRaid(helper);
+		}
+		helper.succeed();
+	}
+
 	@GameTest
 	public void boulderHitsCircle(GameTestHelper helper) {
 		ServerPlayer boss = giant(helper);
@@ -2560,7 +2612,7 @@ public class RaidGameTests {
 		check(helper, view.me().skills().size() == 4 && view.me().skills().getLast().id().equals("giant_leap") && view.me().skills().getFirst().id().equals("giant_charge")
 				&& view.me().skills().getFirst().remaining() > 0 && view.me().skills().get(1).remaining() == 0, "cooldowns " + view.me());
 		view = com.mayhem.raid.RaidNetworking.view(hunter);
-		check(helper, view.me().role() == role[1] && view.me().lives() == 2 && view.me().skills().isEmpty(), "hunter " + view.me());
+		check(helper, view.me().role() == role[1] && view.me().lives() == 4 && view.me().skills().isEmpty(), "hunter " + view.me());
 		check(helper, com.mayhem.raid.RaidNetworking.view(watcher).me().role() == role[0], "late player watches");
 		endRaid(helper);
 		check(helper, com.mayhem.raid.RaidNetworking.view(hunter).equals(com.mayhem.network.RaidStatePayload.INACTIVE), "nothing afterwards");
