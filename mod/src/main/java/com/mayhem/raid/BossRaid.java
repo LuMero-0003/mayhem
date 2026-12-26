@@ -257,6 +257,12 @@ public final class BossRaid {
 		RaidTeams.boss(server).ifPresent(boss -> RaidCutscenes.play(boss, RaidCutscenes.Kind.INTRO));
 	}
 
+	/** 지금 게임에서 나올 수 있는 증강인지: 보스전이면 보스전에서 뺀 것과 이 보스에게 쓸모없는 것을 거른다 */
+	public static boolean allows(MinecraftServer server, Identifier id, com.mayhem.augment.AugmentDefinition augment) {
+		return !GameState.get(server).bossRaid()
+				|| augment.bossRaid() && definition(server).map(def -> !def.immunity().excludedAugments().contains(id)).orElse(true);
+	}
+
 	/** 시작 선택권·조각·기본템. 봉인이 시작될 때 나가 있던 사람은 돌아왔을 때 받는다(판마다 한 번) */
 	private static void grantStart(ServerPlayer hunter) {
 		RaidState raid = RaidState.get(hunter.level().getServer());

@@ -1005,7 +1005,8 @@
       ],
       "battleRoyale": false,
       "description": "블록 상호작용 거리 +1",
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "steady_pick",
@@ -1042,7 +1043,8 @@
       ],
       "battleRoyale": false,
       "description": "점프력 +25%",
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "alchemy_1",
@@ -1202,7 +1204,8 @@
       ],
       "battleRoyale": false,
       "description": "낙하 피해 무시",
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "alchemy_2",
@@ -1434,7 +1437,8 @@
         "pyromancer"
       ],
       "battleRoyale": false,
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "esp",
@@ -1471,7 +1475,8 @@
         "cheat"
       ],
       "battleRoyale": false,
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "wolf_rider",
@@ -1542,7 +1547,8 @@
       ],
       "battleRoyale": false,
       "battleRoyaleExtra": "",
-      "unlock": "철 티어 이하 무기, 도구, 방어구에 마법 부여대 3번째(가장 비싼) 칸으로 인챈트 부여"
+      "unlock": "철 티어 이하 무기, 도구, 방어구에 마법 부여대 3번째(가장 비싼) 칸으로 인챈트 부여",
+      "bossRaidExcluded": true
     },
     {
       "id": "xp_payback",
@@ -1553,7 +1559,8 @@
         "enchanter"
       ],
       "battleRoyale": false,
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "light_eater",
@@ -1697,7 +1704,8 @@
       "battleRoyale": false,
       "battleRoyaleExtra": "",
       "unlock": "쇠뇌 제작 (획득 아님)",
-      "note": "폭죽에도 유도, 발사체 증가(궁수 시너지 최종 효과), 분열, 튕김 등 다 적용되게 해줘"
+      "note": "폭죽에도 유도, 발사체 증가(궁수 시너지 최종 효과), 분열, 튕김 등 다 적용되게 해줘",
+      "bossRaidExcluded": true
     },
     {
       "id": "steady_pick_2",
@@ -1746,7 +1754,8 @@
         "enchanter"
       ],
       "battleRoyale": false,
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "swift_wolf",
@@ -1854,7 +1863,8 @@
         "blacksmith"
       ],
       "battleRoyale": false,
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "pickaxe_mastery",
@@ -2065,7 +2075,8 @@
         "race"
       ],
       "battleRoyale": false,
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "creeper_heart",
@@ -2076,7 +2087,8 @@
         "race"
       ],
       "battleRoyale": false,
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "golem_body",
@@ -2299,7 +2311,8 @@
         "cheat"
       ],
       "battleRoyale": false,
-      "battleRoyaleExtra": "전투 중일 경우 한 번 띄운 상태창은 전투가 종료될 때까지 유지됩니다."
+      "battleRoyaleExtra": "전투 중일 경우 한 번 띄운 상태창은 전투가 종료될 때까지 유지됩니다.",
+      "bossRaidExcluded": true
     },
     {
       "id": "wandering_bard",
@@ -2732,7 +2745,8 @@
       ],
       "battleRoyale": false,
       "description": "마지막으로 피해를 입힌 대상이 최대 10초 동안 발광합니다.",
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "trapper",
@@ -2745,7 +2759,8 @@
       "battleRoyale": false,
       "description": "덫을 3개 획득하고 덫 제작법을 획득합니다. (5, 7, 9번칸에 철 주괴, 8번 칸에 철 조각 → 덫 2개)\n설치된 덫을 밟은 몹 및 플레이어는 3초 동안 움직이지 못합니다. 발동한 덫은 파괴됩니다.",
       "battleRoyaleExtra": "",
-      "note": "본인도 밟을 수 있음"
+      "note": "본인도 밟을 수 있음",
+      "bossRaidExcluded": true
     },
     {
       "id": "taxidermist",
@@ -2781,7 +2796,8 @@
       "battleRoyale": false,
       "description": "보이지 않는 압력판 폭탄을 하나 획득하고 제작법도 습득합니다. (제작법: TNT 위에 아무 압력판)\n설치한 사람에게만 위치가 보이며, 다른 생명체가 밟으면 폭발합니다. 블록은 부서지지 않습니다. (최대 3개)",
       "battleRoyaleExtra": "",
-      "note": "저기 괄호 안에 m을 제작법 설정해서 적어줘."
+      "note": "저기 괄호 안에 m을 제작법 설정해서 적어줘.",
+      "bossRaidExcluded": true
     },
     {
       "id": "grappling_hook",
@@ -3041,7 +3057,8 @@
       ],
       "battleRoyale": false,
       "description": "물 양동이 2개와 빈 양동이 1개를 얻습니다.",
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "arrow_supply",
@@ -3085,7 +3102,8 @@
       ],
       "battleRoyale": false,
       "description": "사다리·덩굴을 오르는 속도 2배",
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "harvest_hand",
@@ -3206,7 +3224,8 @@
       ],
       "battleRoyale": false,
       "description": "방패로 공격을 막으면 공격자에게 2의 피해를 입힙니다.",
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "crouch_leap",
@@ -3228,7 +3247,8 @@
       ],
       "battleRoyale": false,
       "description": "바닐라 경험치 구슬 획득량 +50%, 증강 경험치 획득량 +25%",
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "turtle_guard",
@@ -3310,7 +3330,8 @@
       ],
       "battleRoyale": false,
       "description": "대상별 첫 공격의 피해가 20% 증가합니다. 전투 종료 시 초기화됩니다.",
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "survival_instinct",
@@ -3592,7 +3613,8 @@
       ],
       "battleRoyale": false,
       "description": "체력이 50% 이하인 적이 나에게만 발광해 보입니다.",
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "blood_feast",
@@ -3687,7 +3709,8 @@
       ],
       "battleRoyale": false,
       "description": "높이 5 이상에서 낙하할 때 중력이 강해집니다. 낙하 피해 -30%",
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "mace_mastery",
@@ -3720,7 +3743,8 @@
       ],
       "battleRoyale": false,
       "description": "블록 설치 거리 +1",
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "scaffold_master",
@@ -3731,7 +3755,8 @@
       ],
       "battleRoyale": false,
       "description": "비계와 사다리를 설치해도 줄어들지 않습니다.",
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "instant_fort",
@@ -3754,7 +3779,8 @@
       ],
       "battleRoyale": false,
       "description": "꿀병을 마시면 해로운 효과를 모두 지우고 재생 I를 5초 동안 얻습니다.",
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "special_stew",
@@ -3765,7 +3791,8 @@
       ],
       "battleRoyale": false,
       "description": "수상한 스튜 2개 획득, 수상한 스튜가 이로운 효과만 줍니다.",
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "banquet",
@@ -3879,7 +3906,8 @@
       "battleRoyale": false,
       "description": "박쥐 소환수 2마리가 주변을 날며 근처 적을 발광시킵니다.\n\n박쥐는 사망 시 60초 후 부활합니다.",
       "battleRoyaleExtra": "",
-      "note": "주변을 날아다니는 범위가 너무 좁아. 좀 더 멀리 나갈 수 있게 해줘. 벽에 낌 피해(질식 피해)를 받지 않게 해줘."
+      "note": "주변을 날아다니는 범위가 너무 좁아. 좀 더 멀리 나갈 수 있게 해줘. 벽에 낌 피해(질식 피해)를 받지 않게 해줘.",
+      "bossRaidExcluded": true
     },
     {
       "id": "vex_pact",
@@ -4030,7 +4058,8 @@
       "synergies": [],
       "battleRoyale": true,
       "description": "3초 동안 움직이지 않으면 이름표가 숨겨집니다.",
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "supply_drop",
@@ -4095,7 +4124,8 @@
       "synergies": [],
       "battleRoyale": false,
       "battleRoyaleExtra": "",
-      "unlock": "낙하 피해로 최대 체력에서 체력 1 달성"
+      "unlock": "낙하 피해로 최대 체력에서 체력 1 달성",
+      "bossRaidExcluded": true
     },
     {
       "id": "drowning",
@@ -4256,7 +4286,8 @@
         "guardian"
       ],
       "battleRoyale": true,
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "tourniquet",
@@ -4368,7 +4399,8 @@
         "gourmet"
       ],
       "battleRoyale": true,
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "nimble_retreat",
@@ -4678,7 +4710,8 @@
       "battleRoyale": true,
       "battleRoyaleExtra": "",
       "unlock": "방패로 피해 500 막기",
-      "note": "방패 내구도가 닳지 않는 현상이 있음. 방패로 막은 피해 계산에 방어력 방어 강도, 피해 감소율 등등이 적용되지 않고 순수 감소전 딜로 들어가서 조건이 금방 깨져."
+      "note": "방패 내구도가 닳지 않는 현상이 있음. 방패로 막은 피해 계산에 방어력 방어 강도, 피해 감소율 등등이 적용되지 않고 순수 감소전 딜로 들어가서 조건이 금방 깨져.",
+      "bossRaidExcluded": true
     },
     {
       "id": "sans",
@@ -4712,7 +4745,8 @@
         "swordsman"
       ],
       "battleRoyale": false,
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "conductor",
@@ -4767,7 +4801,8 @@
         "archer"
       ],
       "battleRoyale": false,
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "reflect_veil",
@@ -4787,7 +4822,8 @@
         "crusher"
       ],
       "battleRoyale": false,
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "quake_step",
@@ -5030,7 +5066,8 @@
       ],
       "battleRoyale": false,
       "battleRoyaleExtra": "",
-      "note": "띄운 뒤 낙하 피해는 시전자 피해로"
+      "note": "띄운 뒤 낙하 피해는 시전자 피해로",
+      "bossRaidExcluded": true
     },
     {
       "id": "guard_stance",

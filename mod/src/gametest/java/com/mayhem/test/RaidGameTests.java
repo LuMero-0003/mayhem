@@ -102,14 +102,14 @@ public class RaidGameTests {
 		helper.succeed();
 	}
 
-	/** 배틀로얄 풀 321개 중 야생 요소·전제가 있는 68개를 뺀 253개 */
+	/** 배틀로얄 풀 321개 중 야생 요소·전제가 있거나 보스전에서 쓸모없는 105개를 뺀 216개 */
 	@GameTest
-	public void raidPoolHas253Augments(GameTestHelper helper) {
+	public void raidPoolHas216Augments(GameTestHelper helper) {
 		List<AugmentDefinition> br = AugmentRegistry.lookup(helper.getLevel().getServer()).listElements()
 				.filter(h -> h.key().identifier().getNamespace().equals("mayhem") && !h.key().identifier().equals(AugmentService.NO_AUGMENT))
 				.map(h -> h.value()).filter(d -> d.mode().allows(true)).toList();
 		long raid = br.stream().filter(AugmentDefinition::bossRaid).count();
-		check(helper, br.size() == 321 && raid == 253, "battle royale " + br.size() + ", raid " + raid);
+		check(helper, br.size() == 321 && raid == 216, "battle royale " + br.size() + ", raid " + raid);
 		helper.succeed();
 	}
 
@@ -137,8 +137,8 @@ public class RaidGameTests {
 		check(helper, brOnly, "battle royale augments are shared");
 		player.setAttached(ModAttachments.PLAYER_AUGMENTS, PlayerAugmentData.EMPTY);
 		player.setAttached(ModAttachments.PLAYER_AUGMENTS, AugmentService.data(player)
-				.withSeen(java.util.Set.of(com.mayhem.Mayhem.id("ore_god"), com.mayhem.Mayhem.id("long_reach"))));
-		check(helper, AugmentService.graveyardPool(player).equals(List.of(com.mayhem.Mayhem.id("long_reach"))),
+				.withSeen(java.util.Set.of(com.mayhem.Mayhem.id("ore_god"), com.mayhem.Mayhem.id("long_reach"), com.mayhem.Mayhem.id("sturdy_heart"))));
+		check(helper, AugmentService.graveyardPool(player).equals(List.of(com.mayhem.Mayhem.id("sturdy_heart"))),
 				"graveyard " + AugmentService.graveyardPool(player));
 		lobby(server);
 		helper.succeed();
@@ -148,6 +148,50 @@ public class RaidGameTests {
 		AugmentDefinition def = AugmentRegistry.get(server, id).orElseThrow();
 		check(helper, def.bossRaid() && def.mode().allows(true), id + " must not appear in a raid");
 		return def.mode() == AugmentDefinition.Mode.BATTLE_ROYALE;
+	}
+
+	/** 파성거인에게만 쓸모없는 증강은 이 보스와 싸울 때만 빠진다. 다른 보스전에는 나온다 */
+	@GameTest
+	public void giantLeavesOutAugmentsUselessAgainstIt(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 1);
+		MinecraftServer server = helper.getLevel().getServer();
+		List<Identifier> out = com.mayhem.raid.BossRegistry.get(server, GIANT).orElseThrow().immunity().excludedAugments();
+		for (String name : List.of("reflect_veil", "poison_flask", "lethal_wound", "armor_shred", "cleave")) {
+			check(helper, out.contains(com.mayhem.Mayhem.id(name)), name + " is listed");
+		}
+		for (Identifier id : out) {
+			check(helper, AugmentRegistry.get(server, id).orElseThrow().bossRaid(), id + " stays in the raid pool for other bosses");
+		}
+		check(helper, players.getFirst().getArmorValue() == 0, "no armor to ignore");
+		ServerPlayer hunter = players.get(1);
+		java.util.Set<Identifier> seen = new java.util.HashSet<>(out);
+		seen.add(com.mayhem.Mayhem.id("sturdy_heart"));
+		hunter.setAttached(ModAttachments.PLAYER_AUGMENTS, AugmentService.data(hunter).withSeen(seen));
+		check(helper, AugmentService.graveyardPool(hunter).equals(List.of(com.mayhem.Mayhem.id("sturdy_heart"))),
+				"graveyard " + AugmentService.graveyardPool(hunter));
+		for (AugmentTier tier : List.of(AugmentTier.IRON, AugmentTier.GOLD, AugmentTier.DIAMOND)) {
+			hunter.setAttached(ModAttachments.PLAYER_AUGMENTS, PlayerAugmentData.EMPTY);
+			for (Identifier id : AugmentService.grantRandom(hunter, Optional.of(tier), 40)) {
+				check(helper, !out.contains(id), id + " drawn against the giant");
+			}
+		}
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 숨겨진 조건을 채워도 보스전에서 뺀 증강은 열리지 않는다 */
+	@GameTest
+	public void excludedEmeraldNeverUnlocks(GameTestHelper helper) {
+		MinecraftServer server = helper.getLevel().getServer();
+		GameState state = raid(server);
+		ServerPlayer player = player(helper);
+		state.start();
+		com.mayhem.augment.EmeraldUnlocks.tick(player);
+		player.awardStat(com.mayhem.augment.UnlockStats.FALL_TO_ONE, 1);
+		com.mayhem.augment.EmeraldUnlocks.tick(player);
+		check(helper, com.mayhem.augment.EmeraldUnlocks.progress(player).unlocked().isEmpty(), "nothing unlocked");
+		lobby(server);
+		helper.succeed();
 	}
 
 	/** 채울 수 없는 시너지는 보이지 않고, 뺀 단계는 켜지지 않는다 */
@@ -1286,7 +1330,7 @@ public class RaidGameTests {
 		helper.succeed();
 	}
 
-	/** 시간 감속은 20% 둔화, 시간정지는 0.5초 기절로 바뀐다. 덫도 군중 제어다. */
+	/** 시간 감속은 40% 둔화, 시간정지는 1초 기절로 바뀌고 20초 동안 다시 걸리지 않는다. 덫도 군중 제어다. */
 	@GameTest
 	public void timeZonesAndTrapsAreControl(GameTestHelper helper) {
 		List<ServerPlayer> players = fightRaid(helper, 1);
@@ -1294,15 +1338,22 @@ public class RaidGameTests {
 		double speed = boss.getAttributeValue(Attributes.MOVEMENT_SPEED);
 		BossGuard.inTimeZone(boss, false);
 		tickRaid(helper, 1);
-		check(helper, Math.abs(boss.getAttributeValue(Attributes.MOVEMENT_SPEED) - speed * 0.8) < 1e-6, "20% slower");
+		check(helper, Math.abs(boss.getAttributeValue(Attributes.MOVEMENT_SPEED) - speed * 0.6) < 1e-6, "40% slower");
 		tickRaid(helper, 2);
 		check(helper, boss.getAttributeValue(Attributes.MOVEMENT_SPEED) == speed, "back outside the zone");
 		BossGuard.inTimeZone(boss, true);
-		tickRaid(helper, 9);
-		check(helper, BossGuard.stunned(boss), "half a second");
+		tickRaid(helper, 19);
+		check(helper, BossGuard.stunned(boss), "one second");
 		BossGuard.inTimeZone(boss, true);
 		tickRaid(helper, 1);
 		check(helper, !BossGuard.stunned(boss), "a lasting zone does not keep the boss stunned");
+		tickRaid(helper, 399);
+		BossGuard.inTimeZone(boss, true);
+		check(helper, !BossGuard.stunned(boss), "several hunters cannot chain it");
+		tickRaid(helper, 1);
+		BossGuard.inTimeZone(boss, true);
+		check(helper, BossGuard.stunned(boss), "again after 20 seconds");
+		tickRaid(helper, 21);
 		var trap = com.mayhem.Mayhem.id("trap");
 		com.mayhem.combat.TimedModifiers.apply(boss, Attributes.MOVEMENT_SPEED, trap, -1,
 				net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL, 60);

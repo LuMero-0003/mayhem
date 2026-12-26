@@ -1,5 +1,6 @@
 {
   "tier": "emerald",
+  "boss_raid": false,
   "tags": [
     "archer"
   ],

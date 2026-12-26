@@ -57,7 +57,7 @@
 - 증강 경험치·자연 몹·날씨·시간 변화는 없다.
 
 ### 4.2 증강 풀 [결정]
-배틀로얄에서 나오는 321개 중 **68개를 빼고 253개**를 쓴다. 상점·주사위·꾸러미·거울상·폴리모프·묘지에서도 똑같이 뺀다.
+배틀로얄에서 나오는 321개 중 **105개를 빼고 216개**를 쓴다(보스마다 더 빼는 것은 아래). 상점·주사위·꾸러미·거울상·폴리모프·묘지에서도 똑같이 뺀다.
 
 - **채굴·자원 17:** `fever_time` `ore_god` `pickaxe_mastery` `pickaxe_upgrade` `steady_pick` `steady_pick_2` `steady_pick_3` `burning_pick` `diamond_detector` `vein_nuker` `mine_king` `midas_touch` `steel` `chop_tree` `forest_spirit` `fertile_ground` `lucky_charm`
 - **몹 사냥·탐험 7:** `hunting_instinct` `taxidermist` `undead_legion` `battle_forging` `collector` `esp` `scout`
@@ -68,6 +68,9 @@
 - **처치해야 발동 7:** `blood_feast` `spoils_absorb` `time_thief` `requiem` `wolf_pack` `hand_wraps` `thrill_of_hunt`
 - **증강 레벨 전제 1:** `late_bloomer`(2026-12-25 추가 제외)
 - **밸런스 1:** `sans`(보스 공격을 99% 회피)
+
+- **보스전에서 쓸모없는 증강 37(2026-12-26 추가 제외):** `bat_scouts`, `blood_scent`, `bricklayer`, `bucket_set`, `camouflage`, `crushing_blow`, `enchant_hack`, `heavy_landing`, `hearty_bite`, `honey_jar`, `ladder_master`, `landmine`, `long_reach`, `scaffold_master`, `special_stew`, `spider_legs`, `spring_legs`, `vital_guard`, `arrow_collector`, `first_strike`, `leap_of_faith`, `material_pouch`, `shield_counter`, `shield_cut`, `status_window`, `tracker_eye`, `trapper`, `uppercut`, `volcano_born`, `xp_amplifier`, `xp_payback`, `creeper_heart`, `potion_infusion`, `crossbowman`, `perfect_guard`, `superhero_landing`, `trash_to_treasure`
+- **파성거인에게만 쓸모없는 증강 22:** 보스 정의의 `excluded_augments`. 이 보스와 싸울 때만 나오지 않고 다른 보스전에는 나온다.
 
 증강 JSON에 `boss_raid: false`를 두어 관리하고, 편집기에 "보스전 제외" 체크박스를 넣는다. 새 증강은 기본으로 포함된다.
 
@@ -156,7 +159,7 @@
 
 ### 5.6 보스에게만 필요한 보호
 - **무적 시간:** 바닐라는 한 번 맞으면 약 0.5초 동안 다른 피해를 무시한다. 여러 명이 때리면 대부분 사라지므로, 보스는 **때린 사람마다 따로** 계산한다.
-- **군중 제어:** 구속·실명·빙결·물 감옥·끌어당김은 지속시간과 세기 70% 감소. 같은 종류는 끝난 뒤 8초 동안 다시 걸리지 않는다. 시간정지는 0.5초 멈춤, 시간 감속은 20% 둔화로 바뀐다 [임시].
+- **군중 제어:** 구속·실명·빙결·물 감옥·끌어당김은 지속시간과 세기 70% 감소. 같은 종류는 끝난 뒤 8초 동안 다시 걸리지 않는다. 시간정지는 1초 기절(하던 공격 취소, 끝난 뒤 20초 동안 다시 걸리지 않음), 시간 감속은 40% 둔화로 바뀐다 [임시].
 - **밀치기·띄우기·끌기:** 면역(물살·낚싯줄 포함). 중력장처럼 끌어당기는 범위 안에서는 느려지기만 한다(파성거인 50%, 보스마다 정함).
 - **페이즈 전환(2026-12-26):** 하던 공격이 끊기고 디버프와 스킬 쿨다운이 모두 풀린다. 4초 동안 무적이지만 움직이거나 공격할 수 없다. 16칸 안의 토벌대는 밀치기 저항과 상관없이 날아간다(피해 없음).
 - **컷씬(2026-12-26):** 시작 5.5초, 봉인 해제 3.7초, 페이즈 전환 4초(무적 시간과 같음), 보스 패배 5.5초, 보스 승리 5초. 그동안 아무도 조작하거나 다치지 않고, 결과 화면은 끝난 뒤에 열린다.
@@ -291,7 +294,7 @@ L_Ender's Cataclysm의 보스들을 보고 **표현 방식만** 참고했다. �
 기술 시험에서 하나라도 막히면 설계를 먼저 고친다.
 
 ## 10. 확인 방법
-- 서버 GameTest: 흐름 전환, 승패(동시 사망·접속 끊김·시간 초과), 인원 보정 표, 증강 풀 253개, 때린 사람별 무적 시간, 군중 제어 저항, 잘못된 조준 지점 거부, 맵 블록 보호, 맵 배치·삭제.
+- 서버 GameTest: 흐름 전환, 승패(동시 사망·접속 끊김·시간 초과), 인원 보정 표, 증강 풀 216개, 때린 사람별 무적 시간, 군중 제어 저항, 잘못된 조준 지점 거부, 맵 블록 보호, 맵 배치·삭제.
 - 클라이언트 GameTest: 탑뷰 진입·해제, 채팅을 열었을 때 입력 정지, 보스 HUD.
 - 사람이 봐야 하는 것: 조작감, 예고 표시의 읽기 쉬움, 인원수별 균형. 봇은 움직이지 않으므로 균형 확인에는 실제 플레이어가 필요하다.
 

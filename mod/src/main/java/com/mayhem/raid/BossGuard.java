@@ -47,10 +47,11 @@ public final class BossGuard {
 	public static final float CONTROL_SCALE = 0.3F;
 	/** 같은 종류가 끝난 뒤 다시 걸리지 않는 시간 */
 	public static final int CONTROL_IMMUNE = 160;
-	/** 시간정지 대신 받는 기절 */
-	public static final int TIME_STOP_STUN = 10;
+	/** 시간정지 대신 받는 기절. 하던 공격도 취소되므로 짧게, 여럿이 이어서 쓰지 못하게 다시 걸리기까지 길게 둔다(2026-12-26) */
+	public static final int TIME_STOP_STUN = 20;
+	public static final int TIME_STOP_IMMUNE = 400;
 	/** 시간 감속 대신 받는 둔화 */
-	public static final double TIME_SLOW = 0.2;
+	public static final double TIME_SLOW = 0.4;
 	/** 체력 비율 피해의 한도(최대 체력 대비) */
 	public static final float RATIO_CAP = 0.01F;
 
@@ -123,7 +124,7 @@ public final class BossGuard {
 		}
 		BossDefinition def = BossBody.definition();
 		if (def != null && AugmentDamage.current() == null
-				&& source.typeHolder().unwrapKey().filter(key -> def.immuneDamage().contains(key.identifier())).isPresent()) {
+				&& source.typeHolder().unwrapKey().filter(key -> def.immunity().damage().contains(key.identifier())).isPresent()) {
 			return false;
 		}
 		if (AugmentDamage.current() != null || Bleed.ticking()) {
@@ -241,6 +242,7 @@ public final class BossGuard {
 		if (!stop) {
 			slowedUntil = now + 2;
 		} else if (controlTicks(boss, "time_stop", 40) > 0) {
+			CONTROL.put("time_stop", now + TIME_STOP_STUN + TIME_STOP_IMMUNE);
 			stun(boss, TIME_STOP_STUN);
 		}
 	}
@@ -258,7 +260,7 @@ public final class BossGuard {
 	/** 보스에게 붙을 상태 효과. 붙지 않으면 null */
 	public static @Nullable MobEffectInstance effect(ServerPlayer boss, MobEffectInstance effect, @Nullable Entity source) {
 		BossDefinition def = BossBody.definition();
-		if (def != null && effect.getEffect().unwrapKey().filter(key -> def.immuneEffects().contains(key.identifier())).isPresent()) {
+		if (def != null && effect.getEffect().unwrapKey().filter(key -> def.immunity().effects().contains(key.identifier())).isPresent()) {
 			return null;
 		}
 		if (source == boss || effect.getEffect().value().getCategory() != MobEffectCategory.HARMFUL) {

@@ -1,5 +1,6 @@
 {
   "tier": "diamond",
+  "boss_raid": false,
   "tags": [
     "alchemist",
     "enchanter"

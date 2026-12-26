@@ -130,6 +130,7 @@ public final class EmeraldUnlocks {
 			AugmentDefinition def = holder.value();
 			Identifier id = holder.key().identifier();
 			if (def.tier() != AugmentTier.EMERALD || def.unlock().isEmpty() || !def.mode().allows(battleRoyale)
+					|| !com.mayhem.raid.BossRaid.allows(server, id, def)
 					|| unlocked.contains(id) || AugmentService.data(player).stacks(id) > 0
 					|| (claims != null && claims.claims.containsKey(id.toString()))) {
 				continue;

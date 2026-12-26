@@ -722,7 +722,7 @@ public final class AugmentService {
 		return data.seen().stream()
 				.filter(id -> data.stacks(id) == 0 && !id.equals(NO_AUGMENT) && !AugmentBans.banned(server, id))
 				.filter(id -> AugmentRegistry.get(server, id).map(def -> def.tier() != AugmentTier.EMERALD && !def.exclusive()
-						&& def.mode().allows(battleRoyale) && (def.bossRaid() || !GameState.get(server).bossRaid())
+						&& def.mode().allows(battleRoyale) && com.mayhem.raid.BossRaid.allows(server, id, def)
 						&& (!def.teamOnly() || teamGame(server))
 						&& def.effects().stream().noneMatch(e -> e instanceof com.mayhem.augment.effect.GraveyardEffect))
 						.orElse(false))
@@ -794,7 +794,7 @@ public final class AugmentService {
 	private static boolean drawable(MinecraftServer server, PlayerAugmentData data, Holder.Reference<AugmentDefinition> holder) {
 		if (holder.key().identifier().equals(NO_AUGMENT) || holder.value().exclusive()
 				|| AugmentBans.banned(server, holder.key().identifier())
-				|| GameState.get(server).bossRaid() && !holder.value().bossRaid()) {
+				|| !com.mayhem.raid.BossRaid.allows(server, holder.key().identifier(), holder.value())) {
 			return false;
 		}
 		// 초반 전용: 증강 레벨(대기만성)·게임 진행 시간(초심자의 행운)

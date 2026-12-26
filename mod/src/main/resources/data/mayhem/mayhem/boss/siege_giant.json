@@ -5,6 +5,14 @@
   "damage_taken": 1.0,
   "immune_effects": ["minecraft:poison", "mayhem:bleeding", "mayhem:water_prison"],
   "immune_damage": ["minecraft:drown"],
+  "excluded_augments": [
+    "mayhem:armor_shred", "mayhem:blade_ward", "mayhem:blaze_human", "mayhem:bomb_squad",
+    "mayhem:chain_lightning", "mayhem:cleave", "mayhem:exorcist", "mayhem:fire_extinguisher",
+    "mayhem:guardian_orbs", "mayhem:inner_force", "mayhem:instant_fort", "mayhem:lethal_wound",
+    "mayhem:piercing_thrust", "mayhem:poison_blade", "mayhem:poison_flask", "mayhem:portable_cover",
+    "mayhem:quake_step", "mayhem:reflect_veil", "mayhem:stab", "mayhem:static_charge",
+    "mayhem:tourniquet", "mayhem:vine_snare"
+  ],
   "cold_taken": 2.0,
   "parts": { "head": 1.2, "core": 1.5, "torso": 1.0, "back": 1.3, "leg": 0.8, "arm": 0.6 },
   "projectiles": { "taken": 0.5, "weak": ["back", "core"] },

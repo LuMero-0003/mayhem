@@ -1,5 +1,6 @@
 {
   "tier": "gold",
+  "boss_raid": false,
   "tags": [
     "weak_point",
     "assassin"
