@@ -4,6 +4,7 @@ import com.mayhem.game.ClearService;
 import com.mayhem.pet.TamerBonus;
 import com.mayhem.raid.BossGuard;
 import com.mayhem.raid.RaidTeams;
+import com.mayhem.raid.boss.DragonCrystal;
 import java.util.Comparator;
 import java.util.UUID;
 import net.minecraft.server.level.ServerPlayer;
@@ -27,6 +28,9 @@ public final class Targets {
 
 	public static boolean canHit(ServerPlayer attacker, LivingEntity e) {
 		if (e == attacker || !e.isAlive() || e.isSpectator() || e instanceof ArmorStand) {
+			return false;
+		}
+		if (e instanceof DragonCrystal && BossGuard.isBoss(attacker)) {
 			return false;
 		}
 		boolean pvp = ClearService.pvpNow(attacker.level().getServer());

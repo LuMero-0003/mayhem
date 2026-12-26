@@ -135,6 +135,7 @@ public final class DragonRig extends BossRig {
 			}
 			case BossAction.RUSH -> glide(1, age);
 			case BossAction.RUSH + BossAction.END -> glide(1 - smooth(t / RECOVER), age);
+			case EnderDragon.CRYSTAL -> roar(smooth(t / 8) * (1 - smooth((t - hit) / RECOVER)), age);
 			case INHALE -> breath(-0.55F * smooth(t / hit), 0);
 			case EnderDragon.BREATH -> breath(-0.55F * (1 - smooth(t / 4)) + 0.12F * smooth(t / 4), 0.05F * Mth.sin(age * 1.9F));
 			case EnderDragon.BREATH + BossAction.END -> breath(0.12F * (1 - smooth(t / RECOVER)), 0);

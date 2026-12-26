@@ -19,6 +19,7 @@ import com.mayhem.augment.AugmentService;
 import com.mayhem.augment.ModAttributes;
 import com.mayhem.combat.DamageHooks;
 import com.mayhem.combat.KeraunosBolt;
+import com.mayhem.combat.Targets;
 import com.mayhem.game.GameState;
 import com.mayhem.raid.Arena;
 import com.mayhem.raid.ArenaDefinition;
@@ -27,14 +28,20 @@ import com.mayhem.raid.BossDefinition;
 import com.mayhem.raid.BossGuard;
 import com.mayhem.raid.BossInput;
 import com.mayhem.raid.BossParts;
+import com.mayhem.raid.BossRaid;
 import com.mayhem.raid.BossRegistry;
 import com.mayhem.raid.BossRig;
 import com.mayhem.raid.BreathPatches;
 import com.mayhem.raid.FixedDamage;
+import com.mayhem.raid.RaidPhase;
+import com.mayhem.raid.RaidSettings;
 import com.mayhem.raid.RaidState;
+import com.mayhem.raid.RaidTeams;
 import com.mayhem.raid.RaidTestAccess;
 import com.mayhem.raid.Telegraph;
 import com.mayhem.raid.Telegraphs;
+import com.mayhem.raid.boss.DragonCrystal;
+import com.mayhem.raid.boss.EndCrystals;
 import com.mayhem.raid.boss.EnderDragon;
 import com.mayhem.raid.boss.SiegeGiant;
 import com.mojang.serialization.JsonOps;
@@ -52,13 +59,17 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.animal.wolf.Wolf;
 import net.minecraft.world.entity.projectile.arrow.Arrow;
 import net.minecraft.world.entity.projectile.arrow.ThrownTrident;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /** 엔더 드래곤과, 그것을 위해 보스마다 다르게 만든 공통 규칙. */
@@ -726,6 +737,223 @@ public class DragonGameTests {
 		tickRaid(helper, 46);
 		check(helper, right.getDeltaMovement().x > 1.5 && left.getDeltaMovement().x < -1.5 && Math.abs(middle.getDeltaMovement().x) > 1.5
 				&& Math.abs(right.getDeltaMovement().z) < 0.1, "pushed aside, " + right.getDeltaMovement() + ", " + left.getDeltaMovement() + ", " + middle.getDeltaMovement());
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 결전 시간이 넉넉한 판(시험용은 10초 뒤 붕괴한다) */
+	private static List<ServerPlayer> longFight(GameTestHelper helper, int hunters) {
+		List<ServerPlayer> players = fightRaid(helper, hunters, DRAGON);
+		RaidState state = RaidState.get(helper.getLevel().getServer());
+		RaidSettings fast = state.settings();
+		state.setSettings(new RaidSettings(fast.pickSeconds(), fast.sealSeconds(), 900, fast.collapseSeconds(), fast.lives(),
+				fast.respawnSeconds(), fast.startTokens(), fast.startFragments(), fast.healthPercent(), fast.damagePercent()));
+		ready(players.getFirst());
+		return players;
+	}
+
+	/** 수정을 떨어뜨리고 바닥에 박힐 때까지 */
+	private static List<DragonCrystal> drop(GameTestHelper helper, ServerPlayer boss, double x, double z) {
+		EndCrystals.drop(boss, boss.position().add(x, 0, z), BossBody.stage(boss));
+		tickRaid(helper, 24);
+		return EndCrystals.alive();
+	}
+
+	private static boolean hit(DragonCrystal crystal, ServerPlayer hunter) {
+		return crystal.hurtServer(hunter.level(), hunter.damageSources().playerAttack(hunter), 1);
+	}
+
+	/** 한 사람이 10 tick마다 한 대씩 다섯 대 */
+	private static void breakCrystals(GameTestHelper helper, ServerPlayer hunter, DragonCrystal... crystals) {
+		for (int i = 1; i <= 5; i++) {
+			for (DragonCrystal crystal : crystals) {
+				check(helper, crystal.isAlive() && hit(crystal, hunter), "stands until the fifth hit, hit " + i);
+			}
+			if (i < 5) {
+				tickRaid(helper, 10);
+			}
+		}
+		for (DragonCrystal crystal : crystals) {
+			check(helper, crystal.isRemoved(), "five hits break it");
+		}
+	}
+
+	@GameTest
+	public void crystalsStayUntilBroken(GameTestHelper helper) {
+		List<ServerPlayer> players = longFight(helper, 1);
+		ServerPlayer boss = players.getFirst();
+		ServerPlayer hunter = players.get(1);
+		LivingEntity under = target(boss, 5, 15);
+		boss.setHealth(2500);
+		press(boss, 2, 0, 15);
+		check(helper, lost(helper, 25, under)[0] == 10, "falls on whoever stays");
+		List<DragonCrystal> crystals = EndCrystals.alive();
+		check(helper, crystals.size() == 2, "two crystals, got " + crystals.size());
+		float health = boss.getHealth();
+		tickRaid(helper, 400);
+		check(helper, EndCrystals.alive().size() == 2, "still there after 20 seconds");
+		// 2700 x 0.05% x 2개 x 20초
+		check(helper, Math.abs(boss.getHealth() - health - 54) < 4, "healed " + (boss.getHealth() - health));
+		health = boss.getHealth();
+		breakCrystals(helper, hunter, crystals.get(0));
+		check(helper, !BossGuard.stunned(boss) && health - boss.getHealth() > 20, "1% each, less what they heal meanwhile, no fall yet, " + (health - boss.getHealth()));
+		breakCrystals(helper, hunter, crystals.get(1));
+		check(helper, EndCrystals.alive().isEmpty() && BossGuard.stunned(boss), "falls when the last one breaks");
+		tickRaid(helper, 81);
+		check(helper, !BossGuard.stunned(boss), "for four seconds");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 한 사람은 0.5초에 한 대, 소환수는 주인의 몫. 보스와 주인 없는 피해는 세지 않는다 */
+	@GameTest
+	public void oneHitPerPersonHalfSecond(GameTestHelper helper) {
+		List<ServerPlayer> players = longFight(helper, 2);
+		ServerPlayer boss = players.getFirst();
+		DragonCrystal crystal = drop(helper, boss, 0, 15).getFirst();
+		for (int i = 0; i < 3; i++) {
+			hit(crystal, players.get(1));
+		}
+		check(helper, crystal.hits() == 4, "one of three, left " + crystal.hits());
+		hit(crystal, players.get(2));
+		check(helper, crystal.hits() == 3, "another person counts, left " + crystal.hits());
+		Wolf wolf = EntityTypes.WOLF.create(boss.level(), EntitySpawnReason.COMMAND);
+		wolf.tame(players.get(1));
+		crystal.hurtServer(boss.level(), boss.damageSources().mobAttack(wolf), 4);
+		check(helper, crystal.hits() == 3, "the wolf hits for its owner");
+		tickRaid(helper, 10);
+		crystal.hurtServer(boss.level(), boss.damageSources().mobAttack(wolf), 4);
+		check(helper, crystal.hits() == 2, "half a second later it counts, left " + crystal.hits());
+		tickRaid(helper, 10);
+		hit(crystal, boss);
+		crystal.hurtServer(boss.level(), boss.damageSources().generic(), 100);
+		check(helper, crystal.hits() == 2 && !Targets.canHit(boss, crystal) && Targets.canHit(players.get(1), crystal), "only the hunters");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void healingIsCapped(GameTestHelper helper) {
+		ServerPlayer boss = longFight(helper, 1).getFirst();
+		EndCrystals.drop(boss, boss.position().add(0, 0, 14), 0);
+		EndCrystals.drop(boss, boss.position().add(14, 0, 0), 0);
+		check(helper, drop(helper, boss, 0, -14).size() == 6, "six crystals");
+		boss.setHealth(2000);
+		tickRaid(helper, 100);
+		// 여섯이어도 셋의 몫: 2700 x 0.15% x 5초
+		check(helper, Math.abs(boss.getHealth() - 2020.25) < 0.1, "0.15% a second, " + boss.getHealth());
+		secondPhase(helper, boss);
+		boss.setHealth(boss.getMaxHealth() * 0.4995F);
+		tickRaid(helper, 60);
+		check(helper, Math.abs(boss.getHealth() - boss.getMaxHealth() / 2) < 0.01, "never back over half, " + boss.getHealth());
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void seventhCrystalMovesTheOldest(GameTestHelper helper) {
+		ServerPlayer boss = longFight(helper, 1).getFirst();
+		List<DragonCrystal> oldest = drop(helper, boss, 0, 14);
+		drop(helper, boss, 14, 0);
+		drop(helper, boss, 0, -14);
+		boss.setHealth(boss.getMaxHealth());
+		List<DragonCrystal> now = drop(helper, boss, -14, 0);
+		check(helper, now.size() == 6 && oldest.stream().allMatch(DragonCrystal::isRemoved), "the first two make room, " + now.size());
+		check(helper, boss.getHealth() == boss.getMaxHealth() && !BossGuard.stunned(boss), "nobody broke them");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 페이즈가 바뀌어도 남고, 바뀌는 동안 마지막 하나를 깨면 끝난 뒤에 추락한다 */
+	@GameTest
+	public void crystalsSurviveThePhase(GameTestHelper helper) {
+		List<ServerPlayer> players = longFight(helper, 1);
+		ServerPlayer boss = players.getFirst();
+		drop(helper, boss, 0, 14);
+		boss.setHealth(boss.getMaxHealth() * 0.49F);
+		tickRaid(helper, 1);
+		check(helper, BossGuard.shifting(boss) && EndCrystals.alive().size() == 2, "both still there");
+		breakCrystals(helper, players.get(1), EndCrystals.alive().toArray(DragonCrystal[]::new));
+		check(helper, BossGuard.shifting(boss) && !BossGuard.stunned(boss), "not during the change");
+		RaidTestAccess.skipCutscene(boss);
+		tickRaid(helper, 1);
+		check(helper, BossGuard.stunned(boss), "right after it");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 2페이즈: 셋이 광선으로 이어진다. 1초 뒤 켜지고, 여러 개에 닿아도 0.5초에 한 번 3 */
+	@GameTest
+	public void crystalBeamsHurtOnce(GameTestHelper helper) {
+		List<ServerPlayer> players = longFight(helper, 1);
+		ServerPlayer boss = players.getFirst();
+		secondPhase(helper, boss);
+		List<DragonCrystal> crystals = drop(helper, boss, 0, 15);
+		check(helper, crystals.size() == 3, "three crystals");
+		LivingEntity first = target(boss, 0, 0);
+		first.setPos(crystals.get(0).position().lerp(crystals.get(1).position(), 0.5));
+		LivingEntity second = target(boss, 0, 0);
+		second.setPos(crystals.get(1).position().lerp(crystals.get(2).position(), 0.5));
+		LivingEntity corner = target(boss, 0, 0);
+		corner.setPos(crystals.get(1).position());
+		float[] lost = lost(helper, 19, first, second, corner);
+		check(helper, lost[0] == 0 && lost[1] == 0 && lost[2] == 0, "a second to step out");
+		lost = lost(helper, 10, first, second, corner);
+		check(helper, lost[0] == 3 && lost[1] == 3 && lost[2] == 3, "3 each half second, two beams or one, " + lost[0] + ", " + lost[1] + ", " + lost[2]);
+		breakCrystals(helper, players.get(1), crystals.get(0));
+		lost = lost(helper, 10, first, second);
+		check(helper, lost[0] == 0 && lost[1] == 3, "only its own beams go out, " + lost[0] + " and " + lost[1]);
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 수정을 깨서 준 피해로도 이긴다 */
+	@GameTest
+	public void lastCrystalCanWin(GameTestHelper helper) {
+		List<ServerPlayer> players = longFight(helper, 1);
+		ServerPlayer boss = players.getFirst();
+		secondPhase(helper, boss);
+		List<DragonCrystal> crystals = drop(helper, boss, 0, 15);
+		boss.setHealth(1);
+		breakCrystals(helper, players.get(1), crystals.get(0));
+		tickRaid(helper, 1);
+		check(helper, !RaidTeams.fighting(helper.getLevel().getServer()) && EndCrystals.alive().isEmpty(), "the hunters win and the rest vanish");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 붕괴로 바닥이 사라지면 수정도 없어진다: 추락도 피해도 회복도 없다 */
+	@GameTest
+	public void collapsedCrystalsDoNotTopple(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 1, DRAGON);
+		ServerPlayer boss = ready(players.getFirst());
+		var state = RaidState.get(helper.getLevel().getServer());
+		check(helper, drop(helper, boss, 0, 38).size() == 2, "two at the edge");
+		boss.setHealth(2000);
+		while (state.phase() == RaidPhase.FIGHT) {
+			tickRaid(helper, 1);
+		}
+		check(helper, boss.getHealth() > 2000 && EndCrystals.alive().size() == 2, "they heal until the collapse");
+		float health = boss.getHealth();
+		tickRaid(helper, 90);
+		check(helper, EndCrystals.alive().isEmpty() && !BossGuard.stunned(boss) && boss.getHealth() == health, "gone with the ground, nothing else, " + boss.getHealth());
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 기둥·놓은 블록·맵 밖을 가리키면 가까운 빈 바닥 */
+	@GameTest
+	public void crystalsLandOnTheFloor(GameTestHelper helper) {
+		ServerPlayer boss = dragon(helper, 1);
+		var wall = planks(boss, -2, 2, 0, 1, 6, 10);
+		for (Vec3 at : List.of(new Vec3(0, 0, 8), new Vec3(11, 0, 11), new Vec3(0, 0, 80))) {
+			Vec3 spot = EndCrystals.spot(boss, boss.position().add(at), List.of());
+			AABB body = new AABB(spot.x - 0.8, spot.y + 0.01, spot.z - 0.8, spot.x + 0.8, spot.y + 2.2, spot.z + 0.8);
+			check(helper, spot.y == boss.getY() && !boss.level().getBlockCollisions(null, body).iterator().hasNext()
+					&& Arena.isProtected(boss.level(), BlockPos.containing(spot).below())
+					&& Math.hypot(spot.x - boss.getX(), spot.z - boss.getZ()) < BossRaid.EDGE_RADIUS, "on the free floor for " + at + ", " + spot);
+		}
+		check(helper, wall.stream().noneMatch(pos -> boss.level().getBlockState(pos).isAir()), "the blocks stay");
 		endRaid(helper);
 		helper.succeed();
 	}

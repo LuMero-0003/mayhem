@@ -1,0 +1,254 @@
+package com.mayhem.raid.boss;
+
+import com.mayhem.ServerMemory;
+import com.mayhem.raid.Arena;
+import com.mayhem.raid.BossBody;
+import com.mayhem.raid.BossGuard;
+import com.mayhem.raid.BossRaid;
+import com.mayhem.raid.FixedDamage;
+import com.mayhem.raid.RaidPhase;
+import com.mayhem.raid.RaidState;
+import com.mayhem.raid.RaidTeams;
+import com.mayhem.raid.Telegraph;
+import com.mayhem.raid.Telegraphs;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * 전장의 엔드 수정({@link DragonCrystal}) 전체. 부수기 전까지 남아 보스를 회복시키고, 토벌대가 모두 깨면 보스가 추락한다.
+ * 시간은 보스전 tick으로 센다. 수치는 모두 임시.
+ */
+public final class EndCrystals {
+	private static final int DROP_TICKS = EnderDragon.CRYSTAL_TICKS;
+	private static final float DROP_RADIUS = 4;
+	private static final float DROP_DAMAGE = 10;
+	/** 커서에서 떨어지는 거리: 1페이즈는 양옆, 2페이즈는 둘레 */
+	private static final double SIDE = 5;
+	private static final double AROUND = 6;
+	private static final int MAX = 6;
+	/** 수정 하나당 초당 회복(최대 체력 대비)과 몇 개가 있어도 넘지 않는 한도 */
+	private static final float HEAL = 0.0005F;
+	private static final float HEAL_CAP = 0.0015F;
+	/** 한 사람이 다시 한 대로 세기까지 */
+	private static final int HIT_GAP = 10;
+	/** 하나 깨질 때 보스가 받는 피해(최대 체력 대비)와, 모두 깨졌을 때의 추락 */
+	private static final float BREAK_DAMAGE = 0.01F;
+	private static final int TOPPLE_TICKS = 80;
+	private static final int BEAM_DELAY = 20;
+	private static final int BEAM_GAP = 10;
+	private static final float BEAM_DAMAGE = 3;
+	private static final float BEAM_WIDTH = 1.4F;
+	/** 서로 이만큼은 떨어진다 */
+	private static final double APART = 2;
+	private static final float LOUD = 5;
+	private static final SoundEvent HIT_SOUND = SoundEvent.createVariableRangeEvent(Identifier.withDefaultNamespace("block.amethyst_block.hit"));
+	private static final SoundEvent BREAK_SOUND = SoundEvent.createVariableRangeEvent(Identifier.withDefaultNamespace("block.glass.break"));
+
+	/** 오래된 것부터 */
+	private static final List<DragonCrystal> CRYSTALS = ServerMemory.list();
+	/** 광선에 닿은 대상 → 다음에 다칠 수 있는 tick */
+	private static final Map<UUID, Integer> BURNT = ServerMemory.map();
+	private static boolean toppleLater;
+	private static int now;
+
+	private EndCrystals() {
+	}
+
+	/** 판이 끝났다 */
+	public static void forget() {
+		CRYSTALS.forEach(DragonCrystal::discard);
+		CRYSTALS.clear();
+		BURNT.clear();
+		toppleLater = false;
+		now = 0;
+	}
+
+	public static List<DragonCrystal> alive() {
+		return List.copyOf(CRYSTALS);
+	}
+
+	/** 커서 둘레에 떨어질 자리를 예고하고, 다 차면 떨어뜨린다 */
+	public static void drop(ServerPlayer boss, Vec3 aim, int stage) {
+		float yaw = SiegeGiant.yaw(boss, aim);
+		List<Vec3> spots = new ArrayList<>();
+		int count = stage == 0 ? 2 : 3;
+		for (int i = 0; i < count; i++) {
+			float turn = stage == 0 ? i == 0 ? -90 : 90 : 120F * i;
+			spots.add(spot(boss, aim.add(Vec3.directionFromRotation(0, yaw + turn).scale(stage == 0 ? SIDE : AROUND)), spots));
+		}
+		// 자리가 겹쳐도 한 번만 맞는다
+		Set<LivingEntity> hit = new HashSet<>();
+		List<DragonCrystal> fallen = new ArrayList<>();
+		int[] waiting = {count};
+		for (Vec3 spot : spots) {
+			Telegraphs.cast(boss, new Telegraph(Telegraph.Shape.CIRCLE, spot, 0, DROP_RADIUS, 0, DROP_TICKS, Telegraph.Kind.DAMAGE), targets -> {
+				targets.stream().filter(hit::add)
+						.forEach(target -> EnderDragon.hurt(boss, target, EnderDragon.CRYSTAL, DROP_DAMAGE, boss.damageSources().thrown(boss, boss)));
+				if (!RaidTeams.fighting(boss.level().getServer())) {
+					return;
+				}
+				if (standing(boss.level(), spot)) {
+					fallen.add(land(boss, spot));
+				}
+				if (--waiting[0] == 0 && stage >= 1) {
+					link(boss, fallen);
+				}
+			});
+		}
+	}
+
+	/** to에서 가장 가까운, 다른 수정과 겹치지 않는 빈 바닥 */
+	public static Vec3 spot(ServerPlayer boss, Vec3 to, List<Vec3> taken) {
+		return EnderDragon.landing(boss, to, DragonCrystal.TYPE.getWidth() / 2, DragonCrystal.TYPE.getHeight(),
+				at -> taken.stream().allMatch(other -> other.distanceTo(at) >= APART)
+						&& CRYSTALS.stream().allMatch(other -> other.position().distanceTo(at) >= APART));
+	}
+
+	private static boolean standing(ServerLevel level, Vec3 at) {
+		return Arena.isProtected(level, BlockPos.containing(at.x, at.y - 0.5, at.z));
+	}
+
+	private static DragonCrystal land(ServerPlayer boss, Vec3 at) {
+		if (CRYSTALS.size() >= MAX) {
+			// 가장 오래된 것이 새 자리로 옮겨 온다. 깨진 것이 아니다
+			CRYSTALS.removeFirst().discard();
+		}
+		DragonCrystal crystal = new DragonCrystal(DragonCrystal.TYPE, boss.level());
+		crystal.snapTo(at.x, at.y, at.z, 0, 0);
+		boss.level().addFreshEntity(crystal);
+		CRYSTALS.add(crystal);
+		sound(crystal, SoundEvents.END_PORTAL_FRAME_FILL);
+		boss.level().sendParticles(ParticleTypes.REVERSE_PORTAL, at.x, at.y + 1, at.z, 40, 1.5, 0.5, 1.5, 0.1);
+		return crystal;
+	}
+
+	/** 같이 떨어진 수정끼리 고리로 잇는다. 켜지기 전까지 그 자리를 예고한다 */
+	private static void link(ServerPlayer boss, List<DragonCrystal> fallen) {
+		for (int i = 0; i < fallen.size() && fallen.size() > 1; i++) {
+			DragonCrystal from = fallen.get(i);
+			DragonCrystal to = fallen.get((i + 1) % fallen.size());
+			if (fallen.size() == 2 && i == 1) {
+				return;
+			}
+			from.next = to;
+			from.linkAt = now + 1 + BEAM_DELAY;
+			Telegraphs.release(boss, beam(from, to, BEAM_DELAY), targets -> { });
+		}
+	}
+
+	private static Telegraph beam(DragonCrystal from, DragonCrystal to, int ticks) {
+		Vec3 way = to.position().subtract(from.position());
+		return new Telegraph(Telegraph.Shape.LINE, from.position(), (float) Math.toDegrees(Math.atan2(-way.x, way.z)), (float) way.horizontalDistance(),
+				BEAM_WIDTH, ticks, Telegraph.Kind.DAMAGE);
+	}
+
+	/** 한 대 맞았다. @return 센 한 대인지 */
+	static boolean hit(DragonCrystal crystal, ServerPlayer hitter) {
+		if (!CRYSTALS.contains(crystal) || now < crystal.hitBy.getOrDefault(hitter.getUUID(), 0)) {
+			return false;
+		}
+		crystal.hitBy.put(hitter.getUUID(), now + HIT_GAP);
+		int left = crystal.hits() - 1;
+		ServerLevel level = (ServerLevel) crystal.level();
+		if (left > 0) {
+			crystal.setHits(left);
+			sound(crystal, HIT_SOUND);
+			level.sendParticles(ParticleTypes.END_ROD, crystal.getX(), crystal.getY() + 1.1, crystal.getZ(), 6, 0.5, 0.6, 0.5, 0.05);
+			return true;
+		}
+		CRYSTALS.remove(crystal);
+		crystal.discard();
+		sound(crystal, BREAK_SOUND);
+		level.sendParticles(ParticleTypes.END_ROD, crystal.getX(), crystal.getY() + 1.1, crystal.getZ(), 50, 0.6, 0.8, 0.6, 0.25);
+		RaidTeams.boss(level.getServer()).filter(BossGuard::isBoss).ifPresent(boss -> {
+			FixedDamage.deal(boss, boss.getMaxHealth() * BREAK_DAMAGE, hitter, EnderDragon.CRYSTAL);
+			toppleLater = CRYSTALS.isEmpty();
+			topple(boss);
+		});
+		return true;
+	}
+
+	/** 모두 깨졌으면 추락시킨다. 페이즈가 바뀌는 중이면 끝난 뒤에 */
+	private static void topple(ServerPlayer boss) {
+		if (toppleLater && !BossGuard.shifting(boss)) {
+			toppleLater = false;
+			BossGuard.topple(boss, TOPPLE_TICKS);
+		}
+	}
+
+	/** 결전과 붕괴 동안 매 tick */
+	public static void tick(MinecraftServer server) {
+		now++;
+		// 바닥이 무너진 자리의 수정은 깨진 것이 아니라 없어진 것이다
+		CRYSTALS.removeIf(crystal -> {
+			if (!crystal.isRemoved() && standing((ServerLevel) crystal.level(), crystal.position())) {
+				return false;
+			}
+			crystal.discard();
+			return true;
+		});
+		ServerPlayer boss = RaidTeams.boss(server).filter(BossGuard::isBoss).orElse(null);
+		if (boss == null) {
+			return;
+		}
+		topple(boss);
+		if (now % 20 == 0 && RaidState.get(server).phase() == RaidPhase.FIGHT) {
+			heal(server, boss);
+		}
+		beams(boss);
+	}
+
+	private static void heal(MinecraftServer server, ServerPlayer boss) {
+		float amount = boss.getMaxHealth() * Math.min(HEAL_CAP, HEAL * CRYSTALS.size());
+		int stage = BossBody.stage(boss);
+		if (stage > 0) {
+			// 넘긴 페이즈로 되돌아가지 않는다
+			float limit = BossRaid.definition(server).map(def -> def.phases().at().get(stage - 1)).orElse(1F) * boss.getMaxHealth();
+			amount = Math.min(amount, limit - boss.getHealth());
+		}
+		if (amount > 0) {
+			boss.heal(amount);
+		}
+	}
+
+	private static void beams(ServerPlayer boss) {
+		Set<LivingEntity> touched = new HashSet<>();
+		for (DragonCrystal crystal : CRYSTALS) {
+			if (crystal.next == null || now < crystal.linkAt) {
+				continue;
+			}
+			if (!CRYSTALS.contains(crystal.next)) {
+				crystal.next = null;
+				crystal.setLink(null);
+				continue;
+			}
+			crystal.setLink(crystal.next);
+			touched.addAll(Telegraphs.targets(boss, beam(crystal, crystal.next, 0)));
+		}
+		for (LivingEntity target : touched) {
+			if (now >= BURNT.getOrDefault(target.getUUID(), 0)) {
+				BURNT.put(target.getUUID(), now + BEAM_GAP);
+				EnderDragon.hurt(boss, target, EnderDragon.CRYSTAL, BEAM_DAMAGE, boss.damageSources().thrown(boss, boss));
+			}
+		}
+	}
+
+	private static void sound(DragonCrystal crystal, SoundEvent sound) {
+		crystal.level().playSound(null, crystal.getX(), crystal.getY(), crystal.getZ(), sound, SoundSource.PLAYERS, LOUD, 1F);
+	}
+}

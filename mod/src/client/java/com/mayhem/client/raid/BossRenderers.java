@@ -2,16 +2,21 @@ package com.mayhem.client.raid;
 
 import com.mayhem.Mayhem;
 import com.mayhem.raid.BossBody;
+import com.mayhem.raid.boss.DragonCrystal;
 import com.mayhem.raid.boss.DragonRig;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Function;
 import net.fabricmc.fabric.api.client.rendering.v1.ModelLayerRegistry;
+import net.minecraft.client.core.registries.BuiltInClientRegistries;
+import net.minecraft.client.core.registries.ClientRegistries;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.world.entity.Entity;
+import net.minecraft.core.Registry;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.entity.Entity;
 import org.jspecify.annotations.Nullable;
 
 /** 보스 id → 렌더러. {@code EntityRenderDispatcherBossMixin}이 리소스를 다시 읽을 때 만들고, 그릴 때 찾는다. */
@@ -33,6 +38,8 @@ public final class BossRenderers {
 		ModelLayerRegistry.registerModelLayer(layer, () -> RigBoxModel.create(new DragonRig()));
 		PROVIDERS.put(dragon, context -> new BossRenderer(context, dragon, new RigBoxModel(context.bakeLayer(layer), new DragonRig()),
 				DragonRig.SIZE, 3.2F));
+		Registry.register(BuiltInClientRegistries.ENTITY_RENDERER, ResourceKey.create(ClientRegistries.ENTITY_RENDERER, DragonCrystal.KEY.identifier()),
+				(EntityRendererProvider<DragonCrystal>) DragonCrystalRenderer::new);
 	}
 
 	public static void reload(EntityRendererProvider.Context context) {

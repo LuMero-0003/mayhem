@@ -11,6 +11,7 @@ import com.mayhem.game.GameResults;
 import com.mayhem.game.GameState;
 import com.mayhem.network.RaidRollPayload;
 import com.mayhem.game.PlayerReset;
+import com.mayhem.raid.boss.EndCrystals;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -525,6 +526,7 @@ public final class BossRaid {
 			Telegraphs.tick();
 			BreathPatches.tick();
 			BossSkills.tick();
+			EndCrystals.tick(server);
 			BossInput.tick(server);
 			tickDead(server, raid);
 			decide(server, raid);
@@ -895,6 +897,7 @@ public final class BossRaid {
 		raid.setPhase(RaidPhase.NONE);
 		Telegraphs.cancelAll();
 		BreathPatches.clear();
+		EndCrystals.forget();
 		returning = RETURN_TICKS;
 		// 결과 화면은 컷씬이 끝난 뒤에 열리므로(클라이언트) 그만큼 더 머문다. 결과보다 먼저 보낸다
 		RaidTeams.boss(server).filter(player -> BossGuard.isBoss(player) && !player.isDeadOrDying()).ifPresent(player -> {

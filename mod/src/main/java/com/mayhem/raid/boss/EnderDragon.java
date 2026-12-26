@@ -21,6 +21,7 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
@@ -91,6 +92,9 @@ public final class EnderDragon {
 	/** 마지막 걸음이 보스 클라이언트에 닿을 때까지 */
 	private static final int SETTLE_TICKS = 2;
 
+	/** 수정이 떨어지기까지({@link EndCrystals}) */
+	static final int CRYSTAL_TICKS = 24;
+
 	/** 서 있을 때 필요한 반폭과, 맵 가장자리에서 띄우는 거리 */
 	private static final double BODY = 1.4;
 	private static final double EDGE = 2;
@@ -124,7 +128,9 @@ public final class EnderDragon {
 		BossSkills.register(CLAW, EnderDragon::claw);
 		BossSkills.register(WINGBEAT, EnderDragon::wingbeat);
 		BossSkills.register(RUSH, EnderDragon::rush);
-		for (String skill : List.of(BREATH, CRYSTAL, FLIGHT)) {
+		BossSkills.register(CRYSTAL, EnderDragon::crystal);
+		DragonCrystal.register();
+		for (String skill : List.of(BREATH, FLIGHT)) {
 			BossSkills.register(skill, (boss, aim, stage) -> false);
 		}
 	}
@@ -132,6 +138,7 @@ public final class EnderDragon {
 	public static void forget() {
 		swings = 0;
 		lastSwing = 0;
+		EndCrystals.forget();
 	}
 
 	// ---- 할퀴기와 브레스 ----
@@ -280,6 +287,15 @@ public final class EnderDragon {
 		return source.getDirectEntity() instanceof Projectile projectile && projectile.entityTags().contains(REFLECTED) ? REFLECTED_DAMAGE : 1;
 	}
 
+	// ---- 엔드 수정 ----
+
+	private static boolean crystal(ServerPlayer boss, Vec3 aim, int stage) {
+		BossBody.act(boss, CRYSTAL, CRYSTAL_TICKS);
+		sound(boss, SoundEvents.ENDER_DRAGON_GROWL);
+		EndCrystals.drop(boss, aim, stage);
+		return true;
+	}
+
 	// ---- 엔더 돌격 ----
 
 	private static boolean rush(ServerPlayer boss, Vec3 aim, int stage) {
@@ -367,13 +383,23 @@ public final class EnderDragon {
 
 	/** to에서 가장 가까운, 몸이 들어가는 맵 바닥. 기둥과 놓은 블록을 피한다. 없으면 지금 자리 */
 	static Vec3 landing(ServerPlayer boss, Vec3 to) {
+		return landing(boss, to, BODY, boss.getBbHeight(), at -> true);
+	}
+
+	/** 반폭 half, 높이 height인 것이 설 수 있는, allowed인 자리 */
+	static Vec3 landing(ServerPlayer boss, Vec3 aim, double half, double height, Predicate<Vec3> allowed) {
+		Vec3 centre = BossRaid.centre(boss.level().getServer());
+		Vec3 out = centre == null ? Vec3.ZERO : aim.subtract(centre).multiply(1, 0, 1);
+		double limit = BossRaid.EDGE_RADIUS - EDGE;
+		// 맵 밖을 가리키면 그쪽 가장자리에서부터 찾는다
+		Vec3 to = out.length() <= limit ? aim : centre.add(out.normalize().scale(limit)).multiply(1, 0, 1).add(0, aim.y, 0);
 		for (double r = 0; r <= LANDING_REACH; r += 0.5) {
 			int around = r == 0 ? 1 : 24;
 			for (int i = 0; i < around; i++) {
 				double angle = 2 * Math.PI * i / around;
 				Vec3 floor = floor(boss, to.add(Math.cos(angle) * r, 0, Math.sin(angle) * r));
-				if (floor != null && inside(boss, floor)) {
-					AABB body = new AABB(floor.x - BODY, floor.y + 0.01, floor.z - BODY, floor.x + BODY, floor.y + boss.getBbHeight(), floor.z + BODY);
+				if (floor != null && inside(boss, floor) && allowed.test(floor)) {
+					AABB body = new AABB(floor.x - half, floor.y + 0.01, floor.z - half, floor.x + half, floor.y + height, floor.z + half);
 					if (boss.level().getBlockCollisions(boss, body).iterator().hasNext()) {
 						continue;
 					}
@@ -411,7 +437,12 @@ public final class EnderDragon {
 		boss.level().playSound(null, boss.getX(), boss.getY(), boss.getZ(), sound, SoundSource.PLAYERS, LOUD, 1F);
 	}
 
-	private static boolean hurt(ServerPlayer boss, LivingEntity target, String skill, float amount, DamageSource source) {
+	/** 막아도 방패가 무력화되지 않는 공격: 여러 번 나눠 맞거나 하늘에서 떨어지는 것 */
+	public static boolean sparesShield(String skill) {
+		return BREATH.equals(skill) || CRYSTAL.equals(skill);
+	}
+
+	static boolean hurt(ServerPlayer boss, LivingEntity target, String skill, float amount, DamageSource source) {
 		float scale = RaidState.get(boss.level().getServer()).settings().damagePercent() / 100F;
 		return AugmentDamage.dealAs(skill, boss, target, source, amount * scale, false);
 	}

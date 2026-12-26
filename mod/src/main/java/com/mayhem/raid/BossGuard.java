@@ -222,7 +222,7 @@ public final class BossGuard {
 	/** 보스의 공격을 막은 방패는 잠시 쓸 수 없다. 무력화를 막거나 줄이는 증강은 그대로 적용된다({@code mixin/BlocksAttacksMixin}) */
 	public static void onShielded(LivingEntity blocker, DamageSource source) {
 		AugmentDamage.Hit hit = AugmentDamage.current();
-		if (hit != null && EnderDragon.BREATH.equals(hit.label()) || source.getDirectEntity() instanceof Projectile) {
+		if (hit != null && EnderDragon.sparesShield(hit.label()) || source.getDirectEntity() instanceof Projectile) {
 			// 여러 번 나눠 맞는 공격은 계속 막고 있을 수 있고, 되돌아온 화살은 보스의 몸이 아니다
 			return;
 		}
