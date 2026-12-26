@@ -1947,19 +1947,19 @@ public class RaidGameTests {
 		helper.succeed();
 	}
 
-	/** 돌진 예고는 페이즈마다 0.45 / 0.65 / 0.8초(처음 0.9초에서 50 / 30 / 10% 감소) */
+	/** 돌진 예고는 피할 시간을 주도록 페이즈마다 1.8 / 1.3 / 1초(처음 0.9초의 시전 속도를 50 / 30 / 10% 늦춤) */
 	@GameTest
-	public void chargeStartsFast(GameTestHelper helper) {
+	public void chargeGivesTimeToDodge(GameTestHelper helper) {
 		ServerPlayer boss = giant(helper);
 		Vec3 home = boss.position();
 		float[] health = {1, 0.6F, 0.3F};
-		int[] ticks = {9, 13, 16};
+		int[] ticks = {36, 26, 20};
 		for (int stage = 0; stage < 3; stage++) {
 			boss.setHealth(boss.getMaxHealth() * health[stage]);
 			tickRaid(helper, 81);
 			press(boss, 0, 10, 0);
 			check(helper, action(boss).equals("giant_charge " + ticks[stage]), "phase " + (stage + 1) + ", got " + action(boss));
-			tickRaid(helper, 60);
+			tickRaid(helper, 80);
 			boss.setPos(home);
 		}
 		endRaid(helper);
@@ -2195,7 +2195,7 @@ public class RaidGameTests {
 		LivingEntity missed = target(boss, 8, 4);
 		double x = boss.getX();
 		press(boss, 0, 10, 0);
-		float[] lost = lost(helper, 9, hit, missed);
+		float[] lost = lost(helper, 36, hit, missed);
 		check(helper, lost[0] == 0 && boss.getX() == x, "a telegraph comes first");
 		lost = lost(helper, 16, hit, missed);
 		check(helper, lost[0] == 12 && lost[1] == 0, "12 once, got " + java.util.Arrays.toString(lost));
@@ -2216,7 +2216,7 @@ public class RaidGameTests {
 		SiegeGiant.broke(boss, 60);
 		check(helper, SiegeGiant.armor() == 5, "at most 5 layers, got " + SiegeGiant.armor());
 		press(boss, 0, 0, 10);
-		tickRaid(helper, 9);
+		tickRaid(helper, 36);
 		check(helper, !BossGuard.stunned(boss), "not yet");
 		int ticks = 0;
 		while (!BossGuard.stunned(boss) && ticks++ < 12) {
@@ -2238,7 +2238,7 @@ public class RaidGameTests {
 		planks(boss, 5, 7, 0, 7, -4, 4);
 		double x = boss.getX();
 		press(boss, 0, 10, 0);
-		for (int i = 0; i < 33; i++) {
+		for (int i = 0; i < 60; i++) {
 			tickRaid(helper, 1);
 			check(helper, !BossGuard.stunned(boss), "stunned at tick " + i);
 		}
@@ -2252,17 +2252,17 @@ public class RaidGameTests {
 	public void chargeChainsAfterFirstStage(GameTestHelper helper) {
 		ServerPlayer boss = giant(helper);
 		press(boss, 0, 10, 0);
-		tickRaid(helper, 32);
+		tickRaid(helper, 59);
 		check(helper, BossInput.cooldown(0) > 0, "no chain at full health");
 		tickRaid(helper, 240);
 		boss.setHealth(1900);
 		tickRaid(helper, 81);
 		double x = boss.getX();
 		press(boss, 0, -10, 0);
-		tickRaid(helper, 33);
+		tickRaid(helper, 46);
 		check(helper, BossInput.cooldown(0) == 0, "ready again");
 		press(boss, 0, -10, 0);
-		tickRaid(helper, 33);
+		tickRaid(helper, 46);
 		check(helper, x - boss.getX() > 30, "two charges, moved " + (x - boss.getX()));
 		check(helper, BossInput.cooldown(0) > 0, "only once more");
 		endRaid(helper);
@@ -2852,9 +2852,9 @@ public class RaidGameTests {
 		check(helper, action(boss).equals("giant_boulder 28"), "boulder, got " + action(boss));
 		tickRaid(helper, 40);
 		press(boss, 0, 8, 0);
-		check(helper, action(boss).equals("giant_charge 9"), "charge, got " + action(boss));
-		tickRaid(helper, 19);
-		check(helper, action(boss).equals("giant_charge 9"), "still charging, got " + action(boss));
+		check(helper, action(boss).equals("giant_charge 36"), "charge, got " + action(boss));
+		tickRaid(helper, 46);
+		check(helper, action(boss).equals("giant_charge 36"), "still charging, got " + action(boss));
 		tickRaid(helper, 40);
 		check(helper, action(boss).equals("giant_charge_end 0"), "charge over, got " + action(boss));
 		press(boss, 0, 8, 0);

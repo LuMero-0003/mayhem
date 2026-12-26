@@ -129,8 +129,6 @@ public final class ModSounds {
 	public static final Holder<SoundEvent> SKILL_GIANT_FIST = register("skill.giant_fist");
 	public static final Holder<SoundEvent> SKILL_GIANT_SLAM = register("skill.giant_slam");
 	public static final Holder<SoundEvent> SKILL_GIANT_CHARGE = register("skill.giant_charge");
-	public static final Holder<SoundEvent> SKILL_GIANT_CHARGE_2 = register("skill.giant_charge_2");
-	public static final Holder<SoundEvent> SKILL_GIANT_CHARGE_3 = register("skill.giant_charge_3");
 	public static final Holder<SoundEvent> SKILL_GIANT_CHARGE_RUN = register("skill.giant_charge_run");
 	public static final Holder<SoundEvent> SKILL_GIANT_CRASH = register("skill.giant_crash");
 	public static final Holder<SoundEvent> SKILL_GIANT_UPHEAVAL = register("skill.giant_upheaval");

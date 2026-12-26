@@ -244,7 +244,7 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		double start = x[0];
 		HEARD.clear();
 		context.getInput().pressKey(com.mayhem.client.AugmentKeys.ACTIVE[0]);
-		context.waitTicks(6);
+		context.waitTicks(33);
 		context.takeScreenshot(TestScreenshotOptions.of("raid_giant_charge"));
 		StringBuilder steps = new StringBuilder();
 		for (int i = 0; i < 26; i++) {
@@ -259,7 +259,7 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		require(Math.abs(x[0] - start - 25) < 1.5, "charged 25 blocks, moved " + (x[0] - start) + ": " + steps);
 		double server = world.getServer().computeOnServer(s -> s.getPlayerList().getPlayers().getFirst().getX());
 		require(Math.abs(server - x[0]) < 0.5, "server agrees, " + server + " and " + x[0]);
-		gap("skill.giant_charge", "skill.giant_charge_run", 9);
+		gap("skill.giant_charge", "skill.giant_charge_run", 18);
 		require(audible("skill.giant_charge_step") && heard("skill.giant_charge_step").size() == 5, "pounding feet, " + HEARD);
 		HEARD.clear();
 
@@ -721,8 +721,7 @@ public class RaidClientGameTest implements FabricClientGameTest {
 	/** 소리마다 전용 파일이 있는지 보고, 지금부터 나는 소리를 적는다 */
 	private static void sounds(net.minecraft.client.Minecraft minecraft) {
 		var random = net.minecraft.util.RandomSource.create();
-		for (String name : new String[] {"skill.giant_swing", "skill.giant_fist", "skill.giant_slam", "skill.giant_charge", "skill.giant_charge_2",
-				"skill.giant_charge_3", "skill.giant_charge_run",
+		for (String name : new String[] {"skill.giant_swing", "skill.giant_fist", "skill.giant_slam", "skill.giant_charge", "skill.giant_charge_run",
 				"skill.giant_crash", "skill.giant_upheaval", "skill.giant_throw", "skill.giant_boulder", "skill.giant_armor",
 				"skill.giant_armor_break", "skill.giant_wall_break", "raid.telegraph", "raid.siege_giant.step", HUM, "raid.siege_giant.scene_intro",
 				"raid.siege_giant.scene_unseal", "raid.siege_giant.scene_shift_2", "raid.siege_giant.scene_shift_3",

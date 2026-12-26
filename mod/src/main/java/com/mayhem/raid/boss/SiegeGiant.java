@@ -79,11 +79,10 @@ public final class SiegeGiant {
 	private static final float RING_OUTER = 12;
 
 	private static final float CHARGE_LENGTH = 25;
-	/** 페이즈별 예고(tick). 처음 18에서 50 / 30 / 10% 줄였다(2026-12-26) */
-	private static final int[] CHARGE_TICKS = {9, 13, 16};
-	/** 음원은 예고가 끝나는 순간에 끝난다 */
-	private static final List<Holder<SoundEvent>> CHARGE_SOUNDS =
-			List.of(ModSounds.SKILL_GIANT_CHARGE, ModSounds.SKILL_GIANT_CHARGE_2, ModSounds.SKILL_GIANT_CHARGE_3);
+	/** 페이즈별 예고(tick). 보고 피할 수 있게 처음 시전 속도(18)를 50 / 30 / 10% 늦췄다(2026-12-26) */
+	private static final int[] CHARGE_TICKS = {36, 26, 20};
+	/** 돌진 예고음의 길이: 끝나는 순간이 출발 */
+	private static final int CHARGE_SOUND = 18;
 	private static final float CHARGE_WIDTH = 7;
 	/** tick마다 나아가는 거리 */
 	private static final double CHARGE_STEP = 2;
@@ -188,7 +187,7 @@ public final class SiegeGiant {
 		Vec3 at = boss.position();
 		int ticks = (slam ? SLAM_TICKS : FIST_TICKS)[stage];
 		BossBody.act(boss, slam ? SLAM : FIST, ticks, REST);
-		swingSound(boss, at, ticks - SWING_SOUND);
+		windUp(boss, at, ModSounds.SKILL_GIANT_SWING, ticks - SWING_SOUND);
 		Telegraph shape = slam ? new Telegraph(Telegraph.Shape.CIRCLE, at, 0, SLAM_RADIUS, 0, ticks, Telegraph.Kind.DAMAGE)
 				: new Telegraph(Telegraph.Shape.CONE, at, yaw(boss, aim), FIST_REACH, FIST_ANGLE[stage], ticks, Telegraph.Kind.DAMAGE);
 		Telegraphs.cast(boss, shape, targets -> {
@@ -227,7 +226,7 @@ public final class SiegeGiant {
 		Vec3 at = boss.position();
 		float yaw = yaw(boss, aim);
 		Telegraph line = new Telegraph(Telegraph.Shape.LINE, at, yaw, CHARGE_LENGTH, CHARGE_WIDTH, CHARGE_TICKS[stage], Telegraph.Kind.DAMAGE);
-		sound(boss, at, CHARGE_SOUNDS.get(stage));
+		windUp(boss, at, ModSounds.SKILL_GIANT_CHARGE, line.ticks() - CHARGE_SOUND);
 		// 달리는 동안도 방향을 바꾸지 못한다. 끝나면 endAct가 먼저 푼다
 		BossBody.act(boss, CHARGE, line.ticks(), (int) Math.ceil(CHARGE_LENGTH / CHARGE_STEP) + SETTLE_TICKS + 2);
 		Telegraphs.cast(boss, line, targets -> run(boss, line, stage >= 1 && !again, stage >= 2));
@@ -406,7 +405,7 @@ public final class SiegeGiant {
 		BossBody.act(boss, UPHEAVAL, ticks, (int) UPHEAVAL_LENGTH / UPHEAVAL_STEP);
 		// 팔을 치켜들었다가 땅에 박는다. 소리는 갈래 수와 관계없이 한 벌만
 		sound(boss, boss.position(), ModSounds.SKILL_GIANT_UPHEAVAL_CAST);
-		swingSound(boss, boss.position(), ticks - SWING_SOUND);
+		windUp(boss, boss.position(), ModSounds.SKILL_GIANT_SWING, ticks - SWING_SOUND);
 		// 갈래가 겹치는 곳에 있어도 한 번만 맞는다
 		Set<LivingEntity> hit = new HashSet<>();
 		for (int lane = -stage; lane <= stage; lane++) {
@@ -753,10 +752,10 @@ public final class SiegeGiant {
 		sound(boss, at, ModSounds.SKILL_GIANT_SLAM_LOW);
 	}
 
-	/** 휘두르는 준비음을 wait tick 뒤에. 그 전에 끊기면 내지 않는다 */
-	private static void swingSound(ServerPlayer boss, Vec3 at, int wait) {
+	/** 준비음을 wait tick 뒤에. 그 전에 끊기면 내지 않는다 */
+	private static void windUp(ServerPlayer boss, Vec3 at, Holder<SoundEvent> sound, int wait) {
 		if (wait <= 0) {
-			sound(boss, at, ModSounds.SKILL_GIANT_SWING);
+			sound(boss, at, sound);
 			return;
 		}
 		int[] left = {wait};
@@ -767,7 +766,7 @@ public final class SiegeGiant {
 			if (--left[0] > 0) {
 				return false;
 			}
-			sound(boss, at, ModSounds.SKILL_GIANT_SWING);
+			sound(boss, at, sound);
 			return true;
 		});
 	}
