@@ -1,0 +1,30 @@
+{
+  "tags": [
+    "spearman",
+    "warrior"
+  ],
+  "augment": "mayhem:knight_lance",
+  "effects": [
+    {
+      "type": "attribute",
+      "attribute": "minecraft:movement_speed",
+      "amount": 0.08,
+      "operation": "add_multiplied_total"
+    }
+  ],
+  "kit": [
+    {
+      "item": "minecraft:potion",
+      "count": 2,
+      "components": {
+        "minecraft:potion_contents": {
+          "potion": "minecraft:swiftness"
+        }
+      }
+    },
+    {
+      "item": "minecraft:golden_apple"
+    }
+  ],
+  "chestplate": "mayhem:lancer_chestplate"
+}

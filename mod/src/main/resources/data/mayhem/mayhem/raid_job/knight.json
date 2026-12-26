@@ -1,0 +1,22 @@
+{
+  "tags": [
+    "guardian"
+  ],
+  "augment": "mayhem:juggernaut",
+  "effects": [
+    {
+      "type": "attribute",
+      "attribute": "minecraft:max_health",
+      "amount": 4
+    }
+  ],
+  "kit": [
+    {
+      "item": "minecraft:iron_sword"
+    }
+  ],
+  "offhand": {
+    "item": "minecraft:shield"
+  },
+  "chestplate": "mayhem:knight_chestplate"
+}

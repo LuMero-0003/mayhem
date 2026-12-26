@@ -132,8 +132,8 @@ public final class BossGuard {
 			return hurt.getAsBoolean();
 		}
 		LivingEntityHurtAccessor access = (LivingEntityHurtAccessor) boss;
-		if (RaidBalance.extraArrow(source)) {
-			// 같이 쏜 추가 화살: 쏜 사람의 무적 시간에 막히지도, 그 시간을 새로 재지도 않는다
+		if (RaidBalance.extraArrow(source) || RaidBalance.debuff(source)) {
+			// 같이 쏜 추가 화살과 디버프: 쏜 사람의 무적 시간에 막히지도, 그 시간을 새로 재지도 않는다
 			boss.damageCooldownTime = 0;
 			access.mayhem$setLastHurt(0);
 			try {

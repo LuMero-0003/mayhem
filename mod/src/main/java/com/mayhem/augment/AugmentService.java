@@ -1,5 +1,7 @@
 package com.mayhem.augment;
 
+import com.mayhem.raid.RaidJob;
+import com.mayhem.raid.RaidJobs;
 import com.mayhem.Mayhem;
 import com.mayhem.augment.effect.AttributeEffect;
 import com.mayhem.augment.effect.AugmentEffect;
@@ -165,7 +167,7 @@ public final class AugmentService {
 			// A4: 네더라이트 선택권이 먼저 열린다. 네더라이트 후보가 다 떨어졌으면 다이아 → 금 → 철 순으로 대신 제시한다.
 			int netheriteSize = OFFER_SIZE + com.mayhem.game.StartEffects.extraCards(server);
 			for (AugmentTier tier : fallbackOrder(AugmentTier.NETHERITE)) {
-				List<Identifier> picked = pickRandom(server, candidates(server, data, tier, Set.of()), netheriteSize, random);
+				List<Identifier> picked = pickCards(player, data, candidates(server, data, tier, Set.of()), netheriteSize, 0);
 				if (!picked.isEmpty()) {
 					List<AugmentOffer.Slot> slots = withPerCardRerolls(server, data,
 							tarot(player, data, tier, mysticUpgrade(player, data, tier, slotsFor(player, picked))));
@@ -196,7 +198,7 @@ public final class AugmentService {
 		for (AugmentTier tier : fallbackOrder(rolled)) {
 			// 이 후보가 열린 뒤의 연속 철 횟수로 뽑는다(다음이 금 이상 확정이면 연금술 I 제외, drawable)
 			PlayerAugmentData after = data.withIronStreak(tier == AugmentTier.IRON ? data.ironStreak() + 1 : 0);
-			List<Identifier> picked = pickWithSynergyBias(server, after, candidates(server, after, tier, Set.of()), size, random);
+			List<Identifier> picked = pickCards(player, after, candidates(server, after, tier, Set.of()), size, SYNERGY_BIAS_CHANCE);
 			if (!picked.isEmpty()) {
 				List<AugmentOffer.Slot> slots = withPerCardRerolls(server, after,
 						tarot(player, after, tier, mysticUpgrade(player, after, tier, slotsFor(player, picked))));
@@ -293,8 +295,8 @@ public final class AugmentService {
 		Set<Identifier> exclude = new HashSet<>();
 		offer.slots().forEach(slot -> exclude.add(slot.augment()));
 		AugmentOffer.Slot current = offer.slots().get(slotIndex);
-		List<Identifier> picked = pickRandom(player.level().getServer(),
-				candidates(player.level().getServer(), data, current.tierOr(offer.tier()), exclude), 1, player.getRandom());
+		List<Identifier> picked = pickRandom(player.level().getServer(), withJobCard(player, offer.slots(), slotIndex,
+				candidates(player.level().getServer(), data, current.tierOr(offer.tier()), exclude)), 1, player.getRandom());
 		if (picked.isEmpty()) {
 			return Result.NO_CANDIDATES;
 		}
@@ -532,6 +534,14 @@ public final class AugmentService {
 				applyEffect(player, effects.get(i), modifierId("augment", id, i), stacks, scale, deferred);
 			}
 		});
+		// 보스전 직업의 고유 효과
+		Optional<Identifier> chosen = RaidJobs.id(player);
+		for (Identifier id : RaidJobs.ids(server)) {
+			List<AugmentEffect> effects = RaidJobs.get(server, id).orElseThrow().effects();
+			for (int i = 0; i < effects.size(); i++) {
+				applyEffect(player, effects.get(i), modifierId("job", id, i), chosen.filter(id::equals).isPresent() ? 1 : 0, 1, deferred);
+			}
+		}
 		player.setHealth(Math.min(player.getHealth(), player.getMaxHealth()));
 		PersistentEffects.finish(player);
 		com.mayhem.combat.Guards.refreshSans(player);
@@ -581,11 +591,12 @@ public final class AugmentService {
 		}
 		Set<Identifier> exclude = new HashSet<>();
 		slots.forEach(slot -> exclude.add(slot.augment()));
-		List<Identifier> picked = pickRandom(player.level().getServer(), candidates(player.level().getServer(), data, upper, exclude), 1, player.getRandom());
+		int index = player.getRandom().nextInt(slots.size());
+		List<Identifier> picked = pickRandom(player.level().getServer(), withJobCard(player, slots, index,
+				candidates(player.level().getServer(), data, upper, exclude)), 1, player.getRandom());
 		if (picked.isEmpty()) {
 			return slots;
 		}
-		int index = player.getRandom().nextInt(slots.size());
 		List<AugmentOffer.Slot> copy = new ArrayList<>(slots);
 		copy.set(index, new AugmentOffer.Slot(picked.getFirst(), false, slots.get(index).hidden(), Optional.of(upper)));
 		return copy;
@@ -608,7 +619,8 @@ public final class AugmentService {
 				: (current == AugmentTier.DIAMOND ? AugmentTier.GOLD : AugmentTier.IRON);
 		Set<Identifier> exclude = new HashSet<>();
 		slots.forEach(slot -> exclude.add(slot.augment()));
-		List<Identifier> picked = pickRandom(player.level().getServer(), candidates(player.level().getServer(), data, target, exclude), 1, player.getRandom());
+		List<Identifier> picked = pickRandom(player.level().getServer(), withJobCard(player, slots, index,
+				candidates(player.level().getServer(), data, target, exclude)), 1, player.getRandom());
 		if (picked.isEmpty()) {
 			return slots;
 		}
@@ -1027,24 +1039,16 @@ public final class AugmentService {
 	public static final double SYNERGY_BIAS_CHANCE = 0.3;
 
 	/**
-	 * 일반 후보 추첨. 첫 카드만 {@link #SYNERGY_BIAS_CHANCE} 확률로 "보유 증강의 시너지 태그를 가진 증강" 중에서 뽑고(없으면 보통),
-	 * 나머지는 보통 추첨이다.
+	 * 후보 추첨. 첫 카드만 보스전 직업이 있으면 언제나 직업에 어울리는 증강 중에서, 없으면 synergyBias 확률로 "보유 증강의 시너지
+	 * 태그를 가진 증강" 중에서 뽑고(없으면 보통), 나머지는 보통 추첨이다.
 	 */
-	private static List<Identifier> pickWithSynergyBias(MinecraftServer server, PlayerAugmentData data, List<Identifier> pool,
-			int count, RandomSource random) {
-		if (pool.isEmpty() || count <= 0 || random.nextDouble() >= SYNERGY_BIAS_CHANCE) {
-			return pickRandom(server, data, pool, count, random);
-		}
-		Set<String> synergyTags = new HashSet<>();
-		AugmentRegistry.synergies(server).listElements().forEach(h -> synergyTags.add(h.key().identifier().getPath()));
-		Set<String> ownedTags = new HashSet<>();
-		for (Identifier owned : data.owned().keySet()) {
-			AugmentRegistry.get(server, owned).ifPresent(def -> def.tags().stream().filter(synergyTags::contains)
-					.forEach(ownedTags::add));
-		}
-		List<Identifier> matching = pool.stream().filter(id -> AugmentRegistry.get(server, id)
-				.map(def -> def.tags().stream().anyMatch(ownedTags::contains)).orElse(false)).toList();
-		if (matching.isEmpty()) {
+	private static List<Identifier> pickCards(ServerPlayer player, PlayerAugmentData data, List<Identifier> pool, int count, double synergyBias) {
+		MinecraftServer server = player.level().getServer();
+		RandomSource random = player.getRandom();
+		Optional<RaidJob> job = RaidJobs.of(player);
+		List<Identifier> matching = job.isPresent() ? suiting(server, job.get(), pool)
+				: random.nextDouble() < synergyBias ? sharingSynergies(server, data, pool) : List.of();
+		if (matching.isEmpty() || count <= 0) {
 			return pickRandom(server, data, pool, count, random);
 		}
 		Identifier first = matching.get(random.nextInt(matching.size()));
@@ -1056,6 +1060,35 @@ public final class AugmentService {
 		// 보정 카드가 늘 같은 자리에 있지 않게 섞는다
 		java.util.Collections.swap(result, 0, random.nextInt(result.size()));
 		return result;
+	}
+
+	private static List<Identifier> suiting(MinecraftServer server, RaidJob job, List<Identifier> pool) {
+		return pool.stream().filter(id -> AugmentRegistry.get(server, id).map(job::suits).orElse(false)).toList();
+	}
+
+	/** 보스전 직업: 바꿀 카드를 뺀 나머지에 직업 증강이 없으면 바꿔 넣을 것을 직업 증강으로 좁힌다. 남은 직업 증강이 없으면 그대로 */
+	private static List<Identifier> withJobCard(ServerPlayer player, List<AugmentOffer.Slot> slots, int replaced, List<Identifier> pool) {
+		Optional<RaidJob> job = RaidJobs.of(player);
+		if (job.isEmpty()) {
+			return pool;
+		}
+		MinecraftServer server = player.level().getServer();
+		List<Identifier> others = new ArrayList<>(slots.stream().map(AugmentOffer.Slot::augment).toList());
+		others.remove(replaced);
+		List<Identifier> matching = suiting(server, job.get(), pool);
+		return matching.isEmpty() || !suiting(server, job.get(), others).isEmpty() ? pool : matching;
+	}
+
+	private static List<Identifier> sharingSynergies(MinecraftServer server, PlayerAugmentData data, List<Identifier> pool) {
+		Set<String> synergyTags = new HashSet<>();
+		AugmentRegistry.synergies(server).listElements().forEach(h -> synergyTags.add(h.key().identifier().getPath()));
+		Set<String> ownedTags = new HashSet<>();
+		for (Identifier owned : data.owned().keySet()) {
+			AugmentRegistry.get(server, owned).ifPresent(def -> def.tags().stream().filter(synergyTags::contains)
+					.forEach(ownedTags::add));
+		}
+		return pool.stream().filter(id -> AugmentRegistry.get(server, id)
+				.map(def -> def.tags().stream().anyMatch(ownedTags::contains)).orElse(false)).toList();
 	}
 
 	/** 짝 증강(JSON paired) 중 하나를 가진 플레이어에게 그 증강이 나올 가중치 배율(2026-12-21, 임시) */

@@ -47,7 +47,8 @@
 			"com.mayhem.test.OlympusGameTests",
 			"com.mayhem.test.FighterGameTests",
 			"com.mayhem.test.VikingGameTests",
-			"com.mayhem.test.RaidGameTests"
+			"com.mayhem.test.RaidGameTests",
+      "com.mayhem.test.RaidJobGameTests"
 		]
 	},
 	"depends": {

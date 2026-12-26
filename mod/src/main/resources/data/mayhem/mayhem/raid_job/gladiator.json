@@ -1,0 +1,32 @@
+{
+  "tags": [
+    "swordsman",
+    "warrior"
+  ],
+  "augment": "mayhem:warlord",
+  "effects": [
+    {
+      "type": "attribute",
+      "attribute": "minecraft:attack_damage",
+      "amount": 0.1,
+      "operation": "add_multiplied_total"
+    }
+  ],
+  "kit": [
+    {
+      "item": "minecraft:iron_sword",
+      "components": {
+        "minecraft:enchantments": {
+          "minecraft:sharpness": 1
+        }
+      }
+    },
+    {
+      "item": "minecraft:iron_axe"
+    }
+  ],
+  "offhand": {
+    "item": "minecraft:shield"
+  },
+  "chestplate": "mayhem:gladiator_chestplate"
+}

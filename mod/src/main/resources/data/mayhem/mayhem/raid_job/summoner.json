@@ -1,0 +1,27 @@
+{
+  "tags": [
+    "summoner",
+    "tamer"
+  ],
+  "augment": "mayhem:golem_guard",
+  "effects": [
+    {
+      "type": "attribute",
+      "attribute": "mayhem:summon_health",
+      "amount": 0.3
+    }
+  ],
+  "kit": [
+    {
+      "item": "minecraft:iron_sword"
+    },
+    {
+      "item": "minecraft:bow"
+    },
+    {
+      "item": "minecraft:arrow",
+      "count": 32
+    }
+  ],
+  "chestplate": "mayhem:summoner_chestplate"
+}

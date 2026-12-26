@@ -32,7 +32,8 @@ public final class RaidState extends SavedData {
 			Codec.unboundedMap(UUIDUtil.STRING_CODEC, Codec.INT).optionalFieldOf("lives", Map.of()).forGetter(s -> s.lives),
 			Codec.unboundedMap(UUIDUtil.STRING_CODEC, Codec.STRING).optionalFieldOf("names", Map.of()).forGetter(s -> s.names),
 			Codec.INT.optionalFieldOf("slot", 0).forGetter(s -> s.slot),
-			Codec.BOOL.optionalFieldOf("map_placed", false).forGetter(s -> s.mapPlaced)
+			Codec.BOOL.optionalFieldOf("map_placed", false).forGetter(s -> s.mapPlaced),
+			Codec.unboundedMap(UUIDUtil.STRING_CODEC, Identifier.CODEC).optionalFieldOf("jobs", Map.of()).forGetter(s -> s.jobs)
 	).apply(i, RaidState::new));
 
 	public static final SavedDataType<RaidState> TYPE = new SavedDataType<>(Mayhem.id("boss_raid"), RaidState::new, CODEC,
@@ -51,15 +52,17 @@ public final class RaidState extends SavedData {
 	private int slot;
 	/** 전용 차원에 치워야 할 맵이 있는지 */
 	private boolean mapPlaced;
+	/** 토벌자가 고른 직업({@link RaidJobs}) */
+	private final Map<UUID, Identifier> jobs;
 
 	public RaidState() {
 		this(RaidSettings.DEFAULT, List.of(), Optional.empty(), RaidPhase.NONE, 0, Optional.empty(), Optional.empty(), Map.of(),
-				Map.of(), 0, false);
+				Map.of(), 0, false, Map.of());
 	}
 
 	private RaidState(RaidSettings settings, List<ItemStack> kit, Optional<UUID> chosenBoss, RaidPhase phase, long phaseTicks,
 			Optional<UUID> bossId, Optional<Identifier> boss, Map<UUID, Integer> lives, Map<UUID, String> names, int slot,
-			boolean mapPlaced) {
+			boolean mapPlaced, Map<UUID, Identifier> jobs) {
 		this.settings = settings;
 		this.kit = kit;
 		this.chosenBoss = chosenBoss;
@@ -71,6 +74,7 @@ public final class RaidState extends SavedData {
 		this.names = new HashMap<>(names);
 		this.slot = slot;
 		this.mapPlaced = mapPlaced;
+		this.jobs = new HashMap<>(jobs);
 	}
 
 	public static RaidState get(MinecraftServer server) {
@@ -164,6 +168,20 @@ public final class RaidState extends SavedData {
 		return names.getOrDefault(player, player.toString());
 	}
 
+	public Optional<Identifier> job(UUID player) {
+		return Optional.ofNullable(jobs.get(player));
+	}
+
+	void setJob(UUID player, Identifier job) {
+		jobs.put(player, job);
+		setDirty();
+	}
+
+	void clearJobs() {
+		jobs.clear();
+		setDirty();
+	}
+
 	public int slot() {
 		return slot;
 	}
@@ -183,6 +201,7 @@ public final class RaidState extends SavedData {
 		names.clear();
 		names.putAll(players);
 		lives.clear();
+		jobs.clear();
 		int each = settings.lives() + RaidScaling.extraLives(players.size() - 1);
 		players.keySet().stream().filter(id -> !id.equals(bossPlayer)).forEach(id -> lives.put(id, each));
 		slot = slot % SLOTS + 1;
@@ -193,6 +212,7 @@ public final class RaidState extends SavedData {
 		bossId = Optional.empty();
 		boss = Optional.empty();
 		lives.clear();
+		jobs.clear();
 		names.clear();
 		setPhase(RaidPhase.NONE);
 	}

@@ -25,6 +25,12 @@
       "type": "attribute",
       "attribute": "minecraft:max_health",
       "amount": 4
+    },
+    {
+      "type": "attribute",
+      "attribute": "minecraft:armor",
+      "amount": -6,
+      "mode": "boss_raid"
     }
   ]
 }

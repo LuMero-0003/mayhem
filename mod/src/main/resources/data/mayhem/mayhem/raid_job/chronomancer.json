@@ -1,0 +1,25 @@
+{
+  "tags": [
+    "chronomancer",
+    "voidwalker",
+    "mystic"
+  ],
+  "augment": "mayhem:phase_shift",
+  "effects": [
+    {
+      "type": "attribute",
+      "attribute": "mayhem:cooldown_reduction",
+      "amount": 0.15
+    }
+  ],
+  "kit": [
+    {
+      "item": "minecraft:iron_sword"
+    },
+    {
+      "item": "minecraft:ender_pearl",
+      "count": 4
+    }
+  ],
+  "chestplate": "mayhem:chronomancer_chestplate"
+}

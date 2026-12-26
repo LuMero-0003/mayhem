@@ -178,6 +178,9 @@ public final class ItemGrants {
 		if (granted.keys().contains(key)) {
 			return;
 		}
+		if (com.mayhem.raid.RaidJobs.alreadyInKit(player, effect)) {
+			return;
+		}
 		var item = BuiltInRegistries.ITEM.getOptional(effect.item());
 		if (item.isEmpty()) {
 			Mayhem.LOGGER.warn("grant_item: unknown item {}", effect.item());

@@ -4,6 +4,7 @@ import com.mayhem.Mayhem;
 import com.mayhem.ServerMemory;
 import com.mayhem.combat.SpectatorHold;
 import com.mayhem.network.RaidActionPayload;
+import com.mayhem.network.RaidJobsPayload;
 import com.mayhem.network.RaidStatePayload;
 import com.mayhem.raid.boss.SiegeGiant;
 import java.util.ArrayList;
@@ -14,6 +15,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -21,15 +23,20 @@ import net.minecraft.server.level.ServerPlayer;
 public final class RaidNetworking {
 	private static final int SYNC_TICKS = 5;
 	private static final Map<UUID, RaidStatePayload> LAST_SENT = ServerMemory.map();
+	private static final Map<UUID, RaidJobsPayload> LAST_JOBS = ServerMemory.map();
 
 	private RaidNetworking() {
 	}
 
 	static void register() {
 		PayloadTypeRegistry.clientboundPlay().register(RaidStatePayload.TYPE, RaidStatePayload.CODEC);
+		PayloadTypeRegistry.clientboundPlay().register(RaidJobsPayload.TYPE, RaidJobsPayload.CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(RaidActionPayload.TYPE, RaidActionPayload.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(RaidActionPayload.TYPE, (payload, context) -> action(context.player(), payload));
-		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> LAST_SENT.remove(handler.player.getUUID()));
+		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+			LAST_SENT.remove(handler.player.getUUID());
+			LAST_JOBS.remove(handler.player.getUUID());
+		});
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
 			if (server.getTickCount() % SYNC_TICKS == 0) {
 				syncAll(server);
@@ -38,11 +45,16 @@ public final class RaidNetworking {
 	}
 
 	public static void action(ServerPlayer player, RaidActionPayload payload) {
-		payload.pick().ifPresentOrElse(id -> {
-			if (!BossRaid.pickBoss(player, id)) {
-				Mayhem.LOGGER.debug("Ignored boss pick {} from {}", id, player.getPlainTextName());
+		if (payload.pick().isPresent()) {
+			Identifier id = payload.pick().get();
+			if (!BossRaid.pickBoss(player, id) && !RaidJobs.pick(player, id)) {
+				Mayhem.LOGGER.debug("Ignored raid pick {} from {}", id, player.getPlainTextName());
 			}
-		}, () -> BossRaid.ready(player));
+		} else if (payload.redraw()) {
+			RaidJobs.redraw(player);
+		} else {
+			BossRaid.ready(player);
+		}
 	}
 
 	private static void syncAll(MinecraftServer server) {
@@ -54,6 +66,11 @@ public final class RaidNetworking {
 			if (!view.equals(LAST_SENT.getOrDefault(player.getUUID(), RaidStatePayload.INACTIVE))) {
 				LAST_SENT.put(player.getUUID(), view);
 				ServerPlayNetworking.send(player, view);
+			}
+			RaidJobsPayload jobs = RaidJobs.view(player);
+			if (!jobs.equals(LAST_JOBS.getOrDefault(player.getUUID(), RaidJobsPayload.NONE))) {
+				LAST_JOBS.put(player.getUUID(), jobs);
+				ServerPlayNetworking.send(player, jobs);
 			}
 		}
 	}

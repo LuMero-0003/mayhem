@@ -1,0 +1,36 @@
+{
+  "tags": [
+    "sailor",
+    "lumberjack",
+    "thunder"
+  ],
+  "augment": "mayhem:poseidon",
+  "effects": [
+    {
+      "type": "attribute",
+      "attribute": "mayhem:trident_damage",
+      "amount": 0.1
+    }
+  ],
+  "kit": [
+    {
+      "item": "minecraft:trident",
+      "count": 1,
+      "components": {
+        "minecraft:enchantments": {
+          "minecraft:impaling": 5,
+          "minecraft:loyalty": 3
+        },
+        "minecraft:unbreakable": {},
+        "minecraft:custom_data": {
+          "mayhem_sailor": true
+        },
+        "mayhem:bound": {}
+      }
+    },
+    {
+      "item": "minecraft:iron_axe"
+    }
+  ],
+  "chestplate": "mayhem:captain_chestplate"
+}

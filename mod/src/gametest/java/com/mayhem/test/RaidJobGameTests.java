@@ -1,0 +1,371 @@
+package com.mayhem.test;
+
+import static com.mayhem.test.RaidGameTests.check;
+import static com.mayhem.test.RaidGameTests.endRaid;
+import static com.mayhem.test.RaidGameTests.fightRaid;
+import static com.mayhem.test.RaidGameTests.plainBoss;
+
+import com.mayhem.Mayhem;
+import com.mayhem.augment.AugmentRegistry;
+import com.mayhem.augment.AugmentService;
+import com.mayhem.raid.Arena;
+import com.mayhem.item.JobChestplates;
+import com.mayhem.network.RaidActionPayload;
+import com.mayhem.raid.BossRaid;
+import com.mayhem.raid.RaidJobs;
+import com.mayhem.raid.RaidNetworking;
+import com.mayhem.raid.RaidState;
+import com.mayhem.raid.RaidTestAccess;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
+import net.minecraft.world.phys.Vec3;
+
+/** 보스전 토벌자 직업: 카드, 고유 흉갑, 기본템, 보급·제작 금지, 디버프 보정, 아군 보조. */
+public class RaidJobGameTests {
+	/** 걸어 두는 피해(점화·빙결·위더·독)는 3배이고, 때린 사람의 무적 시간에 막히지 않는다 */
+	@GameTest
+	public void debuffDamageIsRaised(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 1);
+		ServerPlayer boss = plainBoss(helper, players);
+		ServerPlayer hunter = players.get(1);
+		var sources = boss.damageSources();
+		// 냉기는 파성거인의 약점이라 다시 2배
+		check(helper, lostAfterHit(boss, hunter, sources.onFire()) == 3F, "burning " + lostAfterHit(boss, hunter, sources.onFire()));
+		check(helper, lostAfterHit(boss, hunter, sources.wither()) == 3F, "wither " + lostAfterHit(boss, hunter, sources.wither()));
+		check(helper, lostAfterHit(boss, hunter, sources.magic()) == 3F, "poison " + lostAfterHit(boss, hunter, sources.magic()));
+		check(helper, lostAfterHit(boss, hunter, sources.freeze()) == 6F, "freezing " + lostAfterHit(boss, hunter, sources.freeze()));
+		// 물약의 즉시 피해는 건 사람이 있으므로 디버프가 아니다
+		boss.setHealth(3100F);
+		BossRaid.tick(helper.getLevel().getServer());
+		for (int i = 0; i < 20; i++) {
+			BossRaid.tick(helper.getLevel().getServer());
+		}
+		boss.hurtServer(boss.level(), sources.indirectMagic(hunter, hunter), 1);
+		check(helper, boss.getHealth() == 3099F, "a splash potion as it is, health " + boss.getHealth());
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 방금 세게 때린 사람이 있어도 1짜리 디버프 피해가 들어간 양 */
+	private static float lostAfterHit(ServerPlayer boss, ServerPlayer hunter, DamageSource debuff) {
+		boss.hurtServer(boss.level(), hunter.damageSources().indirectMagic(hunter, hunter), 20);
+		boss.setHealth(3100F);
+		boss.setLastHurtByPlayer(hunter, 100);
+		boss.hurtServer(boss.level(), debuff, 1);
+		return 3100F - boss.getHealth();
+	}
+
+	/** 보급: 흉갑은 없고, 방어구는 철이 기본, 다이아는 매우 드물다 */
+	@GameTest
+	public void suppliesHaveIronArmorAndNoChestplates(GameTestHelper helper) {
+		var level = helper.getLevel();
+		var table = level.getServer().reloadableRegistries().getLootTable(Arena.LOOT);
+		var params = new LootParams.Builder(level).withParameter(LootContextParams.ORIGIN, Vec3.ZERO).create(LootContextParamSets.CHEST);
+		int iron = 0;
+		int diamond = 0;
+		for (int i = 0; i < 1000; i++) {
+			for (ItemStack stack : table.getRandomItems(params, i)) {
+				EquipmentSlot slot = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL).getEquipmentSlotForItem(stack);
+				check(helper, slot != EquipmentSlot.CHEST, "no chestplates, got " + stack);
+				if (slot.isArmor()) {
+					boolean isIron = stack.is(Items.IRON_HELMET) || stack.is(Items.IRON_LEGGINGS) || stack.is(Items.IRON_BOOTS);
+					iron += isIron ? 1 : 0;
+					diamond += isIron ? 0 : 1;
+				}
+			}
+		}
+		check(helper, iron > 300 && diamond > 0 && diamond * 10 < iron, "iron " + iron + ", diamond " + diamond);
+		helper.succeed();
+	}
+
+	/** 보스전에서는 제작 결과가 나오지 않는다 */
+	@GameTest
+	public void noCraftingInARaid(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 1);
+		ServerPlayer hunter = players.get(1);
+		var grid = hunter.inventoryMenu.getCraftSlots();
+		grid.setItem(0, new ItemStack(Items.OAK_LOG));
+		check(helper, hunter.inventoryMenu.getSlot(0).getItem().isEmpty(), "crafted " + hunter.inventoryMenu.getSlot(0).getItem());
+		grid.setItem(0, ItemStack.EMPTY);
+		endRaid(helper);
+		grid.setItem(0, new ItemStack(Items.OAK_LOG));
+		check(helper, hunter.inventoryMenu.getSlot(0).getItem().is(Items.OAK_PLANKS), "crafting works outside, " + hunter.inventoryMenu.getSlot(0).getItem());
+		grid.setItem(0, ItemStack.EMPTY);
+		helper.succeed();
+	}
+
+	/** 제작·마법 부여·흉갑 증강은 나오지 않고, 원시인은 가죽만 입는 대가를 받지 않는다 */
+	@GameTest
+	public void uselessGearAugmentsAreOut(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 1);
+		var server = helper.getLevel().getServer();
+		for (String name : List.of("enchant_gift_box", "enchanting_starter_pack", "issued_vest")) {
+			check(helper, !AugmentRegistry.get(server, Mayhem.id(name)).orElseThrow().bossRaid(), name + " is out");
+		}
+		ServerPlayer hunter = players.get(1);
+		double armor = hunter.getAttributeValue(Attributes.ARMOR);
+		AugmentService.giveAugment(hunter, Mayhem.id("caveman"), 1);
+		check(helper, hunter.getAttributeValue(Attributes.ARMOR) == armor + 4, "armor " + armor + " -> " + hunter.getAttributeValue(Attributes.ARMOR));
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 직업을 고르는 판: 봉인까지 */
+	private static List<ServerPlayer> jobRaid(GameTestHelper helper, int hunters) {
+		List<ServerPlayer> players = RaidGameTests.startRaid(helper, hunters);
+		RaidTestAccess.jobs(true);
+		check(helper, BossRaid.pickBoss(players.getFirst(), Mayhem.id("siege_giant")), "boss picks");
+		Arena.finishJobs();
+		RaidTestAccess.skipCutscene(players.getFirst());
+		return players;
+	}
+
+	/** 서로 다른 카드 3장, 다시 뽑기는 한 번이고 앞의 3장은 나오지 않는다. 고르기 전에는 준비할 수 없다 */
+	@GameTest
+	public void threeJobCardsAndOneRedraw(GameTestHelper helper) {
+		ServerPlayer hunter = jobRaid(helper, 1).get(1);
+		var server = helper.getLevel().getServer();
+		check(helper, RaidJobs.ids(server).size() == 14, "14 jobs, got " + RaidJobs.ids(server));
+		List<Identifier> first = RaidJobs.offered(hunter);
+		check(helper, Set.copyOf(first).size() == 3, "three different cards, got " + first);
+		check(helper, AugmentService.data(hunter).tokens() == 0, "no tokens before the job");
+		BossRaid.ready(hunter);
+		check(helper, BossRaid.readyCount() == 0, "a job first");
+		RaidNetworking.action(hunter, RaidActionPayload.REDRAW);
+		List<Identifier> second = RaidJobs.offered(hunter);
+		check(helper, Set.copyOf(second).size() == 3 && second.stream().noneMatch(first::contains), first + " -> " + second);
+		RaidNetworking.action(hunter, RaidActionPayload.REDRAW);
+		check(helper, RaidJobs.offered(hunter).equals(second), "only one redraw");
+		RaidNetworking.action(hunter, new RaidActionPayload(Optional.of(first.getFirst())));
+		check(helper, RaidJobs.id(hunter).isEmpty(), "that card is gone");
+		RaidNetworking.action(hunter, new RaidActionPayload(Optional.of(second.get(1))));
+		check(helper, RaidJobs.id(hunter).equals(Optional.of(second.get(1))), "job " + RaidJobs.id(hunter));
+		check(helper, AugmentService.data(hunter).tokens() == RaidState.get(server).settings().startTokens(), "tokens with the job");
+		BossRaid.ready(hunter);
+		check(helper, BossRaid.readyCount() == 1, "ready");
+		endRaid(helper);
+		check(helper, RaidJobs.id(hunter).isEmpty(), "gone after the raid");
+		helper.succeed();
+	}
+
+	/** 시간이 다 되거나 봉인이 먼저 풀리면 첫 카드. 컷씬 동안은 시간이 흐르지 않는다 */
+	@GameTest
+	public void slowHuntersGetTheFirstCard(GameTestHelper helper) {
+		ServerPlayer hunter = jobRaid(helper, 1).get(1);
+		Identifier first = RaidJobs.offered(hunter).getFirst();
+		// 봉인(5초)이 고르는 시간보다 짧다
+		RaidGameTests.tickRaid(helper, 20);
+		check(helper, RaidJobs.id(hunter).isEmpty(), "still choosing");
+		RaidGameTests.tickRaid(helper, RaidState.get(helper.getLevel().getServer()).settings().sealSeconds() * 20);
+		check(helper, RaidJobs.id(hunter).equals(Optional.of(first)), "first card, got " + RaidJobs.id(hunter));
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 사제는 도울 사람이 있을 때만 */
+	@GameTest
+	public void noPriestAlone(GameTestHelper helper) {
+		var server = helper.getLevel().getServer();
+		check(helper, RaidJobs.get(server, Mayhem.id("priest")).orElseThrow().minHunters() == 2, "needs a second hunter");
+		ServerPlayer hunter = jobRaid(helper, 1).get(1);
+		for (int i = 0; i < 40; i++) {
+			RaidTestAccess.offer(hunter);
+			check(helper, !RaidJobs.offered(hunter).contains(Mayhem.id("priest")), "offered a priest");
+		}
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	private record Outfit(String job, String augment, double armor, double toughness, Item first, Item offhand) {
+	}
+
+	/** 고르는 순간 기본 증강, 고유 흉갑, 첫 칸의 무기, 보조 손까지 갖춘다. 공통 기본템에 방어구는 없다 */
+	@GameTest
+	public void jobsStartFullyEquipped(GameTestHelper helper) {
+		var server = helper.getLevel().getServer();
+		Item air = Items.AIR;
+		List<Outfit> outfits = List.of(
+				new Outfit("knight", "juggernaut", 17, 2, Items.IRON_SWORD, Items.SHIELD),
+				new Outfit("gladiator", "warlord", 13, 1, Items.IRON_SWORD, Items.SHIELD),
+				new Outfit("assassin", "dual_blades", 7, 0, item("iron_dagger"), item("iron_dagger")),
+				new Outfit("blood_knight", "blood_pact", 12, 0, Items.IRON_SWORD, air),
+				new Outfit("brawler", "hundred_fists", 9, 0, Items.GOLDEN_APPLE, air),
+				new Outfit("destroyer", "earthquake", 15, 1, Items.IRON_AXE, Items.SHIELD),
+				new Outfit("lancer", "knight_lance", 13, 1, Items.DIAMOND_SPEAR, air),
+				new Outfit("captain", "poseidon", 11, 0, Items.TRIDENT, air),
+				new Outfit("marksman", "elf_bow", 9, 0, item("elf_bow"), air),
+				new Outfit("elementalist", "meteor", 9, 0, Items.IRON_SWORD, Items.SHIELD),
+				new Outfit("chronomancer", "phase_shift", 9, 0, Items.IRON_SWORD, air),
+				new Outfit("priest", "healing_touch", 11, 0, Items.IRON_SWORD, Items.SHIELD),
+				new Outfit("summoner", "golem_guard", 10, 0, Items.IRON_SWORD, air),
+				new Outfit("engineer", "portable_turret", 14, 1, Items.IRON_SWORD, air));
+		check(helper, outfits.stream().map(o -> Mayhem.id(o.job())).sorted().toList().equals(RaidJobs.ids(server)), "ids " + RaidJobs.ids(server));
+		List<ServerPlayer> players = jobRaid(helper, outfits.size());
+		for (int i = 0; i < outfits.size(); i++) {
+			Outfit outfit = outfits.get(i);
+			ServerPlayer hunter = players.get(i + 1);
+			check(helper, RaidTestAccess.take(hunter, Mayhem.id(outfit.job())), outfit.job());
+			check(helper, AugmentService.data(hunter).owned().equals(java.util.Map.of(Mayhem.id(outfit.augment()), 1)),
+					outfit.job() + " owns " + AugmentService.data(hunter).owned());
+			ItemStack chest = hunter.getItemBySlot(EquipmentSlot.CHEST);
+			check(helper, JobChestplates.is(chest) && chest.is(item(outfit.job() + "_chestplate")), outfit.job() + " wears " + chest);
+			var modifiers = chest.get(net.minecraft.core.component.DataComponents.ATTRIBUTE_MODIFIERS);
+			check(helper, modifiers.compute(Attributes.ARMOR, 0, EquipmentSlot.CHEST) == outfit.armor()
+					&& modifiers.compute(Attributes.ARMOR_TOUGHNESS, 0, EquipmentSlot.CHEST) == outfit.toughness(), outfit.job() + " armor " + modifiers);
+			check(helper, hunter.getInventory().getSelectedSlot() == 0 && hunter.getMainHandItem().is(outfit.first()),
+					outfit.job() + " holds " + hunter.getMainHandItem());
+			check(helper, outfit.offhand() == air ? hunter.getOffhandItem().isEmpty() : hunter.getOffhandItem().is(outfit.offhand()),
+					outfit.job() + " off hand " + hunter.getOffhandItem());
+			check(helper, hunter.getItemBySlot(EquipmentSlot.HEAD).isEmpty() && hunter.getItemBySlot(EquipmentSlot.LEGS).isEmpty(), "no other armor");
+			check(helper, hunter.getInventory().countItem(Items.COBBLESTONE) == 128 && hunter.getInventory().countItem(Items.COOKED_BEEF) == 16,
+					outfit.job() + " has the common kit");
+			// 카드에는 고유 흉갑이 보이지 않는다
+			RaidTestAccess.offerOnly(hunter, Mayhem.id(outfit.job()));
+			var card = RaidJobs.view(hunter).offered().getFirst();
+			check(helper, card.kit().stream().noneMatch(JobChestplates::is) && !card.kit().isEmpty() | outfit.job().equals("marksman"),
+					outfit.job() + " card " + card.kit());
+		}
+		check(helper, players.get(7).getInventory().countItem(Items.SHIELD) == 0 && !players.get(7).getOffhandItem().is(Items.SHIELD),
+				"no shield for the lancer");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	private static Item item(String name) {
+		return net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(Mayhem.id(name));
+	}
+
+	/** 고유 흉갑은 벗을 수 없고 죽어도 입은 채이며, 판이 끝나면 사라진다 */
+	@GameTest
+	public void chestplateStaysOn(GameTestHelper helper) {
+		ServerPlayer hunter = jobRaid(helper, 1).get(1);
+		RaidTestAccess.take(hunter, Mayhem.id("knight"));
+		// 시험용 플레이어는 크리에이티브라 칸 대신 귀속 저주를 본다
+		check(helper, net.minecraft.world.item.enchantment.EnchantmentHelper.has(hunter.getItemBySlot(EquipmentSlot.CHEST),
+				net.minecraft.world.item.enchantment.EnchantmentEffectComponents.PREVENT_ARMOR_CHANGE), "cannot be taken off");
+		com.mayhem.item.BoundItems.stashOnDeath(hunter);
+		check(helper, hunter.getItemBySlot(EquipmentSlot.CHEST).isEmpty(), "kept aside on death");
+		com.mayhem.item.BoundItems.restore(hunter);
+		check(helper, JobChestplates.is(hunter.getItemBySlot(EquipmentSlot.CHEST)), "worn again, " + hunter.getItemBySlot(EquipmentSlot.CHEST));
+		endRaid(helper);
+		check(helper, hunter.getItemBySlot(EquipmentSlot.CHEST).isEmpty(), "taken off at the end");
+		helper.succeed();
+	}
+
+	/** 무투가의 흉갑은 입은 것으로 치지 않는다: 철인의 몸이 여섯 칸을 모두 센다 */
+	@GameTest
+	public void brawlerChestplateCountsAsEmpty(GameTestHelper helper) {
+		ServerPlayer hunter = jobRaid(helper, 1).get(1);
+		RaidTestAccess.take(hunter, Mayhem.id("brawler"));
+		AugmentService.giveAugment(hunter, Mayhem.id("iron_body"), 1);
+		hunter.getInventory().setSelectedSlot(8);
+		double perSlot = com.mayhem.augment.ModAttributes.value(hunter, com.mayhem.augment.ModAttributes.IRON_BODY);
+		check(helper, com.mayhem.combat.Fighter.emptySlots(hunter) == 6 && perSlot > 0, "empty slots " + com.mayhem.combat.Fighter.emptySlots(hunter));
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 고유 효과와 흉갑의 효과가 붙고, 판이 끝나면 떨어진다 */
+	@GameTest
+	public void jobEffectsLastForTheRaid(GameTestHelper helper) {
+		ServerPlayer hunter = jobRaid(helper, 1).get(1);
+		double health = hunter.getMaxHealth();
+		RaidTestAccess.take(hunter, Mayhem.id("knight"));
+		check(helper, hunter.getAttribute(Attributes.MAX_HEALTH).getModifiers().stream().anyMatch(m -> m.amount() == 4 && m.id().getPath().startsWith("job/")),
+				"job effect, max health " + health + " -> " + hunter.getMaxHealth());
+		endRaid(helper);
+		check(helper, hunter.getAttribute(Attributes.MAX_HEALTH).getModifiers().stream().noneMatch(m -> m.id().getPath().startsWith("job/")), "gone");
+		helper.succeed();
+	}
+
+	/** 일반 후보에는 언제나 직업에 어울리는 증강이 있다. 그 카드를 다시 뽑아도 마찬가지 */
+	@GameTest
+	public void everyOfferHasAJobCard(GameTestHelper helper) {
+		var server = helper.getLevel().getServer();
+		ServerPlayer hunter = jobRaid(helper, 1).get(1);
+		RaidTestAccess.take(hunter, Mayhem.id("knight"));
+		var job = RaidJobs.of(hunter).orElseThrow();
+		for (int round = 0; round < 7; round++) {
+			check(helper, AugmentService.open(hunter) == AugmentService.Result.OK, "opened " + round);
+			for (int slot = 0; slot < 3; slot++) {
+				check(helper, suits(server, job, hunter) >= 1, "round " + round + " without a job card");
+				check(helper, AugmentService.reroll(hunter, slot) == AugmentService.Result.OK, "rerolled");
+			}
+			check(helper, suits(server, job, hunter) >= 1, "round " + round + " after rerolls");
+			AugmentService.forfeit(hunter);
+			if (round == 1) {
+				// 기사 풀(18장)이 바닥나기 전까지만 본다
+				break;
+			}
+		}
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	private static long suits(net.minecraft.server.MinecraftServer server, com.mayhem.raid.RaidJob job, ServerPlayer hunter) {
+		return AugmentService.data(hunter).offer().orElseThrow().slots().stream()
+				.filter(slot -> job.suits(AugmentRegistry.get(server, slot.augment()).orElseThrow())).count();
+	}
+
+	/** 선장은 항해사 3단계가 켜져도 삼지창을 또 받지 않는다 */
+	@GameTest
+	public void captainGetsOneTrident(GameTestHelper helper) {
+		var server = helper.getLevel().getServer();
+		ServerPlayer hunter = jobRaid(helper, 1).get(1);
+		RaidTestAccess.take(hunter, Mayhem.id("captain"));
+		AugmentRegistry.lookup(server).listElements().filter(h -> h.value().tags().contains("sailor")).limit(5)
+				.forEach(h -> AugmentService.giveAugment(hunter, h.key().identifier(), 1));
+		check(helper, AugmentService.tagCounts(server, AugmentService.data(hunter)).get("sailor") >= 3, "three sailor augments");
+		check(helper, hunter.getInventory().countItem(Items.TRIDENT) == 1, "tridents " + hunter.getInventory().countItem(Items.TRIDENT));
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 사제: 5초마다 근처 아군이 체력 1 회복 */
+	@GameTest
+	public void priestHealsNearbyAllies(GameTestHelper helper) {
+		List<ServerPlayer> players = jobRaid(helper, 2);
+		ServerPlayer priest = players.get(1);
+		ServerPlayer friend = players.get(2);
+		RaidTestAccess.take(priest, Mayhem.id("priest"));
+		friend.snapTo(priest.getX() + 3, priest.getY(), priest.getZ());
+		friend.setHealth(10);
+		// 장비의 속성은 다음 tick에 붙는다
+		priest.doTick();
+		com.mayhem.combat.Cleric.aura(priest);
+		// 사제의 흉갑: 주는 회복량 +20%
+		check(helper, Math.abs(friend.getHealth() - 11.2F) < 0.01F, "healed to " + friend.getHealth());
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 토벌대는 서로가 고른 직업과 준비 상태를 본다. 보스에게는 보내지 않는다 */
+	@GameTest
+	public void partySeesTheJobs(GameTestHelper helper) {
+		List<ServerPlayer> players = jobRaid(helper, 2);
+		ServerPlayer hunter = players.get(1);
+		check(helper, RaidJobs.view(hunter).offered().size() == 3 && RaidJobs.view(hunter).canRedraw(), "choosing");
+		RaidTestAccess.take(hunter, Mayhem.id("lancer"));
+		BossRaid.ready(hunter);
+		var view = RaidJobs.view(players.get(2));
+		check(helper, view.party().size() == 2 && view.party().stream().anyMatch(m -> m.name().equals(hunter.getPlainTextName())
+				&& m.job().equals(Optional.of(Mayhem.id("lancer"))) && m.ready()), "party " + view.party());
+		check(helper, RaidJobs.view(players.getFirst()).equals(com.mayhem.network.RaidJobsPayload.NONE), "nothing for the boss");
+		endRaid(helper);
+		helper.succeed();
+	}
+}

@@ -7,6 +7,26 @@ public final class RaidTestAccess {
 	private RaidTestAccess() {
 	}
 
+	/** false면 직업 없이 예전 기본 구성으로 시작한다(직업과 관계없는 테스트) */
+	public static void jobs(boolean on) {
+		RaidJobs.off = !on;
+	}
+
+	/** 카드를 새로 내민다 */
+	public static void offer(ServerPlayer hunter) {
+		RaidJobs.offer(hunter);
+	}
+
+	public static void offerOnly(ServerPlayer hunter, net.minecraft.resources.Identifier job) {
+		RaidJobs.offerOnly(hunter, job);
+	}
+
+	/** 지금 내민 카드 대신 이 직업을 바로 고르게 한다 */
+	public static boolean take(ServerPlayer hunter, net.minecraft.resources.Identifier job) {
+		RaidJobs.offerOnly(hunter, job);
+		return RaidJobs.pick(hunter, job);
+	}
+
 	public static void skipCutscene(ServerPlayer boss) {
 		RaidCutscenes.skip();
 		BossGuard.endShift();

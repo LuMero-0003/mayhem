@@ -505,16 +505,21 @@ public final class Fighter {
 		}
 	}
 
-	private static void ironBody(ServerPlayer player) {
-		double perSlot = ModAttributes.value(player, ModAttributes.IRON_BODY);
+	/** 비어 있는 장비 칸 수. 무투가의 고유 흉갑은 입지 않은 것으로 친다 */
+	public static int emptySlots(ServerPlayer player) {
 		int empty = 0;
-		if (perSlot > 0) {
-			for (EquipmentSlot slot : BODY_SLOTS) {
-				if (player.getItemBySlot(slot).isEmpty()) {
-					empty++;
-				}
+		for (EquipmentSlot slot : BODY_SLOTS) {
+			net.minecraft.world.item.ItemStack stack = player.getItemBySlot(slot);
+			if (stack.isEmpty() || com.mayhem.item.JobChestplates.weightless(stack)) {
+				empty++;
 			}
 		}
+		return empty;
+	}
+
+	private static void ironBody(ServerPlayer player) {
+		double perSlot = ModAttributes.value(player, ModAttributes.IRON_BODY);
+		int empty = perSlot > 0 ? emptySlots(player) : 0;
 		set(player, Attributes.ARMOR, ARMOR_ID, perSlot * empty, AttributeModifier.Operation.ADD_VALUE);
 		set(player, Attributes.ARMOR_TOUGHNESS, TOUGHNESS_ID, perSlot > 0 ? IRON_BODY_TOUGHNESS * empty : 0,
 				AttributeModifier.Operation.ADD_VALUE);

@@ -80,6 +80,8 @@ public final class ScaledEffects {
 				}
 			}
 		});
+		com.mayhem.raid.RaidJobs.id(player).ifPresent(id -> apply(player, com.mayhem.raid.RaidJobs.get(server, id).orElseThrow().effects(),
+				"job/" + id.getNamespace() + "/" + id.getPath(), 1, 1, battleRoyale, now, rampSeen));
 		// 더 이상 해당하지 않는 모디파이어 제거
 		previous.forEach((modifierId, attribute) -> {
 			if (!now.containsKey(modifierId)) {

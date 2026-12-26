@@ -102,14 +102,14 @@ public class RaidGameTests {
 		helper.succeed();
 	}
 
-	/** 배틀로얄 풀 321개 중 야생 요소·전제가 있거나 보스전에서 쓸모없는 105개를 뺀 216개 */
+	/** 배틀로얄 풀 321개 중 야생 요소·전제가 있거나 보스전에서 쓸모없는 108개를 뺀 213개 */
 	@GameTest
-	public void raidPoolHas216Augments(GameTestHelper helper) {
+	public void raidPoolHas213Augments(GameTestHelper helper) {
 		List<AugmentDefinition> br = AugmentRegistry.lookup(helper.getLevel().getServer()).listElements()
 				.filter(h -> h.key().identifier().getNamespace().equals("mayhem") && !h.key().identifier().equals(AugmentService.NO_AUGMENT))
 				.map(h -> h.value()).filter(d -> d.mode().allows(true)).toList();
 		long raid = br.stream().filter(AugmentDefinition::bossRaid).count();
-		check(helper, br.size() == 321 && raid == 216, "battle royale " + br.size() + ", raid " + raid);
+		check(helper, br.size() == 321 && raid == 213, "battle royale " + br.size() + ", raid " + raid);
 		helper.succeed();
 	}
 
@@ -442,6 +442,7 @@ public class RaidGameTests {
 	static List<ServerPlayer> startRaid(GameTestHelper helper, int hunters) {
 		MinecraftServer server = helper.getLevel().getServer();
 		Arena.testLevel = helper.getLevel();
+		com.mayhem.raid.RaidTestAccess.jobs(false);
 		GameState state = raid(server);
 		RaidState.get(server).setSettings(FAST);
 		List<ServerPlayer> players = new java.util.ArrayList<>();
@@ -773,7 +774,7 @@ public class RaidGameTests {
 	}
 
 	/** 결전 중인 보스를 체력 3100으로 */
-	private static ServerPlayer plainBoss(GameTestHelper helper, List<ServerPlayer> players) {
+	static ServerPlayer plainBoss(GameTestHelper helper, List<ServerPlayer> players) {
 		ServerPlayer boss = players.getFirst();
 		vulnerable(boss);
 		BossBody.apply(boss, com.mayhem.raid.BossRegistry.get(helper.getLevel().getServer(), GIANT).orElseThrow(), new Row(3100, 0));
@@ -1006,7 +1007,7 @@ public class RaidGameTests {
 		ServerPlayer boss = plainBoss(helper, players);
 		ServerPlayer hunter = players.get(1);
 		boss.hurtServer(boss.level(), boss.damageSources().freeze(), 10);
-		check(helper, boss.getHealth() == 3080F, "freezing 10 -> 20, health " + boss.getHealth());
+		check(helper, boss.getHealth() == 3040F, "freezing 10 -> x3 debuff x2 cold, health " + boss.getHealth());
 		for (String cold : List.of("blizzard", "frost_zone")) {
 			boss.setHealth(3100F);
 			com.mayhem.combat.AugmentDamage.dealOverTimeAs(cold, hunter, boss, hunter.damageSources().indirectMagic(hunter, hunter), 10);

@@ -40,6 +40,7 @@ public final class Cleric {
 	public static final double BELL_RADIUS = 8;
 	public static final float BELL_HEAL = 6F;
 	public static final float HOLY_WATER_HEAL = 3F;
+	public static final int AURA_TICKS = 100;
 	public static final float DIVINE_THRESHOLD = 0.2F;
 	public static final int DIVINE_TICKS = 20;
 	public static final int DIVINE_COOLDOWN = 3600;
@@ -54,6 +55,11 @@ public final class Cleric {
 		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseDamage, damageTaken, blocked) -> {
 			if (entity instanceof ServerPlayer player && damageTaken > 0) {
 				divineWill(player);
+			}
+		});
+		net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(server -> {
+			if (server.getTickCount() % AURA_TICKS == 0) {
+				server.getPlayerList().getPlayers().forEach(Cleric::aura);
 			}
 		});
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
@@ -101,6 +107,14 @@ public final class Cleric {
 		healer.level().sendParticles(ParticleTypes.HEART, target.getX(), target.getY() + target.getBbHeight() + 0.3, target.getZ(),
 				2, 0.3, 0.1, 0.3, 0);
 		return true;
+	}
+
+	/** 사제 직업({@code mayhem:heal_aura}): {@link #AURA_TICKS}마다 근처 아군(자신 포함) 회복 */
+	public static void aura(ServerPlayer player) {
+		float amount = (float) ModAttributes.value(player, ModAttributes.HEAL_AURA);
+		if (amount > 0 && player.isAlive() && !player.isSpectator()) {
+			allies(player, BELL_RADIUS).forEach(ally -> heal(player, ally, amount));
+		}
 	}
 
 	/** mixin/LivingEntityHealMixin: 받는 회복량 */

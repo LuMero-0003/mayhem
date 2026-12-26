@@ -1,0 +1,23 @@
+{
+  "tags": [
+    "archer",
+    "weak_point"
+  ],
+  "augment": "mayhem:elf_bow",
+  "effects": [
+    {
+      "type": "attribute",
+      "attribute": "mayhem:arrow_damage",
+      "amount": 0.1
+    }
+  ],
+  "kit": [
+    {
+      "item": "minecraft:wooden_sword"
+    },
+    {
+      "item": "minecraft:golden_apple"
+    }
+  ],
+  "chestplate": "mayhem:marksman_chestplate"
+}

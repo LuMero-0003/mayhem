@@ -204,7 +204,7 @@ public final class ModItems {
 	private ModItems() {
 	}
 
-	private static Item register(String path, Item.Properties properties,
+	static Item register(String path, Item.Properties properties,
 			java.util.function.Function<Item.Properties, Item> factory) {
 		ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, Mayhem.id(path));
 		return Registry.register(BuiltInRegistries.ITEM, key, factory.apply(properties.setId(key)));
@@ -212,5 +212,6 @@ public final class ModItems {
 
 	/** 클래스 로딩으로 등록을 확정한다. */
 	public static void register() {
+		JobChestplates.init();
 	}
 }

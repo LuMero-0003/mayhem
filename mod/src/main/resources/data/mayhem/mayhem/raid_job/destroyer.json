@@ -1,0 +1,23 @@
+{
+  "tags": [
+    "crusher",
+    "warrior"
+  ],
+  "augment": "mayhem:earthquake",
+  "effects": [
+    {
+      "type": "attribute",
+      "attribute": "mayhem:all_resist",
+      "amount": 0.08
+    }
+  ],
+  "kit": [
+    {
+      "item": "minecraft:iron_axe"
+    }
+  ],
+  "offhand": {
+    "item": "minecraft:shield"
+  },
+  "chestplate": "mayhem:destroyer_chestplate"
+}

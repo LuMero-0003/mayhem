@@ -1,0 +1,28 @@
+{
+  "tags": [
+    "engineer",
+    "builder",
+    "blacksmith"
+  ],
+  "augment": "mayhem:portable_turret",
+  "effects": [
+    {
+      "type": "attribute",
+      "attribute": "minecraft:armor",
+      "amount": 2
+    }
+  ],
+  "kit": [
+    {
+      "item": "minecraft:iron_sword"
+    },
+    {
+      "item": "minecraft:bow"
+    },
+    {
+      "item": "minecraft:arrow",
+      "count": 32
+    }
+  ],
+  "chestplate": "mayhem:engineer_chestplate"
+}

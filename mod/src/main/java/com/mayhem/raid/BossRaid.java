@@ -83,6 +83,7 @@ public final class BossRaid {
 
 	public static void register() {
 		BossRegistry.register();
+		RaidJobs.register();
 		BossBody.init();
 		Telegraphs.register();
 		BossInput.register();
@@ -111,6 +112,9 @@ public final class BossRaid {
 		// 새 게임 초기화(Mayhem의 접속 처리)가 끝난 뒤에: 먼저 주면 시작 보상이 지워진다
 		ServerPlayerEvents.JOIN.addPhaseOrdering(net.fabricmc.fabric.api.event.Event.DEFAULT_PHASE, Mayhem.AFTER_COPY);
 		ServerPlayerEvents.JOIN.register(Mayhem.AFTER_COPY, BossRaid::onJoin);
+		net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.register((player, level, hand, hit) ->
+				player instanceof ServerPlayer user && !user.isSecondaryUseActive() && refusesStation(user, level.getBlockState(hit.getBlockPos()).getBlock())
+						? net.minecraft.world.InteractionResult.FAIL : net.minecraft.world.InteractionResult.PASS);
 	}
 
 	private static void forget() {
@@ -129,6 +133,7 @@ public final class BossRaid {
 		BossGuard.forget();
 		BossInput.forget();
 		BossSkills.forget();
+		RaidJobs.forget();
 	}
 
 	public static boolean running(MinecraftServer server) {
@@ -263,18 +268,29 @@ public final class BossRaid {
 				|| augment.bossRaid() && definition(server).map(def -> !def.immunity().excludedAugments().contains(id)).orElse(true);
 	}
 
-	/** 시작 선택권·조각·기본템. 봉인이 시작될 때 나가 있던 사람은 돌아왔을 때 받는다(판마다 한 번) */
+	/** 직업 카드(고르면 선택권·조각·기본템). 봉인이 시작될 때 나가 있던 사람은 돌아왔을 때 받는다(판마다 한 번) */
 	private static void grantStart(ServerPlayer hunter) {
-		RaidState raid = RaidState.get(hunter.level().getServer());
+		MinecraftServer server = hunter.level().getServer();
 		if (!STARTED.add(hunter.getUUID())) {
 			return;
 		}
-		AugmentService.grantTokens(hunter, raid.settings().startTokens());
-		AugmentService.addFragments(hunter, raid.settings().startFragments());
-		BrArena.giveKit(hunter, raid.kit().isEmpty() ? defaultKit() : raid.kit());
+		if (RaidJobs.enabled(server)) {
+			RaidJobs.offer(hunter);
+			return;
+		}
+		grantTokens(hunter);
+		List<ItemStack> kit = RaidState.get(server).kit();
+		BrArena.giveKit(hunter, kit.isEmpty() ? defaultKit() : kit);
 	}
 
-	/** 기본 구성(임시): 철 장비, 활, 방패, 짓는 블록, 음식 */
+	/** 시작 선택권과 조각 */
+	static void grantTokens(ServerPlayer hunter) {
+		RaidSettings settings = RaidState.get(hunter.level().getServer()).settings();
+		AugmentService.grantTokens(hunter, settings.startTokens());
+		AugmentService.addFragments(hunter, settings.startFragments());
+	}
+
+	/** 직업이 없을 때(데이터팩이 직업을 모두 뺐을 때)의 기본 구성(임시): 철 장비, 활, 방패, 짓는 블록, 음식 */
 	static List<ItemStack> defaultKit() {
 		return List.of(new ItemStack(Items.IRON_HELMET), new ItemStack(Items.IRON_CHESTPLATE), new ItemStack(Items.IRON_LEGGINGS),
 				new ItemStack(Items.IRON_BOOTS), new ItemStack(Items.IRON_SWORD), new ItemStack(Items.IRON_AXE),
@@ -287,7 +303,7 @@ public final class BossRaid {
 	public static void ready(ServerPlayer player) {
 		MinecraftServer server = player.level().getServer();
 		RaidState raid = RaidState.get(server);
-		if (raid.phase() == RaidPhase.SEAL && raid.hunter(player.getUUID()) && !READY.remove(player.getUUID())) {
+		if (raid.phase() == RaidPhase.SEAL && raid.hunter(player.getUUID()) && !RaidJobs.choosing(player) && !READY.remove(player.getUUID())) {
 			READY.add(player.getUUID());
 		}
 	}
@@ -302,6 +318,7 @@ public final class BossRaid {
 
 	/** 봉인 해제. 인원 보정은 이 순간의 토벌자 수로 정한다. */
 	static void onUnseal(MinecraftServer server) {
+		RaidJobs.settle(server);
 		RaidState raid = RaidState.get(server);
 		raid.setPhase(RaidPhase.FIGHT);
 		embody(server);
@@ -381,6 +398,7 @@ public final class BossRaid {
 			}
 		}
 		if (raid.phase() == RaidPhase.SEAL || raid.phase().fighting()) {
+			RaidJobs.tick(server);
 			keepInside(server, raid);
 			// 나갔다 돌아온 보스(접속 처리가 모두 끝난 뒤)
 			RaidTeams.boss(server).ifPresent(boss -> definition(server).ifPresent(def -> BossBody.restore(boss, def)));
@@ -575,6 +593,22 @@ public final class BossRaid {
 	public static boolean participating(ServerPlayer player) {
 		RaidState raid = RaidState.get(player.level().getServer());
 		return raid.phase() != RaidPhase.NONE && raid.participant(player.getUUID());
+	}
+
+	/** 보스전에서는 제작대·모루·마법부여대·대장장이 작업대·숫돌을 쓸 수 없다 */
+	private static boolean refusesStation(ServerPlayer player, net.minecraft.world.level.block.Block block) {
+		return (block instanceof net.minecraft.world.level.block.CraftingTableBlock || block instanceof net.minecraft.world.level.block.AnvilBlock
+				|| block instanceof net.minecraft.world.level.block.EnchantingTableBlock
+				|| block instanceof net.minecraft.world.level.block.GrindstoneBlock) && refusesWorkshop(player);
+	}
+
+	/** 참가자면 알리고 true */
+	public static boolean refusesWorkshop(ServerPlayer player) {
+		if (!participating(player)) {
+			return false;
+		}
+		player.sendSystemMessage(Component.translatable("mayhem.raid.no_workshop"), true);
+		return true;
 	}
 
 	private static void onRespawn(ServerPlayer player) {
@@ -777,13 +811,18 @@ public final class BossRaid {
 	}
 
 	private static void sendHome(MinecraftServer server) {
-		List.copyOf(server.getPlayerList().getPlayers()).forEach(BossRaid::sendHome);
+		List<ServerPlayer> players = List.copyOf(server.getPlayerList().getPlayers());
+		players.forEach(BossRaid::sendHome);
+		List<ServerPlayer> workers = players.stream().filter(player -> RaidJobs.id(player).isPresent()).toList();
+		RaidState.get(server).clearJobs();
+		workers.forEach(AugmentService::applyEffects);
 	}
 
 	/** 이 판 때문에 전투맵에 있거나 관전 중인 사람만 되돌린다 */
 	private static void sendHome(ServerPlayer player) {
 		boolean fallen = bossDead && BossGuard.isBoss(player);
 		BossBody.remove(player);
+		com.mayhem.item.JobChestplates.takeOff(player);
 		if (fallen && !player.isDeadOrDying()) {
 			player.setHealth(player.getMaxHealth());
 		}

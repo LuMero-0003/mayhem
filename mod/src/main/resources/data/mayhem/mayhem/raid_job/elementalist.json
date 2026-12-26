@@ -1,0 +1,24 @@
+{
+  "tags": [
+    "pyromancer",
+    "cryomancer",
+    "thunder"
+  ],
+  "augment": "mayhem:meteor",
+  "effects": [
+    {
+      "type": "attribute",
+      "attribute": "mayhem:augment_damage",
+      "amount": 0.1
+    }
+  ],
+  "kit": [
+    {
+      "item": "minecraft:iron_sword"
+    }
+  ],
+  "offhand": {
+    "item": "minecraft:shield"
+  },
+  "chestplate": "mayhem:elementalist_chestplate"
+}

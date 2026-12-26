@@ -84,5 +84,6 @@
       "action": "levels",
       "amount": 15
     }
-  ]
+  ],
+  "boss_raid": false
 }

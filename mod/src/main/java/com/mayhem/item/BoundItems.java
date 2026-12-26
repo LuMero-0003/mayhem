@@ -131,7 +131,11 @@ public final class BoundItems {
 			return;
 		}
 		player.removeAttached(STASH);
-		kept.forEach(stack -> ItemGrants.give(player, stack.copy()));
+		kept.forEach(stack -> {
+			if (!JobChestplates.rewear(player, stack)) {
+				ItemGrants.give(player, stack.copy());
+			}
+		});
 	}
 
 	public static void clear(ServerPlayer player) {

@@ -121,6 +121,8 @@ public final class ModAttributes {
 	// 성직자(combat/Cleric)
 	public static final Holder<Attribute> HEAL_RECEIVED = server("heal_received", 5);
 	public static final Holder<Attribute> HEAL_GIVEN = server("heal_given", 5);
+	/** 보스전 사제: 5초마다 근처 아군이 회복하는 양 */
+	public static final Holder<Attribute> HEAL_AURA = server("heal_aura", 20);
 	public static final Holder<Attribute> HEAL_ABSORB = server("heal_absorb", 20);
 	public static final Holder<Attribute> UNDEAD_DAMAGE = server("undead_damage", 10);
 	/** 퇴마사(배틀로얄): 언데드 종족 증강을 가진 플레이어에게 주는 피해 + */

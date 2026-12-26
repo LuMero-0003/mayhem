@@ -1,0 +1,23 @@
+{
+  "tags": [
+    "blood",
+    "survivor"
+  ],
+  "augment": "mayhem:blood_pact",
+  "effects": [
+    {
+      "type": "attribute",
+      "attribute": "minecraft:max_health",
+      "amount": 4
+    }
+  ],
+  "kit": [
+    {
+      "item": "minecraft:iron_sword"
+    },
+    {
+      "item": "minecraft:iron_axe"
+    }
+  ],
+  "chestplate": "mayhem:blood_knight_chestplate"
+}

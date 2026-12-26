@@ -27,6 +27,8 @@ public final class RaidBalance {
 	public static final float BLEED = 0.5F;
 	/** 액티브 스킬이 직접 주는 피해 */
 	public static final float ACTIVE = 3;
+	/** 걸어 둔 디버프가 주는 피해. 대신 무적 시간에 막히지 않는다. 증강이 직접 주는 지속 피해는 해당 없음 */
+	public static final float DEBUFF = 3;
 	/** 추가 화살에 붙는 엔티티 태그 */
 	public static final String EXTRA_ARROW_TAG = "mayhem_extra_arrow";
 
@@ -41,6 +43,13 @@ public final class RaidBalance {
 	static boolean extraArrow(DamageSource source) {
 		Entity direct = source.getDirectEntity();
 		return direct != null && direct.entityTags().contains(EXTRA_ARROW_TAG);
+	}
+
+	/** 점화·빙결·위더·독·익사: 준 사람이 피해 출처에 남지 않는 지속 피해 */
+	static boolean debuff(DamageSource source) {
+		return AugmentDamage.current() == null && !Bleed.ticking() && source.getEntity() == null
+				&& (source.is(DamageTypes.ON_FIRE) || source.is(DamageTypes.FREEZE) || source.is(DamageTypes.WITHER)
+				|| source.is(DamageTypes.MAGIC) || source.is(DamageTypes.DROWN));
 	}
 
 	static float scale(DamageSource source) {
@@ -64,6 +73,9 @@ public final class RaidBalance {
 		}
 		if (extraArrow(source)) {
 			return EXTRA_ARROW;
+		}
+		if (debuff(source)) {
+			return DEBUFF;
 		}
 		boolean fist = (hit == null || hit.normalAttack()) && source.is(DamageTypes.PLAYER_ATTACK)
 				&& source.getEntity() instanceof ServerPlayer player && Fighter.unarmed(player);

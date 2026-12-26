@@ -1,0 +1,29 @@
+{
+  "tags": [
+    "assassin",
+    "weak_point"
+  ],
+  "augment": "mayhem:dual_blades",
+  "effects": [
+    {
+      "type": "attribute",
+      "attribute": "mayhem:crit_chance",
+      "amount": 0.1
+    },
+    {
+      "type": "attribute",
+      "attribute": "minecraft:movement_speed",
+      "amount": 0.05,
+      "operation": "add_multiplied_total"
+    }
+  ],
+  "kit": [
+    {
+      "item": "mayhem:iron_dagger"
+    }
+  ],
+  "offhand": {
+    "item": "mayhem:iron_dagger"
+  },
+  "chestplate": "mayhem:assassin_chestplate"
+}

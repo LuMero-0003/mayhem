@@ -1,0 +1,23 @@
+{
+  "tags": [
+    "fighter",
+    "survivor"
+  ],
+  "augment": "mayhem:hundred_fists",
+  "effects": [
+    {
+      "type": "scaled_attribute",
+      "attribute": "minecraft:attack_damage",
+      "amount": 4,
+      "source": "unarmed",
+      "operation": "add_value"
+    }
+  ],
+  "kit": [
+    {
+      "item": "minecraft:golden_apple",
+      "count": 2
+    }
+  ],
+  "chestplate": "mayhem:brawler_chestplate"
+}

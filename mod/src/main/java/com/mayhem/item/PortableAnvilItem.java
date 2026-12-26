@@ -19,6 +19,9 @@ public class PortableAnvilItem extends Item {
 
 	@Override
 	public InteractionResult use(Level level, Player player, InteractionHand hand) {
+		if (player instanceof net.minecraft.server.level.ServerPlayer user && com.mayhem.raid.BossRaid.refusesWorkshop(user)) {
+			return InteractionResult.FAIL;
+		}
 		if (!level.isClientSide()) {
 			player.openMenu(new SimpleMenuProvider((id, inventory, p) -> new PortableAnvilMenu(id, inventory),
 					Component.translatable("container.repair")));
