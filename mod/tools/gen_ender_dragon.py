@@ -54,7 +54,7 @@ for i,(z,y,w,h) in enumerate([(-16,-30,22,13),(-6,-32,23,22),(5,-31,22,15),
 for suffix in ('','2'):
     n = part('neck'+suffix,body,(0,-26,-18),(50,0,0),6 if suffix else 7)
     h = part('head'+suffix,n,(0,-26,-48),(-50,0,0))
-    j = part('jaw'+suffix,h,(0,-19,-52))
+    j = part('jaw'+suffix,h,(0,-18,-48))
     # 갈라진 목은 안쪽을 좁혀 공통 뿌리에 연결한다.
     block(n,'sinew',0,-26,-37,12,13,24)
     if not suffix:
@@ -78,11 +78,16 @@ for suffix in ('','2'):
     block(h,'crown',0,-28,-60,15,5,17)
     block(h,'nose',0,-19.65,-71.8,11,4,11)
     block(h,'bridge',0,-26,-68,10,4,8)
-    block(j,'mandible',0,-15.6,-63.5,10,4,25)
-    block(j,'mouth',0,-17.6,-63.5,9,2,23)
+    block(j,'mandible',0,-15.6,-61,10,4,30)
+    block(j,'mouth',0,-17.6,-62,9,2,26)
+    # 입을 벌려도 머리와 이어져 보이게: 목구멍과 턱관절, 입천장
+    block(j,'gullet',0,-19.5,-51,9,7,9)
+    block(h,'palate',0,-17.9,-66,9,2,18)
     for s in (-1,1):
         block(h,'brow',7*s,-26,-64,6,5,16,(0,12*s,-12*s))
         block(h,'cheek',8*s,-22,-55,4,8,12,(0,0,9*s))
+        block(j,'hinge',7.4*s,-17.5,-50,3,7,9)
+        block(h,'fang',5.3*s,-16.9,-71.6,2,5,3)
         block(j,'teeth',5*s,-15.8,-66,2,3,15)
         block(j,'fang',4.2*s,-15.9,-75.3,2,5,3)
         if suffix:
@@ -102,7 +107,7 @@ block(tip,'gemCross',0,-20,64.8,19,6,6)
 block(tip,'gemSpike',0,-20,65,6,19,6)
 block(tip,'gemEnd',0,-20,70,7,7,6)
 
-SPREAD = {'wing_left': (0,12,-5), 'wing_left_tip': (0,0,10)}
+SPREAD = {'wing_left': (-30,12,-8), 'wing_left_tip': (-6,0,12)}
 for side,s in [('left',1),('right',-1)]:
     wing = part('wing_'+side,body,(11*s,-31,-8),(-69,-43*s,-26*s))
     wrist = part(wing+'_tip',wing,(45*s,-31,-8),(3,-31*s,-22*s))
@@ -238,6 +243,14 @@ gems = [palette('560d71 81149f aa14d2 d422f6 eb45ff ff77ff ffbaff fff0ff'),
         palette('98129e c920d4 f437f8 ff66fa ff97ff ffc6ff fff0ff ffffff')]
 
 
+def blend(pal,val):
+    # 색 사이를 부드럽게 잇는다
+    val = max(0,min(len(pal)-1,val))
+    a = int(val)
+    b = min(len(pal)-1,a+1)
+    return tuple(round(p+(q-p)*(val-a)) for p,q in zip(pal[a],pal[b]))
+
+
 def pixel(k,f,x,y,w,h,stage):
     top = f=='T'
     t = min(x,w-1-x)
@@ -269,25 +282,24 @@ def pixel(k,f,x,y,w,h,stage):
             return None,0
         if lit:
             return fire[2+stage+(b==line)],1
-        shade = (b-start)*4//max(1,end-start+1)+((a//5+b//4)%3==0)
-        return silk[0 if b==end else min(5,shade+1)],0
+        return silk[0] if b==end else blend(silk,1+3.5*(b-start)/max(1,end-start)),0
     if k.startswith('gem'):
         # 사면 경계와 내부 광맥
         i,j = x,y
         if w>h and not top:
             i,j,w,h = y,x,h,w
-        level = 2+(i<w//2)+(i+j//3<w//2)+(j<h//4)-(j>=h*3//4)
-        if i==w//2 and j<h-1:
-            level = 5+stage
+        # 밝은 면과 어두운 면, 모서리 한 줄만
+        level = 4.2-2.2*j/max(1,h-1) if i<w//2 else 2.8-1.8*j/max(1,h-1)
         if top:
-            level = 2+(x>=y)+(x+y<w//2)+2*(x==w//2)
-        if i==0 or j==0:
-            level = 5 if top or j==0 else 3
-        if f in 'LR' and i!=w//2:
-            level = max(0,level-1)
+            # 위에서 봐도 덩어리가 구분되게 비스듬히 두 색
+            level = 4.5 if x+y<(w+h)//2 else 3.3
+        elif j==0 or i==w//2-1:
+            level += 1.4
+        elif f in 'LR':
+            level -= .6
         if f=='D':
             level = 1
-        return gems[stage][min(7,level+stage)],2
+        return blend(gems[stage],level+stage*.5),2
     if k.startswith('eye'):
         a = x if f=='R' else w-1-x
         if y in (2,3,4) and (f=='F' and 0<=t<=3 and (y!=4 or t<3)
@@ -295,15 +307,15 @@ def pixel(k,f,x,y,w,h,stage):
             return fire[6 if k=='eye2' else 3+(y==3)+(t==1)],1
         return rock[0],0
     if k=='rift' or stage and k in ('rootScar','throatSplit'):
-        a = abs(t-w//2+1+(y//3)%2)
-        if a<=1 or y%9==4 and a<=4:
-            return fire[4-a//2],1
-        return violet[max(0,4-a)],0
+        a = abs(t-w//2+1)
+        if a<=1:
+            return fire[4-a],1
+        return blend(violet,3.5-a*.8),0
     seam = False
     if top and (k.startswith(('saddle','coil')) or k in ('ridge','nape','crown','helm','collarPlate','bridge')):
         if k.startswith(('saddle','coil')):
             row = h//2+int(t*.44)-2
-            seam = row<=y<row+2 or stage and y==row-3
+            seam = row<=y<row+2
         else:
             seam = t>=w//2-1
     if k=='socket' and top and y in (4,5):
@@ -312,10 +324,8 @@ def pixel(k,f,x,y,w,h,stage):
         return fire[1],1
     if f in 'FB' and k in ('ridge','nape','collarPlate','helm','crown'):
         seam = t>=w//2-1 and y<4
-    if stage and f in 'LR' and k in ('sinew','throat','guard','hide','shin','haunch'):
-        seam = (x+2*(y//4))%13==4 and y<h-2
     if seam:
-        return fire[2+stage+((x//3+y//4)%2)],1
+        return fire[2+stage],1
     pal = rock
     if k in ('bib','belly','throat','rib','mandible'):
         pal = ash
@@ -323,29 +333,33 @@ def pixel(k,f,x,y,w,h,stage):
         pal = bone
     if k in ('amethyst','heelStone','hipStone'):
         pal = violet
-    # 큰 면의 꺾인 반사광과 판금 테두리
-    val = 2+top+((x//4+(y+x//3)//5)%3==0)
-    if k in ('mouth','sinew','hide','rump','skull','shin','haunch'):
-        val -= 1
-    if k=='mouth':
-        val = 0
+    # 큰 면은 단색에 가깝게: 위에서 아래로 살짝 어두워지고 넓은 판 하나씩만 구분한다
+    val = 3.2 if top else 3-.9*y/max(1,h-1)
+    if w>=12 and h>=8 and (x*2//w+y*2//h)%2:
+        val -= .25
+    if k in ('sinew','hide','rump','skull','shin','haunch','hinge'):
+        val -= .7
+    if k in ('mouth','gullet','palate'):
+        return blend(violet,.3+.5*top),0
     if pal==bone:
-        val += 1+(k in ("teeth","fang"))
+        val += 1.3
     if pal==violet:
-        val = 2+(x<w//2)+(x+y//2<w//2)+(y<h//3)
+        val += .6
     if k=='teeth' and x%3==0:
-        val -= 2
-    if k in ('throat','bib','belly','mandible') and f in 'LRF':
-        val += (x%4==0)-(x%4==3) if k=='mandible' else (y%6==0)-(y%6==5)
+        val -= 1.6
+    if k in ('throat','bib','belly') and f in 'LRF':
+        val += .7*(y%6==0)-1.1*(y%6==5)
     if k=='nose' and f=='T' and t==1 and y>=h-3:
         val = 0
-    if y==0 or top and x==0:
-        val += 1
-    if not top and y==h-1 or x==w-1:
-        val -= 1
+    # 테두리: 위는 밝게, 아래는 어둡게
+    if min(w,h)>=4:
+        if y==0:
+            val += 1
+        elif y==h-1:
+            val -= .8
     if f=='D':
-        val -= 2
-    return pal[max(0,min(5,val))],0
+        val -= 1.4
+    return blend(pal,val),0
 
 
 def texture(stage):
@@ -410,7 +424,7 @@ def angles(stage,mode):
     if mode=='strike':
         pose.update(leg_front_left=(-90,0,0),shin_front_left=(40,0,0))
     if mode=='roar':
-        pose.update(neck=(20,0,0),head=(-20,0,0),jaw=(35,0,0))
+        pose.update(neck=(20,pose.get('neck',(0,0,0))[1],0),neck2=(20,35,0),head=(-20,0,0),head2=(-20,0,0),jaw=(32,0,0),jaw2=(32,0,0))
     if mode=='down':
         pose.update(drop=16,neck=(37,0,0),head=(-37,0,0))
         for k in PARTS:
@@ -506,5 +520,5 @@ if __name__=='__main__':
     if args.preview:
         sheet('phases',[[(i,a,e,'rest') for a,e in [(0,6),(34,13),(90,4),(142,24),(180,60)]]
                         for i in range(2)],480)
-        sheet('poses',[[(0,180,90,'open'),(0,36,29,'open'),(0,148,45,'half'),(0,72,10,'strike')],
-                       [(0,38,8,'roar'),(0,70,12,'down'),(1,10,-8,'rest'),(1,180,83,'rest')]],500)
+        sheet('poses',[[(0,180,90,'open'),(0,36,29,'open'),(0,8,6,'open'),(0,72,10,'strike')],
+                       [(1,38,8,'roar'),(0,70,12,'down'),(1,10,-8,'rest'),(1,180,83,'rest')]],500)

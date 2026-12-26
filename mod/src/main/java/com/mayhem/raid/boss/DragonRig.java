@@ -26,8 +26,8 @@ public final class DragonRig extends BossRig {
 	/** 왼쪽 날개와 끝마디의 접은 각도와 활짝 편 각도(도, x·y·z). 오른쪽은 y·z가 반대 */
 	private static final float[] FOLD = {-69, -43, -26};
 	private static final float[] TIP_FOLD = {3, -31, -22};
-	private static final float[] SPREAD = {0, 12, -5};
-	private static final float[] TIP_SPREAD = {0, 0, 10};
+	private static final float[] SPREAD = {-30, 12, -8};
+	private static final float[] TIP_SPREAD = {-6, 0, 12};
 	/** 2페이즈의 두 목이 벌어진 각도 */
 	private static final float NECK_SPREAD = 35 * Mth.DEG_TO_RAD;
 	/** 내리치는 데 걸리는 tick */
@@ -39,8 +39,8 @@ public final class DragonRig extends BossRig {
 	private final Joint head = joint(neck, "head", 0, -26, -48, -50, 0, 0);
 	private final Joint neck2 = joint(body, "neck2", 0, -26, -18, 50, 0, 0);
 	private final Joint head2 = joint(neck2, "head2", 0, -26, -48, -50, 0, 0);
-	private final Joint jaw = joint(head, "jaw", 0, -19, -52, 0, 0, 0);
-	private final Joint jaw2 = joint(head2, "jaw2", 0, -19, -52, 0, 0, 0);
+	private final Joint jaw = joint(head, "jaw", 0, -18, -48, 0, 0, 0);
+	private final Joint jaw2 = joint(head2, "jaw2", 0, -18, -48, 0, 0, 0);
 	private final Joint leftWing = joint(body, "wing_left", 11, -31, -8, FOLD[0], FOLD[1], FOLD[2]);
 	private final Joint leftTip = joint(leftWing, "wing_left_tip", 45, -31, -8, TIP_FOLD[0], TIP_FOLD[1], TIP_FOLD[2]);
 	private final Joint rightWing = joint(body, "wing_right", -11, -31, -8, FOLD[0], -FOLD[1], -FOLD[2]);
@@ -60,10 +60,10 @@ public final class DragonRig extends BossRig {
 		box(Part.TORSO, body, ALWAYS, -12, -36, -20, 24, 40, 48);
 		box(Part.TORSO, neck, ALWAYS, -7, -35, -48, 14, 18, 30);
 		box(Part.HEAD, head, ALWAYS, -9, -32, -77, 18, 14.5, 31);
-		box(Part.HEAD, jaw, ALWAYS, -6, -18.5, -77, 12, 5, 26);
+		box(Part.HEAD, jaw, ALWAYS, -6, -18.5, -77, 12, 5, 31);
 		box(Part.TORSO, neck2, SPLIT, -7, -35, -48, 14, 18, 30);
 		box(Part.HEAD, head2, SPLIT, -9, -32, -77, 18, 14.5, 31);
-		box(Part.HEAD, jaw2, SPLIT, -6, -18.5, -77, 12, 5, 26);
+		box(Part.HEAD, jaw2, SPLIT, -6, -18.5, -77, 12, 5, 31);
 		box(Part.WING, leftWing, ALWAYS, 11, -33, -11, 35, 4, 34);
 		box(Part.WING, leftTip, ALWAYS, 45, -33, -10, 27, 4, 38);
 		box(Part.WING, rightWing, ALWAYS, -46, -33, -11, 35, 4, 34);
@@ -164,7 +164,7 @@ public final class DragonRig extends BossRig {
 			}
 			case FLY -> {
 				glide(1, age);
-				jaws(0.6F);
+				jaws(0.5F);
 			}
 			case LAND -> {
 				float open = 1 - smooth((t - hit + 3) / 3);
@@ -177,11 +177,11 @@ public final class DragonRig extends BossRig {
 			}
 			case EnderDragon.BREATH -> {
 				breath(-0.55F * (1 - smooth(t / 4)) + 0.12F * smooth(t / 4), 0.05F * Mth.sin(age * 1.9F));
-				jaws(0.25F + 0.4F * smooth(t / 3));
+				jaws(0.25F + 0.3F * smooth(t / 3));
 			}
 			case EnderDragon.BREATH + BossAction.END -> {
 				breath(0.12F * (1 - smooth(t / RECOVER)), 0);
-				jaws(0.65F * (1 - smooth(t / RECOVER)));
+				jaws(0.55F * (1 - smooth(t / RECOVER)));
 			}
 			default -> {
 			}
@@ -258,7 +258,7 @@ public final class DragonRig extends BossRig {
 		neck2.xRot -= 0.9F * k;
 		head.xRot += 0.5F * k;
 		head2.xRot += 0.5F * k;
-		jaws(0.6F * k);
+		jaws(0.5F * k);
 		head.zRot += shake;
 		head2.zRot -= shake;
 		spread(k, -0.35F);
