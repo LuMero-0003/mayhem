@@ -4,7 +4,10 @@ import com.mayhem.raid.BossAction;
 import com.mayhem.raid.BossBody;
 import com.mayhem.raid.BossParts;
 import com.mayhem.raid.BossRig;
+import com.mayhem.raid.boss.DragonSounds;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -36,7 +39,9 @@ public final class BossSounds {
 	private static @Nullable ClientLevel level;
 	private static @Nullable Hum hum;
 	private static int sinceHum;
-	private static @Nullable SoundInstance scene;
+	private static final List<SoundInstance> SCENE = new ArrayList<>();
+	/** 아직 나오지 않은 겹 → 남은 tick */
+	private static final Map<Identifier, Integer> SCENE_LATE = new HashMap<>();
 
 	private BossSounds() {
 	}
@@ -52,6 +57,13 @@ public final class BossSounds {
 			return;
 		}
 		sinceHum++;
+		SCENE_LATE.entrySet().removeIf(late -> {
+			if (late.setValue(late.getValue() - 1) > 1) {
+				return false;
+			}
+			sceneSound(minecraft, late.getKey());
+			return true;
+		});
 		for (Player player : level.players()) {
 			Identifier boss = player.getAttached(BossBody.BOSS);
 			if (boss == null) {
@@ -108,17 +120,31 @@ public final class BossSounds {
 		stopScene(minecraft);
 		Identifier id = event(boss, name);
 		if (exists(minecraft, id)) {
-			scene = new SimpleSoundInstance(id, SoundSource.PLAYERS, 1F, 1F, SoundInstance.createUnseededRandom(), false, 0,
-					SoundInstance.Attenuation.NONE, 0, 0, 0, true);
-			minecraft.getSoundManager().play(scene);
+			sceneSound(minecraft, id);
+			return;
+		}
+		// 바닐라 음원을 겹친 보스
+		int[] delays = boss.equals(DragonSounds.BOSS) ? DragonSounds.delays(name) : new int[0];
+		for (int i = 0; i < delays.length; i++) {
+			if (delays[i] == 0) {
+				sceneSound(minecraft, DragonSounds.event(name, i));
+			} else {
+				SCENE_LATE.put(DragonSounds.event(name, i), delays[i]);
+			}
 		}
 	}
 
+	private static void sceneSound(Minecraft minecraft, Identifier id) {
+		SoundInstance sound = new SimpleSoundInstance(id, SoundSource.PLAYERS, 1F, 1F, SoundInstance.createUnseededRandom(), false, 0,
+				SoundInstance.Attenuation.NONE, 0, 0, 0, true);
+		SCENE.add(sound);
+		minecraft.getSoundManager().play(sound);
+	}
+
 	static void stopScene(Minecraft minecraft) {
-		if (scene != null) {
-			minecraft.getSoundManager().stop(scene);
-			scene = null;
-		}
+		SCENE.forEach(minecraft.getSoundManager()::stop);
+		SCENE.clear();
+		SCENE_LATE.clear();
 	}
 
 	private static Identifier event(Identifier boss, String name) {

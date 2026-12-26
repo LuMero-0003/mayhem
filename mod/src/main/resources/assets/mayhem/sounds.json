@@ -1662,5 +1662,1752 @@
       }
     ],
     "subtitle": "subtitles.mayhem.raid.ender_dragon.hurt"
+  },
+  "raid.ender_dragon.claw_1": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/enderdragon/wings1",
+        "volume": 0.2,
+        "pitch": 1.1,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings2",
+        "volume": 0.2,
+        "pitch": 1.1,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings3",
+        "volume": 0.2,
+        "pitch": 1.1,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings4",
+        "volume": 0.2,
+        "pitch": 1.1,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings5",
+        "volume": 0.2,
+        "pitch": 1.1,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings6",
+        "volume": 0.2,
+        "pitch": 1.1,
+        "attenuation_distance": 80
+      }
+    ],
+    "subtitle": "subtitles.mayhem.raid.ender_dragon.claw"
+  },
+  "raid.ender_dragon.claw_2": {
+    "sounds": [
+      {
+        "name": "minecraft:entity/player/attack/sweep1",
+        "volume": 0.08,
+        "pitch": 0.6,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:entity/player/attack/sweep2",
+        "volume": 0.08,
+        "pitch": 0.6,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:entity/player/attack/sweep3",
+        "volume": 0.08,
+        "pitch": 0.6,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:entity/player/attack/sweep4",
+        "volume": 0.08,
+        "pitch": 0.6,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:entity/player/attack/sweep5",
+        "volume": 0.08,
+        "pitch": 0.6,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:entity/player/attack/sweep6",
+        "volume": 0.08,
+        "pitch": 0.6,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:entity/player/attack/sweep7",
+        "volume": 0.08,
+        "pitch": 0.6,
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "raid.ender_dragon.inhale_1": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/enderdragon/growl1",
+        "volume": 0.07,
+        "pitch": 1.25,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/growl4",
+        "volume": 0.07,
+        "pitch": 1.25,
+        "attenuation_distance": 80
+      }
+    ],
+    "subtitle": "subtitles.mayhem.raid.ender_dragon.inhale"
+  },
+  "raid.ender_dragon.inhale_2": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/breeze/inhale1",
+        "volume": 0.2,
+        "pitch": 0.8,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/breeze/inhale2",
+        "volume": 0.2,
+        "pitch": 0.8,
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "raid.ender_dragon.inhale_2_1": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/enderdragon/growl1",
+        "volume": 0.07,
+        "pitch": 1.5,
+        "attenuation_distance": 80
+      }
+    ],
+    "subtitle": "subtitles.mayhem.raid.ender_dragon.inhale"
+  },
+  "raid.ender_dragon.inhale_2_2": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/enderdragon/growl2",
+        "volume": 0.08,
+        "pitch": 1.3,
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "raid.ender_dragon.inhale_2_3": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/breeze/inhale1",
+        "volume": 0.2,
+        "pitch": 1.2,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/breeze/inhale2",
+        "volume": 0.2,
+        "pitch": 1.2,
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "raid.ender_dragon.breath_1": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/ghast/fireball4",
+        "volume": 0.2,
+        "pitch": 0.7,
+        "attenuation_distance": 80
+      }
+    ],
+    "subtitle": "subtitles.mayhem.raid.ender_dragon.breath"
+  },
+  "raid.ender_dragon.breath_2": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/enderdragon/growl1",
+        "volume": 0.12,
+        "pitch": 0.85,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/growl3",
+        "volume": 0.12,
+        "pitch": 0.85,
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "raid.ender_dragon.breath_3": {
+    "sounds": [
+      {
+        "name": "minecraft:item/trident/riptide1",
+        "volume": 0.12,
+        "pitch": 0.75,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:item/trident/riptide2",
+        "volume": 0.12,
+        "pitch": 0.75,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:item/trident/riptide3",
+        "volume": 0.12,
+        "pitch": 0.75,
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "raid.ender_dragon.breath_2_1": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/ghast/fireball4",
+        "volume": 0.2,
+        "pitch": 0.6,
+        "attenuation_distance": 80
+      }
+    ],
+    "subtitle": "subtitles.mayhem.raid.ender_dragon.breath"
+  },
+  "raid.ender_dragon.breath_2_2": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/enderdragon/growl1",
+        "volume": 0.12,
+        "pitch": 1.15,
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "raid.ender_dragon.breath_2_3": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/enderdragon/growl2",
+        "volume": 0.11,
+        "pitch": 0.8,
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "raid.ender_dragon.breath_2_4": {
+    "sounds": [
+      {
+        "name": "minecraft:item/trident/riptide1",
+        "volume": 0.12,
+        "pitch": 0.7,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:item/trident/riptide2",
+        "volume": 0.12,
+        "pitch": 0.7,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:item/trident/riptide3",
+        "volume": 0.12,
+        "pitch": 0.7,
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "raid.ender_dragon.breath_on_1": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/ghast/fireball4",
+        "volume": 0.09,
+        "pitch": 0.6,
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "raid.ender_dragon.breath_on_2": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/breeze/wind_burst1",
+        "volume": 0.07,
+        "pitch": 0.6,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/breeze/wind_burst2",
+        "volume": 0.07,
+        "pitch": 0.6,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/breeze/wind_burst3",
+        "volume": 0.07,
+        "pitch": 0.6,
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "raid.ender_dragon.rush_ready_1": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/enderdragon/growl3",
+        "volume": 0.16,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/growl4",
+        "volume": 0.16,
+        "attenuation_distance": 80
+      }
+    ],
+    "subtitle": "subtitles.mayhem.raid.ender_dragon.rush_ready"
+  },
+  "raid.ender_dragon.rush_ready_2": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/enderdragon/wings1",
+        "volume": 0.1,
+        "pitch": 0.5,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings2",
+        "volume": 0.1,
+        "pitch": 0.5,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings3",
+        "volume": 0.1,
+        "pitch": 0.5,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings4",
+        "volume": 0.1,
+        "pitch": 0.5,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings5",
+        "volume": 0.1,
+        "pitch": 0.5,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings6",
+        "volume": 0.1,
+        "pitch": 0.5,
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "raid.ender_dragon.rush_1": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/enderdragon/wings1",
+        "volume": 0.2,
+        "pitch": 0.7,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings2",
+        "volume": 0.2,
+        "pitch": 0.7,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings3",
+        "volume": 0.2,
+        "pitch": 0.7,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings4",
+        "volume": 0.2,
+        "pitch": 0.7,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings5",
+        "volume": 0.2,
+        "pitch": 0.7,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings6",
+        "volume": 0.2,
+        "pitch": 0.7,
+        "attenuation_distance": 80
+      }
+    ],
+    "subtitle": "subtitles.mayhem.raid.ender_dragon.rush"
+  },
+  "raid.ender_dragon.rush_2": {
+    "sounds": [
+      {
+        "name": "minecraft:item/trident/riptide2",
+        "volume": 0.14,
+        "pitch": 0.9,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:item/trident/riptide3",
+        "volume": 0.14,
+        "pitch": 0.9,
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "raid.ender_dragon.rush_hit_1": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/warden/attack_impact_1",
+        "volume": 0.16,
+        "pitch": 0.8,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/warden/attack_impact_2",
+        "volume": 0.16,
+        "pitch": 0.8,
+        "attenuation_distance": 80
+      }
+    ],
+    "subtitle": "subtitles.mayhem.raid.ender_dragon.rush_hit"
+  },
+  "raid.ender_dragon.rush_hit_2": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/ravager/step1",
+        "volume": 0.08,
+        "pitch": 0.9,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/ravager/step2",
+        "volume": 0.08,
+        "pitch": 0.9,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/ravager/step3",
+        "volume": 0.08,
+        "pitch": 0.9,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/ravager/step4",
+        "volume": 0.08,
+        "pitch": 0.9,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/ravager/step5",
+        "volume": 0.08,
+        "pitch": 0.9,
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "raid.ender_dragon.wingbeat_ready_1": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/enderdragon/wings1",
+        "volume": 0.14,
+        "pitch": 0.5,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings2",
+        "volume": 0.14,
+        "pitch": 0.5,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings3",
+        "volume": 0.14,
+        "pitch": 0.5,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings4",
+        "volume": 0.14,
+        "pitch": 0.5,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings5",
+        "volume": 0.14,
+        "pitch": 0.5,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings6",
+        "volume": 0.14,
+        "pitch": 0.5,
+        "attenuation_distance": 80
+      }
+    ],
+    "subtitle": "subtitles.mayhem.raid.ender_dragon.wingbeat_ready"
+  },
+  "raid.ender_dragon.wingbeat_ready_2": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/breeze/inhale1",
+        "volume": 0.2,
+        "pitch": 0.7,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/breeze/inhale2",
+        "volume": 0.2,
+        "pitch": 0.7,
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "raid.ender_dragon.wingbeat_1": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/enderdragon/wings1",
+        "volume": 0.2,
+        "pitch": 0.55,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings2",
+        "volume": 0.2,
+        "pitch": 0.55,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings3",
+        "volume": 0.2,
+        "pitch": 0.55,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings4",
+        "volume": 0.2,
+        "pitch": 0.55,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings5",
+        "volume": 0.2,
+        "pitch": 0.55,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings6",
+        "volume": 0.2,
+        "pitch": 0.55,
+        "attenuation_distance": 80
+      }
+    ],
+    "subtitle": "subtitles.mayhem.raid.ender_dragon.wingbeat"
+  },
+  "raid.ender_dragon.wingbeat_2": {
+    "sounds": [
+      {
+        "name": "minecraft:item/mace/smash_air1",
+        "volume": 0.14,
+        "pitch": 0.7,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:item/mace/smash_air2",
+        "volume": 0.14,
+        "pitch": 0.7,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:item/mace/smash_air3",
+        "volume": 0.14,
+        "pitch": 0.7,
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "raid.ender_dragon.wingbeat_3": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/breeze/wind_burst1",
+        "volume": 0.1,
+        "pitch": 0.6,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/breeze/wind_burst2",
+        "volume": 0.1,
+        "pitch": 0.6,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/breeze/wind_burst3",
+        "volume": 0.1,
+        "pitch": 0.6,
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "raid.ender_dragon.reflect_1": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/breeze/deflect1",
+        "volume": 0.1,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/breeze/deflect2",
+        "volume": 0.1,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/breeze/deflect3",
+        "volume": 0.1,
+        "attenuation_distance": 80
+      }
+    ],
+    "subtitle": "subtitles.mayhem.raid.ender_dragon.reflect"
+  },
+  "raid.ender_dragon.crystal_cast_1": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/enderdragon/growl1",
+        "volume": 0.14,
+        "pitch": 1.2,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/growl4",
+        "volume": 0.14,
+        "pitch": 1.2,
+        "attenuation_distance": 80
+      }
+    ],
+    "subtitle": "subtitles.mayhem.raid.ender_dragon.crystal_cast"
+  },
+  "raid.ender_dragon.crystal_cast_2": {
+    "sounds": [
+      {
+        "name": "minecraft:block/respawn_anchor/charge1",
+        "volume": 0.09,
+        "pitch": 1.2,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:block/respawn_anchor/charge2",
+        "volume": 0.09,
+        "pitch": 1.2,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:block/respawn_anchor/charge3",
+        "volume": 0.09,
+        "pitch": 1.2,
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "raid.ender_dragon.crystal_land_1": {
+    "sounds": [
+      {
+        "name": "minecraft:block/end_portal/eyeplace1",
+        "volume": 0.2,
+        "pitch": 0.7,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:block/end_portal/eyeplace2",
+        "volume": 0.2,
+        "pitch": 0.7,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:block/end_portal/eyeplace3",
+        "volume": 0.2,
+        "pitch": 0.7,
+        "attenuation_distance": 80
+      }
+    ],
+    "subtitle": "subtitles.mayhem.raid.ender_dragon.crystal_land"
+  },
+  "raid.ender_dragon.crystal_land_2": {
+    "sounds": [
+      {
+        "name": "minecraft:block/amethyst/break1",
+        "volume": 0.16,
+        "pitch": 0.6,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:block/amethyst/break2",
+        "volume": 0.16,
+        "pitch": 0.6,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:block/amethyst/break3",
+        "volume": 0.16,
+        "pitch": 0.6,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:block/amethyst/break4",
+        "volume": 0.16,
+        "pitch": 0.6,
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "raid.ender_dragon.crystal_land_3": {
+    "sounds": [
+      {
+        "name": "minecraft:item/mace/smash_ground1",
+        "volume": 0.05,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:item/mace/smash_ground2",
+        "volume": 0.05,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:item/mace/smash_ground3",
+        "volume": 0.05,
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "raid.ender_dragon.crystal_hit_1": {
+    "sounds": [
+      {
+        "name": "minecraft:block/amethyst/place1",
+        "volume": 0.2,
+        "pitch": 0.9,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:block/amethyst/place2",
+        "volume": 0.2,
+        "pitch": 0.9,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:block/amethyst/place3",
+        "volume": 0.2,
+        "pitch": 0.9,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:block/amethyst/place4",
+        "volume": 0.2,
+        "pitch": 0.9,
+        "attenuation_distance": 80
+      }
+    ],
+    "subtitle": "subtitles.mayhem.raid.ender_dragon.crystal_hit"
+  },
+  "raid.ender_dragon.crystal_break_1": {
+    "sounds": [
+      {
+        "name": "minecraft:random/glass1",
+        "volume": 0.16,
+        "pitch": 0.7,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:random/glass2",
+        "volume": 0.16,
+        "pitch": 0.7,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:random/glass3",
+        "volume": 0.16,
+        "pitch": 0.7,
+        "attenuation_distance": 80
+      }
+    ],
+    "subtitle": "subtitles.mayhem.raid.ender_dragon.crystal_break"
+  },
+  "raid.ender_dragon.crystal_break_2": {
+    "sounds": [
+      {
+        "name": "minecraft:block/amethyst_cluster/break1",
+        "volume": 0.2,
+        "pitch": 0.8,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:block/amethyst_cluster/break2",
+        "volume": 0.2,
+        "pitch": 0.8,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:block/amethyst_cluster/break3",
+        "volume": 0.2,
+        "pitch": 0.8,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:block/amethyst_cluster/break4",
+        "volume": 0.2,
+        "pitch": 0.8,
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "raid.ender_dragon.crystal_break_3": {
+    "sounds": [
+      {
+        "name": "minecraft:random/explode1",
+        "volume": 0.07,
+        "pitch": 1.3,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:random/explode2",
+        "volume": 0.07,
+        "pitch": 1.3,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:random/explode3",
+        "volume": 0.07,
+        "pitch": 1.3,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:random/explode4",
+        "volume": 0.07,
+        "pitch": 1.3,
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "raid.ender_dragon.crystal_beam_1": {
+    "sounds": [
+      {
+        "name": "minecraft:block/beacon/power1",
+        "volume": 0.1,
+        "pitch": 1.3,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:block/beacon/power2",
+        "volume": 0.1,
+        "pitch": 1.3,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:block/beacon/power3",
+        "volume": 0.1,
+        "pitch": 1.3,
+        "attenuation_distance": 80
+      }
+    ],
+    "subtitle": "subtitles.mayhem.raid.ender_dragon.crystal_beam"
+  },
+  "raid.ender_dragon.topple_1": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/enderdragon/growl3",
+        "volume": 0.18,
+        "pitch": 1.2,
+        "attenuation_distance": 80
+      }
+    ],
+    "subtitle": "subtitles.mayhem.raid.ender_dragon.topple"
+  },
+  "raid.ender_dragon.topple_2": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/ravager/step1",
+        "volume": 0.18,
+        "pitch": 0.55,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/ravager/step2",
+        "volume": 0.18,
+        "pitch": 0.55,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/ravager/step3",
+        "volume": 0.18,
+        "pitch": 0.55,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/ravager/step4",
+        "volume": 0.18,
+        "pitch": 0.55,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/ravager/step5",
+        "volume": 0.18,
+        "pitch": 0.55,
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "raid.ender_dragon.topple_3": {
+    "sounds": [
+      {
+        "name": "minecraft:random/explode2",
+        "volume": 0.08,
+        "pitch": 0.7,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:random/explode4",
+        "volume": 0.08,
+        "pitch": 0.7,
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "raid.ender_dragon.takeoff_1": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/enderdragon/growl1",
+        "volume": 0.16,
+        "pitch": 0.9,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/growl3",
+        "volume": 0.16,
+        "pitch": 0.9,
+        "attenuation_distance": 80
+      }
+    ],
+    "subtitle": "subtitles.mayhem.raid.ender_dragon.takeoff"
+  },
+  "raid.ender_dragon.takeoff_2": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/enderdragon/wings1",
+        "volume": 0.2,
+        "pitch": 0.6,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings2",
+        "volume": 0.2,
+        "pitch": 0.6,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings3",
+        "volume": 0.2,
+        "pitch": 0.6,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings4",
+        "volume": 0.2,
+        "pitch": 0.6,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings5",
+        "volume": 0.2,
+        "pitch": 0.6,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings6",
+        "volume": 0.2,
+        "pitch": 0.6,
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "raid.ender_dragon.takeoff_3": {
+    "sounds": [
+      {
+        "name": "minecraft:item/mace/smash_air1",
+        "volume": 0.18,
+        "pitch": 0.5,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:item/mace/smash_air2",
+        "volume": 0.18,
+        "pitch": 0.5,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:item/mace/smash_air3",
+        "volume": 0.18,
+        "pitch": 0.5,
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "raid.ender_dragon.takeoff_4": {
+    "sounds": [
+      {
+        "name": "minecraft:ambient/weather/thunder2",
+        "volume": 0.1,
+        "pitch": 0.8,
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "raid.ender_dragon.flyby_1": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/ghast/fireball4",
+        "volume": 0.2,
+        "pitch": 0.7,
+        "attenuation_distance": 80
+      }
+    ],
+    "subtitle": "subtitles.mayhem.raid.ender_dragon.flyby"
+  },
+  "raid.ender_dragon.flyby_2": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/enderdragon/wings1",
+        "volume": 0.2,
+        "pitch": 0.7,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings2",
+        "volume": 0.2,
+        "pitch": 0.7,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings3",
+        "volume": 0.2,
+        "pitch": 0.7,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings4",
+        "volume": 0.2,
+        "pitch": 0.7,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings5",
+        "volume": 0.2,
+        "pitch": 0.7,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings6",
+        "volume": 0.2,
+        "pitch": 0.7,
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "raid.ender_dragon.flyby_3": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/enderdragon/growl1",
+        "volume": 0.12,
+        "pitch": 1.1,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/growl3",
+        "volume": 0.12,
+        "pitch": 1.1,
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "raid.ender_dragon.flyby_4": {
+    "sounds": [
+      {
+        "name": "minecraft:item/trident/riptide1",
+        "volume": 0.1,
+        "pitch": 0.7,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:item/trident/riptide2",
+        "volume": 0.1,
+        "pitch": 0.7,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:item/trident/riptide3",
+        "volume": 0.1,
+        "pitch": 0.7,
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "raid.ender_dragon.dive_1": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/enderdragon/growl2",
+        "volume": 0.16,
+        "attenuation_distance": 80
+      }
+    ],
+    "subtitle": "subtitles.mayhem.raid.ender_dragon.dive"
+  },
+  "raid.ender_dragon.dive_2": {
+    "sounds": [
+      {
+        "name": "minecraft:item/trident/riptide3",
+        "volume": 0.1,
+        "pitch": 0.8,
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "raid.ender_dragon.dive_hit_1": {
+    "sounds": [
+      {
+        "name": "minecraft:item/mace/smash_ground_heavy",
+        "volume": 0.2,
+        "pitch": 0.7,
+        "attenuation_distance": 80
+      }
+    ],
+    "subtitle": "subtitles.mayhem.raid.ender_dragon.dive_hit"
+  },
+  "raid.ender_dragon.dive_hit_2": {
+    "sounds": [
+      {
+        "name": "minecraft:random/explode1",
+        "volume": 0.12,
+        "pitch": 0.7,
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "raid.ender_dragon.dive_hit_3": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/enderdragon/wings1",
+        "volume": 0.2,
+        "pitch": 0.6,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings2",
+        "volume": 0.2,
+        "pitch": 0.6,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings3",
+        "volume": 0.2,
+        "pitch": 0.6,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings4",
+        "volume": 0.2,
+        "pitch": 0.6,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings5",
+        "volume": 0.2,
+        "pitch": 0.6,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings6",
+        "volume": 0.2,
+        "pitch": 0.6,
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "raid.ender_dragon.land_1": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/enderdragon/wings1",
+        "volume": 0.18,
+        "pitch": 0.7,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings2",
+        "volume": 0.18,
+        "pitch": 0.7,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings3",
+        "volume": 0.18,
+        "pitch": 0.7,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings4",
+        "volume": 0.18,
+        "pitch": 0.7,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings5",
+        "volume": 0.18,
+        "pitch": 0.7,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings6",
+        "volume": 0.18,
+        "pitch": 0.7,
+        "attenuation_distance": 80
+      }
+    ],
+    "subtitle": "subtitles.mayhem.raid.ender_dragon.land"
+  },
+  "raid.ender_dragon.land_2": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/ravager/step1",
+        "volume": 0.09,
+        "pitch": 0.65,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/ravager/step2",
+        "volume": 0.09,
+        "pitch": 0.65,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/ravager/step3",
+        "volume": 0.09,
+        "pitch": 0.65,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/ravager/step4",
+        "volume": 0.09,
+        "pitch": 0.65,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/ravager/step5",
+        "volume": 0.09,
+        "pitch": 0.65,
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "raid.ender_dragon.scene_intro_1": {
+    "sounds": [
+      {
+        "name": "minecraft:block/conduit/ambient",
+        "volume": 0.27,
+        "pitch": 0.7
+      }
+    ]
+  },
+  "raid.ender_dragon.scene_intro_2": {
+    "sounds": [
+      {
+        "name": "minecraft:block/chain/break1",
+        "volume": 0.36,
+        "pitch": 0.6
+      },
+      {
+        "name": "minecraft:block/chain/break2",
+        "volume": 0.36,
+        "pitch": 0.6
+      },
+      {
+        "name": "minecraft:block/chain/break3",
+        "volume": 0.36,
+        "pitch": 0.6
+      },
+      {
+        "name": "minecraft:block/chain/break4",
+        "volume": 0.36,
+        "pitch": 0.6
+      }
+    ]
+  },
+  "raid.ender_dragon.scene_intro_3": {
+    "sounds": [
+      {
+        "name": "minecraft:block/chain/break1",
+        "volume": 0.3,
+        "pitch": 0.55
+      },
+      {
+        "name": "minecraft:block/chain/break2",
+        "volume": 0.3,
+        "pitch": 0.55
+      },
+      {
+        "name": "minecraft:block/chain/break3",
+        "volume": 0.3,
+        "pitch": 0.55
+      },
+      {
+        "name": "minecraft:block/chain/break4",
+        "volume": 0.3,
+        "pitch": 0.55
+      }
+    ]
+  },
+  "raid.ender_dragon.scene_intro_4": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/enderdragon/growl4",
+        "volume": 0.3,
+        "pitch": 0.6
+      }
+    ]
+  },
+  "raid.ender_dragon.scene_intro_5": {
+    "sounds": [
+      {
+        "name": "minecraft:block/beacon/activate",
+        "volume": 0.36,
+        "pitch": 0.8
+      }
+    ]
+  },
+  "raid.ender_dragon.scene_unseal_1": {
+    "sounds": [
+      {
+        "name": "minecraft:block/chain/break1",
+        "volume": 0.36,
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:block/chain/break2",
+        "volume": 0.36,
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:block/chain/break3",
+        "volume": 0.36,
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:block/chain/break4",
+        "volume": 0.36,
+        "pitch": 0.8
+      }
+    ]
+  },
+  "raid.ender_dragon.scene_unseal_2": {
+    "sounds": [
+      {
+        "name": "minecraft:block/chain/break1",
+        "volume": 0.48,
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:block/chain/break2",
+        "volume": 0.48,
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:block/chain/break3",
+        "volume": 0.48,
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:block/chain/break4",
+        "volume": 0.48,
+        "pitch": 0.7
+      }
+    ]
+  },
+  "raid.ender_dragon.scene_unseal_3": {
+    "sounds": [
+      {
+        "name": "minecraft:block/chain/break1",
+        "volume": 0.6,
+        "pitch": 0.6
+      },
+      {
+        "name": "minecraft:block/chain/break2",
+        "volume": 0.6,
+        "pitch": 0.6
+      },
+      {
+        "name": "minecraft:block/chain/break3",
+        "volume": 0.6,
+        "pitch": 0.6
+      },
+      {
+        "name": "minecraft:block/chain/break4",
+        "volume": 0.6,
+        "pitch": 0.6
+      }
+    ]
+  },
+  "raid.ender_dragon.scene_unseal_4": {
+    "sounds": [
+      {
+        "name": "minecraft:item/mace/smash_ground1",
+        "volume": 0.42,
+        "pitch": 0.8
+      }
+    ]
+  },
+  "raid.ender_dragon.scene_unseal_5": {
+    "sounds": [
+      {
+        "name": "minecraft:random/explode4",
+        "volume": 0.3,
+        "pitch": 0.8
+      }
+    ]
+  },
+  "raid.ender_dragon.scene_unseal_6": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/enderdragon/wings1",
+        "volume": 0.6,
+        "pitch": 0.6
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings2",
+        "volume": 0.6,
+        "pitch": 0.6
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings3",
+        "volume": 0.6,
+        "pitch": 0.6
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings4",
+        "volume": 0.6,
+        "pitch": 0.6
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings5",
+        "volume": 0.6,
+        "pitch": 0.6
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings6",
+        "volume": 0.6,
+        "pitch": 0.6
+      }
+    ]
+  },
+  "raid.ender_dragon.scene_unseal_7": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/enderdragon/growl2",
+        "volume": 0.6,
+        "pitch": 0.95
+      }
+    ]
+  },
+  "raid.ender_dragon.scene_unseal_8": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/enderdragon/growl3",
+        "volume": 0.36,
+        "pitch": 0.8
+      }
+    ]
+  },
+  "raid.ender_dragon.scene_shift_2_1": {
+    "sounds": [
+      {
+        "name": "minecraft:item/mace/smash_ground_heavy",
+        "volume": 0.6,
+        "pitch": 0.7
+      }
+    ]
+  },
+  "raid.ender_dragon.scene_shift_2_2": {
+    "sounds": [
+      {
+        "name": "minecraft:random/explode3",
+        "volume": 0.36,
+        "pitch": 0.7
+      }
+    ]
+  },
+  "raid.ender_dragon.scene_shift_2_3": {
+    "sounds": [
+      {
+        "name": "minecraft:block/amethyst/break1",
+        "volume": 0.6,
+        "pitch": 0.5
+      },
+      {
+        "name": "minecraft:block/amethyst/break2",
+        "volume": 0.6,
+        "pitch": 0.5
+      },
+      {
+        "name": "minecraft:block/amethyst/break3",
+        "volume": 0.6,
+        "pitch": 0.5
+      },
+      {
+        "name": "minecraft:block/amethyst/break4",
+        "volume": 0.6,
+        "pitch": 0.5
+      }
+    ]
+  },
+  "raid.ender_dragon.scene_shift_2_4": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/enderdragon/growl2",
+        "volume": 0.48,
+        "pitch": 0.8
+      }
+    ]
+  },
+  "raid.ender_dragon.scene_shift_2_5": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/enderdragon/growl1",
+        "volume": 0.48,
+        "pitch": 1.2
+      }
+    ]
+  },
+  "raid.ender_dragon.scene_shift_2_6": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/enderdragon/wings1",
+        "volume": 0.6,
+        "pitch": 0.55
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings2",
+        "volume": 0.6,
+        "pitch": 0.55
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings3",
+        "volume": 0.6,
+        "pitch": 0.55
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings4",
+        "volume": 0.6,
+        "pitch": 0.55
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings5",
+        "volume": 0.6,
+        "pitch": 0.55
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings6",
+        "volume": 0.6,
+        "pitch": 0.55
+      }
+    ]
+  },
+  "raid.ender_dragon.scene_boss_defeat_1": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/ravager/step1",
+        "volume": 0.36,
+        "pitch": 0.55
+      },
+      {
+        "name": "minecraft:mob/ravager/step2",
+        "volume": 0.36,
+        "pitch": 0.55
+      },
+      {
+        "name": "minecraft:mob/ravager/step3",
+        "volume": 0.36,
+        "pitch": 0.55
+      },
+      {
+        "name": "minecraft:mob/ravager/step4",
+        "volume": 0.36,
+        "pitch": 0.55
+      },
+      {
+        "name": "minecraft:mob/ravager/step5",
+        "volume": 0.36,
+        "pitch": 0.55
+      }
+    ]
+  },
+  "raid.ender_dragon.scene_boss_defeat_2": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/enderdragon/growl4",
+        "volume": 0.3,
+        "pitch": 0.7
+      }
+    ]
+  },
+  "raid.ender_dragon.scene_boss_defeat_3": {
+    "sounds": [
+      {
+        "name": "minecraft:random/explode1",
+        "volume": 0.54,
+        "pitch": 0.6
+      }
+    ]
+  },
+  "raid.ender_dragon.scene_boss_defeat_4": {
+    "sounds": [
+      {
+        "name": "minecraft:item/mace/smash_ground2",
+        "volume": 0.48,
+        "pitch": 0.6
+      }
+    ]
+  },
+  "raid.ender_dragon.scene_boss_defeat_5": {
+    "sounds": [
+      {
+        "name": "minecraft:block/beacon/deactivate",
+        "volume": 0.54,
+        "pitch": 0.7
+      }
+    ]
+  },
+  "raid.ender_dragon.scene_boss_defeat_6": {
+    "sounds": [
+      {
+        "name": "minecraft:block/amethyst_cluster/break1",
+        "volume": 0.54,
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:block/amethyst_cluster/break2",
+        "volume": 0.54,
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:block/amethyst_cluster/break3",
+        "volume": 0.54,
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:block/amethyst_cluster/break4",
+        "volume": 0.54,
+        "pitch": 0.7
+      }
+    ]
+  },
+  "raid.ender_dragon.scene_boss_win_1": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/enderdragon/wings1",
+        "volume": 0.6,
+        "pitch": 0.55
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings2",
+        "volume": 0.6,
+        "pitch": 0.55
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings3",
+        "volume": 0.6,
+        "pitch": 0.55
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings4",
+        "volume": 0.6,
+        "pitch": 0.55
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings5",
+        "volume": 0.6,
+        "pitch": 0.55
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings6",
+        "volume": 0.6,
+        "pitch": 0.55
+      }
+    ]
+  },
+  "raid.ender_dragon.scene_boss_win_2": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/enderdragon/growl2",
+        "volume": 0.6,
+        "pitch": 0.85
+      }
+    ]
+  },
+  "raid.ender_dragon.scene_boss_win_3": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/enderdragon/growl1",
+        "volume": 0.48
+      }
+    ]
+  },
+  "raid.ender_dragon.step": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/ravager/step1",
+        "volume": 0.0875,
+        "pitch": 0.75,
+        "attenuation_distance": 64
+      },
+      {
+        "name": "minecraft:mob/ravager/step2",
+        "volume": 0.0875,
+        "pitch": 0.75,
+        "attenuation_distance": 64
+      },
+      {
+        "name": "minecraft:mob/ravager/step3",
+        "volume": 0.0875,
+        "pitch": 0.75,
+        "attenuation_distance": 64
+      },
+      {
+        "name": "minecraft:mob/ravager/step4",
+        "volume": 0.0875,
+        "pitch": 0.75,
+        "attenuation_distance": 64
+      },
+      {
+        "name": "minecraft:mob/ravager/step5",
+        "volume": 0.0875,
+        "pitch": 0.75,
+        "attenuation_distance": 64
+      }
+    ],
+    "subtitle": "subtitles.mayhem.raid.ender_dragon.step"
+  },
+  "raid.ender_dragon.core_hum": {
+    "sounds": [
+      {
+        "name": "minecraft:block/conduit/ambient",
+        "volume": 0.3,
+        "pitch": 0.8,
+        "attenuation_distance": 64
+      }
+    ]
   }
 }

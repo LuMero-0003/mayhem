@@ -29,9 +29,6 @@ import net.minecraft.core.particles.PowerParticleOption;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.Projectile;
@@ -115,9 +112,6 @@ public final class EnderDragon {
 	public static final String REFLECTED = "mayhem_reflected";
 	private static final float REFLECTED_DAMAGE = 0.5F;
 
-	/** 들리는 거리 = 16칸 × 음량: 보스의 탑뷰 카메라에도 들리게 */
-	private static final float LOUD = 5;
-
 	private static int swings;
 	private static int lastSwing;
 
@@ -138,6 +132,7 @@ public final class EnderDragon {
 		swings = 0;
 		lastSwing = 0;
 		EndCrystals.forget();
+		DragonSounds.forget();
 	}
 
 	/** 판이 끝났다: 날고 있으면 내려놓는다 */
@@ -162,7 +157,7 @@ public final class EnderDragon {
 		BossBody.act(boss, swing == 0 ? DragonRig.CLAW_LEFT : DragonRig.CLAW_RIGHT, ticks, 0, WALK);
 		Telegraph cone = new Telegraph(Telegraph.Shape.CONE, boss.position(), yaw, CLAW_REACH, CLAW_ANGLE, ticks, Telegraph.Kind.DAMAGE);
 		Telegraphs.cast(boss, cone.following(boss), targets -> {
-			sound(boss, SoundEvents.ENDER_DRAGON_FLAP);
+			sound(boss, "claw");
 			targets.forEach(target -> strike(boss, target, CLAW, CLAW_DAMAGE));
 		});
 		return true;
@@ -173,7 +168,7 @@ public final class EnderDragon {
 		BossInput.pause(ticks + BREATH_HITS * BREATH_BEAT + BREATH_PAUSE);
 		BossBody.act(boss, DragonRig.INHALE, ticks);
 		BossParts.expose(BossRig.Part.HEAD, INHALING_HEAD, ticks);
-		sound(boss, SoundEvents.ENDER_DRAGON_GROWL);
+		sound(boss, stage == 0 ? "inhale" : "inhale_2");
 		breathe(boss, yaw, stage, 0);
 	}
 
@@ -215,7 +210,7 @@ public final class EnderDragon {
 				if (beat == 0) {
 					BossBody.act(boss, BREATH, BREATH_HITS * BREATH_BEAT, 0, WALK);
 				}
-				sound(boss, SoundEvents.ENDER_DRAGON_SHOOT);
+				sound(boss, beat > 0 ? "breath_on" : stage == 0 ? "breath" : "breath_2");
 				for (int each : sides) {
 					flames(boss, breathCone(boss.position(), yaw, stage, each));
 				}
@@ -247,8 +242,9 @@ public final class EnderDragon {
 		Vec3 at = boss.position();
 		float radius = WINGBEAT_RADIUS[stage];
 		BossBody.act(boss, WINGBEAT, WINGBEAT_TICKS);
+		sound(boss, "wingbeat_ready");
 		Telegraphs.cast(boss, new Telegraph(Telegraph.Shape.CIRCLE, at, 0, radius, 0, WINGBEAT_TICKS, Telegraph.Kind.DAMAGE), targets -> {
-			sound(boss, SoundEvents.ENDER_DRAGON_FLAP);
+			sound(boss, "wingbeat");
 			SkillFx.spawn(boss.level(), at, "shockwave", stage == 0 ? radius : WIND_RADIUS, 24, null);
 			blow(boss, at, targets, WINGBEAT_DAMAGE, WINGBEAT_PUSH[stage], WINGBEAT_LIFT[stage]);
 			if (stage >= 1) {
@@ -280,6 +276,7 @@ public final class EnderDragon {
 						&& toBoss.horizontalDistance() <= WIND_RADIUS && motion.lengthSqr() > 0.01 && motion.dot(toBoss) > 0) {
 					projectile.addTag(REFLECTED);
 					DefenseSkills.turnBack(boss, projectile);
+					DragonSounds.play(boss.level(), projectile.position(), "reflect");
 				}
 			}
 			return --left[0] <= 0;
@@ -295,7 +292,7 @@ public final class EnderDragon {
 
 	private static boolean crystal(ServerPlayer boss, Vec3 aim, int stage) {
 		BossBody.act(boss, CRYSTAL, CRYSTAL_TICKS);
-		sound(boss, SoundEvents.ENDER_DRAGON_GROWL);
+		sound(boss, "crystal_cast");
 		EndCrystals.drop(boss, aim, stage);
 		return true;
 	}
@@ -311,7 +308,7 @@ public final class EnderDragon {
 		Vec3 to = landing(boss, from.add(forward.scale(length)));
 		Telegraph line = new Telegraph(Telegraph.Shape.LINE, from, yaw, (float) length, RUSH_WIDTH, RUSH_TICKS[stage], Telegraph.Kind.DAMAGE);
 		BossBody.act(boss, RUSH, line.ticks());
-		sound(boss, SoundEvents.ENDER_DRAGON_GROWL);
+		sound(boss, "rush_ready");
 		Telegraphs.cast(boss, line, targets -> dash(boss, line, to, stage, again));
 		return true;
 	}
@@ -325,7 +322,7 @@ public final class EnderDragon {
 		Vec3 forward = Vec3.directionFromRotation(0, line.yaw());
 		Set<LivingEntity> hit = new HashSet<>();
 		BossBody.act(boss, BossAction.RUSH, run, SETTLE_TICKS);
-		sound(boss, SoundEvents.ENDER_DRAGON_FLAP);
+		sound(boss, "rush");
 		int[] tick = new int[1];
 		BossSkills.start(boss, true, () -> {
 			if (BossGuard.halted(boss)) {
@@ -351,6 +348,7 @@ public final class EnderDragon {
 					(float) Math.min(line.length() - done, pace + 1), RUSH_WIDTH, 0, Telegraph.Kind.DAMAGE);
 			for (LivingEntity target : Telegraphs.targets(boss, part)) {
 				if (hit.add(target) && strike(boss, target, RUSH, damage)) {
+					DragonSounds.play(boss.level(), target.position(), "rush_hit");
 					target.stopRiding();
 					Vec3 off = target.position().subtract(from);
 					Vec3 aside = new Vec3(-forward.z, 0, forward.x);
@@ -443,8 +441,8 @@ public final class EnderDragon {
 		return hurt(boss, target, skill, amount, boss.damageSources().playerAttack(boss));
 	}
 
-	static void sound(ServerPlayer boss, SoundEvent sound) {
-		boss.level().playSound(null, boss.getX(), boss.getY(), boss.getZ(), sound, SoundSource.PLAYERS, LOUD, 1F);
+	static void sound(ServerPlayer boss, String name) {
+		DragonSounds.play(boss.level(), boss.position(), name);
 	}
 
 	/** 막아도 방패가 무력화되지 않는 공격: 여러 번 나눠 맞거나 하늘에서 떨어지는 것 */

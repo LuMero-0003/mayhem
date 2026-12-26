@@ -19,6 +19,8 @@ public class DragonClientGameTest implements FabricClientGameTest {
 	public void runTest(ClientGameTestContext context) {
 		context.runOnClient(DragonClientGameTest::texts);
 		require(context.computeOnClient(mc -> mc.getSoundManager().getSoundEvent(com.mayhem.Mayhem.id("raid.ender_dragon.hurt"))) != null, "a cry when it is hit");
+		context.runOnClient(RaidClientGameTest::listen);
+		context.runOnClient(DragonClientGameTest::sounds);
 		try (TestSingleplayerContext world = context.worldBuilder().create()) {
 			dragon(context, world);
 		}
@@ -54,8 +56,11 @@ public class DragonClientGameTest implements FabricClientGameTest {
 		context.getInput().setCursorPos(960, 200);
 		context.waitTicks(10);
 		context.takeScreenshot(TestScreenshotOptions.of("raid_dragon"));
+		RaidClientGameTest.HEARD.clear();
 		context.getInput().pressKey(com.mayhem.client.AugmentKeys.ACTIVE[1]);
 		context.waitTicks(52);
+		RaidClientGameTest.gap("raid.ender_dragon.rush_ready_1", "raid.ender_dragon.rush_1", 24);
+		require(RaidClientGameTest.audible("raid.ender_dragon.rush_2"), "layers of the rush, " + RaidClientGameTest.HEARD);
 		var rushed = context.computeOnClient(mc -> mc.player.position());
 		require(Math.abs(rushed.x - centre.x - 11) < 1 && Math.abs(rushed.z - centre.z + 28) < 1 && Math.abs(rushed.y - centre.y) < 0.6,
 				"rushes through the pillar on its own client, " + rushed.subtract(centre));
@@ -85,6 +90,32 @@ public class DragonClientGameTest implements FabricClientGameTest {
 			s.getCommands().performPrefixedCommand(s.createCommandSourceStack(), "mayhem bot remove Hunter");
 		});
 		context.waitFor(mc -> !com.mayhem.client.raid.TopView.boss() && mc.player.getScale() == 1, 100);
+	}
+
+	/** 겹치는 소리마다 이벤트가 있고, 가리키는 바닐라 음원이 모두 있는지(없는 음원은 게임이 경고만 하고 뺀다) */
+	private static void sounds(net.minecraft.client.Minecraft minecraft) {
+		java.util.List<String> missing = new java.util.ArrayList<>();
+		java.util.Map<String, Integer> files = new java.util.HashMap<>();
+		try (var reader = minecraft.getResourceManager().getResourceOrThrow(com.mayhem.Mayhem.id("sounds.json")).openAsReader()) {
+			com.google.gson.JsonParser.parseReader(reader).getAsJsonObject().entrySet()
+					.forEach(entry -> files.put(entry.getKey(), entry.getValue().getAsJsonObject().getAsJsonArray("sounds").size()));
+		} catch (java.io.IOException e) {
+			throw new java.io.UncheckedIOException(e);
+		}
+		java.util.List<net.minecraft.resources.Identifier> ids = new java.util.ArrayList<>(java.util.List.of(
+				com.mayhem.Mayhem.id("raid.ender_dragon.step"), com.mayhem.Mayhem.id("raid.ender_dragon.core_hum")));
+		for (String name : com.mayhem.raid.boss.DragonSounds.names()) {
+			for (int i = 0; i < com.mayhem.raid.boss.DragonSounds.delays(name).length; i++) {
+				ids.add(com.mayhem.raid.boss.DragonSounds.event(name, i));
+			}
+		}
+		for (var id : ids) {
+			var event = minecraft.getSoundManager().getSoundEvent(id);
+			if (event == null || event.getWeight() != files.get(id.getPath())) {
+				missing.add(id + " " + (event == null ? "none" : event.getWeight() + "/" + files.get(id.getPath())));
+			}
+		}
+		require(missing.isEmpty(), "dragon sounds, " + missing);
 	}
 
 	/** 두 언어의 보스 설명이 모두 그려지는 줄 수 안에 들어가는지(넘치면 뒤가 잘린다) */

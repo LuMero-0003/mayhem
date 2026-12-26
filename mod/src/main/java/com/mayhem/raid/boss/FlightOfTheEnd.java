@@ -21,7 +21,6 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.particles.PowerParticleOption;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Util;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
@@ -86,8 +85,7 @@ final class FlightOfTheEnd {
 		}
 		BossBody.act(boss, EnderDragon.FLIGHT, RISE, TAKEOFF - RISE);
 		boss.setAttached(BossFlight.STATE, new BossFlight(focus, false));
-		EnderDragon.sound(boss, SoundEvents.ENDER_DRAGON_GROWL);
-		EnderDragon.sound(boss, SoundEvents.ENDER_DRAGON_FLAP);
+		EnderDragon.sound(boss, "takeoff");
 		BossSkills.start(boss, true, new FlightOfTheEnd(boss, stage, focus)::step);
 		return true;
 	}
@@ -130,6 +128,7 @@ final class FlightOfTheEnd {
 			to = ground(boss, aim(), focus);
 			BossBody.act(boss, DragonRig.LAND, length);
 			if (stage > 0) {
+				DragonSounds.play(boss.level(), to, "dive");
 				Telegraphs.release(boss, new Telegraph(Telegraph.Shape.CIRCLE, to, 0, DIVE_RADIUS, 0, DIVE, Telegraph.Kind.DAMAGE),
 						targets -> targets.forEach(target -> EnderDragon.strike(boss, target, EnderDragon.FLIGHT, DIVE_DAMAGE)));
 			}
@@ -147,7 +146,7 @@ final class FlightOfTheEnd {
 		EnderDragon.place(boss, EnderDragon.landing(boss, to));
 		boss.removeAttached(BossFlight.STATE);
 		BreathPatches.release();
-		EnderDragon.sound(boss, SoundEvents.ENDER_DRAGON_FLAP);
+		EnderDragon.sound(boss, stage == 0 ? "land" : "dive_hit");
 		if (stage > 0) {
 			SkillFx.spawn(boss.level(), to, "shockwave", DIVE_RADIUS, 24, null);
 		}
@@ -237,7 +236,7 @@ final class FlightOfTheEnd {
 	private void sweep(int i) {
 		if (i == 0) {
 			show();
-			EnderDragon.sound(boss, SoundEvents.ENDER_DRAGON_SHOOT);
+			EnderDragon.sound(boss, "flyby");
 		}
 		for (Telegraph lane : lanes) {
 			Vec3 forward = Vec3.directionFromRotation(0, lane.yaw());

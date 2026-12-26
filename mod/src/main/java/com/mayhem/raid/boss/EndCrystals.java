@@ -20,13 +20,9 @@ import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 
@@ -56,9 +52,6 @@ public final class EndCrystals {
 	private static final float BEAM_WIDTH = 1.4F;
 	/** 서로 이만큼은 떨어진다 */
 	private static final double APART = 2;
-	private static final float LOUD = 5;
-	private static final SoundEvent HIT_SOUND = SoundEvent.createVariableRangeEvent(Identifier.withDefaultNamespace("block.amethyst_block.hit"));
-	private static final SoundEvent BREAK_SOUND = SoundEvent.createVariableRangeEvent(Identifier.withDefaultNamespace("block.glass.break"));
 
 	/** 오래된 것부터 */
 	private static final List<DragonCrystal> CRYSTALS = ServerMemory.list();
@@ -133,7 +126,7 @@ public final class EndCrystals {
 		crystal.snapTo(at.x, at.y, at.z, 0, 0);
 		boss.level().addFreshEntity(crystal);
 		CRYSTALS.add(crystal);
-		sound(crystal, SoundEvents.END_PORTAL_FRAME_FILL);
+		sound(crystal, "crystal_land");
 		boss.level().sendParticles(ParticleTypes.REVERSE_PORTAL, at.x, at.y + 1, at.z, 40, 1.5, 0.5, 1.5, 0.1);
 		return crystal;
 	}
@@ -168,13 +161,13 @@ public final class EndCrystals {
 		ServerLevel level = (ServerLevel) crystal.level();
 		if (left > 0) {
 			crystal.setHits(left);
-			sound(crystal, HIT_SOUND);
+			sound(crystal, "crystal_hit");
 			level.sendParticles(ParticleTypes.END_ROD, crystal.getX(), crystal.getY() + 1.1, crystal.getZ(), 6, 0.5, 0.6, 0.5, 0.05);
 			return true;
 		}
 		CRYSTALS.remove(crystal);
 		crystal.discard();
-		sound(crystal, BREAK_SOUND);
+		sound(crystal, "crystal_break");
 		level.sendParticles(ParticleTypes.END_ROD, crystal.getX(), crystal.getY() + 1.1, crystal.getZ(), 50, 0.6, 0.8, 0.6, 0.25);
 		RaidTeams.boss(level.getServer()).filter(BossGuard::isBoss).ifPresent(boss -> {
 			FixedDamage.deal(boss, boss.getMaxHealth() * BREAK_DAMAGE, hitter, EnderDragon.CRYSTAL);
@@ -189,12 +182,14 @@ public final class EndCrystals {
 		if (toppleLater && !BossBody.shiftDue(boss) && !BossGuard.shifting(boss) && !BossFlight.flying(boss)) {
 			toppleLater = false;
 			BossGuard.topple(boss, TOPPLE_TICKS);
+			EnderDragon.sound(boss, "topple");
 		}
 	}
 
 	/** 결전과 붕괴 동안 매 tick */
 	public static void tick(MinecraftServer server) {
 		now++;
+		DragonSounds.tick();
 		// 바닥이 무너진 자리의 수정은 깨진 것이 아니라 없어진 것이다
 		CRYSTALS.removeIf(crystal -> {
 			if (!crystal.isRemoved() && standing((ServerLevel) crystal.level(), crystal.position())) {
@@ -238,6 +233,9 @@ public final class EndCrystals {
 				crystal.setLink(null);
 				continue;
 			}
+			if (now == crystal.linkAt) {
+				sound(crystal, "crystal_beam");
+			}
 			crystal.setLink(crystal.next);
 			touched.addAll(Telegraphs.targets(boss, beam(crystal, crystal.next, 0)));
 		}
@@ -249,7 +247,7 @@ public final class EndCrystals {
 		}
 	}
 
-	private static void sound(DragonCrystal crystal, SoundEvent sound) {
-		crystal.level().playSound(null, crystal.getX(), crystal.getY(), crystal.getZ(), sound, SoundSource.PLAYERS, LOUD, 1F);
+	private static void sound(DragonCrystal crystal, String name) {
+		DragonSounds.play((ServerLevel) crystal.level(), crystal.position(), name);
 	}
 }

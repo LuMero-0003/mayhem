@@ -813,21 +813,21 @@ public class RaidClientGameTest implements FabricClientGameTest {
 	}
 
 	private static final String HUM = "raid.siege_giant.core_hum";
-	private static final java.util.List<Note> HEARD = new java.util.concurrent.CopyOnWriteArrayList<>();
+	static final java.util.List<Note> HEARD = new java.util.concurrent.CopyOnWriteArrayList<>();
 
 	/** 나온 컷씬 소리의 이름, 차례대로 */
 	private static final java.util.List<String> SCENES = new java.util.concurrent.CopyOnWriteArrayList<>();
 
-	private static java.util.List<Note> heard(String id) {
+	static java.util.List<Note> heard(String id) {
 		return HEARD.stream().filter(note -> note.id().equals(id)).toList();
 	}
 
-	private static boolean audible(String id) {
+	static boolean audible(String id) {
 		return !heard(id).isEmpty() && heard(id).stream().allMatch(note -> note.distance() < note.range() * 0.75);
 	}
 
 	/** 두 소리가 모두 카메라까지 들리고, 처음 난 때의 간격이 ticks인지 */
-	private static void gap(String first, String second, int ticks) {
+	static void gap(String first, String second, int ticks) {
 		require(audible(first) && audible(second), first + " and " + second + " reach the camera, " + HEARD);
 		long between = heard(second).getFirst().tick() - heard(first).getFirst().tick();
 		require(Math.abs(between - ticks) <= 1, second + " comes " + between + " ticks after " + first + ", expected " + ticks);
@@ -853,6 +853,17 @@ public class RaidClientGameTest implements FabricClientGameTest {
 				require(file.getNamespace().equals("mayhem") && minecraft.getResourceManager().getResource(file).isPresent(), name + " has its own file, " + file);
 			}
 		}
+		listen(minecraft);
+	}
+
+	private static boolean listening;
+
+	/** 지금부터 나는 소리를 적는다(한 번만 붙인다) */
+	static void listen(net.minecraft.client.Minecraft minecraft) {
+		if (listening) {
+			return;
+		}
+		listening = true;
 		minecraft.getSoundManager().addListener((sound, event, range, loaded) -> {
 			var camera = minecraft.gameRenderer.mainCamera().position();
 			double distance = sound.isRelative() ? 0 : camera.distanceTo(new net.minecraft.world.phys.Vec3(sound.getX(), sound.getY(), sound.getZ()));
