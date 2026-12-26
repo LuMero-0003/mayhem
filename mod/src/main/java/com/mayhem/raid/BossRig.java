@@ -16,7 +16,7 @@ public abstract class BossRig {
 
 	/** 맞은 부위. 배율은 보스 정의의 {@code parts} */
 	public enum Part {
-		HEAD, CORE, TORSO, BACK, LEG, ARM;
+		HEAD, CORE, TORSO, BACK, LEG, ARM, WING, TAIL;
 
 		public String id() {
 			return name().toLowerCase(java.util.Locale.ROOT);
@@ -94,6 +94,11 @@ public abstract class BossRig {
 
 	protected abstract void animate(Pose pose);
 
+	/** 몸통의 뒤쪽을 등으로 나누는지 */
+	public boolean hasBack() {
+		return true;
+	}
+
 	/** 단계 비트(1 = 0단계, 2 = 1단계, 4 = 2단계)에 해당할 때만 있는 상자 */
 	protected void box(Part part, Joint joint, int stages, double x, double y, double z, double w, double h, double d) {
 		boxes.add(new Box(part, joint, new AABB(x, y, z, x + w, y + h, z + d), stages));
@@ -133,7 +138,7 @@ public abstract class BossRig {
 			if (at != null && at.distanceToSqr(a) < nearest) {
 				nearest = at.distanceToSqr(a);
 				// 등: 몸통에 맞은 곳이 몸 가운데에서 보아 뒤쪽 120도
-				Part part = box.part() == Part.TORSO && behind(at.x, at.z) ? Part.BACK : box.part();
+				Part part = hasBack() && box.part() == Part.TORSO && behind(at.x, at.z) ? Part.BACK : box.part();
 				best = new Touch(part, box.joint().pose(at));
 			}
 		}

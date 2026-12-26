@@ -43,6 +43,10 @@ public final class BossParts {
 	}
 
 	private static @Nullable Impact last;
+	/** 잠깐 드러난 부위와 그동안의 배율 */
+	private static @Nullable Part exposed;
+	private static float exposedTaken;
+	private static int exposedUntil;
 
 	private BossParts() {
 	}
@@ -119,6 +123,17 @@ public final class BossParts {
 		return null;
 	}
 
+	/** ticks 동안 이 부위는 정의의 배율 대신 multiplier만큼 받는다. 공격이 끊기면 끝난다 */
+	public static void expose(Part part, float multiplier, int ticks) {
+		exposed = part;
+		exposedTaken = multiplier;
+		exposedUntil = BossGuard.now() + ticks;
+	}
+
+	static void cover() {
+		exposed = null;
+	}
+
 	/** 이 피해가 맞은 부위의 배율. 약점이 아닌 곳에 맞은 투사체는 더 줄어든다. 부위가 없으면 1 */
 	static float multiplier(ServerPlayer boss, DamageSource source) {
 		last = null;
@@ -133,7 +148,8 @@ public final class BossParts {
 		if (hit == null) {
 			return projectile;
 		}
-		float multiplier = def.parts().getOrDefault(hit.part().id(), 1F) * projectile;
+		float part = hit.part() == exposed && BossGuard.now() < exposedUntil ? exposedTaken : def.parts().getOrDefault(hit.part().id(), 1F);
+		float multiplier = part * projectile;
 		last = new Impact(hit, multiplier);
 		return multiplier;
 	}
@@ -166,7 +182,7 @@ public final class BossParts {
 		if (SkillService.isMeleeHit(source) && source.getDirectEntity() instanceof ServerPlayer attacker) {
 			Vec3 eye = attacker.getEyePosition();
 			Hit hit = trace(posed, eye, eye.add(attacker.getViewVector(1).scale(REACH)));
-			if (hit != null && (hit.part() == Part.TORSO || hit.part() == Part.BACK)) {
+			if (hit != null && posed.rig().hasBack() && (hit.part() == Part.TORSO || hit.part() == Part.BACK)) {
 				// 근접의 앞뒤는 때린 사람이 선 자리로
 				Vec3 at = posed.toModel(attacker.position());
 				hit = new Hit(BossRig.behind(at.x, at.z) ? Part.BACK : Part.TORSO, hit.at());

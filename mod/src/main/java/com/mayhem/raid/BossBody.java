@@ -303,6 +303,11 @@ public final class BossBody {
 		return definition;
 	}
 
+	/** 테스트용: 이 판의 정의만 바꾼다 */
+	static void define(BossDefinition def) {
+		definition = def;
+	}
+
 	/** 인원 보정: 던지는 스킬이 커서 말고 더 노리는 토벌자 수 */
 	public static int extraTargets() {
 		return row == null ? 0 : row.extraTargets();

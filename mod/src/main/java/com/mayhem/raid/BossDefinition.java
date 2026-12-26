@@ -11,12 +11,12 @@ import net.minecraft.resources.Identifier;
 
 /**
  * 보스 증강 하나({@code data/<ns>/mayhem/boss/<id>.json}): 전투맵, 몸(크기·이동 속도 배율·받는 피해 배율·방어력·인원 보정표의 체력에 곱하는 배율), 페이즈(바뀌는 체력 비율·페이즈마다 빨라지는 비율·바뀔 때 토벌자가 받는 선택권), 기본 공격과 페이즈마다의 간격(tick),
- * 액티브 3개 이상, 점프 스킬(보스는 점프하지 못하고 점프 키로 이것을 쓴다), 걸리지 않는 상태 효과·받지 않는 피해 종류(증강 스킬의 피해는 받는다)·냉기 피해 배율·부위별 받는 피해 배율(이름은 {@link BossRig.Part}),
+ * 액티브 3개 이상, 점프 스킬(보스는 점프하지 못하고 점프 키로 이것을 쓴다), 걸리지 않는 상태 효과·받지 않는 피해 종류(증강 스킬의 피해는 받는다)·냉기와 물 피해 배율·부위별 받는 피해 배율(이름은 {@link BossRig.Part}),
  * 투사체 피해 배율과 그 배율을 받지 않는 약점 부위, 방패로 막을 때 줄어드는 비율과 그 뒤 방패가 무력화되는 시간(초),
  * 끌어당기는 힘(중력장 등)에 끌리는 대신 느려지는 비율, 이 보스와 싸울 때만 나오지 않는 증강({@code excluded_augments}). 스킬 동작은 코드(BossSkills). 이름·설명은 번역 키 {@code boss.<ns>.<id>}.
  */
 public record BossDefinition(Identifier arena, Body body, Phases phases, String basic, List<Integer> basicInterval,
-		List<Active> actives, Active jump, Immunity immunity, float coldTaken,
+		List<Active> actives, Active jump, Immunity immunity, Weakness weakness,
 		Map<String, Float> parts, float shieldBlock, float shieldDisable, float pullSlow, Projectiles projectiles) {
 	/** 액티브 수. 위는 스킬 키의 수({@code SkillService.MAX_ACTIVE_SLOTS}) */
 	private static final int MIN_ACTIVES = 3;
@@ -54,9 +54,17 @@ public record BossDefinition(Identifier arena, Body body, Phases phases, String 
 		}
 	}
 
-	/** 걸리지 않는 상태 효과, 받지 않는 피해 종류, 그래서(또는 그런 공격이 없어서) 이 보스에게 쓸모없는 증강 */
-	public record Immunity(List<Identifier> effects, List<Identifier> damage, List<Identifier> excludedAugments) {
+	/** 더 받거나 덜 받는 피해의 배율: 냉기, 물(익사·던진 삼지창) */
+	public record Weakness(float cold, float water) {
+		static final MapCodec<Weakness> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
+				Codec.floatRange(0F, 5F).optionalFieldOf("cold_taken", 1F).forGetter(Weakness::cold),
+				Codec.floatRange(0F, 5F).optionalFieldOf("water_taken", 1F).forGetter(Weakness::water)).apply(i, Weakness::new));
+	}
+
+	/** 기절하지 않는지(덫·시간정지 포함), 걸리지 않는 상태 효과, 받지 않는 피해 종류, 그래서(또는 그런 공격이 없어서) 이 보스에게 쓸모없는 증강 */
+	public record Immunity(boolean stun, List<Identifier> effects, List<Identifier> damage, List<Identifier> excludedAugments) {
 		static final MapCodec<Immunity> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
+				Codec.BOOL.optionalFieldOf("immune_stun", false).forGetter(Immunity::stun),
 				Identifier.CODEC.listOf().optionalFieldOf("immune_effects", List.of()).forGetter(Immunity::effects),
 				Identifier.CODEC.listOf().optionalFieldOf("immune_damage", List.of()).forGetter(Immunity::damage),
 				Identifier.CODEC.listOf().optionalFieldOf("excluded_augments", List.of()).forGetter(Immunity::excludedAugments)
@@ -80,7 +88,7 @@ public record BossDefinition(Identifier arena, Body body, Phases phases, String 
 			Active.CODEC.listOf(MIN_ACTIVES, MAX_ACTIVES).fieldOf("actives").forGetter(BossDefinition::actives),
 			Active.CODEC.fieldOf("jump").forGetter(BossDefinition::jump),
 			Immunity.CODEC.forGetter(BossDefinition::immunity),
-			Codec.floatRange(0F, 5F).optionalFieldOf("cold_taken", 1F).forGetter(BossDefinition::coldTaken),
+			Weakness.CODEC.forGetter(BossDefinition::weakness),
 			Codec.unboundedMap(Codec.STRING, Codec.floatRange(0F, 5F)).optionalFieldOf("parts", Map.of()).forGetter(BossDefinition::parts),
 			Codec.floatRange(0F, 1F).optionalFieldOf("shield_block", 1F).forGetter(BossDefinition::shieldBlock),
 			Codec.floatRange(0F, 60F).optionalFieldOf("shield_disable", 0F).forGetter(BossDefinition::shieldDisable),

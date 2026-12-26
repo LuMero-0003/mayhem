@@ -51,4 +51,9 @@ public final class RaidTestAccess {
 		BossGuard.endShift();
 		BossBody.endAct(boss, BossAction.UNSEAL);
 	}
+
+	/** 지금 판의 보스 정의만 바꾼다(몸은 그대로) */
+	public static void define(BossDefinition def) {
+		BossBody.define(def);
+	}
 }

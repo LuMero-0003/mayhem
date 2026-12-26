@@ -96,7 +96,8 @@ public final class RaidNetworking {
 		}
 		float cut = RaidScaling.row(RaidTeams.hunterCount(server)).cooldownCut();
 		return BossRaid.definition(server).map(def -> new BossDetailPayload(raid.boss(), def.basic(), def.basicInterval().getFirst(),
-				Math.round(cut * 100), def.parts(), def.coldTaken(), def.projectiles().taken(), def.projectiles().weak())).orElse(BossDetailPayload.NONE);
+				Math.round(cut * 100), def.parts(), def.weakness().cold(), def.weakness().water(), def.projectiles().taken(), def.projectiles().weak(),
+				def.basicInterval().size())).orElse(BossDetailPayload.NONE);
 	}
 
 	public static RaidStatePayload view(ServerPlayer player) {

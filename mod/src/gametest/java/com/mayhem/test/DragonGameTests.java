@@ -1,5 +1,6 @@
 package com.mayhem.test;
 
+import static com.mayhem.test.RaidGameTests.castAt;
 import static com.mayhem.test.RaidGameTests.check;
 import static com.mayhem.test.RaidGameTests.endRaid;
 import static com.mayhem.test.RaidGameTests.fightRaid;
@@ -13,13 +14,16 @@ import static com.mayhem.test.RaidGameTests.vulnerable;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.mayhem.combat.KeraunosBolt;
 import com.mayhem.game.GameState;
 import com.mayhem.raid.BossBody;
 import com.mayhem.raid.BossDefinition;
+import com.mayhem.raid.BossGuard;
 import com.mayhem.raid.BossInput;
 import com.mayhem.raid.BossRegistry;
 import com.mayhem.raid.BreathPatches;
 import com.mayhem.raid.FixedDamage;
+import com.mayhem.raid.RaidTestAccess;
 import com.mayhem.raid.Telegraph;
 import com.mayhem.raid.Telegraphs;
 import com.mayhem.raid.boss.SiegeGiant;
@@ -39,6 +43,7 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.projectile.arrow.ThrownTrident;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
@@ -185,6 +190,62 @@ public class DragonGameTests {
 		target.setHealth(2);
 		check(helper, FixedDamage.deal(target, 2, boss, "dragon_breath") && target.isDeadOrDying() && target.getLastHurtByMob() == boss,
 				"killed by the boss");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 기절에 걸리지 않고 물에 약한 보스. water = 물 피해 배율 */
+	private static BossDefinition stunImmune(double water) {
+		JsonObject json = twoPhases();
+		json.addProperty("immune_stun", true);
+		json.addProperty("water_taken", water);
+		return BossDefinition.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow();
+	}
+
+	/** 기절 면역: 덫과 시간정지도 공격을 끊지 못하고, 정해진 약점(추락)만 쓰러뜨린다 */
+	@GameTest
+	public void stunImmuneBossStillTopples(GameTestHelper helper) {
+		ServerPlayer boss = plainBoss(helper, fightRaid(helper, 1));
+		RaidTestAccess.define(stunImmune(1.5));
+		tickRaid(helper, 1);
+		double speed = boss.getAttributeValue(Attributes.MOVEMENT_SPEED);
+		BossGuard.stun(boss, 40);
+		check(helper, !BossGuard.stunned(boss) && !BossGuard.trap(boss), "neither stuns nor traps work");
+		BossGuard.inTimeZone(boss, true);
+		tickRaid(helper, 1);
+		check(helper, Math.abs(boss.getAttributeValue(Attributes.MOVEMENT_SPEED) - speed * 0.6) < 1e-4, "a time stop slows by 40%");
+		castAt(boss, new int[1]);
+		BossGuard.inTimeZone(boss, true);
+		check(helper, !BossGuard.stunned(boss) && Telegraphs.casting(boss), "and does not break the attack");
+		BossGuard.topple(boss, 80);
+		check(helper, BossGuard.stunned(boss) && !Telegraphs.casting(boss), "toppling ignores the immunity");
+		tickRaid(helper, 81);
+		check(helper, !BossGuard.stunned(boss), "for four seconds");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 물 피해: 익사와 던진 삼지창. 삼지창을 물려받은 케라우노스의 번개는 물이 아니다 */
+	@GameTest
+	public void waterHurtsMore(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 1);
+		ServerPlayer boss = plainBoss(helper, players);
+		ServerPlayer hunter = players.get(1);
+		var trident = new ThrownTrident(boss.level(), hunter, new ItemStack(Items.TRIDENT));
+		var bolt = new KeraunosBolt(boss.level(), hunter, new ItemStack(Items.TRIDENT));
+		bolt.setPos(trident.position());
+		float[][] taken = new float[2][];
+		for (int i = 0; i < 2; i++) {
+			RaidTestAccess.define(stunImmune(i == 0 ? 1.5 : 1));
+			taken[i] = new float[] {BossGuard.modify(boss, boss.damageSources().drown(), 10),
+					BossGuard.modify(boss, boss.damageSources().trident(trident, hunter), 10),
+					BossGuard.modify(boss, boss.damageSources().trident(bolt, hunter), 10),
+					BossGuard.modify(boss, boss.damageSources().generic(), 10)};
+		}
+		float[] expected = {1.5F, 1.5F, 1, 1};
+		for (int i = 0; i < 4; i++) {
+			check(helper, Math.abs(taken[0][i] - taken[1][i] * expected[i]) < 0.01F, "source " + i + ": " + taken[0][i] + " vs " + taken[1][i]);
+		}
 		endRaid(helper);
 		helper.succeed();
 	}

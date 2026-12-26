@@ -5,6 +5,7 @@ import com.mayhem.combat.AugmentDamage;
 import com.mayhem.combat.Bleed;
 import com.mayhem.combat.DamageCredit;
 import com.mayhem.combat.Frost;
+import com.mayhem.combat.KeraunosBolt;
 import com.mayhem.combat.TimedModifiers;
 import com.mayhem.combat.WaterPrison;
 import com.mayhem.mixin.LivingEntityHurtAccessor;
@@ -34,6 +35,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.arrow.ThrownTrident;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
@@ -93,6 +95,12 @@ public final class BossGuard {
 		pulledUntil = 0;
 		shiftUntil = 0;
 		nextHurtSound = 0;
+		BossParts.cover();
+	}
+
+	/** 보스전 tick */
+	static int now() {
+		return now;
 	}
 
 	public static boolean isBoss(@Nullable Entity entity) {
@@ -175,8 +183,20 @@ public final class BossGuard {
 			return amount;
 		}
 		BossDefinition def = BossBody.definition();
-		return amount * BossBody.damageScale() * BossParts.multiplier(boss, source) * (def != null && Frost.cold(source) ? def.coldTaken() : 1)
+		return amount * BossBody.damageScale() * BossParts.multiplier(boss, source) * weakness(def, source)
 				* RaidBalance.scale(source);
+	}
+
+	private static float weakness(@Nullable BossDefinition def, DamageSource source) {
+		if (def == null) {
+			return 1;
+		}
+		return Frost.cold(source) ? def.weakness().cold() : water(source) ? def.weakness().water() : 1;
+	}
+
+	/** 익사(물 감옥)와 던진 삼지창 */
+	private static boolean water(DamageSource source) {
+		return source.is(DamageTypes.DROWN) || source.getDirectEntity() instanceof ThrownTrident && !(source.getDirectEntity() instanceof KeraunosBolt);
 	}
 
 	/** 보스 공격 피해에서 방어력을 무시하는 비율. 방어력을 많이 쌓은 탱커가 사실상 죽지 않던 문제(2026-12-26). 보호 인챈트·저항·피해 감소는 그대로 듣는다 */
@@ -266,14 +286,27 @@ public final class BossGuard {
 		return reduced;
 	}
 
-	/** 약점: 저항과 면역을 무시하는 기절 */
+	private static boolean stunImmune() {
+		BossDefinition def = BossBody.definition();
+		return def != null && def.immunity().stun();
+	}
+
+	/** 저항과 재적용 면역을 무시하는 기절. 기절하지 않는 보스에게는 듣지 않는다 */
 	public static void stun(ServerPlayer boss, int ticks) {
+		if (!stunImmune()) {
+			topple(boss, ticks);
+		}
+	}
+
+	/** 그 보스만의 약점: 기절 면역이어도 쓰러뜨린다 */
+	public static void topple(ServerPlayer boss, int ticks) {
 		if (isBoss(boss) && !shifting(boss)) {
 			if (now + ticks > stunnedUntil) {
 				stunnedUntil = now + ticks;
 				BossBody.act(boss, BossAction.STUN, ticks);
 			}
 			Telegraphs.cancel(boss);
+			BossParts.cover();
 		}
 	}
 
@@ -285,9 +318,9 @@ public final class BossGuard {
 		return now < slowedUntil;
 	}
 
-	/** 시간 감속·정지 영역 안(매 tick). 보스의 시간은 느려지지 않고 둔화·짧은 기절로 바뀐다. */
+	/** 시간 감속·정지 영역 안(매 tick). 보스의 시간은 느려지지 않고 둔화·짧은 기절로 바뀐다. 기절하지 않는 보스는 둔화뿐이다. */
 	public static void inTimeZone(ServerPlayer boss, boolean stop) {
-		if (!stop) {
+		if (!stop || stunImmune()) {
 			slowedUntil = now + 2;
 		} else if (controlTicks(boss, "time_stop", 40) > 0) {
 			CONTROL.put("time_stop", now + TIME_STOP_STUN + TIME_STOP_IMMUNE);
@@ -297,7 +330,7 @@ public final class BossGuard {
 
 	/** 덫을 밟았다: 1초 기절. 한 번 걸리면 15초 동안 다른 덫은 발동하지 않는다. @return 발동했는지 */
 	public static boolean trap(ServerPlayer boss) {
-		if (controlTicks(boss, "trap", TRAP_STUN) <= 0) {
+		if (stunImmune() || controlTicks(boss, "trap", TRAP_STUN) <= 0) {
 			return false;
 		}
 		CONTROL.put("trap", now + TRAP_IMMUNE);
@@ -419,6 +452,7 @@ public final class BossGuard {
 		pulledUntil = 0;
 		shiftUntil = now + ticks;
 		Telegraphs.cancel(boss);
+		BossParts.cover();
 		for (MobEffectInstance effect : List.copyOf(boss.getActiveEffects())) {
 			if (effect.getEffect().value().getCategory() == MobEffectCategory.HARMFUL) {
 				boss.removeEffect(effect.getEffect());
