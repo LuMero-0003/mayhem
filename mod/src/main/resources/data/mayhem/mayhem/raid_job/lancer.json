@@ -10,6 +10,14 @@
       "attribute": "minecraft:movement_speed",
       "amount": 0.08,
       "operation": "add_multiplied_total"
+    },
+    {
+      "type": "scaled_attribute",
+      "attribute": "minecraft:attack_damage",
+      "amount": 3,
+      "source": "always",
+      "held": "#minecraft:spears",
+      "operation": "add_value"
     }
   ],
   "kit": [

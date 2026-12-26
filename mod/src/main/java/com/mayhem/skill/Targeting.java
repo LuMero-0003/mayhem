@@ -98,7 +98,7 @@ public final class Targeting {
 		Vec3 eye = player.getEyePosition();
 		Vec3 end = eye.add(player.getLookAngle().scale(range));
 		HitResult hit = player.level().clip(new ClipContext(eye, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
-		Vec3 at = hit.getType() == HitResult.Type.MISS ? end : hit.getLocation();
+		Vec3 at = com.mayhem.combat.Targets.overBoss(player, hit.getType() == HitResult.Type.MISS ? end : hit.getLocation());
 		BlockPos pos = BlockPos.containing(at.x, at.y + 0.01, at.z);
 		for (int i = 0; i < 16 && pos.getY() > player.level().getMinY() && player.level().getBlockState(pos.below()).isAir(); i++) {
 			pos = pos.below();

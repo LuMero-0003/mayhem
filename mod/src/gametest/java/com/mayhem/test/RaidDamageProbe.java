@@ -46,7 +46,7 @@ import net.minecraft.world.phys.Vec3;
  * 가만히 선 보스를 봇 한 명이 쉬지 않고 때린 초당 피해 = 이론상 최대치. 회피·접근 시간은 들어 있지 않다.
  * 입력: 환경 변수 {@code RAID_BUILDS} 파일, 한 줄에 "이름;방식;증강,증강;초".
  * 방식 = sword / bow / fist / trident(던지기) / spear(찌르기) / mace(뛰어서 치기) / none(본인은 안 때림).
- * 이름이 "직업id/…"이면 그 직업의 기본 증강·흉갑·기본템으로 시작한다(직업이 없는 줄과 한 파일에 섞지 않는다).
+ * 이름에 "+back"이 있으면 등 뒤에서 친다. 이름이 "직업id/…"이면 그 직업의 기본 증강·흉갑·기본템으로 시작한다(직업이 없는 줄과 한 파일에 섞지 않는다).
  */
 public class RaidDamageProbe {
 	private static final Identifier GIANT = Mayhem.id("siege_giant");
@@ -123,6 +123,10 @@ public class RaidDamageProbe {
 					: b.style().equals("spear") ? stack.has(DataComponents.PIERCING_WEAPON)
 					: b.style().equals("mace") ? stack.is(Items.MACE)
 					: stack.has(DataComponents.WEAPON) && stack.has(DataComponents.ATTRIBUTE_MODIFIERS);
+			if (com.mayhem.augment.ModAttributes.value(hunter, com.mayhem.augment.ModAttributes.PRIMITIVE) > 0
+					&& stack.is(com.mayhem.combat.Primitive.BANNED_WEAPONS)) {
+				continue;
+			}
 			if (fits && (best.isEmpty() || rank(stack) > rank(best))) {
 				best = stack.copy();
 				bestSlot = i;
@@ -174,7 +178,12 @@ public class RaidDamageProbe {
 		boolean bow = b.style().equals("bow");
 		boolean trident = b.style().equals("trident");
 		double away = bow ? 14 : trident ? 7 : b.style().equals("none") ? 10 : 3.4;
-		Vec3 stand = centre.add(0, 0, away);
+		// "+back": 보스의 등 뒤에서
+		boolean back = b.name().contains("+back");
+		boss.setYRot(0);
+		boss.setYHeadRot(0);
+		boss.setYBodyRot(0);
+		Vec3 stand = centre.add(0, 0, back ? -away : away);
 		// 분지의 계단 안에 끼지 않게 지면 위로
 		while (!hunter.level().noCollision(hunter, hunter.getDimensions(hunter.getPose()).makeBoundingBox(stand))) {
 			stand = stand.add(0, 1, 0);
@@ -223,7 +232,7 @@ public class RaidDamageProbe {
 			if (weapon.is(Items.TRIDENT)) {
 				if (!hunter.isUsingItem()) {
 					weapon.use(hunter.level(), hunter, InteractionHand.MAIN_HAND);
-				} else {
+				} else if (hunter.getTicksUsingItem() >= com.mayhem.wild.Sailor.chargeTicks(hunter, 10)) {
 					hunter.releaseUsingItem();
 				}
 			}
@@ -281,6 +290,7 @@ public class RaidDamageProbe {
 		RaidState.get(server).setSettings(new RaidSettings(3, 5, 3600, 900, 10, 0, 0, 0, 100, 100));
 		state.start();
 		players.forEach(AugmentService::resetIfNewGame);
+		RaidTestAccess.jobs(false);
 		RaidGameTests.check(helper, BossRaid.start(server, players, boss.getUUID()), "raid starts");
 		RaidGameTests.check(helper, BossRaid.pickBoss(boss, GIANT), "boss picks");
 		Arena.finishJobs();

@@ -1,5 +1,6 @@
 package com.mayhem.stealth;
 
+import com.mayhem.combat.Targets;
 import com.mayhem.Mayhem;
 import com.mayhem.ServerMemory;
 import com.mayhem.skill.ModSounds;
@@ -217,9 +218,9 @@ public final class Assassin {
 		Vec3 look = player.getLookAngle();
 		LivingEntity target = level.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(SHADOW_STEP_RANGE),
 				e -> e != player && e.isAlive() && !e.isSpectator() && e != player.getVehicle()
-						&& e.distanceToSqr(player) <= SHADOW_STEP_RANGE * SHADOW_STEP_RANGE && player.hasLineOfSight(e)
-						&& e.getBoundingBox().getCenter().subtract(eye).normalize().dot(look) > Math.cos(Math.toRadians(15)))
-				.stream().min(Comparator.comparingDouble(e -> -e.getBoundingBox().getCenter().subtract(eye).normalize().dot(look)))
+						&& Targets.within(e, player.position(), SHADOW_STEP_RANGE) && player.hasLineOfSight(e)
+						&& Targets.facing(e, eye, look) > Math.cos(Math.toRadians(15)))
+				.stream().min(Comparator.comparingDouble(e -> -Targets.facing(e, eye, look)))
 				.orElse(null);
 		if (target == null) {
 			return false;

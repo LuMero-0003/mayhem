@@ -16,6 +16,19 @@
       "attribute": "minecraft:attack_speed",
       "amount": 0.25,
       "operation": "add_multiplied_base"
+    },
+    {
+      "type": "attribute",
+      "attribute": "minecraft:attack_damage",
+      "amount": -2,
+      "mode": "boss_raid"
+    },
+    {
+      "type": "attribute",
+      "attribute": "minecraft:attack_speed",
+      "amount": -0.1,
+      "operation": "add_multiplied_base",
+      "mode": "boss_raid"
     }
   ]
 }

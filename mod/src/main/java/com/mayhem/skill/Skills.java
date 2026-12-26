@@ -167,7 +167,7 @@ public final class Skills {
 		double radius = 5 * power;
 		List<LivingEntity> targets = level.getEntitiesOfClass(LivingEntity.class,
 				new AABB(player.blockPosition()).inflate(radius), e -> com.mayhem.combat.Targets.canHit(player, e)
-						&& e.distanceToSqr(player) <= radius * radius);
+						&& com.mayhem.combat.Targets.within(e, player.position(), radius));
 		for (LivingEntity target : targets) {
 			boolean hurt = com.mayhem.combat.AugmentDamage.dealAs("shockwave", player, target, player.damageSources().playerAttack(player), 6F * power, false);
 			if (hurt) {
@@ -331,7 +331,7 @@ public final class Skills {
 		double radius = 3;
 		List<LivingEntity> targets = level.getEntitiesOfClass(LivingEntity.class,
 				new AABB(player.blockPosition()).inflate(radius), e -> com.mayhem.combat.Targets.canHit(player, e)
-						&& e.distanceToSqr(player) <= radius * radius);
+						&& com.mayhem.combat.Targets.within(e, player.position(), radius));
 		for (LivingEntity target : targets) {
 			com.mayhem.combat.AugmentDamage.deal(player, target, player.damageSources().thorns(player), 4F * c.power(), false);
 		}

@@ -184,7 +184,7 @@ public final class Crusher {
 	private static void slam(ServerPlayer player, double radius, float damage, double push, String label) {
 		ServerLevel level = player.level();
 		for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(radius, 1.5, radius),
-				e -> Targets.canHit(player, e) && e.distanceToSqr(player) <= radius * radius)) {
+				e -> Targets.canHit(player, e) && Targets.within(e, player.position(), radius))) {
 			AugmentDamage.dealAs(label, player, e, level.damageSources().playerAttack(player), damage, false);
 			Vec3 away = e.position().subtract(player.position()).multiply(1, 0, 1);
 			Vec3 dir = away.lengthSqr() < 1.0E-4 ? new Vec3(0, 0, 0) : away.normalize();

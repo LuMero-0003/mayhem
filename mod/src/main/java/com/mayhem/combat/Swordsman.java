@@ -111,7 +111,7 @@ public final class Swordsman {
 		float damage = (float) player.getAttributeValue(Attributes.ATTACK_DAMAGE) * c.power();
 		boolean hitAny = false;
 		for (LivingEntity target : targets(player, player.getBoundingBox().inflate(SPIN_RADIUS, 1, SPIN_RADIUS))) {
-			if (target.distanceToSqr(player) <= SPIN_RADIUS * SPIN_RADIUS) {
+			if (Targets.within(target, player.position(), SPIN_RADIUS)) {
 				hitAny |= AugmentDamage.deal(player, target, player.damageSources().playerAttack(player), damage, false);
 			}
 		}

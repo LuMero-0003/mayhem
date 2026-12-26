@@ -23,7 +23,7 @@ public final class RaidBalance {
 	public static final float PET = 0.35F;
 	/** 한 발에 같이 나간 추가 화살·폭죽. 대신 무적 시간에 막히지 않는다. 최대 다섯 발이 더해지므로 작다 */
 	public static final float EXTRA_ARROW = 0.1F;
-	public static final float FIST = 0.6F;
+	public static final float FIST = 0.8F;
 	public static final float BLEED = 0.5F;
 	/** 액티브 스킬이 직접 주는 피해 */
 	public static final float ACTIVE = 3;

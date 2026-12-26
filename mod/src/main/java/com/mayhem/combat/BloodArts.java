@@ -144,7 +144,7 @@ public final class BloodArts {
 		ServerLevel level = player.level();
 		double radius = MAGIC_RADIUS * c.power();
 		for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(radius),
-				e -> Targets.canHit(player, e) && e.distanceToSqr(player) <= radius * radius)) {
+				e -> Targets.canHit(player, e) && Targets.within(e, player.position(), radius))) {
 			// 2026-12-21 버프: 출혈만으로는 피해가 너무 낮아 즉시 마법 피해를 더한다
 			AugmentDamage.deal(player, e, level.damageSources().magic(), MAGIC_DAMAGE * c.power(), false);
 			Bleed.apply(e, 100, 2, player);

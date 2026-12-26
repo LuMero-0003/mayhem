@@ -132,6 +132,59 @@ public class RaidSupportGameTests {
 		done(helper);
 	}
 
+	/**
+	 * 거인은 폭 3.8칸·키 11.5칸이다: 범위 스킬은 발 가운데나 몸 중심이 아니라 몸까지의 거리로 잰다.
+	 * (가짜 플레이어는 크리에이티브로 고정되어 스킬 대상에서 빠지므로 판정 함수를 직접 본다)
+	 */
+	@GameTest
+	public void areaSkillsReachTheGiantsBody(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 2);
+		ServerPlayer boss = plainBoss(helper, players);
+		ServerPlayer hunter = players.get(1);
+		facing(hunter, boss, 4.4);
+		net.minecraft.world.phys.Vec3 eye = hunter.getEyePosition();
+		net.minecraft.world.phys.Vec3 look = hunter.getLookAngle();
+		check(helper, com.mayhem.combat.Targets.within(boss, hunter.position(), 3), "body is 2.5 blocks away");
+		check(helper, !com.mayhem.combat.Targets.within(boss, hunter.position(), 2), "not closer");
+		check(helper, com.mayhem.combat.Targets.centerWithin(boss, eye, 3), "body from the eye");
+		check(helper, com.mayhem.combat.Targets.facing(boss, eye, look) > 0.99, "looking at its legs is looking at it");
+		check(helper, com.mayhem.combat.Targets.facing(boss, eye, look.scale(-1)) < 0, "behind the back");
+		ServerPlayer other = players.get(2);
+		facing(hunter, other, 4.4);
+		check(helper, !com.mayhem.combat.Targets.within(other, hunter.position(), 4.3), "others are still measured from the feet");
+		done(helper);
+	}
+
+	/** 거인의 몸을 조준한 스킬은 몸을 뚫고 뒤쪽 땅이 아니라 거인의 발밑으로 간다 */
+	@GameTest
+	public void aimingAtTheGiantLandsOnIt(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 1);
+		ServerPlayer boss = plainBoss(helper, players);
+		ServerPlayer hunter = players.get(1);
+		facing(hunter, boss, 9);
+		net.minecraft.world.phys.Vec3 eye = hunter.getEyePosition();
+		net.minecraft.world.phys.Vec3 behind = eye.add(hunter.getLookAngle().scale(20));
+		check(helper, com.mayhem.combat.Targets.overBoss(hunter, behind).distanceTo(boss.position()) < 0.01, "stops at the giant");
+		net.minecraft.world.phys.Vec3 front = eye.add(hunter.getLookAngle().scale(4));
+		check(helper, com.mayhem.combat.Targets.overBoss(hunter, front).equals(front), "nearer point stays");
+		done(helper);
+	}
+
+	private static void facing(ServerPlayer hunter, ServerPlayer boss, double distance) {
+		boss.refreshDimensions();
+		hunter.setPos(boss.getX(), boss.getY(), boss.getZ() + distance);
+		hunter.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, boss.position().add(0, 2, 0));
+	}
+
+	/** 원시인은 직업 무기를 못 쓰고 제작도 못 하므로 보스전에서는 돌도끼를 준다 */
+	@GameTest
+	public void cavemanGetsAStoneAxeInARaid(GameTestHelper helper) {
+		List<ServerPlayer> players = pair(helper, 5, "caveman");
+		check(helper, players.get(1).getInventory().contains(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STONE_AXE))
+				|| players.get(1).getInventory().countItem(net.minecraft.world.item.Items.STONE_AXE) == 1, "no stone axe");
+		done(helper);
+	}
+
 	/** 새 증강은 보스전에서 토벌자가 둘 이상일 때만 나온다 */
 	@GameTest
 	public void raidOnlyAugmentsNeedATeam(GameTestHelper helper) {

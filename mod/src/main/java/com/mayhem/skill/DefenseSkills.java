@@ -209,7 +209,7 @@ public final class DefenseSkills {
 
 	private static List<LivingEntity> enemies(ServerPlayer player, Vec3 center, double radius) {
 		return player.level().getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(radius, 3, radius),
-				e -> e.position().distanceToSqr(center) <= radius * radius && Targets.canHit(player, e));
+				e -> Targets.within(e, center, radius) && Targets.canHit(player, e));
 	}
 
 	/** 비상 방벽: 5초 동안 흡수 체력 8 × power */

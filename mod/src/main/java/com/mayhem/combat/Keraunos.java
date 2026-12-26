@@ -114,7 +114,7 @@ public final class Keraunos {
 		}
 		if (owner != null) {
 			for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new net.minecraft.world.phys.AABB(at, at).inflate(SHOCK_RADIUS),
-					e -> Targets.canHit(owner, e) && e.position().distanceToSqr(at) <= SHOCK_RADIUS * SHOCK_RADIUS)) {
+					e -> Targets.canHit(owner, e) && Targets.within(e, at, SHOCK_RADIUS))) {
 				AugmentDamage.dealAs("keraunos", owner, e, level.damageSources().lightningBolt(), SHOCK_DAMAGE, false);
 				Vec3 away = e.position().subtract(at).multiply(1, 0, 1);
 				Vec3 dir = away.lengthSqr() < 1.0E-4 ? Vec3.ZERO : away.normalize();

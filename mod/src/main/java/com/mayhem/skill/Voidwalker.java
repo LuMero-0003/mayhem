@@ -172,7 +172,7 @@ public final class Voidwalker {
 		BURST_AT.put(player.getUUID(), now + BURST_COOLDOWN);
 		Vec3 center = player.position().add(0, 1, 0);
 		for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(BURST_RADIUS),
-				e -> Targets.canHit(player, e) && e.distanceToSqr(player) <= BURST_RADIUS * BURST_RADIUS)) {
+				e -> Targets.canHit(player, e) && Targets.within(e, player.position(), BURST_RADIUS))) {
 			com.mayhem.combat.AugmentDamage.dealAs("void_burst", player, e, level.damageSources().indirectMagic(player, player),
 					BURST_DAMAGE, false);
 			e.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.BLINDNESS, 20, 0), player);
@@ -214,7 +214,7 @@ public final class Voidwalker {
 			return true;
 		}
 		for (LivingEntity e : well.level().getEntitiesOfClass(LivingEntity.class, new AABB(well.center(), well.center()).inflate(WELL_RADIUS),
-				e -> Targets.canHit(owner, e) && e.getBoundingBox().getCenter().distanceToSqr(well.center()) <= WELL_RADIUS * WELL_RADIUS)) {
+				e -> Targets.canHit(owner, e) && Targets.centerWithin(e, well.center(), WELL_RADIUS))) {
 			Vec3 to = well.center().subtract(e.getBoundingBox().getCenter());
 			double distance = to.length();
 			if (distance > 0.3) {

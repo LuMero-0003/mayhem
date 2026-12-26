@@ -31,6 +31,15 @@
       "attribute": "minecraft:armor",
       "amount": -6,
       "mode": "boss_raid"
+    },
+    {
+      "type": "grant_item",
+      "item": "minecraft:stone_axe",
+      "components": {
+        "minecraft:unbreakable": {},
+        "mayhem:bound": {}
+      },
+      "mode": "boss_raid"
     }
   ]
 }

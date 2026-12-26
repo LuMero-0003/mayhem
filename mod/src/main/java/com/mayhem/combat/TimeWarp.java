@@ -194,7 +194,7 @@ public final class TimeWarp {
 			}
 			// 보스전의 보스: 시간이 느려지는 대신 둔화·짧은 기절
 			com.mayhem.raid.RaidTeams.boss(server).filter(boss -> boss != zone.owner() && boss.level() == zone.owner().level()
-					&& boss.distanceToSqr(zone.owner()) <= zone.radius() * zone.radius() && Targets.canHit(zone.owner(), boss))
+					&& Targets.within(boss, zone.owner().position(), zone.radius()) && Targets.canHit(zone.owner(), boss))
 					.ifPresent(boss -> com.mayhem.raid.BossGuard.inTimeZone(boss, zone.mobsOnly()));
 		}
 		for (ServerPlayer player : server.getPlayerList().getPlayers()) {

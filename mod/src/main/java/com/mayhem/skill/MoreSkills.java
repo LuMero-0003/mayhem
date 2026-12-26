@@ -252,7 +252,8 @@ public final class MoreSkills {
 		Vec3 eye = player.getEyePosition();
 		var hit = player.level().clip(new ClipContext(eye, eye.add(player.getLookAngle().scale(METEOR_RANGE)),
 				ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
-		Vec3 target = hit.getType() == HitResult.Type.MISS ? eye.add(player.getLookAngle().scale(METEOR_RANGE)) : hit.getLocation();
+		Vec3 target = com.mayhem.combat.Targets.overBoss(player, hit.getType() == HitResult.Type.MISS
+				? eye.add(player.getLookAngle().scale(METEOR_RANGE)) : hit.getLocation());
 		METEORS.add(new Meteor(player.getUUID(), player.level(), target, c.power()));
 		com.mayhem.fx.SkillFx.spawn(player.level(), target, "meteor", (float) METEOR_RADIUS,
 				METEOR_FALL_TICKS + 26, null);
@@ -289,7 +290,7 @@ public final class MoreSkills {
 			}
 			for (LivingEntity target : meteor.level.getEntitiesOfClass(LivingEntity.class,
 					new net.minecraft.world.phys.AABB(at, at).inflate(METEOR_RADIUS),
-					e -> Frost.enemy(owner, e) && e.position().distanceToSqr(at) <= METEOR_RADIUS * METEOR_RADIUS)) {
+					e -> Frost.enemy(owner, e) && com.mayhem.combat.Targets.within(e, at, METEOR_RADIUS))) {
 				AugmentDamage.dealAs("meteor", owner, target, meteor.level.damageSources().indirectMagic(owner, owner), METEOR_DAMAGE * meteor.power, false);
 				com.mayhem.combat.DamageHooks.ignite(owner, target, 4);
 			}
@@ -347,8 +348,7 @@ public final class MoreSkills {
 		Vec3 look = player.getLookAngle();
 		for (LivingEntity target : player.level().getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(SONIC_RANGE),
 				e -> Frost.enemy(player, e))) {
-			Vec3 to = target.getBoundingBox().getCenter().subtract(eye);
-			if (to.length() > SONIC_RANGE || to.normalize().dot(look) < SONIC_COS) {
+			if (!com.mayhem.combat.Targets.centerWithin(target, eye, SONIC_RANGE) || com.mayhem.combat.Targets.facing(target, eye, look) < SONIC_COS) {
 				continue;
 			}
 			AugmentDamage.deal(player, target, player.level().damageSources().sonicBoom(player), SONIC_DAMAGE * c.power(), false);
@@ -418,7 +418,7 @@ public final class MoreSkills {
 			storm.next = now + STORM_PERIOD;
 			List<LivingEntity> targets = player.level().getEntitiesOfClass(LivingEntity.class,
 					player.getBoundingBox().inflate(STORM_RADIUS),
-					e -> Frost.enemy(player, e) && e.distanceToSqr(player) <= STORM_RADIUS * STORM_RADIUS);
+					e -> Frost.enemy(player, e) && com.mayhem.combat.Targets.within(e, player.position(), STORM_RADIUS));
 			if (targets.isEmpty()) {
 				return false;
 			}

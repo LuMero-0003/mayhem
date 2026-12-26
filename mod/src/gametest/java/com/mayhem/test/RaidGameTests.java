@@ -1090,7 +1090,7 @@ public class RaidGameTests {
 		check(helper, lost(helper, boss, hunter.damageSources().playerAttack(hunter)) == 10F, "a weapon as it is");
 		hunter.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.ItemStack.EMPTY);
 		float fist = lost(helper, boss, hunter.damageSources().playerAttack(hunter));
-		check(helper, fist == 6F, "bare hands, got " + fist);
+		check(helper, fist == 8F, "bare hands, got " + fist);
 
 		var wolf = net.minecraft.world.entity.EntityTypes.WOLF.create(boss.level(), net.minecraft.world.entity.EntitySpawnReason.COMMAND);
 		wolf.setPos(boss.position().add(3, 0, 0));
@@ -1107,7 +1107,7 @@ public class RaidGameTests {
 		float twin = augment(boss, hunter, hunter.damageSources().playerAttack(hunter), "twin_fists");
 		float cerberus = augment(boss, hunter, boss.damageSources().mobAttack(wolf), "hades");
 		check(helper, before == 10F && active == 30F && passive == 10F, "not owned " + before + ", active " + active + ", passive " + passive);
-		check(helper, twin == 6F && cerberus == 3.5F, "off hand fist " + twin + ", cerberus " + cerberus);
+		check(helper, twin == 8F && cerberus == 3.5F, "off hand fist " + twin + ", cerberus " + cerberus);
 
 		boss.setHealth(3100F);
 		com.mayhem.combat.Bleed.BLEEDING.value().applyEffectTick(boss.level(), boss, 0);

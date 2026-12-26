@@ -277,10 +277,9 @@ public final class Frost {
 			if ((zone.endTick() - now) % zone.period() != 0) {
 				return false;
 			}
-			double r2 = zone.radius() * zone.radius();
 			boolean hit = false;
 			for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(zone.radius(), 4,
-					zone.radius()), e -> e.distanceToSqr(center.x, e.getY(), center.z) <= r2 && enemy(owner, e))) {
+					zone.radius()), e -> Targets.within(e, new Vec3(center.x, e.getY(), center.z), zone.radius()) && enemy(owner, e))) {
 				hit |= AugmentDamage.dealOverTimeAs(zone.follow() ? "frost_zone" : "blizzard", owner, target, owner.damageSources().indirectMagic(owner, owner), zone.damage());
 				int count = zone.hits().merge(target.getUUID(), 1, Integer::sum);
 				if (count % zone.freezeEvery() == 0) {

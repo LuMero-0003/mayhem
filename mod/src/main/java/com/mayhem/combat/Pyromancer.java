@@ -246,10 +246,10 @@ public final class Pyromancer {
 		Vec3 eye = player.getEyePosition();
 		Vec3 look = player.getLookAngle();
 		return player.level().getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(range),
-				e -> e != player && e.isAlive() && !e.isSpectator() && e.distanceToSqr(player) <= range * range
+				e -> e != player && e.isAlive() && !e.isSpectator() && Targets.within(e, player.position(), range)
 						&& Targets.canHit(player, e) && player.hasLineOfSight(e)
-						&& e.getBoundingBox().getCenter().subtract(eye).normalize().dot(look) > Math.cos(Math.toRadians(10)))
-				.stream().min(Comparator.comparingDouble(e -> -e.getBoundingBox().getCenter().subtract(eye).normalize().dot(look)))
+						&& Targets.facing(e, eye, look) > Math.cos(Math.toRadians(10)))
+				.stream().min(Comparator.comparingDouble(e -> -Targets.facing(e, eye, look)))
 				.orElse(null);
 	}
 
@@ -271,7 +271,7 @@ public final class Pyromancer {
 			}
 			AABB box = new AABB(zone.center(), zone.center()).inflate(ZONE_RADIUS, 2, ZONE_RADIUS);
 			for (LivingEntity entity : level.getEntitiesOfClass(LivingEntity.class, box,
-					e -> e.position().distanceToSqr(zone.center()) <= ZONE_RADIUS * ZONE_RADIUS)) {
+					e -> Targets.within(e, zone.center(), ZONE_RADIUS))) {
 				if (entity == owner) {
 					owner.heal(1);
 				} else if (enemy(owner, entity)) {
@@ -320,8 +320,8 @@ public final class Pyromancer {
 		}
 		for (LivingEntity entity : level.getEntitiesOfClass(LivingEntity.class, owner.getBoundingBox().inflate(BREATH_RANGE),
 				e -> e != owner && e.isAlive() && !e.isSpectator()
-						&& e.getBoundingBox().getCenter().distanceToSqr(eye) <= BREATH_RANGE * BREATH_RANGE
-						&& e.getBoundingBox().getCenter().subtract(eye).normalize().dot(look) > Math.cos(Math.toRadians(30))
+						&& Targets.centerWithin(e, eye, BREATH_RANGE)
+						&& Targets.facing(e, eye, look) > Math.cos(Math.toRadians(30))
 						&& owner.hasLineOfSight(e) && Targets.canHit(owner, e))) {
 			AugmentDamage.dealOverTimeAs("dragon_breath", owner, entity, source(owner, DamageTypes.DRAGON_BREATH),
 					BREATH_HIT_DAMAGE * breath.power() * (entity instanceof net.minecraft.world.entity.monster.Enemy ? BREATH_MONSTER_MULTIPLIER : 1F));

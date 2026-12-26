@@ -167,6 +167,9 @@ public final class Spearman {
 			if (!Targets.canHit(player, e)) {
 				return false;
 			}
+			if (com.mayhem.raid.BossGuard.isBoss(e)) {
+				return Targets.centerWithin(e, eye, range) && Targets.facing(e, eye, look) >= cos;
+			}
 			net.minecraft.world.phys.Vec3 to = e.getBoundingBox().getCenter().subtract(eye);
 			double dist = to.length();
 			// 붙어 있는 대상(몸 폭 안)은 각도와 관계없이 맞는다

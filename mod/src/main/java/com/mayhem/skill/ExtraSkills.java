@@ -173,7 +173,7 @@ public final class ExtraSkills {
 			net.minecraft.world.phys.AABB box = new net.minecraft.world.phys.AABB(center, center).inflate(GRAVITY_RADIUS);
 			boolean hitAny = false;
 			for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, box,
-					e -> Targets.canHit(owner, e) && e.getBoundingBox().getCenter().distanceToSqr(center) <= GRAVITY_RADIUS * GRAVITY_RADIUS)) {
+					e -> Targets.canHit(owner, e) && Targets.centerWithin(e, center, GRAVITY_RADIUS))) {
 				Vec3 body = e.getBoundingBox().getCenter();
 				Vec3 pull = center.subtract(body);
 				double distance = pull.length();
