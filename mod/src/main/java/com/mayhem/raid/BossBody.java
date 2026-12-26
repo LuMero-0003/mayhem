@@ -235,6 +235,7 @@ public final class BossBody {
 		}
 		boss.getFoodData().setFoodLevel(FOOD);
 		boss.getFoodData().setSaturation(0);
+		BossGuard.limitLasting(boss);
 		boolean stunned = BossGuard.stunned(boss);
 		toggle(boss, Attributes.MOVEMENT_SPEED, STUN, -1, stunned);
 		toggle(boss, Attributes.JUMP_STRENGTH, STUN, -1, stunned);

@@ -12,6 +12,16 @@ public final class RaidTestAccess {
 		RaidJobs.off = !on;
 	}
 
+	/** 보스를 정하는 룰렛을 건너뛴다 */
+	public static void skipRoll(net.minecraft.server.MinecraftServer server) {
+		BossRaid.endRoll(server);
+	}
+
+	/** 고르지 않은 사람을 기다리지 않고 전장으로(그 사람은 봉인 중에 고른다) */
+	public static void skipJobs(net.minecraft.server.MinecraftServer server) {
+		BossRaid.endJobs(server);
+	}
+
 	/** 카드를 새로 내민다 */
 	public static void offer(ServerPlayer hunter) {
 		RaidJobs.offer(hunter);

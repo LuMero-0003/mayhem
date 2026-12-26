@@ -9,6 +9,7 @@ import com.mayhem.game.ClearService;
 import com.mayhem.game.GamePhase;
 import com.mayhem.game.GameResults;
 import com.mayhem.game.GameState;
+import com.mayhem.network.RaidRollPayload;
 import com.mayhem.game.PlayerReset;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -21,6 +22,7 @@ import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -137,6 +139,8 @@ public final class BossRaid {
 		RaidJobs.forget();
 		RaidSupport.forget();
 		RaidRefill.forget();
+		roll = null;
+		jobsDone = 0;
 	}
 
 	public static boolean running(MinecraftServer server) {
@@ -200,8 +204,8 @@ public final class BossRaid {
 		forget();
 		Map<UUID, String> names = new LinkedHashMap<>();
 		players.forEach(p -> names.put(p.getUUID(), p.getPlainTextName()));
-		UUID boss = chosenBoss != null && names.containsKey(chosenBoss) ? chosenBoss
-				: players.get(server.overworld().getRandom().nextInt(players.size())).getUUID();
+		boolean chosen = chosenBoss != null && names.containsKey(chosenBoss);
+		UUID boss = chosen ? chosenBoss : players.get(server.overworld().getRandom().nextInt(players.size())).getUUID();
 		raid.begin(boss, names);
 		List<Identifier> bosses = new ArrayList<>(BossRegistry.ids(server));
 		Util.shuffle(bosses, server.overworld().getRandom());
@@ -210,8 +214,58 @@ public final class BossRaid {
 			player.setGameMode(GameType.SURVIVAL);
 		}
 		Mayhem.LOGGER.info("Boss raid started: boss {}, {} hunters", names.get(boss), names.size() - 1);
-		announce(server, Component.translatable("mayhem.raid.boss_is", names.get(boss)), null);
+		roll = new RaidRollPayload(names.values().stream().limit(256).toList(), names.get(boss), !chosen);
+		for (ServerPlayer player : players) {
+			if (ServerPlayNetworking.canSend(player, RaidRollPayload.TYPE)) {
+				ServerPlayNetworking.send(player, roll);
+			}
+		}
 		return true;
+	}
+
+	/** 보스 플레이어를 정하는 연출: 도는 시간과 결과를 보여 주는 시간(tick). 클라이언트 BossRollOverlay와 맞춘다 */
+	public static final int ROLL_SPIN_TICKS = 70;
+	public static final int ROLL_SHOW_TICKS = 50;
+	private static @Nullable RaidRollPayload roll;
+	/** 모두 고른 뒤 토벌대 카드를 보여 주는 시간 */
+	private static final int JOBS_DONE_TICKS = 60;
+	private static int jobsDone;
+
+	/** 지금 보이는 룰렛. 끝났으면 null */
+	public static @Nullable RaidRollPayload roll() {
+		return roll;
+	}
+
+	/** 룰렛이 끝났다: 보스를 알리고 보스에게 고르게 한다 */
+	static void endRoll(MinecraftServer server) {
+		RaidState raid = RaidState.get(server);
+		if (raid.phase() == RaidPhase.ROLL) {
+			roll = null;
+			raid.setPhase(RaidPhase.PICK);
+			announce(server, Component.translatable("mayhem.raid.boss_is", raid.bossId().map(raid::name).orElse("")), null);
+		}
+	}
+
+	/** 직업을 다 골랐거나 시간이 다 됐다: 전장으로 */
+	static void endJobs(MinecraftServer server) {
+		if (RaidState.get(server).phase() == RaidPhase.JOBS) {
+			build(server);
+		}
+	}
+
+	/** 직업을 고르는 중인 접속자가 없고 토벌대가 서로의 카드를 볼 시간이 지났는지 */
+	private static boolean jobsSettled(MinecraftServer server) {
+		if (RaidTeams.hunters(server).stream().anyMatch(RaidJobs::choosing)) {
+			jobsDone = 0;
+			return false;
+		}
+		return ++jobsDone >= JOBS_DONE_TICKS;
+	}
+
+	/** 전장으로 떠나기까지 남은 tick */
+	static int jobTicksLeft(MinecraftServer server) {
+		int choosing = RaidTeams.hunters(server).stream().mapToInt(RaidJobs::ticksLeft).max().orElse(0);
+		return choosing > 0 ? choosing : JOBS_DONE_TICKS - jobsDone;
 	}
 
 	/** 보스에게 제시한 보스 증강 */
@@ -226,13 +280,25 @@ public final class BossRaid {
 		if (raid.phase() != RaidPhase.PICK || !RaidTeams.isBoss(server, player.getUUID()) || !OFFERED.contains(id)) {
 			return false;
 		}
-		build(server, id);
+		decide(server, id);
 		return true;
 	}
 
-	private static void build(MinecraftServer server, Identifier id) {
+	/** 보스가 정해졌다: 토벌대가 직업을 고른 뒤 전장으로 */
+	private static void decide(MinecraftServer server, Identifier id) {
 		RaidState raid = RaidState.get(server);
 		raid.setBoss(id);
+		if (!RaidJobs.enabled(server)) {
+			build(server);
+			return;
+		}
+		raid.setPhase(RaidPhase.JOBS);
+		RaidTeams.hunters(server).forEach(RaidJobs::invite);
+	}
+
+	private static void build(MinecraftServer server) {
+		RaidState raid = RaidState.get(server);
+		Identifier id = raid.boss().orElseThrow();
 		raid.setPhase(RaidPhase.BUILD);
 		raid.setMapPlaced(true);
 		int game = GameState.get(server).gameId();
@@ -271,14 +337,18 @@ public final class BossRaid {
 				|| augment.bossRaid() && definition(server).map(def -> !def.immunity().excludedAugments().contains(id)).orElse(true);
 	}
 
-	/** 직업 카드(고르면 선택권·조각·기본템). 봉인이 시작될 때 나가 있던 사람은 돌아왔을 때 받는다(판마다 한 번) */
+	/** 고른 직업의 증강·장비와 선택권·조각. 아직 고르지 못한 사람(나가 있던 사람)은 직업 카드부터. 돌아온 사람은 돌아왔을 때 받는다(판마다 한 번) */
 	private static void grantStart(ServerPlayer hunter) {
 		MinecraftServer server = hunter.level().getServer();
 		if (!STARTED.add(hunter.getUUID())) {
 			return;
 		}
 		if (RaidJobs.enabled(server)) {
-			RaidJobs.offer(hunter);
+			if (RaidJobs.id(hunter).isPresent()) {
+				RaidJobs.begin(hunter);
+			} else {
+				RaidJobs.invite(hunter);
+			}
 			return;
 		}
 		grantTokens(hunter);
@@ -374,9 +444,20 @@ public final class BossRaid {
 		RaidSettings settings = raid.settings();
 		tickAbsent(server, raid);
 		switch (raid.phase()) {
+			case ROLL -> {
+				if (ticks >= ROLL_SHOW_TICKS + (roll != null && roll.spin() ? ROLL_SPIN_TICKS : 0)) {
+					endRoll(server);
+				}
+			}
+			case JOBS -> {
+				RaidJobs.tick(server);
+				if (jobsSettled(server)) {
+					endJobs(server);
+				}
+			}
 			case PICK -> {
 				if (ticks >= settings.pickSeconds() * 20L) {
-					build(server, Util.getRandom(OFFERED, server.overworld().getRandom()));
+					decide(server, Util.getRandom(OFFERED, server.overworld().getRandom()));
 				}
 			}
 			case SEAL -> {
@@ -400,7 +481,7 @@ public final class BossRaid {
 			default -> {
 			}
 		}
-		if (raid.phase() == RaidPhase.SEAL || raid.phase().fighting()) {
+		if (raid.phase().inArena()) {
 			RaidJobs.tick(server);
 			RaidSupport.tick(server);
 			RaidRefill.tick(server);
@@ -732,7 +813,7 @@ public final class BossRaid {
 		player.setGameMode(GameType.SPECTATOR);
 		MinecraftServer server = player.level().getServer();
 		Vec3 centre = centre(server);
-		if (centre != null && RaidState.get(server).phase() != RaidPhase.BUILD) {
+		if (centre != null && RaidState.get(server).phase().inArena()) {
 			teleport(player, Arena.level(server), centre.add(0, 14, 0));
 		}
 	}
@@ -751,7 +832,11 @@ public final class BossRaid {
 			spectate(player);
 		} else if (raid.hunter(player.getUUID()) && raid.lives(player.getUUID()) <= 0) {
 			spectate(player);
-		} else if (raid.phase() == RaidPhase.SEAL || raid.phase().fighting()) {
+		} else if (raid.phase() == RaidPhase.JOBS) {
+			if (raid.hunter(player.getUUID()) && RaidJobs.enabled(server) && RaidJobs.id(player).isEmpty()) {
+				RaidJobs.invite(player);
+			}
+		} else if (raid.phase().inArena()) {
 			if (player.level() != Arena.level(server)) {
 				// 이동 전에 나갔다가 돌아왔다
 				toOwnPlace(player);

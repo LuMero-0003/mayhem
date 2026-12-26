@@ -33,7 +33,7 @@ public final class RaidHud implements HudElement {
 	private static RaidStatePayload state = RaidStatePayload.INACTIVE;
 	private static RaidJobsPayload jobs = RaidJobsPayload.NONE;
 	private static BossDetailPayload detail = BossDetailPayload.NONE;
-	/** 이번 봉인에서 설명창을 이미 띄웠는지(그 뒤에는 H로) */
+	/** 이번 판에서 설명창을 이미 띄웠는지(그 뒤에는 H로) */
 	private static boolean explained;
 	/** 마지막 상태를 받은 뒤 지난 tick(쿨다운을 부드럽게 줄인다) */
 	private static int age;
@@ -62,6 +62,9 @@ public final class RaidHud implements HudElement {
 	public static void apply(RaidStatePayload payload) {
 		state = payload;
 		age = 0;
+		if (!payload.active()) {
+			BossRollOverlay.reset();
+		}
 	}
 
 	public static void apply(RaidJobsPayload payload) {
@@ -81,9 +84,9 @@ public final class RaidHud implements HudElement {
 		return detail;
 	}
 
-	/** 봉인된 보스인지: 자기 보스의 설명창을 볼 수 있다 */
+	/** 토벌대가 직업을 고르는 동안과 봉인 중의 보스인지: 자기 보스의 설명창을 볼 수 있다 */
 	public static boolean hasDetail() {
-		return state.phase() == RaidPhase.SEAL && state.me().role() == RaidStatePayload.Role.BOSS && detail.id().isPresent();
+		return (state.phase() == RaidPhase.JOBS || state.phase() == RaidPhase.SEAL) && state.me().role() == RaidStatePayload.Role.BOSS && detail.id().isPresent();
 	}
 
 	public static RaidStatePayload state() {
@@ -101,7 +104,7 @@ public final class RaidHud implements HudElement {
 		age++;
 		BossBar.tick(state.boss());
 		RaidMusic.tick(minecraft, state);
-		explained &= state.phase() == RaidPhase.SEAL;
+		explained &= state.phase() == RaidPhase.JOBS || state.phase() == RaidPhase.BUILD || state.phase() == RaidPhase.SEAL;
 		if (minecraft.player == null || minecraft.gui.screen() != null) {
 			return;
 		}
@@ -147,7 +150,7 @@ public final class RaidHud implements HudElement {
 		Font font = minecraft.font;
 		boolean boss = TopView.boss();
 		boolean debug = AugmentHud.hidden(minecraft);
-		if (!debug) {
+		if (!debug && state.phase() != RaidPhase.ROLL) {
 			top(graphics, font);
 		}
 		if (state.me().respawn() > 0) {

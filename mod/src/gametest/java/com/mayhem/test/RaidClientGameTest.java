@@ -185,10 +185,8 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		context.waitTicks(5);
 		context.takeScreenshot(TestScreenshotOptions.of("raid_pick"));
 		context.clickScreenButton("Choose");
-		phase(context, world, com.mayhem.raid.RaidPhase.SEAL);
-		context.waitFor(mc -> mc.gui.screen() == null && com.mayhem.client.raid.RaidHud.state().phase() == com.mayhem.raid.RaidPhase.SEAL, 60);
-		sceneOver(context);
-		// 컷씬이 끝나면 자기 보스의 설명창이 저절로 한 번 뜨고, H로 닫고 다시 연다
+		phase(context, world, com.mayhem.raid.RaidPhase.JOBS);
+		// 토벌대가 직업을 고르는 동안 자기 보스의 설명창이 저절로 한 번 뜨고, H로 닫고 다시 연다
 		for (int i = 0; i < 2; i++) {
 			context.waitForScreen(com.mayhem.client.screen.BossDetailScreen.class);
 			context.waitTicks(2);
@@ -202,7 +200,11 @@ public class RaidClientGameTest implements FabricClientGameTest {
 				context.getInput().pressKey(com.mayhem.client.AugmentKeys.STATUS);
 			}
 		}
+		botJob(context, world);
+		context.waitFor(mc -> com.mayhem.client.raid.RaidHud.state().phase() == com.mayhem.raid.RaidPhase.SEAL, 60);
+		sceneOver(context);
 		context.waitTicks(5);
+		require(context.computeOnClient(mc -> mc.gui.screen() == null && com.mayhem.client.raid.RaidHud.hasDetail()), "the details do not open twice");
 		// 봉인: 키를 누르고 커서를 돌려도 꼼짝하지 않는다
 		float[] yaw = {context.computeOnClient(mc -> mc.player.getYRot())};
 		float fov = context.computeOnClient(mc -> mc.gameRenderer.mainCamera().getFov());
@@ -216,7 +218,6 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		context.takeScreenshot(TestScreenshotOptions.of("raid_seal_boss"));
 		world.getServer().runOnServer(s -> {
 			ServerPlayer hunter = s.getPlayerList().getPlayerByName("Hunter");
-			require(com.mayhem.raid.RaidJobs.pick(hunter, com.mayhem.raid.RaidJobs.offered(hunter).getFirst()), "the bot takes a job");
 			com.mayhem.raid.BossRaid.ready(hunter);
 		});
 		phase(context, world, com.mayhem.raid.RaidPhase.FIGHT);
@@ -243,7 +244,7 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		double start = x[0];
 		HEARD.clear();
 		context.getInput().pressKey(com.mayhem.client.AugmentKeys.ACTIVE[0]);
-		context.waitTicks(10);
+		context.waitTicks(6);
 		context.takeScreenshot(TestScreenshotOptions.of("raid_giant_charge"));
 		StringBuilder steps = new StringBuilder();
 		for (int i = 0; i < 26; i++) {
@@ -255,11 +256,11 @@ public class RaidClientGameTest implements FabricClientGameTest {
 			x[0] = now;
 		}
 		com.mayhem.Mayhem.LOGGER.info("Charge steps on the boss client: {}", steps);
-		require(Math.abs(x[0] - start - 20) < 1.5, "charged 20 blocks, moved " + (x[0] - start) + ": " + steps);
+		require(Math.abs(x[0] - start - 25) < 1.5, "charged 25 blocks, moved " + (x[0] - start) + ": " + steps);
 		double server = world.getServer().computeOnServer(s -> s.getPlayerList().getPlayers().getFirst().getX());
 		require(Math.abs(server - x[0]) < 0.5, "server agrees, " + server + " and " + x[0]);
-		gap("skill.giant_charge", "skill.giant_charge_run", 18);
-		require(audible("skill.giant_charge_step") && heard("skill.giant_charge_step").size() == 4, "pounding feet, " + HEARD);
+		gap("skill.giant_charge", "skill.giant_charge_run", 9);
+		require(audible("skill.giant_charge_step") && heard("skill.giant_charge_step").size() == 5, "pounding feet, " + HEARD);
 		HEARD.clear();
 
 		context.getInput().setCursorPos(300, 540);
@@ -429,12 +430,27 @@ public class RaidClientGameTest implements FabricClientGameTest {
 			com.mayhem.raid.RaidState.get(s).setSettings(com.mayhem.raid.RaidSettings.DEFAULT);
 			SCENES.clear();
 			require(com.mayhem.command.MayhemCommand.doStartGame(s), "raid starts");
-			require(com.mayhem.raid.BossRaid.pickBoss(s.getPlayerList().getPlayerByName("Giant"), com.mayhem.Mayhem.id("siege_giant")), "bot is the boss");
 		});
+		// 정해 둔 보스라 룰렛 없이 바로 이름이 나온다
+		context.waitFor(mc -> "Giant".equals(com.mayhem.client.raid.BossRollOverlay.result()), 30);
+		phase(context, world, com.mayhem.raid.RaidPhase.PICK);
+		// 무작위일 때의 룰렛: 다 돌 때까지 결과가 없다
+		context.runOnClient(mc -> com.mayhem.client.raid.BossRollOverlay.accept(new com.mayhem.network.RaidRollPayload(
+				java.util.List.of("Giant", "Steve", mc.getUser().getName(), "Alex"), "Giant", true)));
+		context.waitTicks(20);
+		require(context.computeOnClient(mc -> com.mayhem.client.raid.BossRollOverlay.result()) == null, "still rolling");
+		context.takeScreenshot(TestScreenshotOptions.of("raid_roll"));
+		context.waitFor(mc -> "Giant".equals(com.mayhem.client.raid.BossRollOverlay.result()), 100);
+		context.waitTicks(10);
+		context.takeScreenshot(TestScreenshotOptions.of("raid_roll_result"));
+		world.getServer().runOnServer(s ->
+			require(com.mayhem.raid.BossRaid.pickBoss(s.getPlayerList().getPlayerByName("Giant"), com.mayhem.Mayhem.id("siege_giant")), "bot is the boss"));
+		chooseJob(context, world);
 		phase(context, world, com.mayhem.raid.RaidPhase.SEAL);
 		context.waitFor(mc -> com.mayhem.client.raid.RaidHud.state().phase() == com.mayhem.raid.RaidPhase.SEAL, 60);
 		sceneOver(context);
-		chooseJob(context, world);
+		context.waitTicks(3);
+		require(context.computeOnClient(mc -> mc.gui.screen() == null), "nothing left to choose in the arena");
 		require(context.computeOnClient(mc -> !com.mayhem.client.raid.TopView.boss()), "a hunter keeps the normal view");
 		context.takeScreenshot(TestScreenshotOptions.of("raid_seal_hunter"));
 		music(context, "seal music", 10, mc -> com.mayhem.client.raid.RaidMusic.audible(mc) && com.mayhem.client.raid.RaidMusic.phase() == -1);
@@ -538,7 +554,7 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		});
 		context.waitForScreen(com.mayhem.client.screen.BossPickScreen.class);
 		context.clickScreenButton("Choose");
-		phase(context, world, com.mayhem.raid.RaidPhase.SEAL);
+		botJob(context, world);
 		// 준비하지 않아도 봉인 시간이 지나면 풀린다
 		phase(context, world, com.mayhem.raid.RaidPhase.FIGHT);
 		context.waitFor(mc -> com.mayhem.client.raid.TopView.active(), 200);
@@ -612,6 +628,16 @@ public class RaidClientGameTest implements FabricClientGameTest {
 			com.mayhem.game.GameState.get(s).setBattleRoyale(false);
 			s.getCommands().performPrefixedCommand(s.createCommandSourceStack(), "mayhem bot remove Hunter");
 		});
+	}
+
+	/** 봇 토벌자가 직업을 고르고 전장으로 */
+	private static void botJob(ClientGameTestContext context, TestSingleplayerContext world) {
+		phase(context, world, com.mayhem.raid.RaidPhase.JOBS);
+		world.getServer().runOnServer(s -> {
+			ServerPlayer hunter = s.getPlayerList().getPlayerByName("Hunter");
+			require(com.mayhem.raid.RaidJobs.pick(hunter, com.mayhem.raid.RaidJobs.offered(hunter).getFirst()), "the bot takes a job");
+		});
+		phase(context, world, com.mayhem.raid.RaidPhase.SEAL);
 	}
 
 	/** 시작이 늦은 컷씬까지 모두 끝날 때까지 */
@@ -695,7 +721,8 @@ public class RaidClientGameTest implements FabricClientGameTest {
 	/** 소리마다 전용 파일이 있는지 보고, 지금부터 나는 소리를 적는다 */
 	private static void sounds(net.minecraft.client.Minecraft minecraft) {
 		var random = net.minecraft.util.RandomSource.create();
-		for (String name : new String[] {"skill.giant_swing", "skill.giant_fist", "skill.giant_slam", "skill.giant_charge", "skill.giant_charge_run",
+		for (String name : new String[] {"skill.giant_swing", "skill.giant_fist", "skill.giant_slam", "skill.giant_charge", "skill.giant_charge_2",
+				"skill.giant_charge_3", "skill.giant_charge_run",
 				"skill.giant_crash", "skill.giant_upheaval", "skill.giant_throw", "skill.giant_boulder", "skill.giant_armor",
 				"skill.giant_armor_break", "skill.giant_wall_break", "raid.telegraph", "raid.siege_giant.step", HUM, "raid.siege_giant.scene_intro",
 				"raid.siege_giant.scene_unseal", "raid.siege_giant.scene_shift_2", "raid.siege_giant.scene_shift_3",

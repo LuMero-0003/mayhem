@@ -27,8 +27,13 @@ public final class RaidBalance {
 	public static final float BLEED = 0.5F;
 	/** 액티브 스킬이 직접 주는 피해 */
 	public static final float ACTIVE = 3;
-	/** 걸어 둔 디버프가 주는 피해. 대신 무적 시간에 막히지 않는다. 증강이 직접 주는 지속 피해는 해당 없음 */
-	public static final float DEBUFF = 3;
+	/**
+	 * 걸어 둔 디버프(불·독·위더·익사)가 주는 피해. 대신 무적 시간에 막히지 않는다. 증강이 직접 주는 지속 피해는 해당 없음.
+	 * 이어지는 시간은 {@link BossGuard#LASTING}이 막는다
+	 */
+	public static final float DEBUFF = 2;
+	/** 빙결은 군중 제어 면역 때문에 드물게만 걸린다 */
+	public static final float FREEZE = 3;
 	/** 추가 화살에 붙는 엔티티 태그 */
 	public static final String EXTRA_ARROW_TAG = "mayhem_extra_arrow";
 
@@ -75,7 +80,7 @@ public final class RaidBalance {
 			return EXTRA_ARROW;
 		}
 		if (debuff(source)) {
-			return DEBUFF;
+			return source.is(DamageTypes.FREEZE) ? FREEZE : DEBUFF;
 		}
 		boolean fist = (hit == null || hit.normalAttack()) && source.is(DamageTypes.PLAYER_ATTACK)
 				&& source.getEntity() instanceof ServerPlayer player && Fighter.unarmed(player);

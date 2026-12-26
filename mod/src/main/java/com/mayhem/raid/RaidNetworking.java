@@ -6,6 +6,7 @@ import com.mayhem.combat.SpectatorHold;
 import com.mayhem.network.BossDetailPayload;
 import com.mayhem.network.RaidActionPayload;
 import com.mayhem.network.RaidJobsPayload;
+import com.mayhem.network.RaidRollPayload;
 import com.mayhem.network.RaidStatePayload;
 import com.mayhem.raid.boss.SiegeGiant;
 import java.util.ArrayList;
@@ -32,6 +33,7 @@ public final class RaidNetworking {
 
 	static void register() {
 		PayloadTypeRegistry.clientboundPlay().register(RaidStatePayload.TYPE, RaidStatePayload.CODEC);
+		PayloadTypeRegistry.clientboundPlay().register(RaidRollPayload.TYPE, RaidRollPayload.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(RaidJobsPayload.TYPE, RaidJobsPayload.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(BossDetailPayload.TYPE, BossDetailPayload.CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(RaidActionPayload.TYPE, RaidActionPayload.CODEC);
@@ -84,11 +86,11 @@ public final class RaidNetworking {
 		}
 	}
 
-	/** 봉인·결전 중인 보스에게만 보일 자기 보스의 값 */
+	/** 토벌대가 직업을 고를 때부터 보스에게만 보일 자기 보스의 값 */
 	public static BossDetailPayload detail(ServerPlayer player) {
 		MinecraftServer server = player.level().getServer();
 		RaidState raid = RaidState.get(server);
-		if (!raid.phase().fighting() && raid.phase() != RaidPhase.SEAL || !RaidTeams.isBoss(server, player.getUUID())) {
+		if (raid.phase() != RaidPhase.JOBS && !raid.phase().inArena() || !RaidTeams.isBoss(server, player.getUUID())) {
 			return BossDetailPayload.NONE;
 		}
 		float cut = RaidScaling.row(RaidTeams.hunterCount(server)).cooldownCut();
@@ -102,9 +104,13 @@ public final class RaidNetworking {
 		if (raid.phase() == RaidPhase.NONE) {
 			return RaidStatePayload.INACTIVE;
 		}
+		if (raid.phase() == RaidPhase.ROLL) {
+			// 룰렛이 멈출 때까지 누가 보스인지 알리지 않는다
+			return new RaidStatePayload(raid.phase(), 0, 0, 0, RaidStatePayload.INACTIVE.boss(), RaidStatePayload.Me.WATCHER);
+		}
 		ServerPlayer boss = RaidTeams.boss(server).orElse(null);
 		boolean embodied = boss != null && BossGuard.isBoss(boss);
-		return new RaidStatePayload(raid.phase(), secondsLeft(raid), RaidTeams.hunterCount(server), BossRaid.readyCount(),
+		return new RaidStatePayload(raid.phase(), raid.phase() == RaidPhase.JOBS ? (BossRaid.jobTicksLeft(server) + 19) / 20 : secondsLeft(raid), RaidTeams.hunterCount(server), BossRaid.readyCount(),
 				new RaidStatePayload.Boss(raid.bossId().map(raid::name).orElse(""), raid.boss(), embodied ? Math.max(0, boss.getHealth()) : 0,
 						embodied ? boss.getMaxHealth() : 0, embodied ? BossBody.stage(boss) : 0, SiegeGiant.armor()),
 				me(server, raid, player));

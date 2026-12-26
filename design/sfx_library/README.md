@@ -11,4 +11,6 @@
 | `blade_clash_2.ogg` | 검이 튕기는 소리 | `skill/spin_hit_c` c3 (MMO 근접 타격) |
 | `blade_clash_3.ogg` | 검이 튕기는 소리 | `skill/spin_hit_c` c4 (MMO 근접 타격) |
 
+`giant_charge_full.ogg`: 파성거인 돌진 예고음 원본(0.9초, Codex, 2026-12-26). 게임에는 페이즈별 예고 길이(0.45 / 0.65 / 0.8초)에 맞춰 끝부분만 자른 `sounds/ai/raid/siege_giant/giant_charge_1~3.ogg`를 쓴다.
+
 사용함: `blunt_hit_1.ogg` → `sounds/ai/skill/cleave.ogg`(광역 강타 적중, 2026-12-13).

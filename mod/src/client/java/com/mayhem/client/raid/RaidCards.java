@@ -154,6 +154,13 @@ public final class RaidCards {
 		part(g, art, middle, top + fullH - EDGE, 54, FRAME_H - EDGE, ORNAMENT, EDGE, FRAME_W, FRAME_H);
 	}
 
+	/** 작은 직업 문장(파티 HUD). 어두운 칸 + 아래에 직업 색 */
+	public static void badge(GuiGraphicsExtractor g, Identifier job, int x, int y, int size) {
+		g.fill(x, y, x + size, y + size, BOX);
+		g.fill(x, y + size - 1, x + size, y + size, color(job));
+		tinted(g, art("emblem/" + job.getPath()), x, y, size, size, size, size, 0xFFFFFFFF);
+	}
+
 	/** 28×28 칸 안의 직업 문장 */
 	public static void emblem(GuiGraphicsExtractor g, Identifier job, int x, int y) {
 		int color = color(job);

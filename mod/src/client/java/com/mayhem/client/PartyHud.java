@@ -1,5 +1,6 @@
 package com.mayhem.client;
 
+import com.mayhem.client.raid.RaidCards;
 import com.mayhem.client.ui.MayhemUi;
 import com.mayhem.network.PartyPayload;
 import com.mayhem.network.PartyPayload.Member;
@@ -61,7 +62,7 @@ public final class PartyHud implements HudElement {
 		}
 	}
 
-	/** 큰 줄: 머리, 이름, 목숨, 체력 막대와 숫자 */
+	/** 큰 줄: 머리, 직업(보스전), 이름, 목숨, 체력 막대와 숫자 */
 	private static void full(GuiGraphicsExtractor g, Font font, Member m, int x, int y) {
 		boolean gone = gone(m);
 		MayhemUi.accentPanel(g, x, y, WIDTH, 21, gone ? MayhemUi.TEXT_MUTED : m.color());
@@ -69,29 +70,40 @@ public final class PartyHud implements HudElement {
 		if (gone) {
 			g.fill(x + 4, y + 2, x + 20, y + 18, 0xA0000000);
 		}
+		int text = 24;
+		if (m.job().isPresent()) {
+			RaidCards.badge(g, m.job().get(), x + 22, y + 4, 12);
+			text = 37;
+		}
 		int right = x + WIDTH - 4;
 		if (!gone) {
 			String lives = String.valueOf(m.lives());
 			g.text(font, lives, right - font.width(lives), y + 2, MayhemUi.TEXT);
 			MayhemUi.icon(g, MayhemUi.ICON_LIVES, right - font.width(lives) - 10, y + 2, 8);
 		}
-		g.text(font, fit(font, m.name(), WIDTH - 24 - (gone ? 4 : 24)), x + 24, y + 2, gone ? MayhemUi.TEXT_MUTED : MayhemUi.TEXT);
+		g.text(font, fit(font, m.name(), WIDTH - text - (gone ? 4 : 24)), x + text, y + 2, gone ? MayhemUi.TEXT_MUTED : MayhemUi.TEXT);
 		if (m.status() != Status.ALIVE) {
-			g.text(font, label(m), x + 24, y + 11, m.status() == Status.WAITING ? MayhemUi.GOLD : MayhemUi.TEXT_MUTED);
+			g.text(font, label(m), x + text, y + 11, m.status() == Status.WAITING ? MayhemUi.GOLD : MayhemUi.TEXT_MUTED);
 			return;
 		}
 		String health = String.valueOf((int) Math.ceil(m.health() + m.absorption()));
-		int bar = WIDTH - 24 - 4 - 22;
-		MayhemUi.bar(g, x + 24, y + 12, bar, 6, m.fraction(), color(m));
-		absorption(g, m, x + 24, y + 12, bar);
+		int bar = WIDTH - text - 4 - 22;
+		MayhemUi.bar(g, x + text, y + 12, bar, 6, m.fraction(), color(m));
+		absorption(g, m, x + text, y + 12, bar);
 		g.text(font, health, right - font.width(health), y + 11, m.fraction() <= LOW ? color(m) : MayhemUi.TEXT);
 	}
 
-	/** 작은 줄·칸: 머리와 이름이 들어간 체력 막대 */
+	/** 작은 줄·칸: 머리(두 칸씩 놓을 때 직업이 있으면 직업)와 이름이 들어간 체력 막대 */
 	private static void cell(GuiGraphicsExtractor g, Font font, Member m, int x, int y, int width, boolean lives) {
 		boolean gone = gone(m);
-		MayhemUi.face(g, m.name(), x, y + 1, 8);
 		int left = x + 10;
+		if (lives || m.job().isEmpty()) {
+			MayhemUi.face(g, m.name(), x, y + 1, 8);
+		}
+		if (m.job().isPresent()) {
+			RaidCards.badge(g, m.job().get(), lives ? left : x, y, 10);
+			left += lives ? 11 : 1;
+		}
 		int right = x + width - (lives ? 9 : 0);
 		g.fill(left, y, right, y + 10, BAR_BACK);
 		if (m.status() == Status.ALIVE) {

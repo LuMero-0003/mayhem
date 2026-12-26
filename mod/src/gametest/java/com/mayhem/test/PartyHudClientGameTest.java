@@ -62,19 +62,22 @@ public class PartyHudClientGameTest implements FabricClientGameTest {
 				&& PartyLayout.of(party(17), 88).hidden() == 2, "styles by size");
 		// 넘치면 체력이 적은 사람은 남고 탈락자가 먼저 빠진다
 		List<Member> many = new ArrayList<>(party(30));
-		Member dying = new Member("Zed", Status.ALIVE, 1, 20, 0, 1, 0, 0xFF55FF55);
+		Member dying = new Member("Zed", Status.ALIVE, 1, 20, 0, 1, 0, 0xFF55FF55, java.util.Optional.empty());
 		many.add(dying);
-		many.add(new Member("Out", Status.OUT, 0, 1, 0, 0, 0, 0xFF55FF55));
+		many.add(new Member("Out", Status.OUT, 0, 1, 0, 0, 0, 0xFF55FF55, java.util.Optional.empty()));
 		PartyLayout layout = PartyLayout.of(many, 88);
 		require(layout.shown().contains(dying) && layout.shown().stream().noneMatch(m -> m.status() == Status.OUT), "urgent first: " + layout);
 	}
 
 	private static List<Member> party(int count) {
 		List<Member> list = new ArrayList<>();
+		// 직업이 있는 사람과 없는 사람(배틀로얄)
+		java.util.Optional<net.minecraft.resources.Identifier>[] jobs = new java.util.Optional[] {java.util.Optional.of(com.mayhem.Mayhem.id("knight")),
+				java.util.Optional.of(com.mayhem.Mayhem.id("priest")), java.util.Optional.empty()};
 		for (int i = 0; i < count; i++) {
 			Status status = i % 8 == 2 ? Status.WAITING : i == count - 1 && count > 3 ? Status.OUT : Status.ALIVE;
 			list.add(new Member("Player" + (char) ('A' + i % 26) + i, status, status == Status.ALIVE ? 20 - i * 7 % 19 : 0, 20, i % 5 == 1 ? 6 : 0,
-					status == Status.OUT ? 0 : 1 + i % 2, status == Status.WAITING ? 9 : 0, 0xFF5599FF));
+					status == Status.OUT ? 0 : 1 + i % 2, status == Status.WAITING ? 9 : 0, 0xFF5599FF, jobs[i % 3]));
 		}
 		return list;
 	}

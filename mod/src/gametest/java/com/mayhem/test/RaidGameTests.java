@@ -440,6 +440,14 @@ public class RaidGameTests {
 
 	/** 보스 1명(첫 번째)과 토벌대로 시작한다. */
 	static List<ServerPlayer> startRaid(GameTestHelper helper, int hunters) {
+		List<ServerPlayer> players = rollRaid(helper, hunters, true);
+		com.mayhem.raid.RaidTestAccess.skipRoll(helper.getLevel().getServer());
+		check(helper, RaidState.get(helper.getLevel().getServer()).phase() == RaidPhase.PICK, "then the boss picks");
+		return players;
+	}
+
+	/** 보스를 정하는 룰렛부터. chosen이면 첫 사람이 정해진 보스, 아니면 무작위 */
+	private static List<ServerPlayer> rollRaid(GameTestHelper helper, int hunters, boolean chosen) {
 		MinecraftServer server = helper.getLevel().getServer();
 		Arena.testLevel = helper.getLevel();
 		com.mayhem.raid.RaidTestAccess.jobs(false);
@@ -451,8 +459,7 @@ public class RaidGameTests {
 		}
 		state.start();
 		players.forEach(AugmentService::resetIfNewGame);
-		check(helper, BossRaid.start(server, players, players.getFirst().getUUID()), "raid starts");
-		check(helper, RaidState.get(server).phase() == RaidPhase.PICK, "starts with the boss pick");
+		check(helper, BossRaid.start(server, players, chosen ? players.getFirst().getUUID() : null), "raid starts");
 		return players;
 	}
 
@@ -512,6 +519,36 @@ public class RaidGameTests {
 		check(helper, !BossRaid.start(server, List.of(player(helper)), null), "one player is not enough");
 		check(helper, RaidState.get(server).phase() == RaidPhase.NONE, "nothing started");
 		lobby(server);
+		helper.succeed();
+	}
+
+	/** 룰렛: 결과가 나오기 전에는 누가 보스인지 어디에도 보이지 않는다. 정해 둔 보스면 돌리지 않고 바로 */
+	@GameTest
+	public void rouletteDecidesTheBoss(GameTestHelper helper) {
+		MinecraftServer server = helper.getLevel().getServer();
+		RaidState raid = RaidState.get(server);
+		for (boolean chosen : new boolean[] {false, true}) {
+			List<ServerPlayer> players = rollRaid(helper, 2, chosen);
+			var roll = BossRaid.roll();
+			check(helper, raid.phase() == RaidPhase.ROLL && roll != null && roll.spin() != chosen, "rolling " + roll);
+			check(helper, roll.names().stream().sorted().toList().equals(names(players)) && roll.boss().equals(raid.name(raid.bossId().orElseThrow())),
+					"everyone is on the wheel " + roll);
+			check(helper, !chosen || roll.boss().equals(players.getFirst().getPlainTextName()), "the chosen boss");
+			ServerPlayer boss = RaidTeams.boss(server).orElseThrow();
+			for (ServerPlayer player : players) {
+				var view = com.mayhem.raid.RaidNetworking.view(player);
+				check(helper, view.boss().player().isEmpty() && view.me().role() == com.mayhem.network.RaidStatePayload.Role.WATCHER
+						&& com.mayhem.game.PartyStatus.view(server, player).members().isEmpty(), "still a secret " + view);
+			}
+			check(helper, !BossRaid.pickBoss(boss, GIANT), "too early to pick");
+			tickRaid(helper, (chosen ? 0 : BossRaid.ROLL_SPIN_TICKS) + BossRaid.ROLL_SHOW_TICKS - 1);
+			check(helper, raid.phase() == RaidPhase.ROLL, "until the name was shown");
+			tickRaid(helper, 1);
+			var view = com.mayhem.raid.RaidNetworking.view(boss);
+			check(helper, raid.phase() == RaidPhase.PICK && BossRaid.roll() == null && view.boss().player().equals(boss.getPlainTextName())
+					&& !view.me().offered().isEmpty(), "then the boss picks " + view);
+			endRaid(helper);
+		}
 		helper.succeed();
 	}
 
@@ -925,6 +962,13 @@ public class RaidGameTests {
 		boss.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
 		boss.push(1, 1, 1);
 		check(helper, boss.getDeltaMovement().equals(net.minecraft.world.phys.Vec3.ZERO), "pushed " + boss.getDeltaMovement());
+		// 해일·지진처럼 속도를 직접 넣는 스킬
+		boss.setDeltaMovement(new net.minecraft.world.phys.Vec3(1.4, 0.6, 0));
+		check(helper, boss.getDeltaMovement().equals(net.minecraft.world.phys.Vec3.ZERO), "swept away " + boss.getDeltaMovement());
+		BossGuard.move(() -> boss.setDeltaMovement(new net.minecraft.world.phys.Vec3(1, 0, 0)));
+		check(helper, boss.getDeltaMovement().x == 1, "its own skills still move it");
+		boss.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+		check(helper, boss.getDeltaMovement().equals(net.minecraft.world.phys.Vec3.ZERO), "and it can be stopped");
 		hunter.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
 		hunter.push(1, 1, 1);
 		check(helper, hunter.getDeltaMovement().x == 1, "hunters still are");
@@ -1864,7 +1908,7 @@ public class RaidGameTests {
 		Vec3 home = boss.position();
 		boss.setHealth(900);
 		tickRaid(helper, 81);
-		LivingEntity landing = target(boss, 20, 5);
+		LivingEntity landing = target(boss, 25, 5);
 		press(boss, 0, 10, 0);
 		float[] lost = lost(helper, 55, landing);
 		check(helper, lost[0] == 8, "landing slam, lost " + lost[0]);
@@ -1903,7 +1947,73 @@ public class RaidGameTests {
 		helper.succeed();
 	}
 
-	/** 몸이 큰 만큼 주먹도 넓다: 앞 10칸·115도(2페이즈부터 140도), 내려찍기 8칸 */
+	/** 돌진 예고는 페이즈마다 0.45 / 0.65 / 0.8초(처음 0.9초에서 50 / 30 / 10% 감소) */
+	@GameTest
+	public void chargeStartsFast(GameTestHelper helper) {
+		ServerPlayer boss = giant(helper);
+		Vec3 home = boss.position();
+		float[] health = {1, 0.6F, 0.3F};
+		int[] ticks = {9, 13, 16};
+		for (int stage = 0; stage < 3; stage++) {
+			boss.setHealth(boss.getMaxHealth() * health[stage]);
+			tickRaid(helper, 81);
+			press(boss, 0, 10, 0);
+			check(helper, action(boss).equals("giant_charge " + ticks[stage]), "phase " + (stage + 1) + ", got " + action(boss));
+			tickRaid(helper, 60);
+			boss.setPos(home);
+		}
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 1페이즈 주먹은 92도(115도에서 20% 좁힘) */
+	@GameTest
+	public void firstPhaseFistIsNarrow(GameTestHelper helper) {
+		ServerPlayer boss = giant(helper);
+		LivingEntity inside = target(boss, 6, 5);
+		LivingEntity outside = target(boss, 5, -6);
+		aimAt(boss, 4, 0, true);
+		float[] lost = lost(helper, 20, inside, outside);
+		check(helper, java.util.Arrays.equals(lost, new float[] {9, 0}), "46 degrees each way, " + java.util.Arrays.toString(lost));
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 불·독·위더는 보스에게 8초까지만 이어지고, 꺼지면 4초 동안 다시 붙지 않는다. 냉기는 군중 제어 면역이 이미 막는다 */
+	@GameTest
+	public void debuffsDoNotLastForever(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 1);
+		ServerPlayer boss = plainBoss(helper, players);
+		java.util.function.BooleanSupplier withering = () -> boss.hasEffect(net.minecraft.world.effect.MobEffects.WITHER);
+		Runnable keep = () -> {
+			boss.igniteForSeconds(5);
+			boss.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.WITHER, 100), players.get(1));
+		};
+		for (int round = 0; round < 2; round++) {
+			int lit = 0;
+			while (lit < 400) {
+				keep.run();
+				if (!boss.isOnFire() && !withering.getAsBoolean()) {
+					break;
+				}
+				check(helper, boss.isOnFire() && withering.getAsBoolean(), "both last as long, tick " + lit);
+				tickRaid(helper, 1);
+				lit++;
+			}
+			check(helper, lit == 160, "8 seconds, got " + lit);
+			int out = 0;
+			while (out < 400 && !boss.isOnFire()) {
+				tickRaid(helper, 1);
+				keep.run();
+				out++;
+			}
+			check(helper, out == 80 && withering.getAsBoolean(), "4 seconds without, got " + out);
+		}
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 몸이 큰 만큼 주먹도 넓다: 앞 10칸·92도(2페이즈부터 140도), 내려찍기 8칸 */
 	@GameTest
 	public void fistReachFitsTheBody(GameTestHelper helper) {
 		ServerPlayer boss = giant(helper);
@@ -2085,11 +2195,11 @@ public class RaidGameTests {
 		LivingEntity missed = target(boss, 8, 4);
 		double x = boss.getX();
 		press(boss, 0, 10, 0);
-		float[] lost = lost(helper, 18, hit, missed);
+		float[] lost = lost(helper, 9, hit, missed);
 		check(helper, lost[0] == 0 && boss.getX() == x, "a telegraph comes first");
-		lost = lost(helper, 13, hit, missed);
+		lost = lost(helper, 16, hit, missed);
 		check(helper, lost[0] == 12 && lost[1] == 0, "12 once, got " + java.util.Arrays.toString(lost));
-		check(helper, Math.abs(boss.getX() - x - 20) < 0.6, "moved 20, got " + (boss.getX() - x));
+		check(helper, Math.abs(boss.getX() - x - 25) < 0.6, "moved 25, got " + (boss.getX() - x));
 		check(helper, inside.stream().allMatch(p -> boss.level().getBlockState(p).isAir()), "placed blocks in the way are gone");
 		check(helper, outside.stream().allMatch(p -> boss.level().getBlockState(p).is(Blocks.OAK_PLANKS)), "others stay");
 		map.forEach((pos, state) -> check(helper, state.isAir() || boss.level().getBlockState(pos) == state, "map block changed at " + pos));
@@ -2106,7 +2216,7 @@ public class RaidGameTests {
 		SiegeGiant.broke(boss, 60);
 		check(helper, SiegeGiant.armor() == 5, "at most 5 layers, got " + SiegeGiant.armor());
 		press(boss, 0, 0, 10);
-		tickRaid(helper, 18);
+		tickRaid(helper, 9);
 		check(helper, !BossGuard.stunned(boss), "not yet");
 		int ticks = 0;
 		while (!BossGuard.stunned(boss) && ticks++ < 12) {
@@ -2132,7 +2242,7 @@ public class RaidGameTests {
 			tickRaid(helper, 1);
 			check(helper, !BossGuard.stunned(boss), "stunned at tick " + i);
 		}
-		check(helper, Math.abs(boss.getX() - x - 20) < 0.6, "went through, moved " + (boss.getX() - x));
+		check(helper, Math.abs(boss.getX() - x - 25) < 0.6, "went through, moved " + (boss.getX() - x));
 		endRaid(helper);
 		helper.succeed();
 	}
@@ -2742,9 +2852,9 @@ public class RaidGameTests {
 		check(helper, action(boss).equals("giant_boulder 28"), "boulder, got " + action(boss));
 		tickRaid(helper, 40);
 		press(boss, 0, 8, 0);
-		check(helper, action(boss).equals("giant_charge 18"), "charge, got " + action(boss));
+		check(helper, action(boss).equals("giant_charge 9"), "charge, got " + action(boss));
 		tickRaid(helper, 19);
-		check(helper, action(boss).equals("giant_charge 18"), "still charging, got " + action(boss));
+		check(helper, action(boss).equals("giant_charge 9"), "still charging, got " + action(boss));
 		tickRaid(helper, 40);
 		check(helper, action(boss).equals("giant_charge_end 0"), "charge over, got " + action(boss));
 		press(boss, 0, 8, 0);

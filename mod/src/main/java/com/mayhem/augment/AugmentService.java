@@ -201,7 +201,8 @@ public final class AugmentService {
 			List<Identifier> picked = pickCards(player, after, candidates(server, after, tier, Set.of()), size, SYNERGY_BIAS_CHANCE);
 			if (!picked.isEmpty()) {
 				List<AugmentOffer.Slot> slots = withPerCardRerolls(server, after,
-						tarot(player, after, tier, mysticUpgrade(player, after, tier, slotsFor(player, picked))));
+						ensureJobCard(player, after, tier, tarot(player, after, tier, mysticUpgrade(player, after, tier, slotsFor(player, picked))),
+								random.nextInt(picked.size())));
 				save(player, after.withTokens(data.tokens() - 1)
 						.withSeen(slots.stream().map(AugmentOffer.Slot::augment).collect(java.util.stream.Collectors.toSet()))
 						.withNextOffer(Optional.empty())
@@ -300,14 +301,18 @@ public final class AugmentService {
 		if (picked.isEmpty()) {
 			return Result.NO_CANDIDATES;
 		}
-		Identifier replacement = picked.getFirst();
+		// 보스전: 직업 카드가 한 장도 남지 않게 되면 다른 등급의 직업 증강으로
+		List<AugmentOffer.Slot> after = new ArrayList<>(offer.slots());
+		after.set(slotIndex, new AugmentOffer.Slot(picked.getFirst(), true, current.hidden(), current.tier()));
+		AugmentOffer.Slot chosen = ensureJobCard(player, data, current.tierOr(offer.tier()), after, slotIndex).get(slotIndex);
+		Identifier replacement = chosen.augment();
 		// 운명의 실(2026-12-14): 리롤권을 쓰면 reroll_refund 확률로 돌려받는다
 		boolean refund = useTicket && player.getRandom().nextDouble() < ModAttributes.value(player, ModAttributes.REROLL_REFUND);
 		if (refund) {
 			player.sendSystemMessage(net.minecraft.network.chat.Component.translatable("mayhem.augment.reroll_refund"), true);
 		}
 		save(player, data.withRerolls(data.rerolls() - (useTicket && !refund ? 1 : 0)).withSeen(Set.of(replacement))
-				.withOffer(Optional.of(offer.withSlot(slotIndex, new AugmentOffer.Slot(replacement, true, current.hidden(), current.tier(),
+				.withOffer(Optional.of(offer.withSlot(slotIndex, new AugmentOffer.Slot(replacement, true, current.hidden(), chosen.tier(),
 						current.extraFree() - (useExtra ? 1 : 0)))
 						.withBonusRerolls(offer.bonusRerolls() - (useBonus ? 1 : 0)))));
 		return Result.OK;
@@ -1043,8 +1048,8 @@ public final class AugmentService {
 	public static final double SYNERGY_BIAS_CHANCE = 0.3;
 
 	/**
-	 * 후보 추첨. 첫 카드만 보스전 직업이 있으면 언제나 직업에 어울리는 증강 중에서, 없으면 synergyBias 확률로 "보유 증강의 시너지
-	 * 태그를 가진 증강" 중에서 뽑고(없으면 보통), 나머지는 보통 추첨이다.
+	 * 후보 추첨. 보스전 직업이 있으면 첫 카드는 언제나, 둘째 카드는 {@link #SECOND_JOB_CARD} 확률로 직업에 어울리는 증강 중에서,
+	 * 직업이 없으면 첫 카드만 synergyBias 확률로 "보유 증강의 시너지 태그를 가진 증강" 중에서 뽑고(없으면 보통), 나머지는 보통 추첨이다.
 	 */
 	private static List<Identifier> pickCards(ServerPlayer player, PlayerAugmentData data, List<Identifier> pool, int count, double synergyBias) {
 		MinecraftServer server = player.level().getServer();
@@ -1055,15 +1060,42 @@ public final class AugmentService {
 		if (matching.isEmpty() || count <= 0) {
 			return pickRandom(server, data, pool, count, random);
 		}
-		Identifier first = matching.get(random.nextInt(matching.size()));
+		int fitting = Math.min(count, job.isPresent() && random.nextDouble() < SECOND_JOB_CARD ? 2 : 1);
+		List<Identifier> left = new ArrayList<>(matching);
+		net.minecraft.util.Util.shuffle(left, random);
+		List<Identifier> result = new ArrayList<>(left.subList(0, Math.min(fitting, left.size())));
 		List<Identifier> rest = new ArrayList<>(pool);
-		rest.remove(first);
-		List<Identifier> result = new ArrayList<>();
-		result.add(first);
-		result.addAll(pickRandom(server, data, rest, count - 1, random));
+		rest.removeAll(result);
+		result.addAll(pickRandom(server, data, rest, count - result.size(), random));
 		// 보정 카드가 늘 같은 자리에 있지 않게 섞는다
-		java.util.Collections.swap(result, 0, random.nextInt(result.size()));
+		net.minecraft.util.Util.shuffle(result, random);
 		return result;
+	}
+
+	/** 보스전에서 직업에 어울리는 카드가 한 장 더 보장될 확률(2026-12-26, 임시) */
+	private static final double SECOND_JOB_CARD = 0.5;
+
+	/** 그 등급의 직업 증강이 바닥나 한 장도 없으면, index번째 카드를 다른 등급(위 등급 먼저)의 직업 증강으로 바꾼다 */
+	private static List<AugmentOffer.Slot> ensureJobCard(ServerPlayer player, PlayerAugmentData data, AugmentTier tier,
+			List<AugmentOffer.Slot> slots, int index) {
+		MinecraftServer server = player.level().getServer();
+		RaidJob job = RaidJobs.of(player).orElse(null);
+		List<Identifier> shown = slots.stream().map(AugmentOffer.Slot::augment).toList();
+		if (job == null || slots.isEmpty() || !suiting(server, job, shown).isEmpty()) {
+			return slots;
+		}
+		List<AugmentTier> others = tier == AugmentTier.IRON ? List.of(AugmentTier.GOLD, AugmentTier.DIAMOND)
+				: tier == AugmentTier.GOLD ? List.of(AugmentTier.DIAMOND, AugmentTier.IRON) : List.of(AugmentTier.GOLD, AugmentTier.IRON);
+		for (AugmentTier other : others) {
+			List<Identifier> matching = suiting(server, job, candidates(server, data, other, Set.copyOf(shown)));
+			if (!matching.isEmpty()) {
+				List<AugmentOffer.Slot> copy = new ArrayList<>(slots);
+				copy.set(index, new AugmentOffer.Slot(matching.get(player.getRandom().nextInt(matching.size())), false, slots.get(index).hidden(),
+						Optional.of(other)));
+				return copy;
+			}
+		}
+		return slots;
 	}
 
 	private static List<Identifier> suiting(MinecraftServer server, RaidJob job, List<Identifier> pool) {

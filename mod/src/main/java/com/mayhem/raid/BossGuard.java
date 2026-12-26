@@ -73,6 +73,8 @@ public final class BossGuard {
 	private static int shiftUntil;
 	private static int nextHurtSound;
 	private static boolean moving;
+	/** 보스 자신의 tick(걷기·중력)이 도는 중 */
+	private static boolean ticking;
 
 	private BossGuard() {
 	}
@@ -84,6 +86,7 @@ public final class BossGuard {
 	static void forget() {
 		HITS.clear();
 		CONTROL.clear();
+		LASTED.clear();
 		now = 0;
 		stunnedUntil = 0;
 		slowedUntil = 0;
@@ -203,6 +206,49 @@ public final class BossGuard {
 		}
 	}
 
+	// ---- 지속 피해 디버프 ----
+
+	/** 불·독·위더가 이어질 수 있는 시간과, 꺼진 뒤 다시 붙지 않는 시간. 때릴 때마다 갱신되어 싸우는 내내 이어지지 않게(2026-12-26, 임시) */
+	public static final int LASTING = 160;
+	public static final int LASTING_IMMUNE = 80;
+	private static final String FIRE = "fire";
+	/** 종류 → 이어진 tick */
+	private static final Map<String, Integer> LASTED = ServerMemory.map();
+
+	/** 매 tick: 너무 오래 이어진 불·독·위더를 끈다 */
+	static void limitLasting(ServerPlayer boss) {
+		if (outlasted(FIRE, boss.isOnFire())) {
+			boss.clearFire();
+		}
+		for (Holder<MobEffect> effect : List.of(MobEffects.POISON, MobEffects.WITHER)) {
+			if (outlasted(lasting(effect), boss.hasEffect(effect))) {
+				boss.removeEffect(effect);
+			}
+		}
+	}
+
+	private static boolean outlasted(String kind, boolean on) {
+		if (!on) {
+			LASTED.remove(kind);
+			return false;
+		}
+		if (LASTED.merge(kind, 1, Integer::sum) < LASTING) {
+			return false;
+		}
+		LASTED.remove(kind);
+		CONTROL.put(kind, now + LASTING_IMMUNE);
+		return true;
+	}
+
+	private static @Nullable String lasting(Holder<MobEffect> effect) {
+		return effect.is(MobEffects.POISON) ? "poison" : effect.is(MobEffects.WITHER) ? "wither" : null;
+	}
+
+	/** 불이 꺼진 지 얼마 안 된 보스에게는 다시 붙지 않는다 */
+	public static boolean fireproof(Entity entity) {
+		return entity instanceof ServerPlayer player && isBoss(player) && now < CONTROL.getOrDefault(FIRE, 0);
+	}
+
 	/** 최대 체력에 비례하는 피해의 한도 */
 	public static float capRatio(LivingEntity target, float amount) {
 		return isBoss(target) ? Math.min(amount, target.getMaxHealth() * RATIO_CAP) : amount;
@@ -281,6 +327,10 @@ public final class BossGuard {
 		if (shifting(boss) || !RaidTeams.fighting(boss.level().getServer()) || effect.is(MobEffects.LEVITATION)) {
 			return null;
 		}
+		String lasting = lasting(effect.getEffect());
+		if (lasting != null && now < CONTROL.getOrDefault(lasting, 0)) {
+			return null;
+		}
 		String kind = kind(effect.getEffect());
 		if (kind == null) {
 			return effect;
@@ -302,6 +352,21 @@ public final class BossGuard {
 		} finally {
 			moving = before;
 		}
+	}
+
+	/** 보스 자신의 tick(걷기·중력) */
+	public static void own(Runnable tick) {
+		ticking = true;
+		try {
+			tick.run();
+		} finally {
+			ticking = false;
+		}
+	}
+
+	/** 해일·지진처럼 남이 직접 넣은 속도인지. 멈추거나 느려지는 것은 받는다 */
+	public static boolean blocksMotion(Entity entity, Vec3 motion) {
+		return entity instanceof ServerPlayer && !ticking && immovable(entity) && motion.lengthSqr() > entity.getDeltaMovement().lengthSqr();
 	}
 
 	/** 중력장처럼 끌어당기는 힘(매 tick). 보스는 끌리지 않고 그동안 느려지기만 한다({@link BossDefinition#pullSlow}) */

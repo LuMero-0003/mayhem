@@ -1110,7 +1110,23 @@
   "skill.giant_charge": {
     "sounds": [
       {
-        "name": "mayhem:ai/raid/siege_giant/giant_charge"
+        "name": "mayhem:ai/raid/siege_giant/giant_charge_1"
+      }
+    ],
+    "subtitle": "subtitles.mayhem.skill.giant_charge"
+  },
+  "skill.giant_charge_2": {
+    "sounds": [
+      {
+        "name": "mayhem:ai/raid/siege_giant/giant_charge_2"
+      }
+    ],
+    "subtitle": "subtitles.mayhem.skill.giant_charge"
+  },
+  "skill.giant_charge_3": {
+    "sounds": [
+      {
+        "name": "mayhem:ai/raid/siege_giant/giant_charge_3"
       }
     ],
     "subtitle": "subtitles.mayhem.skill.giant_charge"

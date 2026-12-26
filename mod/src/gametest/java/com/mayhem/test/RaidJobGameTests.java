@@ -14,6 +14,7 @@ import com.mayhem.network.RaidActionPayload;
 import com.mayhem.raid.BossRaid;
 import com.mayhem.raid.RaidJobs;
 import com.mayhem.raid.RaidNetworking;
+import com.mayhem.raid.RaidPhase;
 import com.mayhem.raid.RaidState;
 import com.mayhem.raid.RaidTestAccess;
 import java.util.List;
@@ -36,7 +37,7 @@ import net.minecraft.world.phys.Vec3;
 
 /** 보스전 토벌자 직업: 카드, 고유 흉갑, 기본템, 보급·제작 금지, 디버프 보정, 아군 보조. */
 public class RaidJobGameTests {
-	/** 걸어 두는 피해(점화·빙결·위더·독)는 3배이고, 때린 사람의 무적 시간에 막히지 않는다 */
+	/** 걸어 두는 피해는 2배(점화·위더·독), 자주 걸 수 없는 빙결은 3배이고, 때린 사람의 무적 시간에 막히지 않는다 */
 	@GameTest
 	public void debuffDamageIsRaised(GameTestHelper helper) {
 		List<ServerPlayer> players = fightRaid(helper, 1);
@@ -44,9 +45,9 @@ public class RaidJobGameTests {
 		ServerPlayer hunter = players.get(1);
 		var sources = boss.damageSources();
 		// 냉기는 파성거인의 약점이라 다시 2배
-		check(helper, lostAfterHit(boss, hunter, sources.onFire()) == 3F, "burning " + lostAfterHit(boss, hunter, sources.onFire()));
-		check(helper, lostAfterHit(boss, hunter, sources.wither()) == 3F, "wither " + lostAfterHit(boss, hunter, sources.wither()));
-		check(helper, lostAfterHit(boss, hunter, sources.magic()) == 3F, "poison " + lostAfterHit(boss, hunter, sources.magic()));
+		check(helper, lostAfterHit(boss, hunter, sources.onFire()) == 2F, "burning " + lostAfterHit(boss, hunter, sources.onFire()));
+		check(helper, lostAfterHit(boss, hunter, sources.wither()) == 2F, "wither " + lostAfterHit(boss, hunter, sources.wither()));
+		check(helper, lostAfterHit(boss, hunter, sources.magic()) == 2F, "poison " + lostAfterHit(boss, hunter, sources.magic()));
 		check(helper, lostAfterHit(boss, hunter, sources.freeze()) == 6F, "freezing " + lostAfterHit(boss, hunter, sources.freeze()));
 		// 물약의 즉시 피해는 건 사람이 있으므로 디버프가 아니다
 		boss.setHealth(3100F);
@@ -124,11 +125,18 @@ public class RaidJobGameTests {
 		helper.succeed();
 	}
 
-	/** 직업을 고르는 판: 봉인까지 */
-	private static List<ServerPlayer> jobRaid(GameTestHelper helper, int hunters) {
+	/** 직업을 고르는 단계까지 */
+	private static List<ServerPlayer> choosingRaid(GameTestHelper helper, int hunters) {
 		List<ServerPlayer> players = RaidGameTests.startRaid(helper, hunters);
 		RaidTestAccess.jobs(true);
 		check(helper, BossRaid.pickBoss(players.getFirst(), Mayhem.id("siege_giant")), "boss picks");
+		return players;
+	}
+
+	/** 직업을 고르지 않고 봉인까지(늦게 들어온 사람처럼 전장에서 고른다) */
+	private static List<ServerPlayer> jobRaid(GameTestHelper helper, int hunters) {
+		List<ServerPlayer> players = choosingRaid(helper, hunters);
+		RaidTestAccess.skipJobs(helper.getLevel().getServer());
 		Arena.finishJobs();
 		RaidTestAccess.skipCutscene(players.getFirst());
 		return players;
@@ -162,7 +170,70 @@ public class RaidJobGameTests {
 		helper.succeed();
 	}
 
-	/** 시간이 다 되거나 봉인이 먼저 풀리면 첫 카드. 컷씬 동안은 시간이 흐르지 않는다 */
+	/** 직업은 전장으로 가기 전에: 모두 고르면 3초 뒤 맵을 놓고, 증강과 장비는 전장에서 받는다. 나간 사람은 기다리지 않는다 */
+	@GameTest
+	public void jobsComeBeforeTheArena(GameTestHelper helper) {
+		var server = helper.getLevel().getServer();
+		RaidState raid = RaidState.get(server);
+		List<ServerPlayer> players = choosingRaid(helper, 3);
+		ServerPlayer first = players.get(1);
+		ServerPlayer second = players.get(2);
+		check(helper, raid.phase() == RaidPhase.JOBS && !raid.mapPlaced(), "no map yet, " + raid.phase());
+		check(helper, RaidJobs.view(first).offered().size() == 3 && RaidNetworking.view(first).seconds() == 32, "cards for " + RaidNetworking.view(first).seconds());
+		check(helper, RaidNetworking.detail(players.getFirst()).id().isPresent(), "the boss reads its details meanwhile");
+		Identifier job = RaidJobs.offered(first).get(1);
+		RaidNetworking.action(first, new RaidActionPayload(Optional.of(job)));
+		check(helper, RaidJobs.id(first).equals(Optional.of(job)) && AugmentService.data(first).tokens() == 0
+				&& AugmentService.data(first).owned().isEmpty() && first.getInventory().isEmpty(), "only decided for now");
+		check(helper, RaidJobs.view(second).party().stream().anyMatch(m -> m.job().equals(Optional.of(job))), "the others see it");
+		players.get(3).connection.onDisconnect(new net.minecraft.network.DisconnectionDetails(net.minecraft.network.chat.Component.literal("test")));
+		RaidGameTests.tickRaid(helper, 100);
+		check(helper, raid.phase() == RaidPhase.JOBS, "waits for the second hunter");
+		RaidNetworking.action(second, new RaidActionPayload(Optional.of(RaidJobs.offered(second).getFirst())));
+		RaidGameTests.tickRaid(helper, 59);
+		check(helper, raid.phase() == RaidPhase.JOBS, "a moment to see the party");
+		RaidGameTests.tickRaid(helper, 1);
+		check(helper, raid.phase() == RaidPhase.BUILD, "then the arena, " + raid.phase());
+		Arena.finishJobs();
+		RaidTestAccess.skipCutscene(players.getFirst());
+		check(helper, raid.phase() == RaidPhase.SEAL && RaidJobs.offered(first).isEmpty(), "no more cards in the arena");
+		check(helper, AugmentService.data(first).tokens() == raid.settings().startTokens()
+				&& AugmentService.data(first).owned().equals(java.util.Map.of(RaidJobs.of(first).orElseThrow().augment(), 1))
+				&& JobChestplates.is(first.getItemBySlot(EquipmentSlot.CHEST)), "equipped in the arena");
+		BossRaid.ready(first);
+		check(helper, BossRaid.readyCount() == 1, "ready");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 고르지 않으면 32초(보스 카드 2초 포함) 뒤 첫 카드 */
+	@GameTest
+	public void jobTimeRunsOut(GameTestHelper helper) {
+		RaidState raid = RaidState.get(helper.getLevel().getServer());
+		ServerPlayer hunter = choosingRaid(helper, 1).get(1);
+		Identifier first = RaidJobs.offered(hunter).getFirst();
+		RaidGameTests.tickRaid(helper, RaidJobs.PICK_TICKS - 1);
+		check(helper, RaidJobs.id(hunter).isEmpty(), "still choosing");
+		RaidGameTests.tickRaid(helper, 1);
+		check(helper, RaidJobs.id(hunter).equals(Optional.of(first)) && raid.phase() == RaidPhase.JOBS, "first card, got " + RaidJobs.id(hunter));
+		RaidGameTests.tickRaid(helper, 60);
+		check(helper, raid.phase() == RaidPhase.BUILD, "then the arena");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 파티 HUD에 직업이 간다 */
+	@GameTest
+	public void partyHudCarriesTheJob(GameTestHelper helper) {
+		List<ServerPlayer> players = jobRaid(helper, 2);
+		RaidTestAccess.take(players.get(1), Mayhem.id("priest"));
+		var members = com.mayhem.game.PartyStatus.view(helper.getLevel().getServer(), players.get(2)).members();
+		check(helper, members.size() == 1 && members.getFirst().job().equals(Optional.of(Mayhem.id("priest"))), "members " + members);
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 늦게 고르는 경우: 시간이 다 되거나 봉인이 먼저 풀리면 첫 카드. 컷씬 동안은 시간이 흐르지 않는다 */
 	@GameTest
 	public void slowHuntersGetTheFirstCard(GameTestHelper helper) {
 		ServerPlayer hunter = jobRaid(helper, 1).get(1);
@@ -312,6 +383,50 @@ public class RaidJobGameTests {
 				break;
 			}
 		}
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 그 등급의 직업 증강이 바닥나면(파괴자는 철이 하나뿐) 가까운 등급의 것으로 채워 언제나 한 장은 직업 증강이다 */
+	@GameTest
+	public void jobCardsComeFromOtherTiers(GameTestHelper helper) {
+		var server = helper.getLevel().getServer();
+		var state = com.mayhem.game.GameState.get(server);
+		var weights = state.tierWeights();
+		ServerPlayer hunter = jobRaid(helper, 1).get(1);
+		RaidTestAccess.take(hunter, Mayhem.id("destroyer"));
+		var job = RaidJobs.of(hunter).orElseThrow();
+		state.setTierWeights(new com.mayhem.augment.TierWeights(0, 0, 1));
+		try {
+			// 파괴자의 다이아는 6장(기본 증강 제외)
+			for (int round = 0; round < 7; round++) {
+				check(helper, AugmentService.open(hunter) == AugmentService.Result.OK, "opened " + round);
+				check(helper, suits(server, job, hunter) >= 1, "round " + round + " without a job card");
+				AugmentService.forfeit(hunter);
+			}
+		} finally {
+			state.setTierWeights(weights);
+		}
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 두 번째 직업 카드가 절반쯤 더 붙는다 */
+	@GameTest
+	public void secondJobCardIsCommon(GameTestHelper helper) {
+		var server = helper.getLevel().getServer();
+		ServerPlayer hunter = jobRaid(helper, 1).get(1);
+		RaidTestAccess.take(hunter, Mayhem.id("knight"));
+		var job = RaidJobs.of(hunter).orElseThrow();
+		int two = 0;
+		for (int round = 0; round < 200; round++) {
+			AugmentService.clear(hunter);
+			AugmentService.grantTokens(hunter, 1);
+			check(helper, AugmentService.open(hunter) == AugmentService.Result.OK, "opened " + round);
+			two += suits(server, job, hunter) >= 2 ? 1 : 0;
+		}
+		// 보통 추첨만으로는 20% 안팎, 50% 보정이면 60% 안팎
+		check(helper, two > 90 && two < 150, "two job cards in " + two + " of 200");
 		endRaid(helper);
 		helper.succeed();
 	}

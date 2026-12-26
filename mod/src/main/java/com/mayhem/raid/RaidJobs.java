@@ -108,6 +108,19 @@ public final class RaidJobs {
 		OFFERS.put(hunter.getUUID(), new Offer(draw(hunter.level().getServer(), List.of())));
 	}
 
+	/** 아직 고르는 중이 아니면 카드를 내민다 */
+	static void invite(ServerPlayer hunter) {
+		if (!choosing(hunter)) {
+			offer(hunter);
+		}
+	}
+
+	/** 고를 수 있는 시간(tick). 고르는 중이 아니면 0 */
+	static int ticksLeft(ServerPlayer hunter) {
+		Offer offer = OFFERS.get(hunter.getUUID());
+		return offer == null ? 0 : offer.left;
+	}
+
 	/** 테스트 전용: 이 카드 하나만 내민다 */
 	static void offerOnly(ServerPlayer hunter, Identifier job) {
 		OFFERS.put(hunter.getUUID(), new Offer(List.of(job)));
@@ -129,19 +142,28 @@ public final class RaidJobs {
 		return true;
 	}
 
+	/** 직업을 정한다. 증강과 장비는 전장에서 받는다(전장에서 늦게 고르면 바로) */
 	public static boolean pick(ServerPlayer player, Identifier id) {
 		Offer offer = OFFERS.get(player.getUUID());
 		MinecraftServer server = player.level().getServer();
 		if (offer == null || !offer.cards.contains(id) || !player.isAlive()) {
 			return false;
 		}
-		RaidJob job = get(server, id).orElse(null);
-		if (job == null) {
+		if (get(server, id).isEmpty()) {
 			return false;
 		}
 		OFFERS.remove(player.getUUID());
 		RaidState.get(server).setJob(player.getUUID(), id);
 		Mayhem.LOGGER.info("{} took the raid job {}", player.getPlainTextName(), id);
+		if (RaidState.get(server).phase().inArena()) {
+			begin(player);
+		}
+		return true;
+	}
+
+	/** 고른 직업의 기본 증강, 장비, 시작 선택권 */
+	static void begin(ServerPlayer player) {
+		RaidJob job = of(player).orElseThrow();
 		// 창·활을 주는 기본 증강이 첫 칸을 차지하도록 먼저
 		if (AugmentService.giveAugment(player, job.augment(), 1) == 0) {
 			AugmentService.applyEffects(player);
@@ -149,7 +171,6 @@ public final class RaidJobs {
 		equip(player, job);
 		handOver(player, job);
 		BossRaid.grantTokens(player);
-		return true;
 	}
 
 	/** 기본 증강이 준 무기(활·창)는 첫 칸에: 시너지가 준 것이 먼저 들어와 있을 수 있다 */
@@ -213,7 +234,7 @@ public final class RaidJobs {
 				new ItemStack(Items.COOKED_BEEF, 16));
 	}
 
-	/** 봉인·결전 동안 매 tick: 시간이 다 된 사람은 첫 카드로 */
+	/** 고르는 단계와 봉인·결전 동안 매 tick: 시간이 다 된 사람은 첫 카드로 */
 	static void tick(MinecraftServer server) {
 		if (OFFERS.isEmpty() || RaidCutscenes.running()) {
 			return;
@@ -255,7 +276,7 @@ public final class RaidJobs {
 	public static RaidJobsPayload view(ServerPlayer player) {
 		MinecraftServer server = player.level().getServer();
 		RaidState raid = RaidState.get(server);
-		if (!raid.phase().fighting() && raid.phase() != RaidPhase.SEAL || !raid.hunter(player.getUUID()) || !enabled(server)) {
+		if (raid.phase() != RaidPhase.JOBS && !raid.phase().inArena() || !raid.hunter(player.getUUID()) || !enabled(server)) {
 			return RaidJobsPayload.NONE;
 		}
 		Offer offer = OFFERS.get(player.getUUID());

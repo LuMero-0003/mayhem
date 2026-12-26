@@ -1,6 +1,7 @@
 # Boss raid damage probe (src/gametest/.../RaidDamageProbe.java).
 # Usage: .\tools\raid_damage.ps1 <builds file> <result file> [-Parallel 4]
 # Build lines: name;sword|bow|fist|none;augment,augment;seconds   ("+axe", "+off", "+offaxe" in the name change the weapons)
+# Measure burning, poison and other lasting damage without -Parallel: the bots share one boss and it is credited to the last attacker.
 # It swaps the GameTest entry point while running and always restores it. Do not run another Gradle task at the same time.
 param(
 	[Parameter(Mandatory)][string]$Builds,

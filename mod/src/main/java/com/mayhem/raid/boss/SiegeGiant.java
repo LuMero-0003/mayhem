@@ -66,7 +66,7 @@ public final class SiegeGiant {
 	/** 주먹: 앞쪽 부채꼴 */
 	private static final float FIST_REACH = 10;
 	/** 페이즈마다 */
-	private static final float[] FIST_ANGLE = {115, 140, 140};
+	private static final float[] FIST_ANGLE = {92, 140, 140};
 	private static final float SLAM_RADIUS = 8;
 	/** 주먹·내려찍기가 떨어지기까지. 보고 피할 수 있게 처음 속도(9, 12)의 50%, 60%, 80%로 늦췄다(페이즈별, 2026-12-26) */
 	private static final int[] FIST_TICKS = {18, 15, 11};
@@ -78,7 +78,12 @@ public final class SiegeGiant {
 	private static final float FIST_RING_INNER = 9;
 	private static final float RING_OUTER = 12;
 
-	private static final float CHARGE_LENGTH = 20;
+	private static final float CHARGE_LENGTH = 25;
+	/** 페이즈별 예고(tick). 처음 18에서 50 / 30 / 10% 줄였다(2026-12-26) */
+	private static final int[] CHARGE_TICKS = {9, 13, 16};
+	/** 음원은 예고가 끝나는 순간에 끝난다 */
+	private static final List<Holder<SoundEvent>> CHARGE_SOUNDS =
+			List.of(ModSounds.SKILL_GIANT_CHARGE, ModSounds.SKILL_GIANT_CHARGE_2, ModSounds.SKILL_GIANT_CHARGE_3);
 	private static final float CHARGE_WIDTH = 7;
 	/** tick마다 나아가는 거리 */
 	private static final double CHARGE_STEP = 2;
@@ -221,10 +226,10 @@ public final class SiegeGiant {
 		boolean again = BossInput.chaining(CHARGE);
 		Vec3 at = boss.position();
 		float yaw = yaw(boss, aim);
-		Telegraph line = new Telegraph(Telegraph.Shape.LINE, at, yaw, CHARGE_LENGTH, CHARGE_WIDTH, 18, Telegraph.Kind.DAMAGE);
-		sound(boss, at, ModSounds.SKILL_GIANT_CHARGE);
+		Telegraph line = new Telegraph(Telegraph.Shape.LINE, at, yaw, CHARGE_LENGTH, CHARGE_WIDTH, CHARGE_TICKS[stage], Telegraph.Kind.DAMAGE);
+		sound(boss, at, CHARGE_SOUNDS.get(stage));
 		// 달리는 동안도 방향을 바꾸지 못한다. 끝나면 endAct가 먼저 푼다
-		BossBody.act(boss, CHARGE, line.ticks(), (int) (CHARGE_LENGTH / CHARGE_STEP) + SETTLE_TICKS + 2);
+		BossBody.act(boss, CHARGE, line.ticks(), (int) Math.ceil(CHARGE_LENGTH / CHARGE_STEP) + SETTLE_TICKS + 2);
 		Telegraphs.cast(boss, line, targets -> run(boss, line, stage >= 1 && !again, stage >= 2));
 		return true;
 	}

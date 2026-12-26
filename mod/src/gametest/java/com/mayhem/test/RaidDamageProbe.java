@@ -292,6 +292,7 @@ public class RaidDamageProbe {
 		players.forEach(AugmentService::resetIfNewGame);
 		RaidTestAccess.jobs(false);
 		RaidGameTests.check(helper, BossRaid.start(server, players, boss.getUUID()), "raid starts");
+		RaidTestAccess.skipRoll(server);
 		RaidGameTests.check(helper, BossRaid.pickBoss(boss, GIANT), "boss picks");
 		Arena.finishJobs();
 		players.stream().skip(1).forEach(BossRaid::ready);

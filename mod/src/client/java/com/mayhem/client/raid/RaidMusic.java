@@ -80,7 +80,7 @@ public final class RaidMusic {
 		RaidPhase phase = state.phase();
 		boolean wanted = phase == RaidPhase.SEAL || phase.fighting();
 		// 맵을 놓는 동안 미리 푼다
-		if ((wanted || phase == RaidPhase.BUILD) && state.boss().id().isPresent() && !state.boss().id().get().equals(boss)) {
+		if ((wanted || phase == RaidPhase.JOBS || phase == RaidPhase.BUILD) && state.boss().id().isPresent() && !state.boss().id().get().equals(boss)) {
 			reset();
 			Identifier id = state.boss().id().get();
 			boss = id;

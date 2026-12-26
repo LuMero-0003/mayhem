@@ -99,7 +99,7 @@ public class RaidJobScreen extends RaidStageScreen {
 	@Override
 	public void tick() {
 		boolean choosing = !RaidHud.jobs().offered().isEmpty();
-		if (Cutscenes.busy() || !choosing && RaidHud.state().phase() != RaidPhase.SEAL) {
+		if (Cutscenes.busy() || !choosing && RaidHud.state().phase() != RaidPhase.JOBS && RaidHud.state().phase() != RaidPhase.SEAL) {
 			onClose();
 		} else if (!shown.equals(offered()) || children().isEmpty() && age() >= REVEAL + MOVE) {
 			rebuildWidgets();
@@ -140,7 +140,9 @@ public class RaidJobScreen extends RaidStageScreen {
 		}
 		int slide = Math.round((1 - moved) * (RaidStage.WIDTH - JOB_X));
 		if (jobs.offered().isEmpty()) {
-			header(g, Component.translatable("mayhem.raid.party.title"), Component.translatable("mayhem.raid.party.hint",
+			boolean waiting = RaidHud.state().phase() == RaidPhase.JOBS;
+			header(g, Component.translatable("mayhem.raid.party.title"), waiting ? Component.translatable("mayhem.raid.party.hint.jobs")
+					: Component.translatable("mayhem.raid.party.hint",
 					com.mayhem.client.AugmentKeys.OPEN.getTranslatedKeyMessage(), com.mayhem.client.AugmentKeys.RAID_READY.getTranslatedKeyMessage()),
 					RaidHud.state().seconds());
 			party(g, jobs.party(), slide);

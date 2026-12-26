@@ -68,6 +68,8 @@ public class MayhemClient implements ClientModInitializer {
 				(payload, context) -> ClientSkillState.apply(payload));
 		ClientPlayNetworking.registerGlobalReceiver(com.mayhem.network.VisualCuePayload.TYPE,
 				(payload, context) -> VisualCueManager.play(payload.cue(), payload.ticks()));
+		ClientPlayNetworking.registerGlobalReceiver(com.mayhem.network.RaidRollPayload.TYPE,
+				(payload, context) -> com.mayhem.client.raid.BossRollOverlay.accept(payload));
 		ClientPlayNetworking.registerGlobalReceiver(com.mayhem.network.RaidJobsPayload.TYPE,
 				(payload, context) -> com.mayhem.client.raid.RaidHud.apply(payload));
 		ClientPlayNetworking.registerGlobalReceiver(com.mayhem.network.BossDetailPayload.TYPE,
@@ -161,6 +163,7 @@ public class MayhemClient implements ClientModInitializer {
 		HudElementRegistry.addLast(Mayhem.id("kill_feed"), new KillFeedHud());
 		HudElementRegistry.addLast(Mayhem.id("active_bar"), new ActiveBarHud());
 		HudElementRegistry.addLast(Mayhem.id("start_effect"), new StartEffectOverlay());
+		HudElementRegistry.addLast(Mayhem.id("raid_roll"), new com.mayhem.client.raid.BossRollOverlay());
 		HudElementRegistry.addLast(Mayhem.id("monster_draft"), new MonsterDraftOverlay());
 	}
 }
