@@ -126,6 +126,15 @@ public final class DragonRig extends BossRig {
 				spread(open, -0.9F * windup(t, hit) + 0.5F * strike(t, hit));
 				body.y -= 5 * windup(t, hit);
 			}
+			case EnderDragon.RUSH -> {
+				float ready = smooth(t / hit);
+				spread(ready, -0.15F);
+				body.y += 4 * ready;
+				neck.xRot -= 0.3F * ready;
+				neck2.xRot -= 0.3F * ready;
+			}
+			case BossAction.RUSH -> glide(1, age);
+			case BossAction.RUSH + BossAction.END -> glide(1 - smooth(t / RECOVER), age);
 			case INHALE -> breath(-0.55F * smooth(t / hit), 0);
 			case EnderDragon.BREATH -> breath(-0.55F * (1 - smooth(t / 4)) + 0.12F * smooth(t / 4), 0.05F * Mth.sin(age * 1.9F));
 			case EnderDragon.BREATH + BossAction.END -> breath(0.12F * (1 - smooth(t / RECOVER)), 0);
@@ -151,6 +160,20 @@ public final class DragonRig extends BossRig {
 		head2.xRot -= lift * 0.6F;
 		head.yRot += shake;
 		head2.yRot -= shake;
+	}
+
+	/** 날개를 활짝 펴고 몸을 띄워 앞으로 미끄러진다 */
+	private void glide(float k, float age) {
+		spread(k, -0.1F + 0.06F * Mth.sin(age * 0.8F));
+		body.y -= 6 * k;
+		neck.xRot += 0.35F * k;
+		neck2.xRot += 0.35F * k;
+		head.xRot -= 0.35F * k;
+		head2.xRot -= 0.35F * k;
+		leftArm.xRot += 1.1F * k;
+		rightArm.xRot += 1.1F * k;
+		leftLeg.xRot += 1.2F * k;
+		rightLeg.xRot += 1.2F * k;
 	}
 
 	/** 엎드려 머리를 바닥에 늘어뜨린다 */

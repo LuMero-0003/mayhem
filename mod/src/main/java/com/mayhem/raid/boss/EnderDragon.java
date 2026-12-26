@@ -2,10 +2,13 @@ package com.mayhem.raid.boss;
 
 import com.mayhem.combat.AugmentDamage;
 import com.mayhem.fx.SkillFx;
+import com.mayhem.raid.Arena;
+import com.mayhem.raid.BossAction;
 import com.mayhem.raid.BossBody;
 import com.mayhem.raid.BossGuard;
 import com.mayhem.raid.BossInput;
 import com.mayhem.raid.BossParts;
+import com.mayhem.raid.BossRaid;
 import com.mayhem.raid.BossRig;
 import com.mayhem.raid.BossSkills;
 import com.mayhem.raid.BreathPatches;
@@ -14,11 +17,15 @@ import com.mayhem.raid.RaidTeams;
 import com.mayhem.raid.Telegraph;
 import com.mayhem.raid.Telegraphs;
 import com.mayhem.skill.DefenseSkills;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.particles.PowerParticleOption;
+import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
@@ -27,7 +34,9 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 /**
  * 엔더 드래곤({@code mayhem:ender_dragon}): 할퀴기와 브레스·날갯짓·엔더 돌격·엔드 수정·종말의 비행. 브레스가 지나간 바닥에는
@@ -67,6 +76,27 @@ public final class EnderDragon {
 	private static final float INHALING_HEAD = 2;
 	private static final float WALK = 0.5F;
 
+	/** 엔더 돌격(페이즈마다). 두 번째는 거리와 시간이 절반이라 빠르기는 같다 */
+	private static final int[] RUSH_TICKS = {24, 18};
+	private static final int[] RUSH_RUN = {18, 13};
+	private static final int RUSH_AGAIN_RUN = 7;
+	private static final float RUSH_LENGTH = 28;
+	private static final float RUSH_AGAIN_LENGTH = 14;
+	private static final float RUSH_WIDTH = 8;
+	private static final float[] RUSH_DAMAGE = {12, 15};
+	private static final float RUSH_AGAIN_DAMAGE = 9;
+	private static final double[] RUSH_PUSH = {1.6, 1.85};
+	private static final double[] RUSH_LIFT = {0.4, 0.45};
+	private static final int RUSH_CHAIN = 100;
+	/** 마지막 걸음이 보스 클라이언트에 닿을 때까지 */
+	private static final int SETTLE_TICKS = 2;
+
+	/** 서 있을 때 필요한 반폭과, 맵 가장자리에서 띄우는 거리 */
+	private static final double BODY = 1.4;
+	private static final double EDGE = 2;
+	/** 막힌 자리에서 이만큼까지 빈 바닥을 찾는다 */
+	private static final int LANDING_REACH = 16;
+
 	/** 날갯짓: 안쪽 반경(페이즈마다)과 2페이즈의 바깥 바람 */
 	private static final int WINGBEAT_TICKS = 22;
 	private static final float[] WINGBEAT_RADIUS = {10, 13};
@@ -93,7 +123,8 @@ public final class EnderDragon {
 	public static void register() {
 		BossSkills.register(CLAW, EnderDragon::claw);
 		BossSkills.register(WINGBEAT, EnderDragon::wingbeat);
-		for (String skill : List.of(BREATH, RUSH, CRYSTAL, FLIGHT)) {
+		BossSkills.register(RUSH, EnderDragon::rush);
+		for (String skill : List.of(BREATH, CRYSTAL, FLIGHT)) {
 			BossSkills.register(skill, (boss, aim, stage) -> false);
 		}
 	}
@@ -247,6 +278,123 @@ public final class EnderDragon {
 	/** 튕겨 낸 투사체가 주는 피해의 배율. 그 밖의 피해는 1 */
 	public static float reflectedScale(DamageSource source) {
 		return source.getDirectEntity() instanceof Projectile projectile && projectile.entityTags().contains(REFLECTED) ? REFLECTED_DAMAGE : 1;
+	}
+
+	// ---- 엔더 돌격 ----
+
+	private static boolean rush(ServerPlayer boss, Vec3 aim, int stage) {
+		boolean again = BossInput.chaining(RUSH);
+		float yaw = SiegeGiant.yaw(boss, aim);
+		Vec3 from = boss.position();
+		Vec3 forward = Vec3.directionFromRotation(0, yaw);
+		double length = insideAlong(boss, from, forward, again ? RUSH_AGAIN_LENGTH : RUSH_LENGTH);
+		Vec3 to = landing(boss, from.add(forward.scale(length)));
+		Telegraph line = new Telegraph(Telegraph.Shape.LINE, from, yaw, (float) length, RUSH_WIDTH, RUSH_TICKS[stage], Telegraph.Kind.DAMAGE);
+		BossBody.act(boss, RUSH, line.ticks());
+		sound(boss, SoundEvents.ENDER_DRAGON_GROWL);
+		Telegraphs.cast(boss, line, targets -> dash(boss, line, to, stage, again));
+		return true;
+	}
+
+	private static void dash(ServerPlayer boss, Telegraph line, Vec3 to, int stage, boolean again) {
+		int run = again ? RUSH_AGAIN_RUN : RUSH_RUN[stage];
+		float damage = again ? RUSH_AGAIN_DAMAGE : RUSH_DAMAGE[stage];
+		Vec3 from = line.at();
+		Vec3 step = to.subtract(from).scale(1.0 / run);
+		double pace = line.length() / run;
+		Vec3 forward = Vec3.directionFromRotation(0, line.yaw());
+		Set<LivingEntity> hit = new HashSet<>();
+		BossBody.act(boss, BossAction.RUSH, run, SETTLE_TICKS);
+		sound(boss, SoundEvents.ENDER_DRAGON_FLAP);
+		int[] tick = new int[1];
+		BossSkills.start(boss, true, () -> {
+			if (BossGuard.halted(boss)) {
+				place(boss, landing(boss, boss.position()));
+				return true;
+			}
+			if (tick[0] >= run) {
+				move(boss, Vec3.ZERO);
+				if (tick[0]++ < run + SETTLE_TICKS) {
+					return false;
+				}
+				place(boss, to);
+				BossBody.endAct(boss, BossAction.RUSH);
+				if (stage >= 1 && !again) {
+					BossInput.again(boss, RUSH, RUSH_CHAIN);
+				}
+				return true;
+			}
+			double done = pace * tick[0]++;
+			// 예고한 범위를 넘지 않게
+			Telegraph part = new Telegraph(Telegraph.Shape.LINE, from.add(forward.scale(done)), line.yaw(),
+					(float) Math.min(line.length() - done, pace + 1), RUSH_WIDTH, 0, Telegraph.Kind.DAMAGE);
+			for (LivingEntity target : Telegraphs.targets(boss, part)) {
+				if (hit.add(target) && strike(boss, target, RUSH, damage)) {
+					target.stopRiding();
+					Vec3 off = target.position().subtract(from);
+					Vec3 aside = new Vec3(-forward.z, 0, forward.x);
+					double side = off.dot(aside) < 0 ? -1 : 1;
+					BossGuard.push(target, target.position().subtract(aside.scale(side)), RUSH_PUSH[stage], RUSH_LIFT[stage]);
+				}
+			}
+			move(boss, step);
+			return false;
+		});
+	}
+
+	/** 플레이어는 자기 클라이언트가 움직이므로 속도를 보내고, 끝에서 {@link #place}로 맞춘다 */
+	private static void move(ServerPlayer boss, Vec3 step) {
+		BossGuard.move(() -> boss.connection.send(new ClientboundSetEntityMotionPacket(boss.getId(), step)));
+	}
+
+	private static void place(ServerPlayer boss, Vec3 at) {
+		boss.teleportTo(boss.level(), at.x, at.y, at.z, Set.of(), boss.getYRot(), boss.getXRot(), true);
+	}
+
+	/** from에서 forward 쪽으로 맵 안에 남아 있는 만큼(최대 length) */
+	private static double insideAlong(ServerPlayer boss, Vec3 from, Vec3 forward, double length) {
+		double reach = length;
+		while (reach > 0 && !inside(boss, from.add(forward.scale(reach)))) {
+			reach -= 0.5;
+		}
+		return Math.max(0, reach);
+	}
+
+	private static boolean inside(ServerPlayer boss, Vec3 at) {
+		Vec3 centre = BossRaid.centre(boss.level().getServer());
+		return centre == null || Math.hypot(at.x - centre.x, at.z - centre.z) <= BossRaid.EDGE_RADIUS - EDGE;
+	}
+
+	/** to에서 가장 가까운, 몸이 들어가는 맵 바닥. 기둥과 놓은 블록을 피한다. 없으면 지금 자리 */
+	static Vec3 landing(ServerPlayer boss, Vec3 to) {
+		for (double r = 0; r <= LANDING_REACH; r += 0.5) {
+			int around = r == 0 ? 1 : 24;
+			for (int i = 0; i < around; i++) {
+				double angle = 2 * Math.PI * i / around;
+				Vec3 floor = floor(boss, to.add(Math.cos(angle) * r, 0, Math.sin(angle) * r));
+				if (floor != null && inside(boss, floor)) {
+					AABB body = new AABB(floor.x - BODY, floor.y + 0.01, floor.z - BODY, floor.x + BODY, floor.y + boss.getBbHeight(), floor.z + BODY);
+					if (boss.level().getBlockCollisions(boss, body).iterator().hasNext()) {
+						continue;
+					}
+					return floor;
+				}
+			}
+		}
+		return boss.position();
+	}
+
+	/** 그 자리 위 3칸~아래 6칸에서 디딜 맵 바닥. 없으면 null */
+	private static @Nullable Vec3 floor(ServerPlayer boss, Vec3 at) {
+		ServerLevel level = boss.level();
+		for (int i = 3; i >= -6; i--) {
+			BlockPos pos = BlockPos.containing(at.x, at.y + i + 0.01, at.z);
+			if (Arena.isProtected(level, pos) && !Arena.isProtected(level, pos.above())) {
+				double top = level.getBlockState(pos).getCollisionShape(level, pos).max(Direction.Axis.Y);
+				return top <= 0 ? null : new Vec3(at.x, pos.getY() + top, at.z);
+			}
+		}
+		return null;
 	}
 
 	/** 브레스에 한 번 닿았다. 막아도 방패가 무력화되지 않는다({@link BossGuard#onShielded}) */

@@ -17,6 +17,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
@@ -209,6 +210,12 @@ public final class BossBody {
 		BossGuard.shift(boss, kind.ticks);
 		act(boss, name, kind.ticks);
 		RaidCutscenes.play(boss, kind);
+	}
+
+	/** 블록을 통과해 움직이는 중인지. 양쪽 사이드에서 쓴다 */
+	public static boolean phasing(Player player) {
+		BossAction action = player.getAttached(ACTION);
+		return action != null && action.name().equals(BossAction.RUSH);
 	}
 
 	private static void roar(ServerPlayer boss) {

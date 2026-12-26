@@ -25,6 +25,8 @@ public record BossAction(String name, int ticks, int rest, long start, float wal
 	public static final String DEATH = "death";
 	/** 토벌대를 전멸시켰다 */
 	public static final String TRIUMPH = "triumph";
+	/** 블록을 통과해 돌격한다. 예고는 따로 */
+	public static final String RUSH = "dragon_rushing";
 	/** 여러 tick 이어지는 동작이 끝나면 이름 뒤에 붙는다(자세를 부드럽게 되돌린다) */
 	public static final String END = "_end";
 

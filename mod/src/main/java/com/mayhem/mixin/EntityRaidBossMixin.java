@@ -1,7 +1,10 @@
 package com.mayhem.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import com.mayhem.raid.BossBody;
 import com.mayhem.raid.BossGuard;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -23,6 +26,12 @@ public abstract class EntityRaidBossMixin {
 		if (BossGuard.blocksMotion((Entity) (Object) this, motion)) {
 			ci.cancel();
 		}
+	}
+
+	/** 통과하는 동안 바닥으로 가라앉지 않게 */
+	@ModifyReturnValue(method = "isNoGravity", at = @At("RETURN"))
+	private boolean mayhem$floatsWhilePhasing(boolean none) {
+		return none || (Object) this instanceof Player player && BossBody.phasing(player);
 	}
 
 	@Inject(method = "setRemainingFireTicks", at = @At("HEAD"), cancellable = true)

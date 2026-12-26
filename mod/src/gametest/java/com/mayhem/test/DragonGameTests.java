@@ -20,6 +20,7 @@ import com.mayhem.augment.ModAttributes;
 import com.mayhem.combat.DamageHooks;
 import com.mayhem.combat.KeraunosBolt;
 import com.mayhem.game.GameState;
+import com.mayhem.raid.Arena;
 import com.mayhem.raid.ArenaDefinition;
 import com.mayhem.raid.BossBody;
 import com.mayhem.raid.BossDefinition;
@@ -30,6 +31,7 @@ import com.mayhem.raid.BossRegistry;
 import com.mayhem.raid.BossRig;
 import com.mayhem.raid.BreathPatches;
 import com.mayhem.raid.FixedDamage;
+import com.mayhem.raid.RaidState;
 import com.mayhem.raid.RaidTestAccess;
 import com.mayhem.raid.Telegraph;
 import com.mayhem.raid.Telegraphs;
@@ -43,6 +45,7 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
@@ -615,6 +618,114 @@ public class DragonGameTests {
 		arrow.addTag(EnderDragon.REFLECTED);
 		float half = DamageHooks.modify(target, boss.damageSources().arrow(arrow, boss), 10);
 		check(helper, whole > 0 && Math.abs(half * 2 - whole) < 0.01F, "half of " + whole + ", got " + half);
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 맵의 (x, z)칸 바닥에 선다 */
+	private static void standAt(ServerPlayer boss, int x, int z) {
+		var state = RaidState.get(boss.level().getServer());
+		boss.setPos(Vec3.atBottomCenterOf(Arena.origin(state.slot()).offset(x, 12, z)));
+	}
+
+	/** 안쪽 -z 기둥(48, 17)의 10칸 앞에 서서 기둥 너머로 28칸 */
+	@GameTest
+	public void rushPassesThroughPillars(GameTestHelper helper) {
+		ServerPlayer boss = dragon(helper, 1);
+		standAt(boss, 48, 7);
+		Vec3 from = boss.position();
+		BlockPos pillar = BlockPos.containing(from.add(0, 3, 10));
+		check(helper, Arena.isProtected(boss.level(), pillar), "a pillar in the way");
+		LivingEntity behind = target(boss, 0, 18);
+		press(boss, 1, 0, 20);
+		check(helper, lost(helper, 23, behind)[0] == 0 && !BossBody.phasing(boss), "time to dodge");
+		tickRaid(helper, 3);
+		check(helper, BossBody.phasing(boss), "passes through while it rushes");
+		check(helper, lost(helper, 20, behind)[0] == 12, "hits behind the pillar");
+		check(helper, Math.abs(boss.position().distanceTo(from) - 28) < 0.1, "went all the way, " + boss.position().distanceTo(from));
+		check(helper, Arena.isProtected(boss.level(), pillar) && !boss.level().getBlockState(pillar).isAir(), "the pillar still stands");
+		check(helper, !BossBody.phasing(boss), "solid again");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	private static void standsFree(GameTestHelper helper, ServerPlayer boss, double y) {
+		check(helper, boss.getY() == y && boss.level().noCollision(boss, boss.getBoundingBox().deflate(1.0E-3))
+				&& Arena.isProtected(boss.level(), BlockPos.containing(boss.position()).below()), "on the free floor, " + boss.position());
+	}
+
+	/** 기둥이나 놓은 블록 안에서 끝나면 옆 바닥에 선다 */
+	@GameTest
+	public void rushEndsBesideThePillar(GameTestHelper helper) {
+		ServerPlayer boss = dragon(helper, 1);
+		standAt(boss, 48, 51);
+		Vec3 end = boss.position().add(0, 0, 28);
+		press(boss, 1, 0, 20);
+		tickRaid(helper, 46);
+		double off = boss.position().distanceTo(end);
+		check(helper, off > 3 && off < 7, "next to the pillar, " + off);
+		standsFree(helper, boss, end.y);
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void rushPassesPlacedBlocks(GameTestHelper helper) {
+		ServerPlayer boss = dragon(helper, 1);
+		standAt(boss, 48, 34);
+		Vec3 from = boss.position();
+		var wall = planks(boss, -5, 5, 0, 1, 6, 6);
+		wall.addAll(planks(boss, -2, 2, 0, 1, 27, 29));
+		press(boss, 1, 0, 20);
+		tickRaid(helper, 46);
+		double off = boss.position().distanceTo(from.add(0, 0, 28));
+		check(helper, off > 2 && off < 6, "through the first wall and beside the second, " + off);
+		standsFree(helper, boss, from.y);
+		check(helper, wall.size() == 52 && wall.stream().noneMatch(pos -> boss.level().getBlockState(pos).isAir()), "both walls stand");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 2페이즈: 28칸 15, 5초 안에 한 번 더 14칸 9, 그 뒤에는 쿨타임 */
+	@GameTest
+	public void secondRushIsHalfAsLong(GameTestHelper helper) {
+		ServerPlayer boss = dragon(helper, 1);
+		secondPhase(helper, boss);
+		standAt(boss, 48, 34);
+		Vec3 from = boss.position();
+		LivingEntity first = target(boss, 0, 10);
+		press(boss, 1, 0, 20);
+		check(helper, lost(helper, 34, first)[0] == 15, "15 the first time");
+		check(helper, Math.abs(boss.position().distanceTo(from) - 28) < 0.1, "28 blocks, " + boss.position().distanceTo(from));
+		first.discard();
+		from = boss.position();
+		LivingEntity second = target(boss, 0, -8);
+		LivingEntity beyond = target(boss, 0, -18);
+		check(helper, BossInput.cooldown(1) == 0, "again within five seconds");
+		press(boss, 1, 0, -20);
+		float[] lost = lost(helper, 28, second, beyond);
+		check(helper, lost[0] == 9 && lost[1] == 0, "9 the second time, " + lost[0] + " and " + lost[1]);
+		check(helper, Math.abs(boss.position().distanceTo(from) - 14) < 0.1, "14 blocks, " + boss.position().distanceTo(from));
+		check(helper, BossInput.cooldown(1) > 0, "not a third time");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 맞으면 길 옆으로 밀려난다. 한가운데 있어도 */
+	@GameTest
+	public void rushPushesSideways(GameTestHelper helper) {
+		ServerPlayer boss = dragon(helper, 1);
+		standAt(boss, 48, 34);
+		LivingEntity right = target(boss, 2, 10);
+		LivingEntity left = target(boss, -2, 12);
+		LivingEntity middle = target(boss, 0, 14);
+		for (LivingEntity each : List.of(right, left, middle)) {
+			each.getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(0);
+		}
+		press(boss, 1, 0, 20);
+		tickRaid(helper, 46);
+		check(helper, right.getDeltaMovement().x > 1.5 && left.getDeltaMovement().x < -1.5 && Math.abs(middle.getDeltaMovement().x) > 1.5
+				&& Math.abs(right.getDeltaMovement().z) < 0.1, "pushed aside, " + right.getDeltaMovement() + ", " + left.getDeltaMovement() + ", " + middle.getDeltaMovement());
 		endRaid(helper);
 		helper.succeed();
 	}
