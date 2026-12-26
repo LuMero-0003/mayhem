@@ -119,21 +119,33 @@ public final class BossParts {
 		return null;
 	}
 
-	/** 이 피해가 맞은 부위의 배율. 부위가 없으면 1 */
+	/** 이 피해가 맞은 부위의 배율. 약점이 아닌 곳에 맞은 투사체는 더 줄어든다. 부위가 없으면 1 */
 	static float multiplier(ServerPlayer boss, DamageSource source) {
 		last = null;
 		BossDefinition def = BossBody.definition();
-		Hit hit = def == null ? null : find(boss, source);
-		if (hit == null) {
+		if (def == null) {
 			return 1;
 		}
-		float multiplier = def.parts().getOrDefault(hit.part().id(), 1F);
+		Hit hit = find(boss, source);
+		boolean resisted = shot(source) && (hit == null || !def.projectiles().weak().contains(hit.part().id()));
+		float projectile = resisted ? def.projectiles().taken() : 1;
+		if (hit == null) {
+			return projectile;
+		}
+		float multiplier = def.parts().getOrDefault(hit.part().id(), 1F) * projectile;
 		last = new Impact(hit, multiplier);
 		return multiplier;
 	}
 
 	public static @Nullable Impact last(Entity target) {
 		return BossGuard.isBoss(target) ? last : null;
+	}
+
+	/** 날아와 맞은 투사체(증강 스킬이 직접 주는 피해는 제외) */
+	private static boolean shot(DamageSource source) {
+		AugmentDamage.Hit augment = AugmentDamage.current();
+		return (augment == null || augment.normalAttack()) && source.is(DamageTypeTags.IS_PROJECTILE)
+				&& source.getDirectEntity() instanceof Projectile;
 	}
 
 	private static @Nullable Hit find(ServerPlayer boss, DamageSource source) {
@@ -145,7 +157,7 @@ public final class BossParts {
 		if (posed == null) {
 			return null;
 		}
-		if (source.is(DamageTypeTags.IS_PROJECTILE) && source.getDirectEntity() instanceof Projectile projectile) {
+		if (shot(source) && source.getDirectEntity() instanceof Projectile projectile) {
 			Vec3 way = projectile.getDeltaMovement().normalize();
 			Vec3 from = projectile.position().subtract(way.scale(2));
 			return trace(posed, from, from.add(way.scale(REACH)));

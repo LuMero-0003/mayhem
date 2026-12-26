@@ -56,6 +56,8 @@ public class RaidDamageProbe {
 	private static ServerPlayer boss;
 	private static Vec3 centre;
 	private static int clock;
+	/** 이번에 함께 재는 조합들의 측정 시간(tick) = 그중 가장 긴 것 */
+	private static int span;
 	private static boolean measuring;
 	private static final Map<String, String> DEATHS = new TreeMap<>();
 
@@ -183,7 +185,7 @@ public class RaidDamageProbe {
 	}
 
 	private String report(Build b) {
-		double seconds = b.ticks() / 20.0;
+		double seconds = span / 20.0;
 		double total = dealt.values().stream().mapToDouble(d -> d).sum();
 		StringBuilder line = new StringBuilder(String.format(java.util.Locale.ROOT, "%s;%.2f;%s;", b.name(), total / seconds,
 				net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(hunter.getMainHandItem().getItem()).getPath()));
@@ -254,7 +256,7 @@ public class RaidDamageProbe {
 		confirm.setAccessible(true);
 		helper.onEachTick(() -> {
 			try {
-				if (next == 0 || clock >= SETTLE + builds.getFirst().ticks()) {
+				if (next == 0 || clock >= SETTLE + span) {
 					for (Bot b : bots) {
 						if (b.build != null) {
 							out.add(b.report(b.build));
@@ -267,6 +269,7 @@ public class RaidDamageProbe {
 						return;
 					}
 					clock = 0;
+					span = 0;
 					measuring = false;
 					boss.removeAllEffects();
 					clean();
@@ -274,6 +277,7 @@ public class RaidDamageProbe {
 					for (Bot b : bots) {
 						if (next < builds.size()) {
 							b.build = builds.get(next++);
+							span = Math.max(span, b.build.ticks());
 							b.prepare(b.build, server);
 						}
 					}

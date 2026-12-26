@@ -1093,7 +1093,7 @@ public class RaidGameTests {
 		tickRaid(helper, 20);
 		boss.setHealth(3100F);
 		arrows.forEach(arrow -> boss.hurtServer(boss.level(), hunter.damageSources().arrow(arrow, hunter), 10));
-		check(helper, Math.abs(3100F - boss.getHealth() - 12F) < 0.01F, "10 + 2 x 1, lost " + (3100F - boss.getHealth()));
+		check(helper, Math.abs(3100F - boss.getHealth() - 6F) < 0.01F, "(10 + 2 x 1) / 2 in the chest, lost " + (3100F - boss.getHealth()));
 		endRaid(helper);
 		helper.succeed();
 	}
@@ -1163,25 +1163,38 @@ public class RaidGameTests {
 		helper.succeed();
 	}
 
-	/** 뒤에서 쏜 화살은 등, 범위 스킬은 어디서 써도 그대로 */
+	/** 화살은 맞은 부위의 배율에 더해 약점(등·드러난 핵)이 아니면 절반. 부위를 못 찾아도 절반이고, 범위 스킬은 그대로 */
 	@GameTest
-	public void arrowsHitThePartAndAreasDoNot(GameTestHelper helper) {
+	public void arrowsHurtOnlyTheWeakPoints(GameTestHelper helper) {
 		List<ServerPlayer> players = fightRaid(helper, 1);
 		ServerPlayer hunter = players.get(1);
+		record Case(String name, int stage, Vec3 at, Vec3 way, float lost) {
+		}
+		Vec3 north = new Vec3(0, 0, -2);
+		for (Case c : List.of(
+				new Case("back", 0, new Vec3(0, 7, -1.95), new Vec3(0, 0, 2), 13F),
+				new Case("core", 2, new Vec3(0, 6.2, 1.95), north, 15F),
+				new Case("covered core", 0, new Vec3(0, 6.2, 1.95), north, 5F),
+				new Case("chest", 0, new Vec3(0, 7, 1.95), north, 5F),
+				new Case("head", 0, new Vec3(0, 9.2, 3), north, 6F),
+				new Case("leg", 0, new Vec3(1.6, 1.62, 3), north, 4F),
+				new Case("arm", 0, new Vec3(3.4, 4.5, 3), north, 3F),
+				new Case("no part", 0, new Vec3(0, 30, 0), new Vec3(0, 2, 0), 5F))) {
+			ServerPlayer boss = standingGiant(helper, players, c.stage());
+			tickRaid(helper, 1);
+			boss.removeAttached(BossBody.ACTION);
+			boss.setAttached(BossBody.STAGE, c.stage());
+			aim(hunter, boss, new Vec3(0, 6, 8), new Vec3(0, 7, 0));
+			var arrow = new net.minecraft.world.entity.projectile.arrow.Arrow(boss.level(), hunter,
+					new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ARROW), null);
+			arrow.setPos(boss.position().add(c.at()));
+			arrow.setDeltaMovement(c.way());
+			float lost = lost(helper, boss, hunter.damageSources().arrow(arrow, hunter));
+			check(helper, lost == c.lost(), "arrow, " + c.name() + ": 10 -> " + c.lost() + ", got " + lost);
+		}
 		ServerPlayer boss = standingGiant(helper, players, 0);
-		aim(hunter, boss, new Vec3(0, 6, -8), new Vec3(0, 7, 0));
-		var arrow = new net.minecraft.world.entity.projectile.arrow.Arrow(boss.level(), hunter,
-				new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ARROW), null);
-		arrow.setPos(boss.position().add(0, 7, -1.95));
-		arrow.setDeltaMovement(0, 0, 2);
-		float lost = lost(helper, boss, hunter.damageSources().arrow(arrow, hunter));
-		check(helper, lost == 13F, "arrow in the back, got " + lost);
-		arrow.setPos(boss.position().add(0, 7, 1.95));
-		arrow.setDeltaMovement(0, 0, -2);
-		lost = lost(helper, boss, hunter.damageSources().arrow(arrow, hunter));
-		check(helper, lost == 10F, "arrow in the chest, got " + lost);
-		lost = lost(helper, boss, hunter.damageSources().indirectMagic(hunter, hunter));
-		check(helper, lost == 10F, "magic from behind, got " + lost);
+		float magic = lost(helper, boss, hunter.damageSources().indirectMagic(hunter, hunter));
+		check(helper, magic == 10F, "magic, got " + magic);
 		endRaid(helper);
 		helper.succeed();
 	}
