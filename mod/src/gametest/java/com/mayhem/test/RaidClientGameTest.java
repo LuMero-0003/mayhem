@@ -25,7 +25,6 @@ public class RaidClientGameTest implements FabricClientGameTest {
 			showArena(context, world);
 			raid(context, world);
 			hunter(context, world);
-			dragon(context, world);
 			wholeRound(context, world);
 		}
 	}
@@ -193,7 +192,8 @@ public class RaidClientGameTest implements FabricClientGameTest {
 			context.waitForScreen(com.mayhem.client.screen.BossDetailScreen.class);
 			context.waitTicks(2);
 			if (i == 0) {
-				context.takeScreenshot(TestScreenshotOptions.of("raid_boss_detail"));
+				var shot = context.takeScreenshot(TestScreenshotOptions.of("raid_boss_detail"));
+				require(orange(shot) > 0, "the giant has a third phase");
 			}
 			context.getInput().pressKey(com.mayhem.client.AugmentKeys.STATUS);
 			context.waitTicks(3);
@@ -586,73 +586,22 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		});
 	}
 
-	/** 드래곤이 된 화면: 돌격이 기둥을 통과하고, 비행하는 동안 카메라는 전장 가운데에 머문다 */
-	static void dragon(ClientGameTestContext context, TestSingleplayerContext world) {
-		var d = com.mayhem.raid.RaidSettings.DEFAULT;
-		world.getServer().runOnServer(s -> {
-			s.getCommands().performPrefixedCommand(s.createCommandSourceStack(), "mayhem bot add Hunter");
-			com.mayhem.game.GameState.get(s).setBossRaid(true);
-			com.mayhem.raid.RaidState raid = com.mayhem.raid.RaidState.get(s);
-			raid.setSettings(new com.mayhem.raid.RaidSettings(d.pickSeconds(), 5, d.fightSeconds(), d.collapseSeconds(), d.lives(),
-					d.respawnSeconds(), d.startTokens(), d.startFragments(), d.healthPercent(), d.damagePercent()));
-			raid.setChosenBoss(java.util.Optional.of(s.getPlayerList().getPlayers().getFirst().getUUID()));
-			require(com.mayhem.command.MayhemCommand.doStartGame(s), "raid starts");
-		});
-		context.waitForScreen(com.mayhem.client.screen.BossPickScreen.class);
-		choose(context, "ender_dragon");
-		botJob(context, world);
-		phase(context, world, com.mayhem.raid.RaidPhase.FIGHT);
-		context.waitFor(mc -> com.mayhem.client.raid.TopView.active(), 200);
-		var centre = world.getServer().computeOnServer(com.mayhem.raid.BossRaid::centre);
-		// 기둥(11, -11)의 바로 앞에서 화면 위쪽으로
-		world.getServer().runOnServer(s -> {
-			var me = s.getPlayerList().getPlayers().getFirst();
-			me.teleportTo(me.level(), centre.x + 11, centre.y, centre.z, Set.of(), 180F, 0F, true);
-		});
-		context.getInput().setCursorPos(960, 200);
-		context.waitTicks(10);
-		context.takeScreenshot(TestScreenshotOptions.of("raid_dragon"));
-		context.getInput().pressKey(com.mayhem.client.AugmentKeys.ACTIVE[1]);
-		context.waitTicks(52);
-		var rushed = context.computeOnClient(mc -> mc.player.position());
-		require(Math.abs(rushed.x - centre.x - 11) < 1 && Math.abs(rushed.z - centre.z + 28) < 1 && Math.abs(rushed.y - centre.y) < 0.6,
-				"rushes through the pillar on its own client, " + rushed.subtract(centre));
-		together(context, world, "after the rush");
-		context.getInput().setCursorPos(960, 540);
-		context.waitTicks(3);
-		context.getInput().pressKey(options -> options.keyJump);
-		context.waitTicks(40);
-		var above = context.computeOnClient(mc -> mc.gameRenderer.mainCamera().position());
-		require(Math.abs(above.x - centre.x) < 0.5 && !context.computeOnClient(mc -> com.mayhem.client.raid.BossRenderer.shown(mc.player)),
-				"looks at the middle of the arena, unseen, " + above.subtract(centre));
-		context.takeScreenshot(TestScreenshotOptions.of("raid_dragon_lane"));
-		require(!hittable(world), "skills miss it in the sky");
-		context.waitFor(mc -> com.mayhem.client.raid.BossRenderer.shown(mc.player), 30);
-		context.waitTicks(6);
-		context.takeScreenshot(TestScreenshotOptions.of("raid_dragon_pass"));
-		require(hittable(world), "skills hit it while it passes");
-		require(context.computeOnClient(mc -> mc.gameRenderer.mainCamera().position()).distanceTo(above) < 1, "the camera stays while it passes");
-		context.waitFor(mc -> !com.mayhem.raid.BossFlight.flying(mc.player), 200);
-		context.waitTicks(15);
-		together(context, world, "after landing");
-		require(context.computeOnClient(mc -> Math.abs(mc.player.getY() - centre.y)) < 0.6, "on the ground");
-		world.getServer().runOnServer(s -> {
-			com.mayhem.command.MayhemCommand.resetGame(s);
-			com.mayhem.raid.RaidState.get(s).setSettings(d);
-			com.mayhem.game.GameState.get(s).setBossRaid(false);
-			s.getCommands().performPrefixedCommand(s.createCommandSourceStack(), "mayhem bot remove Hunter");
-		});
-		context.waitFor(mc -> !com.mayhem.client.raid.TopView.boss() && mc.player.getScale() == 1, 100);
-	}
-
-	private static boolean hittable(TestSingleplayerContext world) {
-		return world.getServer().computeOnServer(s -> com.mayhem.combat.Targets.canHit(s.getPlayerList().getPlayerByName("Hunter"), s.getPlayerList().getPlayers().getFirst()));
-	}
-
-	private static void together(ClientGameTestContext context, TestSingleplayerContext world, String when) {
-		var client = context.computeOnClient(mc -> mc.player.position());
-		var server = world.getServer().computeOnServer(s -> s.getPlayerList().getPlayers().getFirst().position());
-		require(client.distanceTo(server) < 1, "server and client agree " + when + ", " + server + " and " + client);
+	/** 셋째 페이즈의 색으로 칠한 점의 수 */
+	static long orange(java.nio.file.Path screenshot) {
+		try {
+			var image = javax.imageio.ImageIO.read(screenshot.toFile());
+			long count = 0;
+			for (int y = 0; y < image.getHeight(); y++) {
+				for (int x = 0; x < image.getWidth(); x++) {
+					if ((image.getRGB(x, y) & 0xFFFFFF) == 0xFF8A4A) {
+						count++;
+					}
+				}
+			}
+			return count;
+		} catch (java.io.IOException e) {
+			throw new java.io.UncheckedIOException(e);
+		}
 	}
 
 	/** 지팡이: 모았다가 놓으면 미사일이 날아가 블록에서 터진다. 놓은 블록만 철 도구로 캐지고 맵 블록은 금도 가지 않는다 */
@@ -694,7 +643,7 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		choose(context, "siege_giant");
 	}
 
-	private static void choose(ClientGameTestContext context, String boss) {
+	static void choose(ClientGameTestContext context, String boss) {
 		context.runOnClient(mc -> mc.gui.screen().children().stream()
 				.filter(child -> child instanceof net.minecraft.client.gui.components.AbstractButton button && button.getMessage().getString().equals("Choose"))
 				.map(net.minecraft.client.gui.components.AbstractButton.class::cast)
@@ -796,7 +745,7 @@ public class RaidClientGameTest implements FabricClientGameTest {
 	}
 
 	/** 봇 토벌자가 직업을 고르고 전장으로 */
-	private static void botJob(ClientGameTestContext context, TestSingleplayerContext world) {
+	static void botJob(ClientGameTestContext context, TestSingleplayerContext world) {
 		phase(context, world, com.mayhem.raid.RaidPhase.JOBS);
 		world.getServer().runOnServer(s -> {
 			ServerPlayer hunter = s.getPlayerList().getPlayerByName("Hunter");
@@ -942,7 +891,7 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		require(before.distanceTo(after) < 0.05, what + " boss moved from " + before + " to " + after);
 	}
 
-	private static void phase(ClientGameTestContext context, TestSingleplayerContext world, com.mayhem.raid.RaidPhase phase) {
+	static void phase(ClientGameTestContext context, TestSingleplayerContext world, com.mayhem.raid.RaidPhase phase) {
 		for (int i = 0; i < 200; i++) {
 			if (world.getServer().computeOnServer(s -> com.mayhem.raid.RaidState.get(s).phase() == phase)) {
 				return;

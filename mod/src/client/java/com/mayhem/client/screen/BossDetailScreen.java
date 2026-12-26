@@ -23,8 +23,8 @@ public class BossDetailScreen extends RaidStageScreen {
 	private static final int W = 612;
 	private static final int H = 332;
 	private static final int ROW = 0xFF1B2029;
-	private static final int PHASE_2 = 0xFF3FE08C;
-	private static final int PHASE_3 = 0xFFFF8A4A;
+	/** 둘째 페이즈, 셋째 페이즈 */
+	private static final int[] PHASES = {0xFF3FE08C, 0xFFFF8A4A};
 	private static final int BRONZE = 0xFF8A8171;
 	private static final int BRONZE_DARK = 0xFF3A352D;
 
@@ -95,14 +95,14 @@ public class BossDetailScreen extends RaidStageScreen {
 		g.pose().pushMatrix();
 		g.pose().translate(x, Y + 25);
 		g.pose().scale(scale, scale);
-		skill(g, detail.basic(), minecraft.options.keyAttack.getTranslatedKeyMessage(), detail.basicTicks(), 0);
+		skill(g, detail, detail.basic(), minecraft.options.keyAttack.getTranslatedKeyMessage(), detail.basicTicks(), 0);
 		for (int i = 0; i < actives.size(); i++) {
-			skill(g, actives.get(i).id(), RaidHud.key(i), actives.get(i).cooldown(), (i + 1) * 59);
+			skill(g, detail, actives.get(i).id(), RaidHud.key(i), actives.get(i).cooldown(), (i + 1) * 59);
 		}
 		g.pose().popMatrix();
 	}
 
-	private void skill(GuiGraphicsExtractor g, String id, Component key, int ticks, int y) {
+	private void skill(GuiGraphicsExtractor g, BossDetailPayload detail, String id, Component key, int ticks, int y) {
 		int width = 238;
 		g.fill(0, y, width, y + 55, ROW);
 		MayhemUi.bevel(g, 0, y, width, 55, 0x20FFFFFF, 0x80000000);
@@ -117,13 +117,16 @@ public class BossDetailScreen extends RaidStageScreen {
 		RaidCards.text(g, key, 54 + nameWidth, y + 6, MayhemUi.GOLD, 60);
 		RaidCards.text(g, Component.translatable("mayhem.raid.detail.seconds", seconds(ticks)), width - 6, y + 6, MayhemUi.ACCENT, 1, 2, 40);
 		RaidCards.paragraph(g, Component.translatable("boss.skill." + id + ".desc"), 45, y + 18, width - 50, 10, MayhemUi.TEXT_DIM, 2);
-		upgrade(g, "boss.skill." + id + ".phase2", 45, y + 42, PHASE_2);
-		upgrade(g, "boss.skill." + id + ".phase3", 140, y + 42, PHASE_3);
+		// 페이즈가 하나만 더 있으면 그 칸을 넓게 쓴다
+		int phases = Math.min(PHASES.length, detail.phases().size());
+		for (int i = 0; i < phases; i++) {
+			upgrade(g, "boss.skill." + id + ".phase" + (i + 2), 45 + i * 95, y + 42, PHASES[i], phases == 1 ? 181 : 86);
+		}
 	}
 
-	private static void upgrade(GuiGraphicsExtractor g, String key, int x, int y, int color) {
+	private static void upgrade(GuiGraphicsExtractor g, String key, int x, int y, int color, int width) {
 		g.fill(x, y, x + 4, y + 8, color);
-		RaidCards.text(g, Component.translatable(key), x + 7, y, color, 86);
+		RaidCards.text(g, Component.translatable(key), x + 7, y, color, width);
 	}
 
 	private static String seconds(int ticks) {
@@ -147,6 +150,10 @@ public class BossDetailScreen extends RaidStageScreen {
 			taken(g, Component.translatable("mayhem.raid.detail.cold"), detail.cold(), x, y, width);
 			y += 17;
 		}
+		if (detail.water() != 1) {
+			taken(g, Component.translatable("mayhem.raid.detail.water"), detail.water(), x, y, width);
+			y += 17;
+		}
 		if (detail.projectiles() != 1) {
 			MutableComponent weak = Component.empty();
 			for (int i = 0; i < detail.weak().size(); i++) {
@@ -163,8 +170,10 @@ public class BossDetailScreen extends RaidStageScreen {
 		y += 21;
 		g.text(font, Component.translatable("mayhem.raid.detail.phases"), x, y, MayhemUi.GOLD);
 		y += 12;
-		y = note(g, Component.translatable("mayhem.raid.detail.phase2"), Component.translatable("mayhem.raid.detail.phase2.desc"), x, y, width, PHASE_2);
-		y = note(g, Component.translatable("mayhem.raid.detail.phase3"), Component.translatable(key + ".phase3"), x, y, width, PHASE_3);
+		for (int i = 0; i < Math.min(PHASES.length, detail.phases().size()); i++) {
+			y = note(g, Component.translatable("mayhem.raid.detail.phase", Math.round(detail.phases().get(i) * 100)),
+					Component.translatable(key + ".phase" + (i + 2)), x, y, width, PHASES[i]);
+		}
 		g.text(font, Component.translatable(key + ".trait"), x, y + 3, MayhemUi.GOLD);
 		y = RaidCards.paragraph(g, Component.translatable(key + ".trait.desc"), x, y + 15, width, 10, MayhemUi.TEXT_DIM, 3) + 3;
 		Component warning = Component.translatable(key + ".warning");

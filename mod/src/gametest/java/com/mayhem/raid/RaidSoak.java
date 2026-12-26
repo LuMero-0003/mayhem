@@ -60,6 +60,8 @@ public final class RaidSoak implements ModInitializer {
 	private static final boolean QUICK = Boolean.getBoolean("mayhem.raidSoak.quick");
 	/** 보스전 기본 설정 그대로, 나가는 사람 없이(전투 흐름을 볼 때) */
 	private static final boolean NORMAL = Boolean.getBoolean("mayhem.raidSoak.normal");
+	/** 싸울 보스 */
+	private static final String BOSS = System.getProperty("mayhem.raidSoak.boss", "siege_giant");
 	private static final int REAL_ROUNDS = Integer.getInteger("mayhem.raidSoak.real", 1);
 
 	/** 단계별 tick 시간(ms) */
@@ -185,7 +187,7 @@ public final class RaidSoak implements ModInitializer {
 		}
 		switch (phase) {
 			case NONE -> finish(server);
-			case PICK -> RaidTeams.boss(server).ifPresent(boss -> BossRaid.pickBoss(boss, BossRaid.offered().getFirst()));
+			case PICK -> RaidTeams.boss(server).ifPresent(boss -> BossRaid.pickBoss(boss, Mayhem.id(BOSS)));
 			case SEAL -> sealTicks++;
 			case FIGHT, COLLAPSE -> {
 				fightTicks++;

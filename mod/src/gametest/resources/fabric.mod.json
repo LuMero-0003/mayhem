@@ -13,6 +13,7 @@
 			"com.mayhem.test.WorldReopenClientGameTest",
 			"com.mayhem.test.VersionCheckClientGameTest",
 			"com.mayhem.test.RaidClientGameTest",
+			"com.mayhem.test.DragonClientGameTest",
 			"com.mayhem.test.PartyHudClientGameTest"
 		],
 		"fabric-gametest": [

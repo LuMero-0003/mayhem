@@ -625,7 +625,8 @@ public class DragonGameTests {
 	public void reflectedArrowHurtsHalf(GameTestHelper helper) {
 		List<ServerPlayer> players = fightRaid(helper, 1, DRAGON);
 		ServerPlayer boss = ready(players.getFirst());
-		boss.getAttribute(ModAttributes.CRIT_CHANCE).setBaseValue(-1);
+		// 활에는 늘 치명타 확률이 붙어 있으므로 확률이 아니라 배율을 없앤다
+		boss.getAttribute(ModAttributes.CRIT_DAMAGE).setBaseValue(1);
 		Arrow arrow = arrowAt(boss, players.get(1));
 		arrow.setOwner(boss);
 		LivingEntity target = target(boss, 0, 14);
