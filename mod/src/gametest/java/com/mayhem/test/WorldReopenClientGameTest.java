@@ -18,7 +18,7 @@ public class WorldReopenClientGameTest implements FabricClientGameTest {
 	@Override
 	public void runTest(ClientGameTestContext context) {
 		try (TestSingleplayerContext world = context.worldBuilder().create()) {
-			context.waitTicks(200);
+			context.waitTicks(40);
 			boolean inCombat = world.getServer().computeOnServer(s -> {
 				var player = s.getPlayerList().getPlayers().getFirst();
 				CombatTracker.mark(player);

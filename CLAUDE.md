@@ -371,6 +371,7 @@ cd mod
 .\gradlew.bat runClientGameTest  # 클라이언트 GameTest(키 입력·화면·후처리 자동 검증, 스크린샷: build/run/clientGameTest/screenshots). 데디케이티드 서버 테스트용 EULA 동의는 사용자 허락(2026-12-11)으로 `build.gradle` `eula = true`. 창 1920×1080(build.gradle 시작 인자)·GUI 배율 3. 실행 중 resizeWindow는 VK_ERROR_DEVICE_LOST로 멈추므로 쓰지 않는다
 ```
 
+- 클라이언트 GameTest는 게임을 실제 속도로 돌리므로 짧게 유지한다(2026-12-26). 동작을 검사하는 단계만 남기고, 모양만 찍는 스크린샷 단계는 새 모델·이펙트를 다듬을 때 임시로 넣었다가 끝나면 뺀다. 같은 상황(보스전 한 판, 컷씬)을 다시 만들지 말고 이미 도는 판에 검사를 더한다.
 - `compileJava` 실패 상태로 작업 완료를 선언하지 않는다.
 - 클라이언트 전용 코드 누수는 `runServer` 기동 시 `ClassNotFoundException`/`NoClassDefFoundError`로 드러난다. 사이드 관련 변경 후에는 반드시 확인한다.
 - 셰이더/post_effect JSON 오류는 컴파일로 잡히지 않는다. `runClient` 로그의 리소스 로드 에러를 확인한다.
