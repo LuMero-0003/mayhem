@@ -58,6 +58,8 @@ public final class RaidSoak implements ModInitializer {
 	private static final int ROUNDS = Integer.getInteger("mayhem.raidSoak.rounds", 3);
 	/** 이 판까지는 실제 속도, 그 뒤는 tick sprint */
 	private static final boolean QUICK = Boolean.getBoolean("mayhem.raidSoak.quick");
+	/** 보스전 기본 설정 그대로, 나가는 사람 없이(전투 흐름을 볼 때) */
+	private static final boolean NORMAL = Boolean.getBoolean("mayhem.raidSoak.normal");
 	private static final int REAL_ROUNDS = Integer.getInteger("mayhem.raidSoak.real", 1);
 
 	/** 단계별 tick 시간(ms) */
@@ -203,6 +205,9 @@ public final class RaidSoak implements ModInitializer {
 	 * 봇은 사람보다 훨씬 약하다. 모든 페이즈와 붕괴를 거치도록 보스를 약하게, 목숨은 많게 한다. 셋째 판마다 보스를 튼튼하게 해 붕괴까지 간다.
 	 */
 	private static RaidSettings settings(int round) {
+		if (NORMAL) {
+			return RaidSettings.DEFAULT;
+		}
 		if (QUICK) {
 			return new RaidSettings(30, 300, 10, 5, 1, 0, 7, 5, 200, 100);
 		}
@@ -235,6 +240,9 @@ public final class RaidSoak implements ModInitializer {
 
 	/** 둘째 판: 토벌자가 나갔다 20초 뒤에, 보스가 나갔다 10초 뒤에 돌아온다. 셋째 판: 토벌자 한 명이 돌아오지 않아 탈락 */
 	private void leaveAndReturn(MinecraftServer server) {
+		if (NORMAL) {
+			return;
+		}
 		Bot hunter = bots.stream().filter(b -> !RaidTeams.isBoss(server, b.id())).findFirst().orElseThrow();
 		Bot boss = bots.stream().filter(b -> RaidTeams.isBoss(server, b.id())).findFirst().orElseThrow();
 		if (round == 2) {

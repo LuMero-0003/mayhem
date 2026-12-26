@@ -27,6 +27,7 @@
 - 서버 권위: 클라이언트는 조준 지점과 누름만 보낸다.
 - 보스의 모든 공격은 예고가 먼저 뜬다. 보이는 범위가 곧 판정이다.
 - 시간은 보스전 tick(`BossInput.now()`)으로 세고 static 컬렉션은 `ServerMemory`로 만든다. 판이 끝나면 `forget()`에서 비운다.
+- 드래곤의 기본 공격과 스킬은 놓은 블록을 부수지 않는다. 종말의 비행의 폭풍(`Arena.sweep`)만 부순다.
 - 블록을 놓는 코드는 `Arena.canPlace`를, 피해는 `AugmentDamage.dealAs`(고정 피해만 `FixedDamage`)를 쓴다.
 - `RecordCodecBuilder.group`은 16칸이 한도이고 `BossDefinition`은 이미 16칸이다. 새 값은 `MapCodec` 묶음으로 넣는다(JSON은 평평하게 유지).
 - 커밋 메시지는 영어, 끝에 `Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>`. `design/augments.json`과 `design/music/`은 커밋하지 않는다.
@@ -37,7 +38,7 @@
 1. 비행 중 보스의 접속이 끊겼다 돌아옴 → 전장 바닥에 보이는 상태로 서고, 쌓인 장판은 3초 뒤 사라진다. (Task 10)
 2. 수정이 깨지는 1% 피해로 보스가 죽음 → 보통의 처치처럼 토벌대가 이긴다. (Task 9)
 3. 비행 동안 토벌자가 모두 부활 대기 중 → 멈추지 않고 전장 가운데를 가로지른다. (Task 10)
-4. 돌격이나 급강하가 기둥 안에서 끝남 → 가까운 빈자리에 선다. (Task 8, 10)
+4. 돌격이나 급강하가 기둥이나 놓은 블록 안에서 끝남 → 가까운 빈자리에 선다. (Task 8, 10)
 5. 붕괴로 바닥이 사라져 수정이 모두 없어짐 → 추락하지 않는다. (Task 9)
 
 ## 파일 구조
@@ -432,10 +433,10 @@ public void twoHeadsLeaveAGap(GameTestHelper helper) {
 	helper.succeed();
 }
 ```
-추가: `breathStopsAtWalls`(두 칸 벽 뒤 표적은 피해 0, 벽은 그대로 서 있고 장판도 벽 뒤에 없음), `inhalingHeadTakesDouble`(숨 머금기 중 머리 배율 2, 브레스가 시작되면 1.5), `breathMovesAtHalfSpeed`(머금는 동안 속도 0, 뿜는 동안 절반, 방향은 그대로), `idleClawStartsOver`(60 tick 쉬면 다시 첫 할퀴기), `breathDoesNotDisableShields`.
+추가: `breathStopsAtWalls`(두 칸 벽 뒤 표적은 피해 0, 벽은 그대로 서 있고 장판도 벽 뒤에 없음), `inhalingHeadTakesDouble`(숨 머금기 중 머리 배율 2, 브레스가 시작되면 1.5), `breathMovesAtHalfSpeed`(머금는 동안 속도 0, 뿜는 동안 절반, 방향은 그대로), `idleClawStartsOver`(60 tick 쉬면 다시 첫 할퀴기), `breathDoesNotDisableShields`, `clawsLeavePlacedBlocks`(범위 안의 조약돌이 그대로이고 그 뒤 표적은 8을 받음).
 
 - [ ] **Step 2: 실패 확인** — Expected: 피해 0이라 실패.
-- [ ] **Step 3: 구현.** 할퀴기는 토벌대가 놓은 블록을 부순다(파성거인의 `breakPlaced`를 `Arena.breakPlaced(ServerPlayer, Telegraph)`로 옮겨 부순 개수를 돌려주고, 갑옷 쌓기는 파성거인에 남긴다). 브레스는 `BossSkills.start(boss, true, …)` 작업으로 뿜으며 매 타격의 자리는 지금 몸 위치 기준이다. 장판은 브레스가 끝나는 순간 그 자리에 남긴다(두 갈래면 두 장). 방패 무력화는 피해 이름이 브레스면 건너뛴다.
+- [ ] **Step 3: 구현.** 할퀴기와 브레스는 놓은 블록을 부수지 않는다. 브레스는 `BossSkills.start(boss, true, …)` 작업으로 뿜으며 매 타격의 자리는 지금 몸 위치 기준이다. 장판은 브레스가 끝나는 순간 그 자리에 남긴다(두 갈래면 두 장). 방패 무력화는 피해 이름이 브레스면 건너뛴다.
 - [ ] **Step 4: 통과 확인** — Expected: 전부 통과.
 - [ ] **Step 5: 커밋** — `Ender Dragon: claws and breath`
 
@@ -446,7 +447,7 @@ public void twoHeadsLeaveAGap(GameTestHelper helper) {
 **Interfaces:**
 - Produces: 투사체 태그 `EnderDragon.REFLECTED = "mayhem_reflected"`(피해 절반), `static boolean EnderDragon.reflecting()`
 
-값: 예고 22 tick, 제자리. 안쪽 10 → 13칸 피해 10, `BossGuard.push(대상, 보스, 1.4, 0.7)`, 2페이즈는 1.6·0.8. 2페이즈 바깥 고리 13~18칸 피해 5, 0.8·0.4. 놓은 블록도 부순다.
+값: 예고 22 tick, 제자리. 안쪽 10 → 13칸 피해 10, `BossGuard.push(대상, 보스, 1.4, 0.7)`, 2페이즈는 1.6·0.8. 2페이즈 바깥 고리 13~18칸 피해 5, 0.8·0.4. 놓은 블록은 그대로 둔다.
 
 - [ ] **Step 1: 실패하는 테스트 작성**
 
@@ -474,7 +475,7 @@ public void wingbeatReflectsForHalfASecond(GameTestHelper helper) {
 	helper.succeed();
 }
 ```
-`arrowAt`는 보스 앞 +z 12칸에서 보스 쪽으로 날아오는 토벌자의 화살이다. 추가: `wingbeatRanges`(1페이즈 9칸 10 / 12칸 0, 2페이즈 12칸 10 / 16칸 5 / 19칸 0), `reflectedArrowHurtsHalf`(같은 화살을 토벌자에게 맞혀 태그가 있으면 절반), `firstPhaseDoesNotReflect`.
+`arrowAt`는 보스 앞 +z 12칸에서 보스 쪽으로 날아오는 토벌자의 화살이다. 추가: `wingbeatRanges`(1페이즈 9칸 10 / 12칸 0, 2페이즈 12칸 10 / 16칸 5 / 19칸 0), `reflectedArrowHurtsHalf`(같은 화살을 토벌자에게 맞혀 태그가 있으면 절반), `firstPhaseDoesNotReflect`, `wingbeatLeavesPlacedBlocks`.
 
 - [ ] **Step 2: 실패 확인** — Expected: 화살 방향이 그대로라 실패.
 - [ ] **Step 3: 구현.** 되돌리기는 `DefenseSkills.returnToSender(boss)`와 같은 규칙(삼지창처럼 주인을 지키는 투사체는 방향만)으로 하고, 같은 투사체는 한 번만 되돌린다.
@@ -487,7 +488,7 @@ public void wingbeatReflectsForHalfASecond(GameTestHelper helper) {
 **Interfaces:**
 - Produces:
   - `static boolean BossBody.phasing(Player player)` — 지금 동작이 돌격이거나 비행 중이면 참. 양쪽 사이드에서 `Player.tick`이 `noPhysics`를 정한 직후 참으로 만든다(26.4 서버의 이동 검사는 `noPhysics`를 존중함을 확인했다)
-  - `static Vec3 EnderDragon.landing(ServerPlayer boss, Vec3 to)` — 몸이 들어가는 가장 가까운 바닥. 맵 가장자리 안쪽
+  - `static Vec3 EnderDragon.landing(ServerPlayer boss, Vec3 to)` — 몸이 들어가는 가장 가까운 바닥(기둥과 놓은 블록을 피함). 맵 가장자리 안쪽
 
 값: 예고 24 → 18 tick, 28칸을 18 → 13 tick에. 폭 8. 피해 12 → 15, 두 번째 9와 14칸 7 tick. 옆으로 `push` 1.6·0.4(2페이즈 1.85·0.45). 2페이즈 첫 돌격 뒤 100 tick 동안 `BossInput.again`.
 
@@ -510,7 +511,7 @@ public void rushPassesThroughPillars(GameTestHelper helper) {
 	helper.succeed();
 }
 ```
-`inFrontOfPillar`는 보스를 바깥 기둥에서 -z 쪽 10칸에 세우고 기둥 가운데를 돌려준다. 추가: `rushEndsBesideThePillar`(거리 28칸째가 기둥 안이 되게 세우면 `landing`이 기둥 밖 바닥), `secondRushIsHalfAsLong`(2페이즈 첫 번째 28칸 피해 15, 5초 안 두 번째 14칸 피해 9, 세 번째는 쿨타임), `rushBreaksPlacedBlocks`, `rushPushesSideways`.
+`inFrontOfPillar`는 보스를 바깥 기둥에서 -z 쪽 10칸에 세우고 기둥 가운데를 돌려준다. 추가: `rushEndsBesideThePillar`(거리 28칸째가 기둥 안이 되게 세우면 `landing`이 기둥 밖 바닥), `secondRushIsHalfAsLong`(2페이즈 첫 번째 28칸 피해 15, 5초 안 두 번째 14칸 피해 9, 세 번째는 쿨타임), `rushPassesPlacedBlocks`(두 칸 벽을 지나 28칸을 다 가고 벽은 그대로, 벽 안에서 끝나게 세우면 옆 바닥), `rushPushesSideways`.
 
 - [ ] **Step 2: 실패 확인**, **Step 3: 구현.** 이동은 파성거인의 돌진처럼 속도 패킷 + 끝에서 자리 맞춤. 높이는 시작한 바닥에서 도착 바닥까지 곧게 잇는다.
 - [ ] **Step 4: 통과 확인**, **Step 5: 커밋** — `Ender Dragon: rush through structures`
@@ -563,24 +564,25 @@ public void crystalsStayUntilBroken(GameTestHelper helper) {
 - `crystalBeamsHurtOnce` — 2페이즈 세 개, 1초 전에는 피해 0, 그 뒤 10 tick에 3, 하나를 깨면 그 광선만 끊김.
 - `lastCrystalCanWin` — 보스 체력을 최대의 0.5%로 두고 깨면 토벌대 승리(Review Focus 2).
 - `collapsedCrystalsDoNotTopple` — 붕괴로 바닥이 사라지면 수정이 없어지고 추락·피해 없음, 붕괴 단계 회복 0(Review Focus 5).
-- `crystalsLandOnTheFloor` — 커서가 기둥 위·맵 밖이면 가까운 바닥.
+- `crystalsLandOnTheFloor` — 커서가 기둥 위·놓은 블록 위·맵 밖이면 가까운 바닥. 놓은 블록은 그대로.
 
 - [ ] **Step 2: 실패 확인**, **Step 3: 구현.** 임시 모습은 바닐라 아이템 모델 `minecraft:end_crystal`을 크게 그리고 광선은 보라색 가산 띠.
 - [ ] **Step 4: 통과 확인**, **Step 5: 커밋** — `Ender Dragon: End crystals`
 
 ### Task 10: 종말의 비행
 
-**Files:** Create `raid/BossFlight.java`, `raid/boss/FlightOfTheEnd.java` / Modify `raid/BossBody.java`, `raid/BossGuard.java`, `raid/BossParts.java`, `raid/boss/EndCrystals.java`, `client/raid/TopView.java`, `client/raid/BossRenderers.java`, `network`(기존 첨부 동기화만 사용) / Test `DragonGameTests.java`, `RaidClientGameTest.java`
+**Files:** Create `raid/BossFlight.java`, `raid/boss/FlightOfTheEnd.java` / Modify `raid/Arena.java`, `raid/BossBody.java`, `raid/BossGuard.java`, `raid/BossParts.java`, `raid/boss/EndCrystals.java`, `client/raid/TopView.java`, `client/raid/BossRenderers.java`, `network`(기존 첨부 동기화만 사용) / Test `DragonGameTests.java`, `RaidClientGameTest.java`
 
 **Interfaces:**
 - Consumes: `Telegraph.Cover.SHADOW`, `BreathPatches.hold·release`, `EnderDragon.landing`, `BossBody.phasing`
 - Produces: 모두에게 동기화되는 첨부 `BossFlight.STATE` = `record BossFlight(Vec3 focus, boolean hidden)`
   - 있으면: 뚫고 지나감, 페이즈 전환과 추락은 착지할 때까지 미룸, 탑뷰 카메라는 `focus`(시전한 순간의 전장 가운데)를 본다
+  - `static int Arena.sweep(int slot, Vec3 from, double inner, double outer)` — `from`에서 수평 거리 `inner` 이상 `outer` 미만인 칸의 놓은 블록을 아이템 없이 지우고 개수를 돌려준다. `isProtected`이거나 부술 수 없는 블록(배리어)은 건너뛴다. 파성거인의 `breakPlaced`와 달리 얇은 블록(덫·지뢰)과 액체도 지우고, 지뢰는 터뜨리지 않는다. 높이는 맵 바닥부터 `build_height`까지
   - `hidden`이면: 그리지 않고, 조준·투사체·범위에 맞지 않고, 피해를 받지 않는다
 
 | 순서 | tick |
 |---|---|
-| 도약 뒤 `hidden` | 20 |
+| 도약 뒤 `hidden`. 그동안 폭풍이 시전 자리에서 맵 끝까지 퍼지며(tick마다 고리 하나) 놓은 블록을 지움 | 20 |
 | 비행마다: 예고 26 → 브레스가 띠를 훑음 16(그동안 보임) → 틈 8 | 50 × 3 |
 | 1페이즈: 커서에 착지 | 10 |
 | 2페이즈: 커서에 급강하 예고 24, 반경 6, 피해 14 | 24 |
@@ -610,6 +612,9 @@ public void flightPatchesVanishAfterItEnds(GameTestHelper helper) {
 }
 ```
 추가:
+- `stormClearsEveryPlacedBlock` — 보스 옆·맵 반대편 끝·`build_height`의 조약돌, 덫, 지뢰, 물이 21 tick 뒤 모두 없음. 맵 기둥과 보급 상자는 그대로, 떨어진 아이템 0, 토벌자는 피해 0이고 속도 그대로.
+- `blocksAfterTheStormStopTheBreath` — 21 tick 뒤에 놓은 두 칸 벽은 남고, 바로 뒤 3칸은 피해 0.
+- `diveLeavesPlacedBlocks` — 폭풍 뒤 급강하 자리에 놓은 블록이 그대로이고 보스는 옆 바닥에 섬.
 - `flightCrossesItsVictim` — 띠가 대상의 발밑을 지나고, 조준을 바꾸면 다음 띠의 방향이 바뀜. 브레스가 지나간 직후까지 가만히 있으면 12, 예고 중 벗어나면 0.
 - `flightPicksEveryoneOnce` — 토벌자 3명이면 세 번의 대상이 모두 다름.
 - `flightWithNobodyLeft` — 모두 부활 대기 중이어도 끝까지 진행하고 띠는 가운데를 지남(Review Focus 3).
@@ -619,7 +624,7 @@ public void flightPatchesVanishAfterItEnds(GameTestHelper helper) {
 - `leavingInTheAir` — 비행 중 접속을 끊고 돌아오면 첨부가 없고 바닥에 있으며 3초 뒤 장판 0(Review Focus 1).
 - `flightEndsWithTheRaid` — 비행 중 판이 끝나면 첨부·장판이 없고 원래 월드로 돌아감.
 
-- [ ] **Step 2: 실패 확인**, **Step 3: 서버 구현.** 비행 중 몸은 지나갈 때만 띠를 따라 높이 9칸으로 움직이고(속도 패킷) 그 밖에는 `focus` 위에 둔다. 먼 이동은 `BossRaid.teleport`. `BreathPatches.tick`은 비행 첨부가 없는데 `hold` 장판이 남아 있으면 스스로 `release`한다(끊김 대비).
+- [ ] **Step 2: 실패 확인**, **Step 3: 서버 구현.** 폭풍은 보이는 고리와 지우는 고리의 반경을 같은 식으로 계산하고, 입자는 바닥에서 바깥으로 흐르게 한다. 비행 중 몸은 지나갈 때만 띠를 따라 높이 9칸으로 움직이고(속도 패킷) 그 밖에는 `focus` 위에 둔다. 먼 이동은 `BossRaid.teleport`. `BreathPatches.tick`은 비행 첨부가 없는데 `hold` 장판이 남아 있으면 스스로 `release`한다(끊김 대비).
 - [ ] **Step 4: 클라이언트 테스트.** `RaidClientGameTest`에 드래곤 판 하나를 더해 확인한다: 비행 중 카메라가 전장 가운데에 머묾, 숨은 동안 토벌대 화면에 보스가 그려지지 않음, 지나갈 때 보임, 돌격이 실제 클라이언트에서 기둥을 통과함, 착지 뒤 서버와 클라이언트의 자리가 1칸 안. 따로 새 월드를 만들지 않고 이미 도는 서버를 쓴다.
 - [ ] **Step 5: 통과 확인** — 서버와 클라이언트 전체. Expected: 모두 통과.
 - [ ] **Step 6: 커밋** — `Ender Dragon: Flight of the End`
@@ -634,5 +639,5 @@ public void flightPatchesVanishAfterItEnds(GameTestHelper helper) {
 - [ ] **Step 4: 제외 증강 후보 목록.** 독, 기절처럼 통하지 않는 증강을 뽑아 사용자에게 보여 주고 확인받은 뒤 `excluded_augments`에 넣는다. **확인 전에는 비워 둔다.**
 - [ ] **Step 5: 내구 점검.** `RaidSoak`에 `boss=ender_dragon` 인자를 더하고 `.\gradlew.bat runRaidSoak "-Psoak=quick=true,real=0,rounds=3,boss=ender_dragon" --console=plain`. Expected: 3판 완주, `[soak]` 줄의 결전 평균 tick이 파성거인(1.2ms)의 2배 이하. 만든 월드 `run/server/raid_soak`는 끝나고 지운다.
 - [ ] **Step 6: 전체 확인** — `build`, 서버·클라이언트 전체 테스트. Expected: 모두 통과.
-- [ ] **Step 7: 문서와 커밋.** `CLAUDE.md` 보스전 항목에 페이즈·막힘·장판·고정 피해·비행 규칙을 적고, 구현하며 달라진 수치를 스펙에 맞춘다 — `Ender Dragon: details, soak run and docs`
+- [ ] **Step 7: 문서와 커밋.** `CLAUDE.md` 보스전 항목에 페이즈·막힘·장판·고정 피해·비행·폭풍 규칙을 적고, 구현하며 달라진 수치를 스펙에 맞춘다 — `Ender Dragon: details, soak run and docs`
 - [ ] **Step 8: 사용자 플레이.** `runClient`로 직접 해 보고 조작감을 확인받는다. 고칠 것이 없으면 계획 2로 넘어간다.
