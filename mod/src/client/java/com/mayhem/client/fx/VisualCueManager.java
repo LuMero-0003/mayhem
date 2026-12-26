@@ -20,9 +20,9 @@ public final class VisualCueManager {
 	/** tools/gen_post_effects.py 의 FRAMES와 같아야 한다. 1 tick에 1프레임. */
 	public static final int REVEAL_FRAMES = 16;
 
-	/** 우선순위: 충격(단발) > 증강 등장 > 버프(지속) > 상태 — CLAUDE.md §4.2 */
+	/** 우선순위: 충격(단발) > 증강 등장 > 기절 > 버프(지속) > 상태 — CLAUDE.md §4.2 */
 	enum Priority {
-		STATUS, BUFF, REVEAL, IMPACT
+		STATUS, BUFF, STUN, REVEAL, IMPACT
 	}
 
 	/**
@@ -33,6 +33,7 @@ public final class VisualCueManager {
 	}
 
 	private static final String WATER_PRISON = "water_prison";
+	private static final String STUNNED = "stunned";
 
 	private static final Map<String, CueSpec> CUES = Map.ofEntries(
 			Map.entry("dash", new CueSpec("skill/dash", 8, false, Priority.IMPACT)),
@@ -51,6 +52,7 @@ public final class VisualCueManager {
 			Map.entry("sandevistan_start", new CueSpec("skill/sandevistan_start", 10, false, Priority.IMPACT)),
 			Map.entry("sandevistan_end", new CueSpec("skill/sandevistan_end", 10, false, Priority.IMPACT)),
 			Map.entry(WATER_PRISON, new CueSpec("skill/water_prison", 8, true, Priority.BUFF)),
+			Map.entry(STUNNED, new CueSpec("skill/stunned", 8, true, Priority.STUN)),
 			Map.entry("ink", new CueSpec("skill/ink", 16, false, Priority.IMPACT)));
 
 	private static final class Running {
@@ -137,6 +139,7 @@ public final class VisualCueManager {
 
 	public static void tick() {
 		holdWaterPrison();
+		hold(STUNNED, com.mayhem.client.StunHud.remaining());
 		RUNNING.removeIf(r -> ++r.age >= r.duration);
 	}
 

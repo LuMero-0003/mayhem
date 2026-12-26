@@ -10,9 +10,11 @@
   "augment": "mayhem:blood_pact",
   "effects": [
     {
-      "type": "attribute",
-      "attribute": "minecraft:max_health",
-      "amount": 4
+      "type": "scaled_attribute",
+      "attribute": "minecraft:attack_damage",
+      "amount": 0.25,
+      "operation": "add_multiplied_total",
+      "source": "missing_health"
     }
   ],
   "kit": [

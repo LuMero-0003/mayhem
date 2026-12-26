@@ -9,7 +9,7 @@ import net.minecraft.network.codec.StreamCodec;
  *
  * @param name  동작 이름
  * @param ticks 타격까지(예고 시간). 기절은 기절 시간
- * @param rest  타격 뒤에도 제자리에 멈춰 있는 시간
+ * @param rest  타격 뒤에도 제자리에 멈춰 있는 시간. 음수면 타격보다 그만큼 먼저 풀린다(던진 바위)
  * @param start 시작한 때(gameTime)
  */
 public record BossAction(String name, int ticks, int rest, long start) {

@@ -129,7 +129,7 @@ public final class RaidNetworking {
 			});
 			return new RaidStatePayload.Me(RaidStatePayload.Role.BOSS, 0, 0, false,
 					raid.phase() == RaidPhase.PICK ? BossRaid.offered() : List.of(), BossRaid.definition(server).map(def ->
-					new RaidStatePayload.Skill(def.basic(), BossInput.basicCooldown(), def.basicInterval().get(BossBody.stage(viewer)))), skills);
+					new RaidStatePayload.Skill(def.basic(), BossInput.basicCooldown(), BossInput.basicInterval(def, viewer))), skills);
 		}
 		return raid.hunter(player) ? new RaidStatePayload.Me(RaidStatePayload.Role.HUNTER, raid.lives(player),
 				(SpectatorHold.remaining(viewer) + 19) / 20, BossRaid.isReady(player), List.of(), Optional.empty(), List.of()) : RaidStatePayload.Me.WATCHER;

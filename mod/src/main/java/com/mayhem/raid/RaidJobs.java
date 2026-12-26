@@ -14,6 +14,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.fabricmc.fabric.api.event.registry.DynamicRegistries;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
@@ -39,6 +42,16 @@ public final class RaidJobs {
 	public static final int CHOICES = 3;
 	/** 고르는 시간. 컷씬 동안은 흐르지 않고, 앞의 2초는 보스 카드를 보여 준다 */
 	public static final int PICK_TICKS = 32 * 20;
+
+	/** 토벌자가 고른 직업(모두에게 동기화: 보스 화면의 체력바) */
+	public static final AttachmentType<Identifier> JOB = AttachmentRegistry.<Identifier>builder()
+			.syncWith(Identifier.STREAM_CODEC.cast(), AttachmentSyncPredicate.all()).copyOnDeath()
+			.buildAndRegister(Mayhem.id("raid_job"));
+
+	/** 동기화하는 직업을 판의 기록에 맞춘다 */
+	static void show(ServerPlayer player) {
+		id(player).ifPresentOrElse(id -> player.setAttached(JOB, id), () -> player.removeAttached(JOB));
+	}
 
 	private static final class Offer {
 		private List<Identifier> cards;
@@ -154,6 +167,7 @@ public final class RaidJobs {
 		}
 		OFFERS.remove(player.getUUID());
 		RaidState.get(server).setJob(player.getUUID(), id);
+		show(player);
 		Mayhem.LOGGER.info("{} took the raid job {}", player.getPlainTextName(), id);
 		if (RaidState.get(server).phase().inArena()) {
 			begin(player);

@@ -9,7 +9,7 @@ import net.minecraft.world.entity.LivingEntity;
 
 /**
  * A6: 최근 전투 여부(서버 전용). 생명체에게 맞았거나 생명체를 때린 뒤 {@link #COMBAT_TICKS} 동안은 전투 중이다.
- * 전투 중에는 새 증강 후보를 열거나 고를 수 없다. 저장하지 않는다.
+ * 액티브 교체·귀환과 전투 조건 효과가 본다(증강 고르기는 2026-12-27부터 전투 중에도 된다). 저장하지 않는다.
  */
 public final class CombatTracker {
 	/** 5초(임시 값) */

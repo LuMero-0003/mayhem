@@ -557,7 +557,7 @@ public class RaidJobGameTests {
 	public void onlyTheBossGetsTheDetails(GameTestHelper helper) {
 		List<ServerPlayer> players = jobRaid(helper, 2);
 		var detail = RaidNetworking.detail(players.getFirst());
-		check(helper, detail.id().equals(Optional.of(Mayhem.id("siege_giant"))) && detail.basic().equals("giant_fist") && detail.basicTicks() == 31,
+		check(helper, detail.id().equals(Optional.of(Mayhem.id("siege_giant"))) && detail.basic().equals("giant_fist") && detail.basicTicks() == 27,
 				"basic " + detail);
 		check(helper, detail.cooldownCut() == 5, "two hunters cut 5%, got " + detail.cooldownCut());
 		check(helper, detail.parts().equals(java.util.Map.of("head", 1.2F, "core", 1.5F, "torso", 1F, "back", 1.3F, "leg", 0.8F, "arm", 0.6F))

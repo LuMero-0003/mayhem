@@ -99,6 +99,13 @@ public final class RaidSupport {
 		return BossRaid.participating(player) ? base * RADIUS_SCALE : base;
 	}
 
+	/** 허기로 저절로 회복하는 양에 곱하는 값: 회복 효과와 허기 관리가 중요해지게(2026-12-27, 임시). 허기는 그대로 닳는다 */
+	public static final float NATURAL_HEAL = 0.25F;
+
+	public static float naturalHeal(LivingEntity entity, float amount) {
+		return entity instanceof ServerPlayer player && BossRaid.participating(player) ? amount * NATURAL_HEAL : amount;
+	}
+
 	public static float value(ServerPlayer player, float normal, float raid) {
 		return BossRaid.participating(player) ? raid : normal;
 	}

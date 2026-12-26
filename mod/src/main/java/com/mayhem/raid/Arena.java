@@ -2,6 +2,7 @@ package com.mayhem.raid;
 
 import com.mayhem.Mayhem;
 import com.mayhem.ServerMemory;
+import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.Deque;
 import java.util.List;
@@ -16,6 +17,7 @@ import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
@@ -23,6 +25,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.TagKey;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.util.Util;
@@ -50,7 +53,7 @@ import org.jspecify.annotations.Nullable;
 /**
  * 전투맵 놓기·지우기·보호. 맵은 32칸 조각 구조물({@code structure/boss_arena/<맵>/<x>_<z>.nbt})이고 tick마다 한 조각씩 처리한다.
  * 판마다 다른 자리(slot, 1,024칸 간격)를 쓴다. 맵 블록은 누구도 바꿀 수 없고({@code ArenaLevelMixin}·{@code ArenaExplosionMixin}),
- * 나중에 놓은 블록만 부서진다.
+ * 나중에 놓은 블록만 부서진다. 보스의 돌진과 도약만 기둥과 쓰러진 토막을 부순다({@link #demolish}).
  */
 public final class Arena {
 	public static final int PIECE = 32;
@@ -63,8 +66,11 @@ public final class Arena {
 			| Block.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS;
 	public static final ResourceKey<LootTable> LOOT = ResourceKey.create(Registries.LOOT_TABLE, Mayhem.id("chests/raid_camp"));
 
-	private static final List<Item> FOODS = List.of(Items.COOKED_BEEF, Items.GOLDEN_CARROT, Items.BREAD);
-	private static final float GOLDEN_APPLE_CHANCE = 0.5F;
+	/** 다시 채울 때: 장비가 없다 */
+	public static final ResourceKey<LootTable> REFILL = ResourceKey.create(Registries.LOOT_TABLE, Mayhem.id("chests/raid_camp_refill"));
+
+	private static final List<Item> FOODS = List.of(Items.COOKED_BEEF, Items.COOKED_PORKCHOP, Items.COOKED_MUTTON, Items.COOKED_CHICKEN, Items.COOKED_SALMON,
+			Items.GOLDEN_CARROT, Items.BREAD, Items.BAKED_POTATO, Items.PUMPKIN_PIE);
 
 	/** GameTest 서버에는 전용 차원이 없어 테스트 월드를 대신 쓴다. */
 	public static @Nullable ServerLevel testLevel;
@@ -78,6 +84,88 @@ public final class Arena {
 		int index(BlockPos pos) {
 			return ArenaMap.index(origin, def.size(), pos);
 		}
+	}
+
+	/** 보스의 돌진과 도약이 부술 수 있는 맵 구조물의 블록(바닥과 섞이지 않게 바닥 위의 것만 본다) */
+	private static final TagKey<Block> STRUCTURE = TagKey.create(Registries.BLOCK, Mayhem.id("arena_structure"));
+	private static final int STRUCTURE_HEIGHT = 12;
+
+	/** 전투맵에서 싸우는 동안은 월드 설정과 관계없이 어려움 */
+	public static boolean hard(ServerLevel level) {
+		return (level == testLevel || level.dimension() == RaidDimension.KEY) && RaidState.get(level.getServer()).phase().inArena();
+	}
+
+	private static boolean partOf(Placed placed, ArenaDefinition.Structure structure, BlockPos pos, BlockState state) {
+		int height = pos.getY() - placed.origin().getY() - placed.def().floor();
+		return height >= 0 && height <= STRUCTURE_HEIGHT && state.is(STRUCTURE)
+				&& Math.hypot(pos.getX() - placed.origin().getX() - structure.at().getX(), pos.getZ() - placed.origin().getZ() - structure.at().getZ())
+						<= structure.radius();
+	}
+
+	/** 부술 수 있는 맵 구조물(기둥·쓰러진 토막)의 블록인지 */
+	public static boolean isStructure(Level level, BlockPos pos) {
+		Placed placed = at(level, pos);
+		if (placed == null || !isProtected(level, pos)) {
+			return false;
+		}
+		BlockState state = level.getBlockState(pos);
+		return placed.def().structures().stream().anyMatch(structure -> partOf(placed, structure, pos, state));
+	}
+
+	/**
+	 * 범위에 닿는 맵 구조물을 통째로 부순다. 바닥·절벽·진지는 그대로다.
+	 *
+	 * @param pillars 기둥도 부술지
+	 * @return 부순 구조물의 가운데(바닥 높이)
+	 */
+	public static List<Vec3> demolish(ServerLevel level, Telegraph shape, boolean pillars) {
+		Placed placed = at(level, BlockPos.containing(shape.at()));
+		if (placed == null) {
+			return List.of();
+		}
+		List<Vec3> broken = new ArrayList<>();
+		for (ArenaDefinition.Structure structure : placed.def().structures()) {
+			Vec3 centre = Vec3.atBottomCenterOf(placed.origin().offset(structure.at()));
+			if (!pillars && structure.pillar() || centre.distanceTo(shape.at().multiply(1, 0, 1).add(0, centre.y, 0)) > shape.reach() + structure.radius() + 1) {
+				continue;
+			}
+			List<BlockPos> blocks = new ArrayList<>();
+			int reach = Mth.ceil(structure.radius());
+			BlockPos base = placed.origin().offset(structure.at().getX(), placed.def().floor(), structure.at().getZ());
+			for (BlockPos pos : BlockPos.betweenClosed(base.offset(-reach, 0, -reach), base.offset(reach, STRUCTURE_HEIGHT, reach))) {
+				if (isProtected(level, pos) && partOf(placed, structure, pos, level.getBlockState(pos))) {
+					blocks.add(pos.immutable());
+				}
+			}
+			if (blocks.stream().anyMatch(pos -> shape.progress(pos.getX() + 0.5, pos.getZ() + 0.5) >= 0)) {
+				blocks.forEach(pos -> crumble(placed, pos));
+				broken.add(centre);
+			}
+		}
+		if (!broken.isEmpty()) {
+			// 클라이언트도 이제 부서지지 않는 칸이 아님을 알아야 그 자리에 놓은 블록을 캘 수 있다
+			for (ServerPlayer player : List.copyOf(level.players())) {
+				sendMap(player);
+			}
+		}
+		return broken;
+	}
+
+	private static void crumble(Placed placed, BlockPos pos) {
+		ServerLevel level = placed.level();
+		if (level.getRandom().nextInt(3) == 0) {
+			level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, level.getBlockState(pos)), pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
+					8, 0.4, 0.4, 0.4, 0.15);
+		}
+		int flags = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS;
+		// 위에 얹힌 풀·이끼도 함께
+		BlockPos above = pos.above();
+		if (isDecor(level, above, level.getBlockState(above))) {
+			placed.decor().clear(placed.index(above));
+			level.setBlock(above, Blocks.AIR.defaultBlockState(), flags);
+		}
+		placed.solid().clear(placed.index(pos));
+		level.setBlock(pos, Blocks.AIR.defaultBlockState(), flags);
 	}
 
 	/** 한 tick에 한 번 부른다. 끝나면 true */
@@ -231,21 +319,23 @@ public final class Arena {
 			BlockPos pos = placed.origin().offset(chest);
 			Direction facing = Direction.getApproximateNearest(boss.getX() - chest.getX(), 0, boss.getZ() - chest.getZ());
 			placed.level().setBlock(pos, Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, facing), Block.UPDATE_ALL);
-			stock(placed.level(), pos);
+			if (placed.level().getBlockEntity(pos) instanceof RandomizableContainerBlockEntity container) {
+				stock(placed.level(), container, LOOT);
+			}
 			placed.solid().set(placed.index(pos));
 		}
 	}
 
-	private static void stock(ServerLevel level, BlockPos pos) {
-		if (level.getBlockEntity(pos) instanceof RandomizableContainerBlockEntity container) {
-			container.clearContent();
-			container.setLootTable(LOOT);
-			container.setLootTableSeed(level.getRandom().nextLong());
-			container.setChanged();
-		}
+	private static void stock(ServerLevel level, RandomizableContainerBlockEntity container, ResourceKey<LootTable> loot) {
+		container.setLootTable(loot);
+		container.setLootTableSeed(level.getRandom().nextLong());
+		container.setChanged();
 	}
 
-	/** 남은 보급품을 비우고 새로 채운다(붕괴로 사라진 것은 빼고). 열어 보던 사람은 닫힌다 */
+	/**
+	 * 한 번이라도 연 보급품을 비우고 새로 채운다(붕괴로 사라진 것은 빼고). 장비는 첫 보급에만 있으므로 남겨 둔 장비와
+	 * 아직 열지 않은 상자는 그대로 둔다. 열어 보던 사람은 닫힌다
+	 */
 	public static void restock(int slot) {
 		Placed placed = PLACED.get(slot);
 		if (placed == null) {
@@ -253,7 +343,7 @@ public final class Arena {
 		}
 		for (BlockPos chest : placed.def().chests()) {
 			BlockPos pos = placed.origin().offset(chest);
-			if (!(placed.level().getBlockEntity(pos) instanceof RandomizableContainerBlockEntity container)) {
+			if (!(placed.level().getBlockEntity(pos) instanceof RandomizableContainerBlockEntity container) || container.getLootTable() != null) {
 				continue;
 			}
 			for (ServerPlayer player : List.copyOf(placed.level().players())) {
@@ -261,12 +351,17 @@ public final class Arena {
 					player.closeContainer();
 				}
 			}
-			stock(placed.level(), pos);
+			for (int i = 0; i < container.getContainerSize(); i++) {
+				if (!container.getItem(i).isDamageableItem()) {
+					container.setItem(i, ItemStack.EMPTY);
+				}
+			}
+			stock(placed.level(), container, REFILL);
 			placed.level().sendParticles(ParticleTypes.HAPPY_VILLAGER, pos.getX() + 0.5, pos.getY() + 1, pos.getZ() + 0.5, 20, 0.5, 0.4, 0.5, 0);
 		}
 	}
 
-	/** 보급품이 채워진 직후: 바닐라가 잘게 나눈 묶음을 합치고, 음식을 토벌대 인원 × 1~3개 넣는다({@code mixin/LootTableFillMixin}) */
+	/** 보급품이 채워진 직후: 바닐라가 잘게 나눈 묶음을 합치고, 음식 두세 가지를 토벌대 인원 × 3~5개 넣는다({@code mixin/LootTableFillMixin}) */
 	public static void finishSupply(Container container) {
 		if (!(container instanceof RandomizableContainerBlockEntity chest) || !(chest.getLevel() instanceof ServerLevel level)) {
 			return;
@@ -278,10 +373,11 @@ public final class Arena {
 		RandomSource random = level.getRandom();
 		merge(container);
 		int hunters = Math.max(1, RaidTeams.hunterCount(level.getServer()));
-		int food = Mth.nextInt(random, hunters, hunters * 3);
-		int apples = random.nextFloat() < GOLDEN_APPLE_CHANCE ? Mth.nextInt(random, 1, Math.min(2, food)) : 0;
-		put(container, new ItemStack(Items.GOLDEN_APPLE, apples), random);
-		put(container, new ItemStack(Util.getRandom(FOODS, random), food - apples), random);
+		int food = Mth.nextInt(random, hunters * 3, hunters * 5);
+		List<Item> kinds = Util.toShuffledList(FOODS.stream(), random).subList(0, Mth.nextInt(random, 2, 3));
+		for (int i = 0; i < kinds.size(); i++) {
+			put(container, new ItemStack(kinds.get(i), food / kinds.size() + (i < food % kinds.size() ? 1 : 0)), random);
+		}
 	}
 
 	private static void merge(Container container) {

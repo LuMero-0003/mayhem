@@ -47,8 +47,7 @@ public final class AugmentService {
 		NOT_ENOUGH_FRAGMENTS,
 		NO_REROLL_TICKETS,
 		UNKNOWN_ITEM,
-		IN_COMBAT,
-		TOKEN_CAP,
+			TOKEN_CAP,
 		CANNOT_REROLL,
 		NOT_ENOUGH_ITEMS,
 		SOLD_OUT,
@@ -160,9 +159,6 @@ public final class AugmentService {
 		if (data.tokens() <= 0 && data.netheriteTokens() <= 0) {
 			return Result.NO_TOKENS;
 		}
-		if (CombatTracker.inCombat(player)) {
-			return Result.IN_COMBAT;
-		}
 		RandomSource random = player.getRandom();
 		if (data.netheriteTokens() > 0) {
 			// A4: 네더라이트 선택권이 먼저 열린다. 네더라이트 후보가 다 떨어졌으면 다이아 → 금 → 철 순으로 대신 제시한다.
@@ -238,12 +234,11 @@ public final class AugmentService {
 
 	/**
 	 * 에메랄드(히든) 증강 카드 1장을 제시한다(조건 달성 시 {@link EmeraldUnlocks}가 부른다).
-	 * 다른 후보가 열려 있거나 진행 중이 아니거나 전투 중이면 열지 않는다. 리롤할 수 없고, 포기하면 조각을 받는다.
+	 * 다른 후보가 열려 있거나 진행 중이 아니면 열지 않는다. 리롤할 수 없고, 포기하면 조각을 받는다.
 	 */
 	public static boolean openEmerald(ServerPlayer player, Identifier augment) {
 		PlayerAugmentData data = data(player);
-		if (data.offer().isPresent() || CombatTracker.inCombat(player)
-				|| !GameState.get(player.level().getServer()).isPlaying()) {
+		if (data.offer().isPresent() || !GameState.get(player.level().getServer()).isPlaying()) {
 			return false;
 		}
 		save(player, data.withSeen(Set.of(augment)).withOffer(Optional.of(
@@ -254,7 +249,7 @@ public final class AugmentService {
 
 	/**
 	 * 정해진 카드(보유한 것 제외)로 리롤할 수 없는 후보를 연다(2026-12-21, 올림포스의 제우스·하데스 선택).
-	 * 다른 후보가 열려 있거나 전투 중이면 열지 않는다. @return 열었거나 줄 카드가 없으면 true(더 기다릴 필요 없음)
+	 * 다른 후보가 열려 있으면 열지 않는다. @return 열었거나 줄 카드가 없으면 true(더 기다릴 필요 없음)
 	 */
 	public static boolean openChoice(ServerPlayer player, AugmentTier tier, List<Identifier> augments) {
 		PlayerAugmentData data = data(player);
@@ -263,7 +258,7 @@ public final class AugmentService {
 		if (cards.isEmpty()) {
 			return true;
 		}
-		if (data.offer().isPresent() || CombatTracker.inCombat(player)) {
+		if (data.offer().isPresent()) {
 			return false;
 		}
 		save(player, data.withSeen(Set.copyOf(cards)).withOffer(Optional.of(new AugmentOffer(tier,
@@ -328,9 +323,6 @@ public final class AugmentService {
 		AugmentOffer offer = data.offer().get();
 		if (slotIndex < 0 || slotIndex >= offer.slots().size()) {
 			return Result.INVALID_SLOT;
-		}
-		if (CombatTracker.inCombat(player)) {
-			return Result.IN_COMBAT;
 		}
 		Identifier chosen = offer.slots().get(slotIndex).augment();
 		if (chosen.equals(NO_AUGMENT)) {

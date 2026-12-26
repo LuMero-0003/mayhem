@@ -93,7 +93,7 @@ public final class ExtraSkills {
 		return true;
 	}
 
-	/** 피의 계약(2026-12-20): 근접 공격 적중 시 체력 2 × power 회복. */
+	/** 피의 계약(2026-12-20): 근접 공격 적중 시 체력 2(보스전 1) × power 회복. */
 	public static boolean meleeHeal(Skill.Context c) {
 		ServerPlayer player = c.player();
 		var source = c.source();
@@ -103,7 +103,7 @@ public final class ExtraSkills {
 						|| source.is(net.minecraft.world.damagesource.DamageTypes.MACE_SMASH))) {
 			return false;
 		}
-		player.heal(2F * c.power());
+		player.heal(com.mayhem.raid.RaidSupport.value(player, 2, 1) * c.power());
 		player.level().sendParticles(ParticleTypes.DAMAGE_INDICATOR, player.getX(), player.getY() + 1.2, player.getZ(), 2, 0.3, 0.3, 0.3,
 				0.05);
 		return true;

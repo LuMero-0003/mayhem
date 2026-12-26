@@ -5,6 +5,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.event.registry.DynamicRegistries;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -16,10 +17,28 @@ import net.minecraft.server.MinecraftServer;
 
 /**
  * 전투맵 좌표({@code data/<ns>/mayhem/boss_arena/<id>.json}, 생성기 {@code mod/tools/gen_boss_arenas.py}). 모두 맵 모서리 기준.
- * boss·camps·chests는 서 있을 빈칸, pillars는 기둥 밑동 가운데, floor는 바닥 윗면, buildHeight는 블록을 놓을 수 있는 가장 높은 y.
+ * boss·camps·chests는 서 있을 빈칸, pillars는 기둥 밑동 가운데, floor는 바닥 윗면, rubble은 쓰러진 기둥 토막(돌진과 도약에 부서진다), buildHeight는 블록을 놓을 수 있는 가장 높은 y.
  */
 public record ArenaDefinition(Vec3i size, BlockPos boss, List<BlockPos> camps, List<BlockPos> chests, List<BlockPos> pillars,
-		int floor, int buildHeight) {
+		List<Rubble> rubble, int floor, int buildHeight) {
+	/** 기둥 받침과 둘레 등불까지 */
+	private static final double PILLAR_RADIUS = 5;
+
+	public record Rubble(BlockPos at, double radius) {
+		static final Codec<Rubble> CODEC = RecordCodecBuilder.create(i -> i.group(
+				BlockPos.CODEC.fieldOf("at").forGetter(Rubble::at),
+				Codec.doubleRange(0.5, 16).fieldOf("radius").forGetter(Rubble::radius)).apply(i, Rubble::new));
+	}
+
+	/** 보스가 부술 수 있는 구조물 하나 */
+	public record Structure(BlockPos at, double radius, boolean pillar) {
+	}
+
+	public List<Structure> structures() {
+		return Stream.concat(pillars.stream().map(at -> new Structure(at, PILLAR_RADIUS, true)),
+				rubble.stream().map(each -> new Structure(each.at(), each.radius(), false))).toList();
+	}
+
 	public static final ResourceKey<Registry<ArenaDefinition>> KEY = ResourceKey.createRegistryKey(Mayhem.id("boss_arena"));
 	public static final Codec<ArenaDefinition> CODEC = RecordCodecBuilder.create(i -> i.group(
 			Vec3i.CODEC.fieldOf("size").forGetter(ArenaDefinition::size),
@@ -27,6 +46,7 @@ public record ArenaDefinition(Vec3i size, BlockPos boss, List<BlockPos> camps, L
 			BlockPos.CODEC.listOf().fieldOf("camps").forGetter(ArenaDefinition::camps),
 			BlockPos.CODEC.listOf().fieldOf("chests").forGetter(ArenaDefinition::chests),
 			BlockPos.CODEC.listOf().optionalFieldOf("pillars", List.of()).forGetter(ArenaDefinition::pillars),
+			Rubble.CODEC.listOf().optionalFieldOf("rubble", List.of()).forGetter(ArenaDefinition::rubble),
 			Codec.INT.fieldOf("floor").forGetter(ArenaDefinition::floor),
 			Codec.INT.fieldOf("build_height").forGetter(ArenaDefinition::buildHeight)
 	).apply(i, ArenaDefinition::new));

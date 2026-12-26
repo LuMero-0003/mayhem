@@ -136,13 +136,18 @@ public final class BossBody {
 		}
 		modify(player, Attributes.MAX_HEALTH, BODY, scaling.health() - player.getAttributeBaseValue(Attributes.MAX_HEALTH), Operation.ADD_VALUE);
 		modify(player, Attributes.SCALE, BODY, boss.scale() - player.getAttributeBaseValue(Attributes.SCALE), Operation.ADD_VALUE);
-		modify(player, Attributes.MOVEMENT_SPEED, BODY, boss.speed() - 1, Operation.ADD_MULTIPLIED_BASE);
+		speed(player, boss);
 		// 큰 몸은 한 칸 턱을 그냥 넘는다
 		modify(player, Attributes.STEP_HEIGHT, BODY, 2, Operation.ADD_VALUE);
 		// 점프 대신 점프 스킬을 쓴다
 		modify(player, Attributes.JUMP_STRENGTH, BODY, -1, Operation.ADD_MULTIPLIED_TOTAL);
 		modify(player, Attributes.KNOCKBACK_RESISTANCE, BODY, 1, Operation.ADD_VALUE);
 		modify(player, Attributes.EXPLOSION_KNOCKBACK_RESISTANCE, BODY, 1, Operation.ADD_VALUE);
+	}
+
+	/** 페이즈마다 빨라지는 이동 속도 */
+	private static void speed(ServerPlayer player, BossDefinition boss) {
+		modify(player, Attributes.MOVEMENT_SPEED, BODY, boss.speed() * (1 + boss.speedPerPhase() * stage) - 1, Operation.ADD_MULTIPLIED_BASE);
 	}
 
 	/** 원래 몸으로. 보스가 아니면 아무것도 하지 않는다. */
@@ -181,7 +186,7 @@ public final class BossBody {
 	/** 봉인·예고·공격 중에는 걷지도 뛰지도 못한다. 돌진은 서버가 보내는 속도로 움직인다. */
 	private static void root(ServerPlayer boss) {
 		BossAction action = boss.getAttached(ACTION);
-		boolean on = rooted > 0 || action != null && action.name().equals(BossAction.SEALED) || Telegraphs.casting(boss) || BossSkills.busy();
+		boolean on = rooted > 0 || action != null && action.name().equals(BossAction.SEALED) || Telegraphs.rooting(boss) || BossSkills.busy();
 		toggle(boss, Attributes.MOVEMENT_SPEED, CAST, -1, on);
 		toggle(boss, Attributes.JUMP_STRENGTH, CAST, -1, on);
 	}
@@ -211,6 +216,9 @@ public final class BossBody {
 	 */
 	private static void shift(ServerPlayer boss) {
 		boss.setAttached(STAGE, stage);
+		if (definition != null) {
+			speed(boss, definition);
+		}
 		BossInput.refresh();
 		perform(boss, BossAction.SHIFT, RaidCutscenes.Kind.SHIFT);
 		SkillFx.spawn(boss.level(), boss.position(), "boss_phase", SHIFT_RADIUS, SHIFT_TICKS, boss);

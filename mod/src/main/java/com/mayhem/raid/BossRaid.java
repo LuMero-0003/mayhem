@@ -55,6 +55,9 @@ public final class BossRaid {
 	/** 이보다 바깥은 절벽: 넘어가면 안쪽으로 되돌린다 */
 	public static final double EDGE_RADIUS = 45;
 	private static final float FALL_DAMAGE = 6F;
+	/** 결전 동안 보급이 다시 채워지는 간격(페이즈가 바뀔 때와 따로) */
+	private static final int RESUPPLY_TICKS = 20 * 60 * 5;
+	private static final int FULL_FOOD = 20;
 	private static final String SPECTATING = "mayhem_raid_spectator";
 
 	private static final Set<UUID> READY = ServerMemory.set();
@@ -404,6 +407,8 @@ public final class BossRaid {
 		RaidJobs.settle(server);
 		RaidState raid = RaidState.get(server);
 		raid.setPhase(RaidPhase.FIGHT);
+		// 고른 증강으로 최대 체력이 늘었어도 가득 찬 체력으로 시작한다
+		RaidTeams.hunters(server).stream().filter(ServerPlayer::isAlive).forEach(hunter -> hunter.setHealth(hunter.getMaxHealth()));
 		embody(server);
 		RaidTeams.boss(server).ifPresent(BossRaid::freeSpace);
 		announce(server, Component.translatable("mayhem.raid.unsealed"), null);
@@ -476,6 +481,11 @@ public final class BossRaid {
 					repel(server);
 				}
 				List<ServerPlayer> hunters = RaidTeams.hunters(server);
+				// 준비하는 동안에는 배고프지 않다
+				for (ServerPlayer hunter : hunters) {
+					hunter.getFoodData().setFoodLevel(FULL_FOOD);
+					hunter.getFoodData().setSaturation(Math.max(hunter.getFoodData().getSaturationLevel(), 5));
+				}
 				if (ticks >= settings.sealSeconds() * 20L
 						|| !hunters.isEmpty() && hunters.stream().allMatch(h -> READY.contains(h.getUUID()))) {
 					onUnseal(server);
@@ -485,6 +495,9 @@ public final class BossRaid {
 				if (ticks >= settings.fightSeconds() * 20L) {
 					raid.setPhase(RaidPhase.COLLAPSE);
 					announce(server, Component.translatable("mayhem.raid.collapse"), Component.translatable("mayhem.raid.collapse.title"));
+				} else if (ticks % RESUPPLY_TICKS == 0) {
+					Arena.restock(raid.slot());
+					announce(server, Component.translatable("mayhem.raid.resupply"), null);
 				}
 			}
 			case COLLAPSE -> collapse(server, raid, ticks);
@@ -840,6 +853,7 @@ public final class BossRaid {
 	private static void onJoin(ServerPlayer player) {
 		MinecraftServer server = player.level().getServer();
 		RaidState raid = RaidState.get(server);
+		RaidJobs.show(player);
 		if (raid.phase() == RaidPhase.NONE) {
 			// 판이 끝난 뒤 들어왔는데 전투맵에 남아 있다
 			if (returning == 0) {
@@ -926,6 +940,7 @@ public final class BossRaid {
 		players.forEach(BossRaid::sendHome);
 		List<ServerPlayer> workers = players.stream().filter(player -> RaidJobs.id(player).isPresent()).toList();
 		RaidState.get(server).clearJobs();
+		players.forEach(RaidJobs::show);
 		workers.forEach(AugmentService::applyEffects);
 	}
 

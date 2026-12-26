@@ -20,6 +20,15 @@ public class PartyHudClientGameTest implements FabricClientGameTest {
 	public void runTest(ClientGameTestContext context) {
 		layouts();
 		try (var world = context.worldBuilder().create()) {
+			// 묘지에서 고를 것이 남은 채 새 게임을 시작하면 지난 게임의 목록은 사라진다
+			world.getServer().runOnServer(s -> {
+				var me = s.getPlayerList().getPlayers().getFirst();
+				com.mayhem.augment.AugmentService.forceOffer(me, com.mayhem.augment.AugmentTier.IRON);
+				com.mayhem.augment.AugmentService.pick(me, 0);
+				require(com.mayhem.augment.Graveyard.grant(me), "something to revive");
+			});
+			context.waitFor(mc -> com.mayhem.client.screen.ClientGraveyard.picks() == 1, 40);
+			context.runOnClient(mc -> mc.gui.setScreen(null));
 			world.getServer().runOnServer(s -> {
 				for (int i = 1; i <= 3; i++) {
 					s.getCommands().performPrefixedCommand(s.createCommandSourceStack(), "mayhem bot add Mate" + i);
@@ -31,6 +40,8 @@ public class PartyHudClientGameTest implements FabricClientGameTest {
 			});
 			context.waitFor(mc -> PartyHud.members().size() == 1 && PartyHud.members().getFirst().status() == Status.ALIVE, 100);
 			context.waitTicks(20);
+			require(context.computeOnClient(mc -> com.mayhem.client.screen.ClientGraveyard.picks() == 0
+					&& com.mayhem.client.screen.ClientGraveyard.entries().isEmpty()), "the graveyard of the last game is gone");
 			context.takeScreenshot(TestScreenshotOptions.of("party_br"));
 			for (int count : new int[] {4, 8, 16, 30}) {
 				context.runOnClient(mc -> PartyHud.apply(new PartyPayload(party(count))));

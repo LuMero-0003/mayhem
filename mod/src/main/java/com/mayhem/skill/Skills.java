@@ -226,10 +226,10 @@ public final class Skills {
 		return true;
 	}
 
-	/** 흡혈: 준 피해의 25% × power 회복. */
+	/** 흡혈: 준 피해의 25%(보스전 10%) × power 회복. */
 	private static boolean lifesteal(Skill.Context c) {
 		ServerPlayer player = c.player();
-		float heal = c.amount() * 0.25F * c.power();
+		float heal = c.amount() * 0.25F * c.power() * com.mayhem.raid.RaidSupport.value(player, 1, 0.4F);
 		// 혈귀 2(2026-12-14): 출혈 중인 대상에게서 흡혈 ×(1 + bleed_lifesteal)
 		if (c.target() != null && c.target().hasEffect(com.mayhem.combat.Bleed.BLEEDING)) {
 			heal *= 1 + (float) com.mayhem.augment.ModAttributes.value(player, com.mayhem.augment.ModAttributes.BLEED_LIFESTEAL);

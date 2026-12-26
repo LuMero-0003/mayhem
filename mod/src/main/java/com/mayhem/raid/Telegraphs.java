@@ -23,13 +23,16 @@ public final class Telegraphs {
 		final ServerLevel level;
 		final Telegraph shape;
 		final Consumer<List<LivingEntity>> onHit;
+		/** 다 찰 때까지 시전자가 멈춰 있어야 하는지 */
+		final boolean roots;
 		int left;
 
-		Cast(int id, ServerPlayer caster, Telegraph shape, Consumer<List<LivingEntity>> onHit) {
+		Cast(int id, ServerPlayer caster, Telegraph shape, boolean roots, Consumer<List<LivingEntity>> onHit) {
 			this.id = id;
 			this.caster = caster;
 			this.level = caster.level();
 			this.shape = shape;
+			this.roots = roots;
 			this.onHit = onHit;
 			this.left = shape.ticks();
 		}
@@ -52,7 +55,16 @@ public final class Telegraphs {
 
 	/** 예고를 띄우고 다 차면 onHit(맞은 대상들)을 한 번 부른다. 아무도 없어도 부른다. */
 	public static int cast(ServerPlayer caster, Telegraph telegraph, Consumer<List<LivingEntity>> onHit) {
-		Cast cast = new Cast(++nextId, caster, telegraph, onHit);
+		return cast(caster, telegraph, true, onHit);
+	}
+
+	/** 이미 던진 것처럼 시전자가 그사이 움직이고 다른 공격을 해도 되는 예고. 기절·페이즈 전환·사망에는 함께 사라진다 */
+	public static int release(ServerPlayer caster, Telegraph telegraph, Consumer<List<LivingEntity>> onHit) {
+		return cast(caster, telegraph, false, onHit);
+	}
+
+	private static int cast(ServerPlayer caster, Telegraph telegraph, boolean roots, Consumer<List<LivingEntity>> onHit) {
+		Cast cast = new Cast(++nextId, caster, telegraph, roots, onHit);
 		CASTS.add(cast);
 		show(cast.level, cast.id, Optional.of(telegraph));
 		return cast.id;
@@ -93,6 +105,11 @@ public final class Telegraphs {
 
 	public static boolean casting(ServerPlayer caster) {
 		return CASTS.stream().anyMatch(cast -> cast.caster == caster);
+	}
+
+	/** 시전자를 붙잡아 두는 예고가 떠 있는지 */
+	static boolean rooting(ServerPlayer caster) {
+		return CASTS.stream().anyMatch(cast -> cast.caster == caster && cast.roots);
 	}
 
 	static void tick() {

@@ -61,7 +61,7 @@ public class LootGameTests {
 		LootParams params = new LootParams.Builder(helper.getLevel()).withParameter(LootContextParams.ORIGIN, Vec3.ZERO)
 				.create(LootContextParamSets.CHEST);
 		RandomSource random = RandomSource.create(SEED);
-		for (String name : new String[] {"br_supply", "br_supply_late", "supply_drop", "raid_camp"}) {
+		for (String name : new String[] {"br_supply", "br_supply_late", "supply_drop", "raid_camp", "raid_camp_refill"}) {
 			LootTable table = helper.getLevel().getServer().reloadableRegistries()
 					.getLootTable(ResourceKey.create(Registries.LOOT_TABLE, Mayhem.id("chests/" + name)));
 			int arrows = 0;
@@ -73,13 +73,15 @@ public class LootGameTests {
 						check(helper, stack.getCount() >= 8, name + ": " + stack);
 					} else if (stack.isDamageableItem() && !stack.is(Items.SHIELD)) {
 						gear++;
-						check(helper, stack.isEnchanted(), name + " has plain " + stack);
+						// 보스전 보급의 방어구에는 마법 부여가 없다
+						boolean plain = name.equals("raid_camp") && stack.has(net.minecraft.core.component.DataComponents.EQUIPPABLE);
+						check(helper, stack.isEnchanted() != plain, name + " has " + stack);
 					} else if (stack.has(net.minecraft.core.component.DataComponents.POTION_CONTENTS)) {
 						check(helper, stack.get(net.minecraft.core.component.DataComponents.POTION_CONTENTS).potion().isPresent(), name + " has an empty potion");
 					}
 				}
 			}
-			check(helper, arrows > 0 && gear > 0, name + " gave " + arrows + " arrows, " + gear + " gear");
+			check(helper, arrows > 0 && gear > 0 != name.equals("raid_camp_refill"), name + " gave " + arrows + " arrows, " + gear + " gear");
 		}
 		helper.succeed();
 	}

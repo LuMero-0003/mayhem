@@ -75,10 +75,8 @@ public final class AugmentNetworking {
 		ServerPlayNetworking.send(player, new AugmentStatePayload(data.tokens(), data.fragments(), data.rerolls(), offer,
 				xpView(server, data), GameState.get(server).duelRules(), data.netheriteTokens(),
 				com.mayhem.augment.NetheriteRewards.ingotCost(data)));
-		if (com.mayhem.augment.Graveyard.picks(player) > 0) {
-			// 보유 증강이 바뀌면 묘지 목록도 바뀐다
-			com.mayhem.augment.Graveyard.sync(player, false);
-		}
+		// 보유 증강이 바뀌면 묘지 목록도 바뀐다. 남은 횟수가 0이어도 보낸다: 새 게임에서 지난 게임의 목록이 화면에 남지 않게
+		com.mayhem.augment.Graveyard.sync(player, false);
 	}
 
 	/** 후보 카드(가린 카드 제외)에 붙은 시너지의 지금 현황(보유 0개 포함) */

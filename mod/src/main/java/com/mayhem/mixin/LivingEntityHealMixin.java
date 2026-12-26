@@ -16,4 +16,10 @@ public abstract class LivingEntityHealMixin {
 		com.mayhem.raid.RaidSupport.onHeal((LivingEntity) (Object) this, received);
 		return received;
 	}
+
+	/** 허기로 저절로 회복하는 양: 보스전에서는 크게 줄어든다 */
+	@ModifyVariable(method = "healNaturally", at = @At("HEAD"), argsOnly = true)
+	private float mayhem$raidNaturalHeal(float amount) {
+		return com.mayhem.raid.RaidSupport.naturalHeal((LivingEntity) (Object) this, amount);
+	}
 }

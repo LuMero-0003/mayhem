@@ -28,6 +28,8 @@ public final class BossInput {
 	private static boolean attacking;
 	private static int heardAt;
 	private static int nextBasic;
+	/** 방금 한 기본 공격 뒤의 간격에 곱하는 값 */
+	private static int stretch = 1;
 	private static int now;
 	/** 이어 쓰기 */
 	private static int chainSlot;
@@ -50,6 +52,7 @@ public final class BossInput {
 		attacking = false;
 		heardAt = 0;
 		nextBasic = 0;
+		stretch = 1;
 		now = 0;
 		chainUntil = 0;
 	}
@@ -84,7 +87,7 @@ public final class BossInput {
 
 	private static boolean free(ServerPlayer boss) {
 		return RaidTeams.fighting(boss.level().getServer()) && !boss.isDeadOrDying() && !boss.isSpectator() && !BossGuard.halted(boss)
-				&& !Telegraphs.casting(boss) && !BossSkills.busy();
+				&& !Telegraphs.rooting(boss) && !BossSkills.busy();
 	}
 
 	private static void use(ServerPlayer boss, BossDefinition def, int slot) {
@@ -112,9 +115,22 @@ public final class BossInput {
 		}
 		ServerPlayer boss = RaidTeams.boss(server).orElse(null);
 		BossDefinition def = BossRaid.definition(server).orElse(null);
-		if (boss != null && def != null && BossGuard.isBoss(boss) && free(boss) && cast(boss, def.basic())) {
-			nextBasic = now + def.basicInterval().get(BossBody.stage(boss));
+		if (boss != null && def != null && BossGuard.isBoss(boss) && free(boss)) {
+			stretch = 1;
+			if (cast(boss, def.basic())) {
+				nextBasic = now + basicInterval(def, boss);
+			}
 		}
+	}
+
+	/** 기본 공격 스킬이 부른다: 이번 공격 뒤에는 times배 오래 쉰다 */
+	public static void stretch(int times) {
+		stretch = times;
+	}
+
+	/** 지금 세고 있는(다 셌으면 보통의) 기본 공격 간격 */
+	static int basicInterval(BossDefinition def, ServerPlayer boss) {
+		return def.basicInterval().get(BossBody.stage(boss)) * stretch;
 	}
 
 	/** 페이즈가 바뀌었다: 모든 쿨다운 초기화 */
@@ -122,6 +138,7 @@ public final class BossInput {
 		READY.clear();
 		chainUntil = 0;
 		nextBasic = 0;
+		stretch = 1;
 	}
 
 	/** 모든 스킬의 남은 쿨다운을 ticks만큼 줄인다 */

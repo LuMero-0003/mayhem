@@ -57,7 +57,14 @@ public final class RaidBalance {
 				|| source.is(DamageTypes.MAGIC) || source.is(DamageTypes.DROWN));
 	}
 
+	/** 전투맵은 언제나 어려움이라 바닐라가 플레이어(보스)를 때린 몹의 피해를 1.5배로 한다: 소환수가 세지지 않게 되돌린다 */
+	private static final float HARD_MOB = 2F / 3;
+
 	static float scale(DamageSource source) {
+		return source.scalesWithDifficulty() ? bySource(source) * HARD_MOB : bySource(source);
+	}
+
+	private static float bySource(DamageSource source) {
 		if (Bleed.ticking()) {
 			return BLEED;
 		}

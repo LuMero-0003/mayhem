@@ -90,6 +90,7 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		context.runOnClient(mc -> {
 			var cursor = com.mayhem.client.raid.TopView.cursor(mc);
 			require(cursor.z < mc.player.getZ() - 3 && Math.abs(cursor.x - mc.player.getX()) < 0.5, "cursor to the north, got " + cursor);
+			require(com.mayhem.client.raid.TopView.roundTrip(mc) < 1, "a point in the world is drawn under the cursor, off by " + com.mayhem.client.raid.TopView.roundTrip(mc));
 			require(Math.abs(net.minecraft.util.Mth.wrapDegrees(mc.player.getYRot() - 180)) < 10, "faces the cursor, got " + mc.player.getYRot());
 			start[0] = mc.player.getX();
 			start[1] = mc.player.getZ();
@@ -227,6 +228,7 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		context.waitFor(mc -> com.mayhem.client.raid.TopView.active() && mc.player.getScale() > 6, 200);
 		context.waitTicks(20);
 		require(guide(context, com.mayhem.client.raid.RaidGuide::showsMove), "the boss is told how to move");
+		require(context.computeOnClient(mc -> mc.level.players().stream().filter(com.mayhem.client.raid.HunterBars::shows).count()) == 1, "a health bar over the hunter");
 		context.takeScreenshot(TestScreenshotOptions.of("raid_boss_move"));
 		// 주먹: 걷다가 때려도 휘두르는 동안 제자리이고 화면이 당겨지지 않는다
 		context.getInput().setCursorPos(960, 300);
@@ -248,7 +250,7 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		double start = x[0];
 		HEARD.clear();
 		context.getInput().pressKey(com.mayhem.client.AugmentKeys.ACTIVE[0]);
-		context.waitTicks(33);
+		context.waitTicks(27);
 		context.takeScreenshot(TestScreenshotOptions.of("raid_giant_charge"));
 		StringBuilder steps = new StringBuilder();
 		for (int i = 0; i < 26; i++) {
@@ -381,7 +383,7 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		require(context.computeOnClient(mc -> mc.gui.screen() == null), "the party window stays closed");
 	}
 
-	/** 봇 보스의 도약에 가운데에서 맞는다: 밖으로 날아가 기절하고, 풀릴 때까지 걸을 수 없다 */
+	/** 봇 보스의 도약에 가운데에서 맞는다: 그 자리에서 기절하고, 풀릴 때까지 걸을 수 없다 */
 	private static void crushed(ClientGameTestContext context, TestSingleplayerContext world) {
 		double[] land = new double[2];
 		world.getServer().runOnServer(s -> {
@@ -401,10 +403,44 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		context.waitFor(mc -> mc.player.hasEffect(com.mayhem.combat.Stun.EFFECT), 30);
 		context.waitTicks(22);
 		double away = context.computeOnClient(mc -> Math.hypot(mc.player.getX() - land[0], mc.player.getZ() - land[1]));
-		com.mayhem.Mayhem.LOGGER.info("Thrown {} blocks from the landing", away);
-		require(away > 10, "thrown out of the shockwave, " + away);
+		require(away < 3, "stunned on the spot, " + away);
+		require(context.computeOnClient(mc -> com.mayhem.client.StunHud.remaining() > 0
+				&& com.mayhem.client.fx.VisualCueManager.activeEffects().stream().anyMatch(id -> id.getPath().startsWith("skill/stunned"))), "the screen reels");
 		context.takeScreenshot(TestScreenshotOptions.of("raid_leap_stunned"));
 		still(context, "stunned", () -> context.getInput().holdKeyFor(options -> options.keyUp, 10));
+		context.waitFor(mc -> !mc.player.hasEffect(com.mayhem.combat.Stun.EFFECT), 40);
+	}
+
+	/** 봇 보스의 돌진에 비껴 맞는다: 기절한 채 보스 앞으로 당겨져 끝까지 끌려간다(내 클라이언트에서 부드럽게) */
+	private static void carried(ClientGameTestContext context, TestSingleplayerContext world) {
+		double[] line = new double[3];
+		world.getServer().runOnServer(s -> {
+			var giant = s.getPlayerList().getPlayerByName("Giant");
+			var me = s.getPlayerList().getPlayers().getFirst();
+			var centre = Arena.ground(Arena.level(s), BlockPos.containing(com.mayhem.raid.BossRaid.centre(s)));
+			giant.teleportTo(giant.level(), centre.x - 10, centre.y, centre.z, Set.of(), -90F, 0F, true);
+			var at = Arena.ground(giant.level(), BlockPos.containing(centre.add(-4, 0, 3.5)));
+			me.teleportTo(giant.level(), at.x, at.y, at.z, Set.of(), 90F, 0F, true);
+			me.setHealth(me.getMaxHealth());
+			line[0] = giant.getX();
+			line[1] = giant.getZ();
+			com.mayhem.raid.BossSkills.get("giant_charge").cast(giant, giant.position().add(20, 0, 0), 0);
+		});
+		context.waitFor(mc -> mc.player.hasEffect(com.mayhem.combat.Stun.EFFECT), 50);
+		StringBuilder path = new StringBuilder();
+		double nearest = 9;
+		for (int i = 0; i < 8; i++) {
+			context.waitTicks(1);
+			var at = context.computeOnClient(mc -> mc.player.position());
+			path.append(String.format(java.util.Locale.ROOT, "%.1f/%.1f ", at.x - line[0], at.z - line[1]));
+			nearest = Math.min(nearest, Math.abs(at.z - line[1]));
+		}
+		context.takeScreenshot(TestScreenshotOptions.of("raid_carried"));
+		com.mayhem.Mayhem.LOGGER.info("Carried on the hunter's client: {}", path);
+		require(nearest < 2.6, "pulled in front of the giant, " + path);
+		context.waitTicks(12);
+		var end = context.computeOnClient(mc -> mc.player.position());
+		require(Math.abs(end.x - line[0] - 27.2) < 2.5 && Math.abs(end.z - line[1]) < 2.6, "dropped where the charge ends, " + (end.x - line[0]) + "/" + (end.z - line[1]) + ": " + path);
 		context.waitFor(mc -> !mc.player.hasEffect(com.mayhem.combat.Stun.EFFECT), 40);
 	}
 
@@ -490,6 +526,7 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		context.waitTicks(15);
 		require(heard("raid.telegraph").size() == 1, "one warning, heard " + HEARD);
 		crushed(context, world);
+		carried(context, world);
 		int song = 0;
 		// 화면이 1.5초 멈춰도(버퍼 0.4초) 음악은 이어진다
 		context.runOnClient(mc -> {

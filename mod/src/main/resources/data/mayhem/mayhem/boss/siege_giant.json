@@ -2,6 +2,7 @@
   "arena": "mayhem:canyon",
   "scale": 6.4,
   "speed": 0.9,
+  "speed_per_phase": 0.1,
   "damage_taken": 1.0,
   "immune_effects": ["minecraft:poison", "mayhem:bleeding", "mayhem:water_prison"],
   "immune_damage": ["minecraft:drown"],
@@ -20,11 +21,11 @@
   "shield_disable": 5,
   "pull_slow": 0.5,
   "basic": "giant_fist",
-  "basic_interval": [31, 28, 24],
+  "basic_interval": [27, 24, 21],
   "actives": [
-    { "skill": "giant_charge", "cooldown": 240 },
-    { "skill": "giant_upheaval", "cooldown": 280 },
-    { "skill": "giant_boulder", "cooldown": 440 }
+    { "skill": "giant_charge", "cooldown": 210 },
+    { "skill": "giant_upheaval", "cooldown": 240 },
+    { "skill": "giant_boulder", "cooldown": 380 }
   ],
-  "jump": { "skill": "giant_leap", "cooldown": 300 }
+  "jump": { "skill": "giant_leap", "cooldown": 260 }
 }

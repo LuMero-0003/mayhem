@@ -29,7 +29,7 @@ import net.minecraft.world.level.saveddata.SavedDataType;
 
 /**
  * 에메랄드(히든) 증강: 증강 JSON {@code unlock} 조건을 1초마다 판정해, 달성하면 그 증강 카드 1장을 제시한다
- * ({@link AugmentService#openEmerald}, 다른 후보가 열려 있거나 전투 중이면 대기열에서 기다림).
+ * ({@link AugmentService#openEmerald}, 다른 후보가 열려 있으면 대기열에서 기다림).
  * 협동은 플레이어마다 게임당 1번, 개인전·배틀로얄은 게임마다 선착순 1명(카드가 정해지는 순간 그 플레이어 몫, 포기해도 넘어가지 않음).
  * 얻기 전에는 존재를 알리지 않고, 고르면 서버 전체에 이름과 조건만 공지한다(효과 비공개).
  * 플레이어별 진행은 첨부 {@code mayhem:emerald}(영구), 선착순 기록은 SavedData {@code mayhem:emerald_claims}.

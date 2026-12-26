@@ -213,6 +213,28 @@ public final class TopView {
 		return hit.getType() == HitResult.Type.BLOCK && !hit.isInside() ? hit.getLocation() : plane;
 	}
 
+	/** 월드의 한 점이 화면(GUI 좌표) 어디에 보이는지. 카메라 뒤면 null. {@link #cursor}의 반대 */
+	static @Nullable Vec2 onScreen(Minecraft minecraft, Vec3 at) {
+		Camera camera = minecraft.gameRenderer.mainCamera();
+		Vec3 to = at.subtract(camera.position());
+		double depth = to.dot(vec(camera.forwardVector()));
+		if (depth < 0.1) {
+			return null;
+		}
+		double tan = Math.tan(Math.toRadians(camera.getFov()) / 2) * depth;
+		double aspect = (double) minecraft.getWindow().getWidth() / minecraft.getWindow().getHeight();
+		double x = -to.dot(vec(camera.leftVector())) / (tan * aspect);
+		double y = to.dot(vec(camera.upVector())) / tan;
+		return new Vec2((float) ((x + 1) / 2 * minecraft.getWindow().getGuiScaledWidth()), (float) ((1 - y) / 2 * minecraft.getWindow().getGuiScaledHeight()));
+	}
+
+	/** 테스트용: 커서가 가리키는 지점을 다시 화면으로 옮겼을 때의 어긋남(GUI 픽셀) */
+	public static double roundTrip(Minecraft minecraft) {
+		Vec2 back = onScreen(minecraft, cursor(minecraft));
+		return back == null ? Double.MAX_VALUE : Math.hypot(back.x - minecraft.mouseHandler.getScaledXPos(minecraft.getWindow()),
+				back.y - minecraft.mouseHandler.getScaledYPos(minecraft.getWindow()));
+	}
+
 	private static @Nullable Vec3 atHeight(Vec3 from, Vec3 ray, double y) {
 		double t = (y - from.y) / ray.y;
 		return ray.y < -1e-3 && t >= 0 && t < 400 ? from.add(ray.scale(t)) : null;

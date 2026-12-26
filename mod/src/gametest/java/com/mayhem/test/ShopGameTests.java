@@ -163,20 +163,17 @@ public class ShopGameTests {
 	}
 
 	@GameTest
-	public void combatBlocksOpenAndPick(GameTestHelper helper) {
+	public void augmentsCanBeChosenInCombat(GameTestHelper helper) {
 		MinecraftServer server = helper.getLevel().getServer();
 		running(server);
 		ServerPlayer player = helper.makeMockServerPlayerInLevel();
 		AugmentService.resetIfNewGame(player);
 		player.setAttached(ModAttachments.PLAYER_AUGMENTS, AugmentService.data(player).withTokens(2));
-		check(helper, AugmentService.open(player) == AugmentService.Result.OK, "open out of combat");
 		com.mayhem.augment.CombatTracker.mark(player);
-		check(helper, AugmentService.pick(player, 0) == AugmentService.Result.IN_COMBAT, "no pick in combat");
-		AugmentService.forfeit(player);
-		check(helper, AugmentService.open(player) == AugmentService.Result.IN_COMBAT, "no open in combat");
-		check(helper, AugmentService.data(player).tokens() == 1, "token kept");
+		check(helper, AugmentService.open(player) == AugmentService.Result.OK, "open in combat");
+		check(helper, AugmentService.pick(player, 0) == AugmentService.Result.OK, "pick in combat");
+		check(helper, AugmentService.data(player).tokens() == 1 && AugmentService.data(player).offer().isEmpty(), "one token spent");
 		com.mayhem.augment.CombatTracker.clear(player);
-		check(helper, AugmentService.open(player) == AugmentService.Result.OK, "open after combat");
 		helper.succeed();
 	}
 

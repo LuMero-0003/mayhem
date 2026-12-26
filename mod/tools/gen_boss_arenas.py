@@ -310,7 +310,8 @@ def canyon():
                     d = max(abs(x - px), abs(z - pz))
                     grid.set(x, floor + 8, z, "dark_prismarine" if d == 1 else "sea_lantern" if d == 0 else "polished_diorite")
 
-    # 쓰러진 기둥 토막: 낮은 엄폐물. 회전시킨 원기둥이라 방향이 제각각이다
+    # 쓰러진 기둥 토막: 낮은 엄폐물. 회전시킨 원기둥이라 방향이 제각각이다. 돌진과 도약에 부서진다
+    rubble = []
     for i, (deg, r, yaw, length) in enumerate(((20, 31, 70, 7), (68, 30, 10, 5), (112, 31, 130, 6), (160, 30.5, 95, 7),
                                                (203, 31, 40, 6), (250, 30, 160, 7), (293, 31, 20, 5), (340, 30.5, 115, 6))):
         a = math.radians(deg)
@@ -318,6 +319,7 @@ def canyon():
         drum = cylinder((x, z, floor + 1.1), 1.7, length, 16, (math.radians(90), 0, math.radians(yaw)))
         cut(drum, rock((x + math.cos(math.radians(yaw)) * 1.5, z + math.sin(math.radians(yaw)) * 1.5, floor + 3),
                        (1.4, 1.4, 1.2), i + 60, 0.5))
+        rubble.append({"at": [round(x), floor, round(z)], "radius": length / 2 + 1.7})
         grid.fill(drum, lambda x, y, z: mix([("polished_diorite", 4), ("diorite", 2), ("mossy_cobblestone", 1)], x, y, z, 0.3))
 
     # 쓰러진 기둥·바위 밑의 틈을 메운다(지붕과 겹치는 층 금지)
@@ -411,7 +413,7 @@ def canyon():
         grid.set(x, y, z, None)
 
     info = {"size": [size, height, size], "boss": [int(c), floor - 2, int(c)], "camps": [list(p) for p in camps],
-            "chests": [list(p) for p in chests], "pillars": [list(p) for p in pillars], "floor": floor,
+            "chests": [list(p) for p in chests], "pillars": [list(p) for p in pillars], "rubble": rubble, "floor": floor,
             "build_height": floor + 8}
     return grid, info
 
@@ -472,7 +474,7 @@ def save(name, grid, info):
             total += write_piece(os.path.join(folder, f"{x0 // PIECE}_{z0 // PIECE}.nbt"), grid, x0, z0)
     path = os.path.join(DATA, "mayhem", "boss_arena", name + ".json")
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    data = {k: info[k] for k in ("size", "boss", "camps", "chests", "pillars", "floor", "build_height")}
+    data = {k: info[k] for k in ("size", "boss", "camps", "chests", "pillars", "rubble", "floor", "build_height")}
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write(json.dumps(data, indent=2) + "\n")
     print("SAVED", name, total, "blocks")
