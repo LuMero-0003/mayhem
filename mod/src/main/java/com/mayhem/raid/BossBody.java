@@ -120,10 +120,12 @@ public final class BossBody {
 		}
 	}
 
-	/** 하늘에서 나갔던 보스는 가까운 바닥에 */
+	/** 하늘이나 블록 속에서 나갔던 보스는 가까운 바닥에 */
 	private static void settle(ServerPlayer player) {
 		Vec3 centre = BossRaid.centre(player.level().getServer());
-		if (centre != null && player.level().noCollision(player, player.getBoundingBox().expandTowards(0, -3, 0))) {
+		player.refreshDimensions();
+		if (centre != null && (player.level().noCollision(player, player.getBoundingBox().expandTowards(0, -3, 0))
+				|| player.level().getBlockCollisions(player, player.getBoundingBox().deflate(0.01)).iterator().hasNext())) {
 			Vec3 at = EnderDragon.landing(player, new Vec3(player.getX(), centre.y, player.getZ()));
 			BossRaid.teleport(player, player.level(), at.equals(player.position()) ? centre : at);
 		}
@@ -308,6 +310,12 @@ public final class BossBody {
 			Arena.restock(RaidState.get(server).slot());
 			BossRaid.announce(server, Component.translatable("mayhem.raid.stage", phases.tokens()), null);
 		}
+	}
+
+	/** 다음 페이즈의 체력에 닿았는데 아직 바뀌지 않았다(다음 tick이나 착지한 뒤에 바뀐다) */
+	public static boolean shiftDue(ServerPlayer boss) {
+		return definition != null && stage < definition.phases().at().size()
+				&& boss.getHealth() <= boss.getMaxHealth() * definition.phases().at().get(stage);
 	}
 
 	/** 강화 단계: 0 기본, n = 체력이 보스 정의의 n번째 경계 이하였던 적이 있음. 회복해도 내려가지 않는다. */

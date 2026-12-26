@@ -1267,4 +1267,121 @@ public class DragonGameTests {
 		endRaid(helper);
 		helper.succeed();
 	}
+
+	/** 마지막 수정의 피해로 50%에 닿으면 전환이 먼저이고, 추락은 그다음에 온전히 */
+	@GameTest
+	public void toppleComesAfterThePhaseShift(GameTestHelper helper) {
+		List<ServerPlayer> players = longFight(helper, 1);
+		ServerPlayer boss = players.getFirst();
+		var crystals = drop(helper, boss, 0, 14);
+		boss.setHealth(boss.getMaxHealth() * 0.51F);
+		breakCrystals(helper, players.get(1), crystals.toArray(DragonCrystal[]::new));
+		tickRaid(helper, 1);
+		check(helper, BossBody.stage(boss) == 1 && BossGuard.shifting(boss), "second phase first");
+		RaidTestAccess.skipCutscene(boss);
+		tickRaid(helper, 1);
+		check(helper, BossGuard.stunned(boss), "then it falls");
+		tickRaid(helper, 75);
+		check(helper, BossGuard.stunned(boss), "for the whole four seconds");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 비행 중에 50%와 마지막 수정이 함께 오면 착지 → 전환 → 추락 */
+	@GameTest
+	public void landingThenShiftThenTopple(GameTestHelper helper) {
+		List<ServerPlayer> players = longFight(helper, 1);
+		ServerPlayer boss = players.getFirst();
+		var crystals = drop(helper, boss, 0, 14);
+		press(boss, 3, 5, 5);
+		tickRaid(helper, 20);
+		boss.setHealth(boss.getMaxHealth() * 0.49F);
+		breakCrystals(helper, players.get(1), crystals.toArray(DragonCrystal[]::new));
+		tickRaid(helper, LANDED - 60 + 1);
+		check(helper, BossBody.stage(boss) == 1 && BossGuard.shifting(boss), "shifts after landing");
+		RaidTestAccess.skipCutscene(boss);
+		tickRaid(helper, 1);
+		check(helper, BossGuard.stunned(boss), "then it falls");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 비행 중 50% 아래로 내려갔으면 수정이 회복시켜도 전환은 취소되지 않는다 */
+	@GameTest
+	public void healingDoesNotCancelTheShift(GameTestHelper helper) {
+		List<ServerPlayer> players = longFight(helper, 1);
+		ServerPlayer boss = players.getFirst();
+		drop(helper, boss, 0, 14);
+		press(boss, 3, 5, 5);
+		tickRaid(helper, 60);
+		float half = boss.getMaxHealth() * 0.5F;
+		boss.setHealth(half - 0.5F);
+		tickRaid(helper, 60);
+		check(helper, boss.getHealth() <= half, "stays at half, " + boss.getHealth());
+		tickRaid(helper, LANDED - 120 + 1);
+		check(helper, BossBody.stage(boss) == 1, "second phase after landing");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 예고를 보고 도착할 자리에 쌓은 블록에 끼이지 않는다 */
+	@GameTest
+	public void rushEndsBesideBlocksPlacedInTime(GameTestHelper helper) {
+		ServerPlayer boss = dragon(helper, 1);
+		standAt(boss, 0, -14);
+		Vec3 from = boss.position();
+		press(boss, 1, 0, 20);
+		tickRaid(helper, 10);
+		boss.setPos(from);
+		var wall = planks(boss, -2, 2, 0, 1, 27, 29);
+		tickRaid(helper, 36);
+		standsFree(helper, boss, from.y);
+		check(helper, boss.position().distanceTo(from) > 15 && wall.stream().noneMatch(pos -> boss.level().getBlockState(pos).isAir()), "beside them");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 기둥을 지나던 중에 나갔다 와도 끼이지 않는다 */
+	@GameTest
+	public void leavingInsideAPillar(GameTestHelper helper) {
+		List<ServerPlayer> players = longFight(helper, 1);
+		ServerPlayer boss = players.getFirst();
+		double ground = boss.getY();
+		Vec3 pillar = boss.position().add(11, 0, 11);
+		tickRaid(helper, 1);
+		boss.connection.onDisconnect(new net.minecraft.network.DisconnectionDetails(net.minecraft.network.chat.Component.literal("test")));
+		ServerPlayer again = RaidGameTests.rejoin(helper, boss);
+		again.teleportTo(Arena.level(helper.getLevel().getServer()), pillar.x, pillar.y, pillar.z, java.util.Set.of(), 0F, 0F, true);
+		tickRaid(helper, 1);
+		check(helper, BossGuard.isBoss(again), "the boss again");
+		standsFree(helper, again, ground);
+		check(helper, again.position().distanceTo(pillar) < 8, "near where it left, " + again.position().subtract(pillar));
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 커서가 기둥의 높은 옆면을 가리켜도 그 아래 바닥에 떨어진다 */
+	@GameTest
+	public void crystalsFallBelowAHighAim(GameTestHelper helper) {
+		ServerPlayer boss = dragon(helper, 1);
+		Vec3 spot = EndCrystals.spot(boss, boss.position().add(11, 9, 8.4), List.of());
+		check(helper, spot.y == boss.getY() && spot.subtract(boss.position()).distanceTo(new Vec3(11, 0, 8.4)) < 4, "below the cursor, " + spot.subtract(boss.position()));
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 부활 직후의 보호(저항 V) 동안에는 고정 피해도 들어가지 않는다 */
+	@GameTest
+	public void fixedDamageSparesTheJustRespawned(GameTestHelper helper) {
+		List<ServerPlayer> players = longFight(helper, 1);
+		ServerPlayer hunter = players.get(1);
+		vulnerable(hunter);
+		hunter.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 60, 3));
+		check(helper, FixedDamage.deal(hunter, 2, players.getFirst(), "dragon_breath"), "ordinary resistance does not help");
+		hunter.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 60, 4));
+		float health = hunter.getHealth();
+		check(helper, !FixedDamage.deal(hunter, 2, players.getFirst(), "dragon_breath") && hunter.getHealth() == health, "protected right after coming back");
+		endRaid(helper);
+		helper.succeed();
+	}
 }

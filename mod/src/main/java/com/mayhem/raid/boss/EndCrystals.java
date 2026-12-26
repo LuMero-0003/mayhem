@@ -184,9 +184,9 @@ public final class EndCrystals {
 		return true;
 	}
 
-	/** 모두 깨졌으면 추락시킨다. 페이즈가 바뀌거나 나는 중이면 끝난 뒤에 */
+	/** 모두 깨졌으면 추락시킨다. 페이즈가 바뀌거나(곧 바뀔 때도) 나는 중이면 끝난 뒤에 */
 	private static void topple(ServerPlayer boss) {
-		if (toppleLater && !BossGuard.shifting(boss) && !BossFlight.flying(boss)) {
+		if (toppleLater && !BossBody.shiftDue(boss) && !BossGuard.shifting(boss) && !BossFlight.flying(boss)) {
 			toppleLater = false;
 			BossGuard.topple(boss, TOPPLE_TICKS);
 		}
@@ -216,10 +216,10 @@ public final class EndCrystals {
 
 	private static void heal(MinecraftServer server, ServerPlayer boss) {
 		float amount = boss.getMaxHealth() * Math.min(HEAL_CAP, HEAL * CRYSTALS.size());
-		int stage = BossBody.stage(boss);
-		if (stage > 0) {
-			// 넘긴 페이즈로 되돌아가지 않는다
-			float limit = BossRaid.definition(server).map(def -> def.phases().at().get(stage - 1)).orElse(1F) * boss.getMaxHealth();
+		// 넘긴 페이즈로 되돌아가지 않고, 착지를 기다리는 전환도 취소되지 않는다
+		int passed = BossBody.stage(boss) + (BossBody.shiftDue(boss) ? 1 : 0);
+		if (passed > 0) {
+			float limit = BossRaid.definition(server).map(def -> def.phases().at().get(passed - 1)).orElse(1F) * boss.getMaxHealth();
 			amount = Math.min(amount, limit - boss.getHealth());
 		}
 		if (amount > 0) {

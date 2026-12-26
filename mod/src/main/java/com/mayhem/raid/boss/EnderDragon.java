@@ -337,7 +337,8 @@ public final class EnderDragon {
 				if (tick[0]++ < run + SETTLE_TICKS) {
 					return false;
 				}
-				place(boss, to);
+				// 예고를 보고 그 자리에 블록을 쌓았을 수 있다
+				place(boss, landing(boss, to));
 				BossBody.endAct(boss, BossAction.RUSH);
 				if (stage >= 1 && !again) {
 					BossInput.again(boss, RUSH, RUSH_CHAIN);
@@ -394,13 +395,14 @@ public final class EnderDragon {
 		return landing(boss, to, BODY, boss.getBbHeight(), at -> true);
 	}
 
-	/** 반폭 half, 높이 height인 것이 설 수 있는, allowed인 자리 */
+	/** 반폭 half, 높이 height인 것이 설 수 있는, allowed인 자리. 커서가 기둥 옆면을 가리켜도 바닥 높이에서 찾는다 */
 	static Vec3 landing(ServerPlayer boss, Vec3 aim, double half, double height, Predicate<Vec3> allowed) {
 		Vec3 centre = BossRaid.centre(boss.level().getServer());
 		Vec3 out = centre == null ? Vec3.ZERO : aim.subtract(centre).multiply(1, 0, 1);
 		double limit = BossRaid.edge(boss.level().getServer()) - EDGE;
 		// 맵 밖을 가리키면 그쪽 가장자리에서부터 찾는다
-		Vec3 to = out.length() <= limit ? aim : centre.add(out.normalize().scale(limit)).multiply(1, 0, 1).add(0, aim.y, 0);
+		Vec3 inside = out.length() <= limit ? aim : centre.add(out.normalize().scale(limit));
+		Vec3 to = centre == null ? aim : new Vec3(inside.x, centre.y, inside.z);
 		for (double r = 0; r <= LANDING_REACH; r += 0.5) {
 			int around = r == 0 ? 1 : 24;
 			for (int i = 0; i < around; i++) {

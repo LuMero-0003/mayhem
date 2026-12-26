@@ -1637,5 +1637,30 @@
       }
     ],
     "subtitle": "subtitles.mayhem.raid.siege_giant.hurt"
+  },
+  "raid.ender_dragon.hurt": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/enderdragon/hit1",
+        "volume": 0.225,
+        "attenuation_distance": 64
+      },
+      {
+        "name": "minecraft:mob/enderdragon/hit2",
+        "volume": 0.225,
+        "attenuation_distance": 64
+      },
+      {
+        "name": "minecraft:mob/enderdragon/hit3",
+        "volume": 0.225,
+        "attenuation_distance": 64
+      },
+      {
+        "name": "minecraft:mob/enderdragon/hit4",
+        "volume": 0.225,
+        "attenuation_distance": 64
+      }
+    ],
+    "subtitle": "subtitles.mayhem.raid.ender_dragon.hurt"
   }
 }

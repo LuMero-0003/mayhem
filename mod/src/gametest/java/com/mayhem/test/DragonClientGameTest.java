@@ -18,6 +18,7 @@ public class DragonClientGameTest implements FabricClientGameTest {
 	@Override
 	public void runTest(ClientGameTestContext context) {
 		context.runOnClient(DragonClientGameTest::texts);
+		require(context.computeOnClient(mc -> mc.getSoundManager().getSoundEvent(com.mayhem.Mayhem.id("raid.ender_dragon.hurt"))) != null, "a cry when it is hit");
 		try (TestSingleplayerContext world = context.worldBuilder().create()) {
 			dragon(context, world);
 		}

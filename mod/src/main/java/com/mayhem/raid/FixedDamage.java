@@ -4,6 +4,8 @@ import com.mayhem.combat.AugmentDamage;
 import com.mayhem.combat.DamageCredit;
 import com.mayhem.combat.Guards;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 
 /** 고정 피해: 방어력·저항·인챈트·피해 배율을 보지 않고 그대로 깎는다(흡수 체력 먼저). */
@@ -13,7 +15,7 @@ public final class FixedDamage {
 
 	/** label = 결과 화면에 적을 출처(스킬 id). @return 피해가 들어갔는지 */
 	public static boolean deal(LivingEntity target, float amount, ServerPlayer source, String label) {
-		if (amount <= 0 || !target.isAlive() || target.isInvulnerable() || BossGuard.shifting(target) || RaidCutscenes.running()) {
+		if (amount <= 0 || !target.isAlive() || target.isInvulnerable() || immune(target) || BossGuard.shifting(target) || RaidCutscenes.running()) {
 			return false;
 		}
 		float before = target.getHealth() + target.getAbsorptionAmount();
@@ -25,6 +27,12 @@ public final class FixedDamage {
 			DamageCredit.CREDITED.invoker().onCredited(new DamageCredit.Credit(source, target, lost, DamageCredit.Source.AUGMENT, label));
 		}
 		return lethal || lost > 0;
+	}
+
+	/** 저항 V는 피해를 아예 받지 않는 상태다(부활 직후의 보호) */
+	private static boolean immune(LivingEntity target) {
+		MobEffectInstance resistance = target.getEffect(MobEffects.RESISTANCE);
+		return resistance != null && resistance.getAmplifier() >= 4;
 	}
 
 	private static void lose(LivingEntity target, float amount, ServerPlayer source) {
