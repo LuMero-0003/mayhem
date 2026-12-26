@@ -69,7 +69,7 @@
 - **증강 레벨 전제 1:** `late_bloomer`(2026-12-25 추가 제외)
 - **밸런스 1:** `sans`(보스 공격을 99% 회피)
 
-- **보스전에서 쓸모없는 증강 37(2026-12-26 추가 제외):** `bat_scouts`, `blood_scent`, `bricklayer`, `bucket_set`, `camouflage`, `crushing_blow`, `enchant_hack`, `heavy_landing`, `hearty_bite`, `honey_jar`, `ladder_master`, `landmine`, `long_reach`, `scaffold_master`, `special_stew`, `spider_legs`, `spring_legs`, `vital_guard`, `arrow_collector`, `first_strike`, `leap_of_faith`, `material_pouch`, `shield_counter`, `shield_cut`, `status_window`, `tracker_eye`, `trapper`, `uppercut`, `volcano_born`, `xp_amplifier`, `xp_payback`, `creeper_heart`, `potion_infusion`, `crossbowman`, `perfect_guard`, `superhero_landing`, `trash_to_treasure`
+- **보스전에서 쓸모없는 증강 35(2026-12-26 추가 제외):** `bat_scouts`, `blood_scent`, `bricklayer`, `bucket_set`, `camouflage`, `crushing_blow`, `enchant_hack`, `heavy_landing`, `hearty_bite`, `honey_jar`, `ladder_master`, `long_reach`, `scaffold_master`, `special_stew`, `spider_legs`, `spring_legs`, `vital_guard`, `arrow_collector`, `first_strike`, `leap_of_faith`, `material_pouch`, `shield_counter`, `shield_cut`, `status_window`, `tracker_eye`, `uppercut`, `volcano_born`, `xp_amplifier`, `xp_payback`, `creeper_heart`, `potion_infusion`, `crossbowman`, `perfect_guard`, `superhero_landing`, `trash_to_treasure`
 - **파성거인에게만 쓸모없는 증강 22:** 보스 정의의 `excluded_augments`. 이 보스와 싸울 때만 나오지 않고 다른 보스전에는 나온다.
 
 증강 JSON에 `boss_raid: false`를 두어 관리하고, 편집기에 "보스전 제외" 체크박스를 넣는다. 새 증강은 기본으로 포함된다.

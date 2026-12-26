@@ -248,7 +248,7 @@ public final class RaidJobs {
 		RaidJob job = get(server, id).orElseThrow();
 		List<ItemStack> kit = new ArrayList<>(job.kit().stream().map(RaidJobs::stack).toList());
 		job.offhand().map(RaidJobs::stack).ifPresent(kit::add);
-		return new RaidJobsPayload.Card(id, job.augment(), job.tags(), kit);
+		return new RaidJobsPayload.Card(id, job.augment(), AugmentRegistry.get(server, job.augment()).flatMap(def -> def.icon()), job.tags(), kit);
 	}
 
 	/** 토벌자에게 보일 직업 화면 상태. 볼 것이 없으면 {@link RaidJobsPayload#NONE} */

@@ -1524,7 +1524,8 @@
         "blacksmith"
       ],
       "battleRoyale": false,
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "enchanting_starter_pack",
@@ -1535,7 +1536,8 @@
         "enchanter"
       ],
       "battleRoyale": false,
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "trash_to_treasure",
@@ -2759,8 +2761,7 @@
       "battleRoyale": false,
       "description": "덫을 3개 획득하고 덫 제작법을 획득합니다. (5, 7, 9번칸에 철 주괴, 8번 칸에 철 조각 → 덫 2개)\n설치된 덫을 밟은 몹 및 플레이어는 3초 동안 움직이지 못합니다. 발동한 덫은 파괴됩니다.",
       "battleRoyaleExtra": "",
-      "note": "본인도 밟을 수 있음",
-      "bossRaidExcluded": true
+      "note": "본인도 밟을 수 있음"
     },
     {
       "id": "taxidermist",
@@ -2796,8 +2797,7 @@
       "battleRoyale": false,
       "description": "보이지 않는 압력판 폭탄을 하나 획득하고 제작법도 습득합니다. (제작법: TNT 위에 아무 압력판)\n설치한 사람에게만 위치가 보이며, 다른 생명체가 밟으면 폭발합니다. 블록은 부서지지 않습니다. (최대 3개)",
       "battleRoyaleExtra": "",
-      "note": "저기 괄호 안에 m을 제작법 설정해서 적어줘.",
-      "bossRaidExcluded": true
+      "note": "저기 괄호 안에 m을 제작법 설정해서 적어줘."
     },
     {
       "id": "grappling_hook",
@@ -4377,7 +4377,8 @@
         "blacksmith"
       ],
       "battleRoyale": true,
-      "battleRoyaleExtra": ""
+      "battleRoyaleExtra": "",
+      "bossRaidExcluded": true
     },
     {
       "id": "small_totem",
@@ -5151,6 +5152,110 @@
       ],
       "battleRoyale": false,
       "battleRoyaleExtra": ""
+    },
+    {
+      "id": "aid_shield",
+      "name": "수호의 손길",
+      "tier": "iron",
+      "synergies": [
+        "cleric",
+        "guardian"
+      ],
+      "battleRoyale": false,
+      "description": "[액티브] 16칸 안에서 체력이 가장 낮은 아군에게 흡수 체력 6, 나에게 3을 10초 동안 줍니다. (쿨다운 20초)",
+      "battleRoyaleExtra": "",
+      "bossRaidOnly": true
+    },
+    {
+      "id": "battle_standard",
+      "name": "군기",
+      "tier": "gold",
+      "synergies": [
+        "guardian",
+        "warrior"
+      ],
+      "battleRoyale": false,
+      "description": "나와 10칸 안의 아군이 주는 피해 +10% (겹치지 않음)",
+      "battleRoyaleExtra": "",
+      "bossRaidOnly": true
+    },
+    {
+      "id": "guardian_angel",
+      "name": "수호천사",
+      "tier": "diamond",
+      "synergies": [
+        "cleric",
+        "mystic"
+      ],
+      "battleRoyale": false,
+      "description": "내가 살아 있는 동안 팀원의 부활 대기 시간 -40%\n부활한 팀원에게 10초 동안 흡수 체력 8을 줍니다.",
+      "battleRoyaleExtra": "",
+      "bossRaidOnly": true
+    },
+    {
+      "id": "life_link",
+      "name": "생명 공유",
+      "tier": "gold",
+      "synergies": [
+        "blood",
+        "survivor"
+      ],
+      "battleRoyale": false,
+      "description": "내가 받는 회복의 40%만큼 12칸 안에서 체력이 가장 낮은 아군도 회복합니다.",
+      "battleRoyaleExtra": "",
+      "bossRaidOnly": true
+    },
+    {
+      "id": "mending_mist",
+      "name": "치유의 안개",
+      "tier": "gold",
+      "synergies": [
+        "alchemist",
+        "cleric"
+      ],
+      "battleRoyale": false,
+      "description": "[액티브] 제자리에 8초 동안 반경 5칸의 안개를 만듭니다. 안에 있는 아군은 1초마다 1.5를 회복합니다. (쿨다운 30초)",
+      "battleRoyaleExtra": "",
+      "bossRaidOnly": true
+    },
+    {
+      "id": "shield_beacon",
+      "name": "보호막 발생 장치",
+      "tier": "gold",
+      "synergies": [
+        "engineer",
+        "builder"
+      ],
+      "battleRoyale": false,
+      "description": "[액티브] 제자리에 10초 동안 장치를 놓습니다. 반경 6칸의 아군은 2초마다 흡수 체력 2를 얻습니다. (최대 8, 쿨다운 40초)",
+      "battleRoyaleExtra": "",
+      "bossRaidOnly": true
+    },
+    {
+      "id": "spirit_bond",
+      "name": "정령의 유대",
+      "tier": "gold",
+      "synergies": [
+        "summoner",
+        "tamer"
+      ],
+      "battleRoyale": false,
+      "description": "내 소환수나 동물이 보스를 때리면 16칸 안에서 체력이 가장 낮은 아군이 1 회복합니다. (1초에 한 번)",
+      "battleRoyaleExtra": "",
+      "bossRaidOnly": true
+    },
+    {
+      "id": "swift_order",
+      "name": "신속 명령",
+      "tier": "iron",
+      "synergies": [
+        "spearman",
+        "sailor"
+      ],
+      "battleRoyale": false,
+      "description": "[액티브] 16칸 안의 아군이 6초 동안 이동 속도 +20% (쿨다운 25초)",
+      "battleRoyaleExtra": "",
+      "bossRaidOnly": true
     }
   ],
   "log": [

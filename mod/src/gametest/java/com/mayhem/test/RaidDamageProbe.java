@@ -44,13 +44,18 @@ import net.minecraft.world.phys.Vec3;
 /**
  * 보스전 화력 측정 도구(테스트 묶음에는 들어 있지 않다. 실행은 {@code tools/raid_damage.ps1}).
  * 가만히 선 보스를 봇 한 명이 쉬지 않고 때린 초당 피해 = 이론상 최대치. 회피·접근 시간은 들어 있지 않다.
- * 입력: 환경 변수 {@code RAID_BUILDS} 파일, 한 줄에 "이름;방식;증강,증강;초". 방식 = sword / bow / fist / none(본인은 안 때림).
+ * 입력: 환경 변수 {@code RAID_BUILDS} 파일, 한 줄에 "이름;방식;증강,증강;초".
+ * 방식 = sword / bow / fist / trident(던지기) / spear(찌르기) / mace(뛰어서 치기) / none(본인은 안 때림).
+ * 이름이 "직업id/…"이면 그 직업의 기본 증강·흉갑·기본템으로 시작한다(직업이 없는 줄과 한 파일에 섞지 않는다).
  */
 public class RaidDamageProbe {
 	private static final Identifier GIANT = Mayhem.id("siege_giant");
 	private static final int SETTLE = 60;
 
 	private record Build(String name, String style, List<Identifier> augments, int ticks) {
+		private Identifier job() {
+			return name.contains("/") ? Mayhem.id(name.substring(0, name.indexOf('/'))) : null;
+		}
 	}
 
 	private static ServerPlayer boss;
@@ -84,10 +89,16 @@ public class RaidDamageProbe {
 		hunter.removeAttached(ItemGrants.PENDING);
 		Inventory inventory = hunter.getInventory();
 		inventory.clearContent();
+		if (b.job() != null) {
+			if (!RaidTestAccess.take(hunter, b.job())) {
+				throw new IllegalStateException("job " + b.job());
+			}
+		} else {
 		hunter.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
 		hunter.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
 		hunter.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS));
 		hunter.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS));
+		}
 		for (Identifier id : b.augments()) {
 			if (AugmentRegistry.get(server, id).isEmpty()) {
 				Mayhem.LOGGER.error("[probe] no augment {}", id);
@@ -103,13 +114,30 @@ public class RaidDamageProbe {
 	private void arm(Build b) {
 		Inventory inventory = hunter.getInventory();
 		ItemStack best = ItemStack.EMPTY;
+		int bestSlot = 0;
 		boolean bow = b.style().equals("bow");
 		for (int i = 0; i < inventory.getContainerSize(); i++) {
 			ItemStack stack = inventory.getItem(i);
 			boolean fits = bow ? stack.getItem() instanceof net.minecraft.world.item.BowItem
+					: b.style().equals("trident") ? stack.is(Items.TRIDENT)
+					: b.style().equals("spear") ? stack.has(DataComponents.PIERCING_WEAPON)
+					: b.style().equals("mace") ? stack.is(Items.MACE)
 					: stack.has(DataComponents.WEAPON) && stack.has(DataComponents.ATTRIBUTE_MODIFIERS);
 			if (fits && (best.isEmpty() || rank(stack) > rank(best))) {
 				best = stack.copy();
+				bestSlot = i;
+			}
+		}
+		if (b.job() != null && !best.isEmpty()) {
+			ItemStack before = hunter.getMainHandItem();
+			hunter.setItemSlot(EquipmentSlot.MAINHAND, best);
+			inventory.setItem(bestSlot, before);
+			for (int i = 1; i < 36 && com.mayhem.item.ModItems.isBlade(best); i++) {
+				if (com.mayhem.item.ModItems.isBlade(inventory.getItem(i))) {
+					hunter.setItemSlot(EquipmentSlot.OFFHAND, inventory.getItem(i));
+					inventory.setItem(i, ItemStack.EMPTY);
+					break;
+				}
 			}
 		}
 		if (best.isEmpty()) {
@@ -130,6 +158,8 @@ public class RaidDamageProbe {
 	private static double rank(ItemStack stack) {
 		return stack.getItem() instanceof net.minecraft.world.item.BowItem ? stack.is(Items.BOW) ? 0 : 1
 				: stack.get(DataComponents.ATTRIBUTE_MODIFIERS).compute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE, 1,
+						EquipmentSlot.MAINHAND)
+				* stack.get(DataComponents.ATTRIBUTE_MODIFIERS).compute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_SPEED, 4,
 						EquipmentSlot.MAINHAND);
 	}
 
@@ -142,7 +172,8 @@ public class RaidDamageProbe {
 			hunter.hurtServer(hunter.level(), boss.damageSources().playerAttack(boss), 1);
 		}
 		boolean bow = b.style().equals("bow");
-		double away = bow ? 14 : b.style().equals("none") ? 10 : 3.4;
+		boolean trident = b.style().equals("trident");
+		double away = bow ? 14 : trident ? 7 : b.style().equals("none") ? 10 : 3.4;
 		Vec3 stand = centre.add(0, 0, away);
 		// 분지의 계단 안에 끼지 않게 지면 위로
 		while (!hunter.level().noCollision(hunter, hunter.getDimensions(hunter.getPose()).makeBoundingBox(stand))) {
@@ -155,7 +186,7 @@ public class RaidDamageProbe {
 			boss.teleportTo(centre.x, centre.y, centre.z);
 		}
 		// 근접은 다리, 활은 몸통 높이
-		hunter.lookAt(EntityAnchorArgument.Anchor.EYES, centre.add(bow ? 0 : 0.8, bow ? 7.4 : 2, 0));
+		hunter.lookAt(EntityAnchorArgument.Anchor.EYES, centre.add(bow || trident ? 0 : 0.8, bow ? 7.4 : trident ? 6.5 : 2, 0));
 		if (clock < SETTLE) {
 			if (clock == SETTLE - 20) {
 				arm(b);
@@ -179,7 +210,32 @@ public class RaidDamageProbe {
 			} else if (hunter.getTicksUsingItem() >= Math.ceil(20 * Archery.drawScale(hunter, weapon))) {
 				hunter.releaseUsingItem();
 			}
-		} else if (!b.style().equals("none") && hunter.getAttackStrengthScale(0) >= 1) {
+		} else if (trident) {
+			Inventory inventory = hunter.getInventory();
+			for (int i = 1; i < 36 && !hunter.getMainHandItem().is(Items.TRIDENT); i++) {
+				if (inventory.getItem(i).is(Items.TRIDENT)) {
+					ItemStack other = hunter.getMainHandItem();
+					hunter.setItemSlot(EquipmentSlot.MAINHAND, inventory.getItem(i));
+					inventory.setItem(i, other);
+				}
+			}
+			ItemStack weapon = hunter.getMainHandItem();
+			if (weapon.is(Items.TRIDENT)) {
+				if (!hunter.isUsingItem()) {
+					weapon.use(hunter.level(), hunter, InteractionHand.MAIN_HAND);
+				} else {
+					hunter.releaseUsingItem();
+				}
+			}
+		} else if (b.style().equals("spear") && hunter.getAttackStrengthScale(0) >= 1) {
+			hunter.getMainHandItem().get(DataComponents.PIERCING_WEAPON).attack(hunter, EquipmentSlot.MAINHAND);
+			hunter.resetAttackStrengthTicker();
+		} else if (!b.style().equals("none") && !b.style().equals("spear") && hunter.getAttackStrengthScale(0) >= 1) {
+			if (b.style().equals("mace")) {
+				// 제자리 점프에서 떨어지며 친다
+				hunter.fallDistance = 1.2;
+				hunter.setOnGround(false);
+			}
 			hunter.attack(boss);
 		}
 	}

@@ -174,12 +174,12 @@ public final class GameResults {
 					.filter(AugmentRosterPayload.Synergy::anyActive).toList();
 			rows.add(new Row(new GameResultPayload.Entry(player.getPlainTextName(),
 					winners.contains(player.getPlainTextName()), s.mobKills(), s.playerKills(), s.deaths(), data.level(),
-					roster.owned(), combat(s), active), s.eliminatedAt(), run.participant(uuid)));
+					roster.owned(), combat(s), active, job(server, player.getUUID())), s.eliminatedAt(), run.participant(uuid)));
 		}
 		stats.forEach((uuid, s) -> {
 			if (!seen.contains(uuid)) {
 				rows.add(new Row(new GameResultPayload.Entry(s.name(), winners.contains(s.name()), s.mobKills(),
-						s.playerKills(), s.deaths(), -1, List.of(), combat(s), List.of()), s.eliminatedAt(),
+						s.playerKills(), s.deaths(), -1, List.of(), combat(s), List.of(), job(server, java.util.UUID.fromString(uuid))), s.eliminatedAt(),
 						run.participant(uuid)));
 			}
 		});
@@ -197,9 +197,18 @@ public final class GameResults {
 				rows.stream().map(Row::entry).toList(), state.bossRaid() ? raidBoss(server) : java.util.Optional.empty());
 	}
 
-	private static java.util.Optional<String> raidBoss(MinecraftServer server) {
+	private static java.util.Optional<GameResultPayload.Boss> raidBoss(MinecraftServer server) {
 		com.mayhem.raid.RaidState raid = com.mayhem.raid.RaidState.get(server);
-		return raid.bossId().map(raid::name);
+		ServerPlayer body = com.mayhem.raid.RaidTeams.boss(server).filter(com.mayhem.raid.BossGuard::isBoss).orElse(null);
+		// 쓰러진 보스는 체력 1로 남아 있다
+		float health = body == null || body.getHealth() <= 1 ? 0 : body.getHealth() / body.getMaxHealth();
+		return raid.bossId().map(id -> new GameResultPayload.Boss(raid.name(id), raid.boss(), health,
+				body == null ? 0 : com.mayhem.raid.BossBody.stage(body)));
+	}
+
+	/** 보스전에서 고른 직업 */
+	private static java.util.Optional<net.minecraft.resources.Identifier> job(MinecraftServer server, java.util.UUID player) {
+		return GameState.get(server).bossRaid() ? com.mayhem.raid.RaidState.get(server).job(player) : java.util.Optional.empty();
 	}
 
 	private static GameResultPayload.Entry.Combat combat(PlayerStats s) {

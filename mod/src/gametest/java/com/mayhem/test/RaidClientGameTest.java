@@ -188,6 +188,20 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		phase(context, world, com.mayhem.raid.RaidPhase.SEAL);
 		context.waitFor(mc -> mc.gui.screen() == null && com.mayhem.client.raid.RaidHud.state().phase() == com.mayhem.raid.RaidPhase.SEAL, 60);
 		sceneOver(context);
+		// 컷씬이 끝나면 자기 보스의 설명창이 저절로 한 번 뜨고, H로 닫고 다시 연다
+		for (int i = 0; i < 2; i++) {
+			context.waitForScreen(com.mayhem.client.screen.BossDetailScreen.class);
+			context.waitTicks(2);
+			if (i == 0) {
+				context.takeScreenshot(TestScreenshotOptions.of("raid_boss_detail"));
+			}
+			context.getInput().pressKey(com.mayhem.client.AugmentKeys.STATUS);
+			context.waitTicks(3);
+			require(context.computeOnClient(mc -> mc.gui.screen() == null), "H closes the boss details");
+			if (i == 0) {
+				context.getInput().pressKey(com.mayhem.client.AugmentKeys.STATUS);
+			}
+		}
 		context.waitTicks(5);
 		// 봉인: 키를 누르고 커서를 돌려도 꼼짝하지 않는다
 		float[] yaw = {context.computeOnClient(mc -> mc.player.getYRot())};
@@ -200,7 +214,11 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		});
 		require(context.computeOnClient(mc -> mc.player.getYRot()) == yaw[0], "the sealed boss does not turn");
 		context.takeScreenshot(TestScreenshotOptions.of("raid_seal_boss"));
-		world.getServer().runOnServer(s -> com.mayhem.raid.BossRaid.ready(s.getPlayerList().getPlayerByName("Hunter")));
+		world.getServer().runOnServer(s -> {
+			ServerPlayer hunter = s.getPlayerList().getPlayerByName("Hunter");
+			require(com.mayhem.raid.RaidJobs.pick(hunter, com.mayhem.raid.RaidJobs.offered(hunter).getFirst()), "the bot takes a job");
+			com.mayhem.raid.BossRaid.ready(hunter);
+		});
 		phase(context, world, com.mayhem.raid.RaidPhase.FIGHT);
 		context.waitTicks(5);
 		context.takeScreenshot(TestScreenshotOptions.of("raid_seal_break"));
@@ -329,6 +347,35 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		require(context.computeOnClient(mc -> mc.player.getY()) - landed.y < 0.1, "no ordinary jump");
 	}
 
+	/** 보스 카드 → 직업 카드 3장 → 다시 뽑기 → 고르기 → 토벌대가 고른 카드 */
+	private static void chooseJob(ClientGameTestContext context, TestSingleplayerContext world) {
+		context.waitForScreen(com.mayhem.client.screen.RaidJobScreen.class);
+		context.waitTicks(10);
+		require(context.computeOnClient(mc -> mc.gui.screen().children().isEmpty()), "the boss card alone at first");
+		context.takeScreenshot(TestScreenshotOptions.of("raid_job_reveal"));
+		context.waitFor(mc -> !mc.gui.screen().children().isEmpty(), 80);
+		var before = context.computeOnClient(mc -> com.mayhem.client.raid.RaidHud.jobs().offered().stream().map(card -> card.id()).toList());
+		context.clickScreenButton("Redraw 1");
+		context.waitFor(mc -> com.mayhem.client.raid.RaidHud.jobs().offered().stream().noneMatch(card -> before.contains(card.id())), 40);
+		context.waitTicks(3);
+		var job = context.computeOnClient(mc -> com.mayhem.client.raid.RaidHud.jobs().offered().get(1).id());
+		require(context.computeOnClient(mc -> mc.gui.screen().children().stream().anyMatch(child ->
+				child instanceof net.minecraft.client.gui.components.Button button && button.getMessage().getString().equals("Confirm") && !button.active)),
+				"nothing to confirm yet");
+		context.clickScreenButton(context.computeOnClient(mc -> com.mayhem.client.raid.RaidCards.jobName(job).getString()));
+		context.waitTicks(2);
+		context.takeScreenshot(TestScreenshotOptions.of("raid_job_pick"));
+		context.clickScreenButton("Confirm");
+		context.waitFor(mc -> com.mayhem.client.raid.RaidHud.jobs().offered().isEmpty(), 40);
+		require(world.getServer().computeOnServer(s -> com.mayhem.raid.RaidJobs.id(s.getPlayerList().getPlayers().getFirst())).equals(java.util.Optional.of(job)),
+				"the server gave " + job);
+		context.waitTicks(3);
+		context.takeScreenshot(TestScreenshotOptions.of("raid_party"));
+		context.clickScreenButton("Close");
+		context.waitTicks(3);
+		require(context.computeOnClient(mc -> mc.gui.screen() == null), "the party window stays closed");
+	}
+
 	/** 봇 보스의 도약에 가운데에서 맞는다: 밖으로 날아가 기절하고, 풀릴 때까지 걸을 수 없다 */
 	private static void crushed(ClientGameTestContext context, TestSingleplayerContext world) {
 		double[] land = new double[2];
@@ -387,7 +434,7 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		phase(context, world, com.mayhem.raid.RaidPhase.SEAL);
 		context.waitFor(mc -> com.mayhem.client.raid.RaidHud.state().phase() == com.mayhem.raid.RaidPhase.SEAL, 60);
 		sceneOver(context);
-		context.waitTicks(5);
+		chooseJob(context, world);
 		require(context.computeOnClient(mc -> !com.mayhem.client.raid.TopView.boss()), "a hunter keeps the normal view");
 		context.takeScreenshot(TestScreenshotOptions.of("raid_seal_hunter"));
 		music(context, "seal music", 10, mc -> com.mayhem.client.raid.RaidMusic.audible(mc) && com.mayhem.client.raid.RaidMusic.phase() == -1);
@@ -536,7 +583,7 @@ public class RaidClientGameTest implements FabricClientGameTest {
 			}
 			context.waitTicks(1);
 		}
-		require(context.computeOnClient(mc -> mc.gui.screen() instanceof com.mayhem.client.screen.GameResultScreen), "result screen opens");
+		require(context.computeOnClient(mc -> mc.gui.screen() instanceof com.mayhem.client.screen.RaidResultScreen), "result screen opens");
 		scenes("scene_intro", "scene_unseal", "scene_boss_defeat");
 		context.waitTicks(5);
 		context.takeScreenshot(TestScreenshotOptions.of("raid_result"));

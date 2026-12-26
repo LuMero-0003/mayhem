@@ -3,9 +3,13 @@ package com.mayhem.client.raid;
 import com.mayhem.Mayhem;
 import com.mayhem.client.AugmentHud;
 import com.mayhem.client.AugmentKeys;
+import com.mayhem.client.screen.BossDetailScreen;
 import com.mayhem.client.screen.BossPickScreen;
+import com.mayhem.client.screen.RaidJobScreen;
 import com.mayhem.client.ui.MayhemUi;
+import com.mayhem.network.BossDetailPayload;
 import com.mayhem.network.RaidActionPayload;
+import com.mayhem.network.RaidJobsPayload;
 import com.mayhem.network.RaidStatePayload;
 import com.mayhem.raid.RaidPhase;
 import java.util.List;
@@ -18,7 +22,6 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import net.minecraft.util.FormattedCharSequence;
 
 /** 보스전 화면(서버 계산값 표시): 모두에게 위쪽 전용 보스바·남은 시간, 보스에게는 아래쪽 스킬 칸. */
 public final class RaidHud implements HudElement {
@@ -28,6 +31,10 @@ public final class RaidHud implements HudElement {
 	private static final int SLOT_GAP = 10;
 
 	private static RaidStatePayload state = RaidStatePayload.INACTIVE;
+	private static RaidJobsPayload jobs = RaidJobsPayload.NONE;
+	private static BossDetailPayload detail = BossDetailPayload.NONE;
+	/** 이번 봉인에서 설명창을 이미 띄웠는지(그 뒤에는 H로) */
+	private static boolean explained;
 	/** 마지막 상태를 받은 뒤 지난 tick(쿨다운을 부드럽게 줄인다) */
 	private static int age;
 
@@ -57,12 +64,36 @@ public final class RaidHud implements HudElement {
 		age = 0;
 	}
 
+	public static void apply(RaidJobsPayload payload) {
+		jobs = payload;
+	}
+
+	public static void apply(BossDetailPayload payload) {
+		detail = payload;
+	}
+
+	/** 토벌자의 직업 카드와 토벌대가 고른 직업 */
+	public static RaidJobsPayload jobs() {
+		return jobs;
+	}
+
+	public static BossDetailPayload detail() {
+		return detail;
+	}
+
+	/** 봉인된 보스인지: 자기 보스의 설명창을 볼 수 있다 */
+	public static boolean hasDetail() {
+		return state.phase() == RaidPhase.SEAL && state.me().role() == RaidStatePayload.Role.BOSS && detail.id().isPresent();
+	}
+
 	public static RaidStatePayload state() {
 		return state;
 	}
 
 	public static void reset() {
 		apply(RaidStatePayload.INACTIVE);
+		apply(RaidJobsPayload.NONE);
+		apply(BossDetailPayload.NONE);
 		RaidMusic.reset();
 	}
 
@@ -70,8 +101,17 @@ public final class RaidHud implements HudElement {
 		age++;
 		BossBar.tick(state.boss());
 		RaidMusic.tick(minecraft, state);
-		if (!state.me().offered().isEmpty() && minecraft.gui.screen() == null) {
+		explained &= state.phase() == RaidPhase.SEAL;
+		if (minecraft.player == null || minecraft.gui.screen() != null) {
+			return;
+		}
+		if (!state.me().offered().isEmpty()) {
 			minecraft.gui.setScreen(new BossPickScreen());
+		} else if (!Cutscenes.busy() && !jobs.offered().isEmpty()) {
+			minecraft.gui.setScreen(new RaidJobScreen());
+		} else if (!Cutscenes.busy() && !explained && hasDetail()) {
+			explained = true;
+			minecraft.gui.setScreen(new BossDetailScreen());
 		}
 	}
 
@@ -115,9 +155,6 @@ public final class RaidHud implements HudElement {
 		}
 		if (boss) {
 			bossPanel(graphics, font);
-			if (state.phase() == RaidPhase.SEAL && !debug) {
-				describeSkills(graphics, font);
-			}
 		}
 	}
 
@@ -156,6 +193,9 @@ public final class RaidHud implements HudElement {
 			if (hunter) {
 				g.centeredText(font, Component.translatable(me.ready() ? "mayhem.raid.hud.ready_done" : "mayhem.raid.hud.ready_key",
 						AugmentKeys.RAID_READY.getTranslatedKeyMessage()), center, y + 57, me.ready() ? MayhemUi.SUCCESS : MayhemUi.ACCENT);
+			} else if (hasDetail()) {
+				g.centeredText(font, Component.translatable("mayhem.raid.hud.detail_key", AugmentKeys.STATUS.getTranslatedKeyMessage()), center, y + 57,
+						MayhemUi.ACCENT);
 			}
 			return;
 		}
@@ -217,47 +257,8 @@ public final class RaidHud implements HudElement {
 		pose.popMatrix();
 	}
 
-	private static Component key(int slot) {
+	/** 보스 스킬 칸의 키 이름 */
+	public static Component key(int slot) {
 		return (slot == TopView.jumpSlot() ? Minecraft.getInstance().options.keyJump : AugmentKeys.ACTIVE[slot]).getTranslatedKeyMessage();
-	}
-
-	/** 봉인 중: 고른 보스의 능력과 스킬 설명 */
-	private static void describeSkills(GuiGraphicsExtractor g, Font font) {
-		Identifier id = state.boss().id().orElse(null);
-		if (id == null) {
-			return;
-		}
-		int width = Math.min(230, g.guiWidth() * 2 / 5 - 8);
-		int top = BossBar.HEIGHT + 8;
-		List<FormattedCharSequence> passive = font.split(Component.translatable("boss." + id.getNamespace() + "." + id.getPath() + ".desc"), width - 12);
-		List<List<FormattedCharSequence>> texts = state.me().skills().stream()
-				.map(s -> font.split(Component.translatable("boss.skill." + s.id() + ".desc"), width - 34)).toList();
-		int height = 10 + passive.size() * 9 + texts.stream().mapToInt(t -> 16 + t.size() * 9).sum();
-		// 설명이 길면 화면 안에 다 들어가게 창을 통째로 줄인다
-		float scale = Math.min(1, (g.guiHeight() - top - 4F) / height);
-		var pose = g.pose();
-		pose.pushMatrix();
-		pose.translate(g.guiWidth() - 4 - width * scale, top);
-		pose.scale(scale, scale);
-		int x = 0;
-		MayhemUi.accentPanel(g, x, 0, width, height, MayhemUi.GOLD);
-		int row = 5;
-		for (FormattedCharSequence line : passive) {
-			g.text(font, line, x + 7, row, MayhemUi.TEXT);
-			row += 9;
-		}
-		for (int i = 0; i < texts.size(); i++) {
-			RaidStatePayload.Skill skill = state.me().skills().get(i);
-			row += 5;
-			MayhemUi.icon(g, skillIcon(skill.id()), x + 7, row, 16);
-			g.text(font, Component.literal("[").append(key(i)).append("] ").append(skillName(skill.id())),
-					x + 27, row, MayhemUi.GOLD);
-			row += 11;
-			for (FormattedCharSequence line : texts.get(i)) {
-				g.text(font, line, x + 27, row, MayhemUi.TEXT_DIM);
-				row += 9;
-			}
-		}
-		pose.popMatrix();
 	}
 }

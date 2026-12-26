@@ -132,7 +132,7 @@ public final class RaidMusic {
 	/** 게임 결과. 결과 패킷은 보스전 상태가 꺼지기 전에 온다 */
 	public static void result(GameResultPayload result) {
 		if (mixer != null && result.boss().isPresent()) {
-			String name = result.boss().get();
+			String name = result.boss().get().name();
 			mixer.ending(result.players().stream().noneMatch(entry -> entry.winner() && entry.name().equals(name)));
 		}
 	}

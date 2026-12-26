@@ -35,6 +35,11 @@ public class GameResultScreen extends Screen {
 	private int scroll;
 	private int contentHeight;
 
+	/** 보스전이면 보스전 전용 결과 화면 */
+	public static GameResultScreen of(GameResultPayload result, @org.jspecify.annotations.Nullable Screen parent) {
+		return result.boss().isPresent() ? new RaidResultScreen(result, parent) : new GameResultScreen(result, parent);
+	}
+
 	public GameResultScreen(GameResultPayload result) {
 		this(result, null);
 	}
@@ -60,11 +65,6 @@ public class GameResultScreen extends Screen {
 				.bounds(width / 2 - 50, height - 26, 100, 20).style(MayhemButton.Style.PRIMARY).build());
 	}
 
-	/** 플레이어끼리 싸우는 모드(배틀로얄·보스전): 피해량 열을 보인다 */
-	private boolean duel() {
-		return result.battleRoyale() || result.boss().isPresent();
-	}
-
 	public GameResultPayload result() {
 		return result;
 	}
@@ -87,7 +87,7 @@ public class GameResultScreen extends Screen {
 
 	private Columns columns(int left, int right) {
 		int kills = left + 118;
-		if (duel()) {
+		if (result.battleRoyale()) {
 			int dealt = kills + 58;
 			int taken = dealt + 58;
 			int deaths = taken + 72;
@@ -109,14 +109,13 @@ public class GameResultScreen extends Screen {
 		long minutes = result.durationTicks() / 1200;
 		long seconds = result.durationTicks() / 20 % 60;
 		graphics.centeredText(font, Component.translatable("mayhem.result.duration",
-				Component.translatable(result.boss().isPresent() ? "mayhem.mode.boss_raid"
-						: result.battleRoyale() ? "mayhem.result.mode.br" : "mayhem.result.mode.survival"),
+				Component.translatable(result.battleRoyale() ? "mayhem.result.mode.br" : "mayhem.result.mode.survival"),
 				String.format("%d:%02d", minutes, seconds)), width / 2, 42, MayhemUi.TEXT_DIM);
 
 		Columns col = columns(left, left + tableWidth);
 		int header = TOP - 2;
 		graphics.text(font, Component.translatable("mayhem.result.col.mob_kills"), col.kills(), header, MayhemUi.TEXT_MUTED);
-		if (duel()) {
+		if (result.battleRoyale()) {
 			graphics.text(font, Component.translatable("mayhem.result.col.dealt"), col.dealt(), header, MayhemUi.TEXT_MUTED);
 			graphics.text(font, Component.translatable("mayhem.result.col.taken"), col.taken(), header, MayhemUi.TEXT_MUTED);
 		}
@@ -150,11 +149,9 @@ public class GameResultScreen extends Screen {
 			}
 			int textY = y + 8;
 			int nameColor = entry.winner() ? MayhemUi.GOLD : MayhemUi.TEXT;
-			String name = result.boss().filter(entry.name()::equals).isPresent()
-					? Component.translatable("mayhem.result.boss_name", entry.name()).getString() : entry.name();
-			graphics.text(font, font.plainSubstrByWidth(name, col.kills() - left - 28), left + 22, textY, nameColor);
+			graphics.text(font, font.plainSubstrByWidth(entry.name(), col.kills() - left - 28), left + 22, textY, nameColor);
 			GameResultPayload.Entry.Combat combat = entry.combat();
-			if (duel()) {
+			if (result.battleRoyale()) {
 				graphics.text(font, withNote(Integer.toString(entry.playerKills()),
 						Component.translatable("mayhem.result.assists", combat.assists())), col.kills(), textY, MayhemUi.TEXT);
 				String dealt = number(combat.damageDealt());
@@ -206,6 +203,11 @@ public class GameResultScreen extends Screen {
 		} else if (tooltip != null) {
 			graphics.setTooltipForNextFrame(font, tooltip, mx, my);
 		}
+	}
+
+	/** 버튼만 */
+	final void drawWidgets(GuiGraphicsExtractor graphics) {
+		super.extractRenderState(graphics);
 	}
 
 	/** 수치 뒤에 회색 괄호 내용 */
@@ -276,7 +278,7 @@ public class GameResultScreen extends Screen {
 	}
 
 	/** 증강 칸에 마우스를 올리는 동안만 보이는 전체 증강 목록(등급 색 칸 + 이름, 길면 여러 열). */
-	private void drawAugmentPopup(GuiGraphicsExtractor graphics, GameResultPayload.Entry entry, int mx, int my) {
+	void drawAugmentPopup(GuiGraphicsExtractor graphics, GameResultPayload.Entry entry, int mx, int my) {
 		List<Component> names = new ArrayList<>();
 		for (AugmentRosterPayload.Owned owned : entry.owned()) {
 			Identifier id = owned.augment();
@@ -324,7 +326,7 @@ public class GameResultScreen extends Screen {
 	 * 입힌 피해 로그(2026-12-20): 분류별 합계 4줄(무기 / 증강과 디버프 / 팔로워 / 기타) + 구분선 + 출처별 줄(많은 순).
 	 * 키 형식은 서버 GameResults.logKey.
 	 */
-	private void drawDealtPopup(GuiGraphicsExtractor graphics, GameResultPayload.Entry entry, int mx, int my) {
+	void drawDealtPopup(GuiGraphicsExtractor graphics, GameResultPayload.Entry entry, int mx, int my) {
 		float[] totals = new float[4];
 		List<LogLine> lines = new ArrayList<>();
 		entry.combat().dealtLog().forEach((key, amount) -> {

@@ -143,7 +143,7 @@ const TIERS = [
 const TIER_ORDER = Object.fromEntries(TIERS.map((t, i) => [t.id, i]));
 const TIER_NAME = Object.fromEntries(TIERS.map(t => [t.id, t.name]));
 const FIELD_NAMES = {
-	name: "이름", tier: "등급", description: "내용", synergies: "시너지", battleRoyale: "배틀로얄 전용", survivalOnly: "야생 전용", bossRaidExcluded: "보스전 제외",
+	name: "이름", tier: "등급", description: "내용", synergies: "시너지", battleRoyale: "배틀로얄 전용", survivalOnly: "야생 전용", bossRaidExcluded: "보스전 제외", bossRaidOnly: "보스전 전용",
 	battleRoyaleExtra: "배틀로얄 추가 효과", unlock: "획득 조건", levels: "조건·효과", note: "메모",
 };
 const FS_SUPPORTED = "showOpenFilePicker" in window;
@@ -315,7 +315,7 @@ async function mutate(fn) {
 
 function newId(prefix) { return prefix + "_" + Date.now().toString(36); }
 
-const AUG_FIELDS = ["name", "tier", "description", "synergies", "battleRoyale", "survivalOnly", "bossRaidExcluded", "battleRoyaleExtra", "unlock", "note"];
+const AUG_FIELDS = ["name", "tier", "description", "synergies", "battleRoyale", "survivalOnly", "bossRaidExcluded", "bossRaidOnly", "battleRoyaleExtra", "unlock", "note"];
 const SYN_FIELDS = ["name", "levels", "hidden", "note"];
 
 // ---------- 화면 ----------
@@ -452,7 +452,8 @@ function augmentTable(list) {
 			h("td", {}, tierBadge(a.tier)),
 			h("td", {}, h("b", {}, a.name), a.battleRoyale ? h("div", {}, h("span", { class: "chip br" }, "배틀로얄 전용")) : null,
 				a.survivalOnly ? h("div", {}, h("span", { class: "chip" }, "야생 전용")) : null,
-				a.bossRaidExcluded ? h("div", {}, h("span", { class: "chip" }, "보스전 제외")) : null),
+				a.bossRaidExcluded ? h("div", {}, h("span", { class: "chip" }, "보스전 제외")) : null,
+				a.bossRaidOnly ? h("div", {}, h("span", { class: "chip" }, "보스전 전용")) : null),
 			h("td", {}, a.synergies.length ? a.synergies.map(s => h("span", { class: "chip" }, synergyName(s))) : h("span", { class: "chip none" }, "없음")),
 			h("td", { class: "desc" }, a.description,
 				a.unlock ? h("div", { class: "br" }, "(획득 조건) " + a.unlock) : null,
@@ -486,7 +487,7 @@ function renderSynergies() {
 
 function describeValue(field, v) {
 	if (field === "synergies") return v && v.length ? v.map(synergyName).join(", ") : "없음";
-	if (field === "battleRoyale" || field === "survivalOnly" || field === "bossRaidExcluded" || field === "hidden") return v ? "예" : "아니오";
+	if (field === "battleRoyale" || field === "survivalOnly" || field === "bossRaidExcluded" || field === "bossRaidOnly" || field === "hidden") return v ? "예" : "아니오";
 	if (field === "tier") return TIER_NAME[v] || v;
 	// Claude가 남긴 기록은 바뀐 단계만 문자열로 적기도 한다
 	if (field === "levels" && typeof v === "string") return v;
@@ -577,6 +578,7 @@ function augmentDialog(id) {
 		const br = h("input", { type: "checkbox", checked: !!draft.battleRoyale });
 		const survival = h("input", { type: "checkbox", checked: !!draft.survivalOnly });
 	const raidOut = h("input", { type: "checkbox", checked: !!draft.bossRaidExcluded });
+		const raidOnly = h("input", { type: "checkbox", checked: !!draft.bossRaidOnly });
 		const note = h("textarea", { rows: 2 }, draft.note || "");
 		const synPicker = synergyPicker(draft.synergies);
 		const submit = async () => {
@@ -586,11 +588,13 @@ function augmentDialog(id) {
 				battleRoyale: br.checked, battleRoyaleExtra: brExtra.value.trim(),
 				survivalOnly: survival.checked || undefined,
       bossRaidExcluded: raidOut.checked || undefined,
+				bossRaidOnly: raidOnly.checked || undefined,
 				unlock: tier.value === "emerald" ? unlock.value.trim() : undefined,
 				note: note.value.trim() || undefined,
 			};
 			if (next.tier === "emerald" && !next.unlock) { err.textContent = "에메랄드 증강은 획득 조건을 입력하세요"; return; }
 			if (next.battleRoyale && next.survivalOnly) { err.textContent = "배틀로얄 전용과 야생 전용은 함께 고를 수 없습니다"; return; }
+			if (next.bossRaidOnly && (next.battleRoyale || next.survivalOnly || next.bossRaidExcluded)) { err.textContent = "보스전 전용은 다른 전용·제외와 함께 고를 수 없습니다"; return; }
 			if (!next.name) { err.textContent = "이름을 입력하세요"; return; }
 			if (!next.description) { err.textContent = "내용을 입력하세요"; return; }
 			if (data.augments.some(a => a.id !== next.id && a.name === next.name)) { err.textContent = "같은 이름의 증강이 이미 있습니다"; return; }
@@ -642,6 +646,7 @@ function augmentDialog(id) {
 			h("div", { class: "field" }, h("label", { class: "check" }, br, "배틀로얄 전용 증강")),
 			h("div", { class: "field" }, h("label", { class: "check" }, survival, "야생 전용 증강 (배틀로얄에서 나오지 않음)")),
     h("div", { class: "field" }, h("label", { class: "check" }, raidOut, "보스전 제외 (1 vs ALL 증강 풀에서 뺌)")),
+			h("div", { class: "field" }, h("label", { class: "check" }, raidOnly, "보스전 전용 (야생·배틀로얄에서 나오지 않음)")),
 			h("div", { class: "field" }, h("label", {}, "배틀로얄 추가 효과 (선택)"), brExtra,
 				h("div", { class: "hint" }, "공용 증강이 배틀로얄에서만 추가로 얻는 효과. 없으면 비워 두세요")),
 			h("div", { class: "field" }, h("label", {}, "메모 (선택)"), note,

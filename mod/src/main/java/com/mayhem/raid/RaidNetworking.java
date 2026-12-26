@@ -3,6 +3,7 @@ package com.mayhem.raid;
 import com.mayhem.Mayhem;
 import com.mayhem.ServerMemory;
 import com.mayhem.combat.SpectatorHold;
+import com.mayhem.network.BossDetailPayload;
 import com.mayhem.network.RaidActionPayload;
 import com.mayhem.network.RaidJobsPayload;
 import com.mayhem.network.RaidStatePayload;
@@ -24,6 +25,7 @@ public final class RaidNetworking {
 	private static final int SYNC_TICKS = 5;
 	private static final Map<UUID, RaidStatePayload> LAST_SENT = ServerMemory.map();
 	private static final Map<UUID, RaidJobsPayload> LAST_JOBS = ServerMemory.map();
+	private static final Map<UUID, BossDetailPayload> LAST_DETAIL = ServerMemory.map();
 
 	private RaidNetworking() {
 	}
@@ -31,11 +33,13 @@ public final class RaidNetworking {
 	static void register() {
 		PayloadTypeRegistry.clientboundPlay().register(RaidStatePayload.TYPE, RaidStatePayload.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(RaidJobsPayload.TYPE, RaidJobsPayload.CODEC);
+		PayloadTypeRegistry.clientboundPlay().register(BossDetailPayload.TYPE, BossDetailPayload.CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(RaidActionPayload.TYPE, RaidActionPayload.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(RaidActionPayload.TYPE, (payload, context) -> action(context.player(), payload));
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
 			LAST_SENT.remove(handler.player.getUUID());
 			LAST_JOBS.remove(handler.player.getUUID());
+			LAST_DETAIL.remove(handler.player.getUUID());
 		});
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
 			if (server.getTickCount() % SYNC_TICKS == 0) {
@@ -72,7 +76,24 @@ public final class RaidNetworking {
 				LAST_JOBS.put(player.getUUID(), jobs);
 				ServerPlayNetworking.send(player, jobs);
 			}
+			BossDetailPayload detail = detail(player);
+			if (!detail.equals(LAST_DETAIL.getOrDefault(player.getUUID(), BossDetailPayload.NONE))) {
+				LAST_DETAIL.put(player.getUUID(), detail);
+				ServerPlayNetworking.send(player, detail);
+			}
 		}
+	}
+
+	/** 봉인·결전 중인 보스에게만 보일 자기 보스의 값 */
+	public static BossDetailPayload detail(ServerPlayer player) {
+		MinecraftServer server = player.level().getServer();
+		RaidState raid = RaidState.get(server);
+		if (!raid.phase().fighting() && raid.phase() != RaidPhase.SEAL || !RaidTeams.isBoss(server, player.getUUID())) {
+			return BossDetailPayload.NONE;
+		}
+		float cut = RaidScaling.row(RaidTeams.hunterCount(server)).cooldownCut();
+		return BossRaid.definition(server).map(def -> new BossDetailPayload(raid.boss(), def.basic(), def.basicInterval().getFirst(),
+				Math.round(cut * 100), def.parts(), def.coldTaken(), def.projectiles().taken(), def.projectiles().weak())).orElse(BossDetailPayload.NONE);
 	}
 
 	public static RaidStatePayload view(ServerPlayer player) {

@@ -37,7 +37,7 @@ public final class ClientGameHistory {
 	}
 
 	public static void receive(Minecraft minecraft, GameHistoryPayloads.Detail payload) {
-		minecraft.gui.setScreen(new GameResultScreen(payload.result(), minecraft.gui.screen()));
+		minecraft.gui.setScreen(GameResultScreen.of(payload.result(), minecraft.gui.screen()));
 	}
 
 	public static void reset() {

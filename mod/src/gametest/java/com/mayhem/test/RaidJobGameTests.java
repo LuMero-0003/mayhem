@@ -368,4 +368,55 @@ public class RaidJobGameTests {
 		endRaid(helper);
 		helper.succeed();
 	}
+
+	/** 카드에는 기본 증강의 아이콘도 그린다 */
+	@GameTest
+	public void jobCardsCarryTheAugmentIcon(GameTestHelper helper) {
+		var server = helper.getLevel().getServer();
+		List<ServerPlayer> players = jobRaid(helper, 1);
+		for (var card : RaidJobs.view(players.get(1)).offered()) {
+			var icon = AugmentRegistry.get(server, card.augment()).orElseThrow().icon();
+			check(helper, icon.isPresent() && card.icon().equals(icon), card.id() + " icon " + card.icon());
+		}
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 상세 설명창: 보스에게만, 정의 파일의 값 그대로 */
+	@GameTest
+	public void onlyTheBossGetsTheDetails(GameTestHelper helper) {
+		List<ServerPlayer> players = jobRaid(helper, 2);
+		var detail = RaidNetworking.detail(players.getFirst());
+		check(helper, detail.id().equals(Optional.of(Mayhem.id("siege_giant"))) && detail.basic().equals("giant_fist") && detail.basicTicks() == 31,
+				"basic " + detail);
+		check(helper, detail.cooldownCut() == 5, "two hunters cut 5%, got " + detail.cooldownCut());
+		check(helper, detail.parts().equals(java.util.Map.of("head", 1.2F, "core", 1.5F, "torso", 1F, "back", 1.3F, "leg", 0.8F, "arm", 0.6F))
+				&& detail.cold() == 2F && detail.projectiles() == 0.5F && detail.weak().equals(List.of("back", "core")), "damage taken " + detail);
+		check(helper, RaidNetworking.detail(players.get(1)).equals(com.mayhem.network.BossDetailPayload.NONE), "nothing for a hunter");
+		endRaid(helper);
+		check(helper, RaidNetworking.detail(players.getFirst()).equals(com.mayhem.network.BossDetailPayload.NONE), "nothing afterwards");
+		helper.succeed();
+	}
+
+	/** 결과: 토벌자의 직업, 보스의 종류·남은 체력·페이즈 */
+	@GameTest
+	public void resultShowsJobsAndTheBoss(GameTestHelper helper) {
+		var server = helper.getLevel().getServer();
+		List<ServerPlayer> players = jobRaid(helper, 1);
+		ServerPlayer boss = players.getFirst();
+		RaidTestAccess.take(players.get(1), Mayhem.id("lancer"));
+		BossRaid.ready(players.get(1));
+		RaidGameTests.tickRaid(helper, 1);
+		RaidTestAccess.skipCutscene(boss);
+		boss.setHealth(boss.getMaxHealth() * 0.5F);
+		RaidGameTests.tickRaid(helper, 1);
+		var result = com.mayhem.game.GameResults.build(server, net.minecraft.network.chat.Component.literal("end"));
+		var view = result.boss().orElseThrow();
+		check(helper, view.name().equals(boss.getPlainTextName()) && view.id().equals(Optional.of(Mayhem.id("siege_giant")))
+				&& Math.abs(view.health() - 0.5F) < 0.01F && view.stage() == 1, "boss " + view);
+		check(helper, result.players().stream().map(e -> e.job().orElse(null)).filter(java.util.Objects::nonNull).toList()
+				.equals(List.of(Mayhem.id("lancer"))), "jobs " + result.players().stream().map(e -> e.job()).toList());
+		endRaid(helper);
+		helper.succeed();
+	}
 }

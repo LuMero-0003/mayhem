@@ -22,11 +22,12 @@ public record RaidJobsPayload(List<Card> offered, boolean canRedraw, int seconds
 	public static final Type<RaidJobsPayload> TYPE = new Type<>(Mayhem.id("raid_jobs"));
 	public static final RaidJobsPayload NONE = new RaidJobsPayload(List.of(), false, 0, List.of());
 
-	/** @param augment 기본 증강, kit 직업 기본템 */
-	public record Card(Identifier id, Identifier augment, List<String> tags, List<ItemStack> kit) {
+	/** @param augment 기본 증강과 그 아이콘, kit 직업 기본템 */
+	public record Card(Identifier id, Identifier augment, Optional<Identifier> icon, List<String> tags, List<ItemStack> kit) {
 		static final StreamCodec<RegistryFriendlyByteBuf, Card> CODEC = StreamCodec.composite(
 				Identifier.STREAM_CODEC, Card::id,
 				Identifier.STREAM_CODEC, Card::augment,
+				ByteBufCodecs.optional(Identifier.STREAM_CODEC), Card::icon,
 				ByteBufCodecs.stringUtf8(64).apply(ByteBufCodecs.list(8)), Card::tags,
 				ItemStack.STREAM_CODEC.apply(ByteBufCodecs.list(16)), Card::kit,
 				Card::new);

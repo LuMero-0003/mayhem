@@ -11,15 +11,16 @@ import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.Identifier;
 
 /**
  * S2C: 게임 종료 결과(서버 계산, 표시 전용). 받으면 결과 화면을 연다.
  *
  * @param headline      종료 사유 문구(협동 클리어·개인전 승자·배틀로얄 우승 등)
  * @param durationTicks 진행 시간(RUNNING tick)
- * @param boss          보스전이면 보스 플레이어의 이름
+ * @param boss          보스전이면 보스 플레이어
  */
-public record GameResultPayload(Component headline, boolean battleRoyale, long durationTicks, List<Entry> players, Optional<String> boss)
+public record GameResultPayload(Component headline, boolean battleRoyale, long durationTicks, List<Entry> players, Optional<Boss> boss)
 		implements CustomPacketPayload {
 	public static final Type<GameResultPayload> TYPE = new Type<>(Mayhem.id("game_result"));
 
@@ -28,16 +29,28 @@ public record GameResultPayload(Component headline, boolean battleRoyale, long d
 			ByteBufCodecs.BOOL, GameResultPayload::battleRoyale,
 			ByteBufCodecs.VAR_LONG, GameResultPayload::durationTicks,
 			Entry.CODEC.<RegistryFriendlyByteBuf>cast().apply(ByteBufCodecs.list(256)), GameResultPayload::players,
-			ByteBufCodecs.optional(ByteBufCodecs.stringUtf8(64)), GameResultPayload::boss,
+			ByteBufCodecs.optional(Boss.CODEC), GameResultPayload::boss,
 			GameResultPayload::new);
+
+	/** @param id 보스의 종류, health 남은 체력 비율, stage 도달한 강화 단계(0부터) */
+	public record Boss(String name, Optional<Identifier> id, float health, int stage) {
+		static final StreamCodec<ByteBuf, Boss> CODEC = StreamCodec.composite(
+				ByteBufCodecs.stringUtf8(64), Boss::name,
+				ByteBufCodecs.optional(Identifier.STREAM_CODEC), Boss::id,
+				ByteBufCodecs.FLOAT, Boss::health,
+				ByteBufCodecs.VAR_INT, Boss::stage,
+				Boss::new);
+	}
 
 	/**
 	 * @param level     증강 레벨. 퇴장한 플레이어는 -1(증강 정보 없음)
 	 * @param combat    어시스트·플레이어에게 입힌 피해·받은 피해·줄인 피해(2026-12-20)
 	 * @param synergies 켜진 시너지(서버 계산, 증강 현황과 같은 형식)
+	 * @param job       보스전에서 고른 직업
 	 */
 	public record Entry(String name, boolean winner, int mobKills, int playerKills, int deaths, int level,
-			List<AugmentRosterPayload.Owned> owned, Combat combat, List<AugmentRosterPayload.Synergy> synergies) {
+			List<AugmentRosterPayload.Owned> owned, Combat combat, List<AugmentRosterPayload.Synergy> synergies,
+			Optional<Identifier> job) {
 		public static final StreamCodec<ByteBuf, Entry> CODEC = StreamCodec.composite(
 				ByteBufCodecs.stringUtf8(64), Entry::name,
 				ByteBufCodecs.BOOL, Entry::winner,
@@ -50,6 +63,7 @@ public record GameResultPayload(Component headline, boolean battleRoyale, long d
 				Combat.CODEC, Entry::combat,
 				ByteBufCodecs.<ByteBuf, AugmentRosterPayload.Synergy, List<AugmentRosterPayload.Synergy>>collection(
 						ArrayList::new, AugmentRosterPayload.Synergy.CODEC, 256), Entry::synergies,
+				ByteBufCodecs.optional(Identifier.STREAM_CODEC), Entry::job,
 				Entry::new);
 
 		/** 배틀로얄 결과 열(피해량은 체력 단위, 1 = 하트 반 칸). */

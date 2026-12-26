@@ -47,7 +47,7 @@ public final class ClientGameResult {
 		opened = payload;
 		openedFor = minecraft.player;
 		openedTicks = 0;
-		minecraft.gui.setScreen(new GameResultScreen(payload));
+		minecraft.gui.setScreen(GameResultScreen.of(payload, null));
 	}
 
 	public static void reset() {
