@@ -346,9 +346,9 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		});
 		HEARD.clear();
 		context.getInput().holdKey(options -> options.keyAttack);
-		context.waitTicks(8);
+		context.waitTicks(17);
 		context.takeScreenshot(TestScreenshotOptions.of("raid_giant_fist"));
-		context.waitTicks(98);
+		context.waitTicks(89);
 		context.getInput().releaseKey(options -> options.keyAttack);
 		gap("skill.giant_swing", "skill.giant_fist", 9);
 		require(heard("skill.giant_wall_break").size() == 1 && audible("skill.giant_armor"), "one crash of the wall and a layer of armor, " + HEARD);
@@ -579,7 +579,7 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		context.getInput().setCursorPos(960, 300);
 		context.waitTicks(3);
 		context.getInput().holdKey(options -> options.keyAttack);
-		context.waitTicks(16);
+		context.waitTicks(25);
 		context.getInput().releaseKey(options -> options.keyAttack);
 		float after = world.getServer().computeOnServer(s -> {
 			ServerPlayer bot = s.getPlayerList().getPlayerByName("Hunter");

@@ -12,7 +12,7 @@
   "shield_disable": 5,
   "pull_slow": 0.5,
   "basic": "giant_fist",
-  "basic_interval": [44, 37, 28],
+  "basic_interval": [31, 28, 24],
   "actives": [
     { "skill": "giant_charge", "cooldown": 240 },
     { "skill": "giant_upheaval", "cooldown": 280 },

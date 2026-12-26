@@ -914,7 +914,7 @@ public class RaidGameTests {
 		tickRaid(helper, 1);
 		aimAt(boss, 0, 5, false);
 		check(helper, rooted(boss), "rooted at once");
-		tickRaid(helper, 12);
+		tickRaid(helper, 21);
 		check(helper, !Telegraphs.casting(boss) && rooted(boss), "still following through");
 		tickRaid(helper, 6);
 		check(helper, !rooted(boss), "free before the next punch");
@@ -1550,8 +1550,8 @@ public class RaidGameTests {
 	public void heldAttackRespectsInterval(GameTestHelper helper) {
 		ServerPlayer boss = fightRaid(helper, 1).getFirst();
 		counting("giant_fist", casts -> {
-			// 페이즈마다 44, 37, 28 tick에 한 번
-			int[] expected = {5, 5, 7};
+			// 페이즈마다 31, 28, 24 tick에 한 번
+			int[] expected = {6, 7, 8};
 			float[] health = {1, 0.6F, 0.3F};
 			for (int stage = 0; stage < 3; stage++) {
 				boss.setHealth(boss.getMaxHealth() * health[stage]);
@@ -1629,9 +1629,9 @@ public class RaidGameTests {
 		float[][] expected = {{9, 0}, {9, 0}, {13, 13}, {9, 0}};
 		for (float[] swing : expected) {
 			aimAt(boss, 4, 0, true);
-			float[] lost = lost(helper, 9, front, back);
+			float[] lost = lost(helper, 18, front, back);
 			check(helper, lost[0] == 0 && lost[1] == 0, "a telegraph comes first");
-			lost = lost(helper, 35, front, back);
+			lost = lost(helper, 26, front, back);
 			check(helper, java.util.Arrays.equals(lost, swing), "expected " + java.util.Arrays.toString(swing) + ", got "
 					+ java.util.Arrays.toString(lost));
 		}
@@ -1722,6 +1722,28 @@ public class RaidGameTests {
 		helper.succeed();
 	}
 
+	/** 주먹은 피할 수 있게 천천히 나간다: 페이즈마다 원래 속도의 50%, 60%, 80% */
+	@GameTest
+	public void fistsAreSlowEnoughToDodge(GameTestHelper helper) {
+		ServerPlayer boss = giant(helper);
+		String[][] expected = {{"giant_fist 18", "giant_slam 24"}, {"giant_fist 15", "giant_slam 20"}, {"giant_fist 11", "giant_slam 15"}};
+		float[] health = {1, 0.6F, 0.3F};
+		for (int stage = 0; stage < 3; stage++) {
+			boss.setHealth(boss.getMaxHealth() * health[stage]);
+			tickRaid(helper, 81);
+			for (int i = 0; i < 3; i++) {
+				aimAt(boss, 4, 0, true);
+				tickRaid(helper, 1);
+				aimAt(boss, 4, 0, false);
+				String wanted = expected[stage][i == 2 ? 1 : 0];
+				check(helper, action(boss).equals(wanted), "phase " + (stage + 1) + ": " + wanted + ", got " + action(boss));
+				tickRaid(helper, 40);
+			}
+		}
+		endRaid(helper);
+		helper.succeed();
+	}
+
 	/** 세 번째 내려찍기를 아껴 둘 수 없다: 3초 동안 치지 않으면 처음부터 */
 	@GameTest
 	public void slamCannotBeSaved(GameTestHelper helper) {
@@ -1730,17 +1752,17 @@ public class RaidGameTests {
 			aimAt(boss, 4, 0, true);
 			tickRaid(helper, 1);
 			aimAt(boss, 4, 0, false);
-			check(helper, action(boss).equals("giant_fist 9"), "a normal punch, got " + action(boss));
+			check(helper, action(boss).equals("giant_fist 18"), "a normal punch, got " + action(boss));
 			tickRaid(helper, wait);
 		}
 		aimAt(boss, 4, 0, true);
 		tickRaid(helper, 1);
 		aimAt(boss, 4, 0, false);
-		check(helper, action(boss).equals("giant_fist 9"), "second after the pause, got " + action(boss));
+		check(helper, action(boss).equals("giant_fist 18"), "second after the pause, got " + action(boss));
 		tickRaid(helper, 44);
 		aimAt(boss, 4, 0, true);
 		tickRaid(helper, 1);
-		check(helper, action(boss).equals("giant_slam 12"), "third in time, got " + action(boss));
+		check(helper, action(boss).equals("giant_slam 24"), "third in time, got " + action(boss));
 		endRaid(helper);
 		helper.succeed();
 	}
@@ -1865,7 +1887,7 @@ public class RaidGameTests {
 		loose.getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(0);
 		LivingEntity firm = target(boss, 5, 2);
 		aimAt(boss, 4, 0, true);
-		tickRaid(helper, 10);
+		tickRaid(helper, 19);
 		Vec3 pushed = loose.getDeltaMovement();
 		check(helper, pushed.x > 0.7 && pushed.y > 0.3 && Math.abs(pushed.z) < 0.1, "pushed away, " + pushed);
 		check(helper, firm.getDeltaMovement().horizontalDistance() < 0.1, "resistance holds, " + firm.getDeltaMovement());
@@ -2090,7 +2112,7 @@ public class RaidGameTests {
 		aimAt(boss, 4, 0, true);
 		tickRaid(helper, 1);
 		aimAt(boss, 4, 0, false);
-		tickRaid(helper, 12);
+		tickRaid(helper, 21);
 		check(helper, SiegeGiant.armor() == 1, "10 broken = 1 layer, got " + SiegeGiant.armor());
 		float health = boss.getHealth();
 		hit(boss, players.get(1), 20);
@@ -2607,7 +2629,7 @@ public class RaidGameTests {
 			}
 		}
 		aimAt(boss, 0, 5, false);
-		check(helper, fists.equals(List.of("giant_fist 9", "giant_fist 9", "giant_slam 12")), "fists " + fists);
+		check(helper, fists.equals(List.of("giant_fist 18", "giant_fist 18", "giant_slam 24")), "fists " + fists);
 		tickRaid(helper, 22);
 		press(boss, 1, 0, 8);
 		check(helper, action(boss).equals("giant_upheaval 16"), "upheaval, got " + action(boss));

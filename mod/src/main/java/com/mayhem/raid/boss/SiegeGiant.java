@@ -66,6 +66,9 @@ public final class SiegeGiant {
 	/** 페이즈마다 */
 	private static final float[] FIST_ANGLE = {115, 140, 140};
 	private static final float SLAM_RADIUS = 8;
+	/** 주먹·내려찍기가 떨어지기까지. 보고 피할 수 있게 처음 속도(9, 12)의 50%, 60%, 80%로 늦췄다(페이즈별, 2026-12-26) */
+	private static final int[] FIST_TICKS = {18, 15, 11};
+	private static final int[] SLAM_TICKS = {24, 20, 15};
 	/** 이만큼 치지 않으면 내려찍기까지 세던 수를 잊는다 */
 	private static final int COMBO_TICKS = 60;
 	/** 충격파 고리: 2페이즈는 내려찍기, 3페이즈는 주먹마다. 주먹의 고리는 안쪽을 비워 피할 자리를 둔다 */
@@ -175,7 +178,7 @@ public final class SiegeGiant {
 		lastSwing = BossInput.now();
 		boolean slam = ++swings % 3 == 0;
 		Vec3 at = boss.position();
-		int ticks = slam ? 12 : 9;
+		int ticks = (slam ? SLAM_TICKS : FIST_TICKS)[stage];
 		BossBody.act(boss, slam ? SLAM : FIST, ticks, REST);
 		swingSound(boss, at, ticks - SWING_SOUND);
 		Telegraph shape = slam ? new Telegraph(Telegraph.Shape.CIRCLE, at, 0, SLAM_RADIUS, 0, ticks, Telegraph.Kind.DAMAGE)
