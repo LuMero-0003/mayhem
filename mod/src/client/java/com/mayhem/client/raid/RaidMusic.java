@@ -32,7 +32,7 @@ import org.lwjgl.BufferUtils;
 
 /**
  * 보스전 BGM. 보스마다 {@code sounds/music/raid/<보스>/}의 seal·phase_1~3·shift_12·shift_23·victory·defeat.ogg를 쓰고
- * (없으면 음악 없음), {@link RaidMixer}가 한 줄기로 섞은 소리 하나만 튼다.
+ * (phase_1이 없으면 음악 없음, 페이즈가 둘인 보스는 phase_3·shift_23이 없음), {@link RaidMixer}가 한 줄기로 섞은 소리 하나만 튼다.
  */
 public final class RaidMusic {
 	private static final Identifier EVENT = Mayhem.id("music.raid");
@@ -183,9 +183,15 @@ public final class RaidMusic {
 			return null;
 		}
 		try {
-			short[][] phases = {decode(resources, file(boss, "phase_1")), decode(resources, file(boss, "phase_2")),
-					decode(resources, file(boss, "phase_3"))};
-			short[][] shifts = {decode(resources, file(boss, "shift_12")), decode(resources, file(boss, "shift_23"))};
+			int count = resources.getResource(file(boss, "phase_3")).isPresent() ? 3 : 2;
+			short[][] phases = new short[count][];
+			short[][] shifts = new short[count - 1][];
+			for (int i = 0; i < count; i++) {
+				phases[i] = decode(resources, file(boss, "phase_" + (i + 1)));
+				if (i > 0) {
+					shifts[i - 1] = decode(resources, file(boss, "shift_" + i + (i + 1)));
+				}
+			}
 			return new RaidMixer(new RaidMixer.Songs(decode(resources, file(boss, "seal")), phases, shifts,
 					decode(resources, file(boss, "victory")), decode(resources, file(boss, "defeat"))));
 		} catch (IOException | RuntimeException e) {

@@ -113,7 +113,8 @@ public final class RaidNetworking {
 		boolean embodied = boss != null && BossGuard.isBoss(boss);
 		return new RaidStatePayload(raid.phase(), raid.phase() == RaidPhase.JOBS ? (BossRaid.jobTicksLeft(server) + 19) / 20 : secondsLeft(raid), RaidTeams.hunterCount(server), BossRaid.readyCount(),
 				new RaidStatePayload.Boss(raid.bossId().map(raid::name).orElse(""), raid.boss(), embodied ? Math.max(0, boss.getHealth()) : 0,
-						embodied ? boss.getMaxHealth() : 0, embodied ? BossBody.stage(boss) : 0, SiegeGiant.armor()),
+						embodied ? boss.getMaxHealth() : 0, embodied ? BossBody.stage(boss) : 0, SiegeGiant.armor(),
+						BossRaid.definition(server).map(def -> def.phases().at()).orElse(List.of())),
 				me(server, raid, player));
 	}
 

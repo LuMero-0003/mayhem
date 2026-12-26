@@ -2202,7 +2202,7 @@
 	"mayhem.raid.cutscene.hunters_win": "토벌 완료",
 	"mayhem.raid.cutscene.boss_win": "토벌대 전멸",
 	"mayhem.raid.cutscene.player": "보스 %s",
-	"mayhem.raid.stage": "보스가 강해졌습니다! 토벌대는 선택권을 1장씩 받았고, 보급품이 새로 채워졌습니다",
+	"mayhem.raid.stage": "보스가 강해졌습니다! 토벌대는 선택권을 %s장씩 받았고, 보급품이 새로 채워졌습니다",
 	"mayhem.raid.resupply": "보급품이 새로 채워졌습니다",
 	"subtitles.mayhem.event.weak_hit": "약점에 적중",
 	"subtitles.mayhem.skill.giant_fist": "바위 주먹",

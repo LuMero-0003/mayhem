@@ -90,7 +90,8 @@ public final class BossSounds {
 	/** 마지막 단계에서 핵이 드러나 있고, 컷씬의 소리가 그것을 대신하지 않는 동안 */
 	private static boolean bareCore(Player player) {
 		BossAction action = player.getAttached(BossBody.ACTION);
-		if (player.isRemoved() || !player.hasAttached(BossBody.BOSS) || player.getAttachedOrElse(BossBody.STAGE, 0) < BossBody.STAGES.length) {
+		int last = RaidHud.state().boss().marks().size();
+		if (last == 0 || player.isRemoved() || !player.hasAttached(BossBody.BOSS) || player.getAttachedOrElse(BossBody.STAGE, 0) < last) {
 			return false;
 		}
 		return action == null || switch (action.name()) {

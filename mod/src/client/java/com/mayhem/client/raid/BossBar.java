@@ -2,7 +2,6 @@ package com.mayhem.client.raid;
 
 import com.mayhem.client.ui.MayhemUi;
 import com.mayhem.network.RaidStatePayload;
-import com.mayhem.raid.BossBody;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.GuiPipeline;
@@ -61,10 +60,10 @@ final class BossBar {
 		if (filled > 0) {
 			g.blitSprite(GuiPipeline.TEXTURED, sprite(id, "fill"), WINDOW_W, WINDOW_H, 0, 0, left, top, filled, WINDOW_H);
 		}
-		g.blitSprite(GuiPipeline.TEXTURED, sprite(id, "frame_" + Math.clamp(boss.stage(), 0, 2)), x, y, WIDTH, HEIGHT);
-		for (int i = 0; i < BossBody.STAGES.length; i++) {
+		g.blitSprite(GuiPipeline.TEXTURED, sprite(id, "frame_" + Math.clamp(boss.stage(), 0, boss.marks().size())), x, y, WIDTH, HEIGHT);
+		for (int i = 0; i < boss.marks().size(); i++) {
 			g.blitSprite(GuiPipeline.TEXTURED, sprite(id, boss.stage() > i ? "mark_broken" : "mark"),
-					left + Math.round(WINDOW_W * BossBody.STAGES[i]) - MARK_W / 2, top - 6, MARK_W, MARK_H);
+					left + Math.round(WINDOW_W * boss.marks().get(i)) - MARK_W / 2, top - 6, MARK_W, MARK_H);
 		}
 		g.centeredText(font, Math.round(boss.health()) + " / " + Math.round(boss.maxHealth()), left + WINDOW_W / 2, top + 1, MayhemUi.TEXT);
 		// 바위 갑옷 겹

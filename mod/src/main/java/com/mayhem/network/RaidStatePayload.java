@@ -20,8 +20,8 @@ import net.minecraft.resources.Identifier;
 public record RaidStatePayload(RaidPhase phase, int seconds, int hunters, int ready, Boss boss, Me me) implements CustomPacketPayload {
 	public static final Type<RaidStatePayload> TYPE = new Type<>(Mayhem.id("raid_state"));
 
-	/** armor: 바위 갑옷 겹 수(그런 능력이 없는 보스는 0) */
-	public record Boss(String player, Optional<Identifier> id, float health, float maxHealth, int stage, int armor) {
+	/** armor: 바위 갑옷 겹 수(그런 능력이 없는 보스는 0), marks: 페이즈가 바뀌는 체력 비율 */
+	public record Boss(String player, Optional<Identifier> id, float health, float maxHealth, int stage, int armor, List<Float> marks) {
 		static final StreamCodec<ByteBuf, Boss> CODEC = StreamCodec.composite(
 				ByteBufCodecs.stringUtf8(64), Boss::player,
 				ByteBufCodecs.optional(Identifier.STREAM_CODEC), Boss::id,
@@ -29,6 +29,7 @@ public record RaidStatePayload(RaidPhase phase, int seconds, int hunters, int re
 				ByteBufCodecs.FLOAT, Boss::maxHealth,
 				ByteBufCodecs.VAR_INT, Boss::stage,
 				ByteBufCodecs.VAR_INT, Boss::armor,
+				ByteBufCodecs.FLOAT.apply(ByteBufCodecs.list(8)), Boss::marks,
 				Boss::new);
 	}
 
@@ -60,7 +61,7 @@ public record RaidStatePayload(RaidPhase phase, int seconds, int hunters, int re
 	}
 
 	public static final RaidStatePayload INACTIVE = new RaidStatePayload(RaidPhase.NONE, 0, 0, 0,
-			new Boss("", Optional.empty(), 0, 0, 0, 0), Me.WATCHER);
+			new Boss("", Optional.empty(), 0, 0, 0, 0, List.of()), Me.WATCHER);
 
 	public static final StreamCodec<ByteBuf, RaidStatePayload> CODEC = StreamCodec.composite(
 			ByteBufCodecs.VAR_INT.map(i -> RaidPhase.values()[Math.floorMod(i, RaidPhase.values().length)], RaidPhase::ordinal),

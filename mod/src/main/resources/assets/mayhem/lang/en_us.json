@@ -2202,7 +2202,7 @@
 	"mayhem.raid.cutscene.hunters_win": "Victory",
 	"mayhem.raid.cutscene.boss_win": "Hunters Down",
 	"mayhem.raid.cutscene.player": "Boss: %s",
-	"mayhem.raid.stage": "The boss grows stronger! Each hunter received an augment token and the supplies were refilled",
+	"mayhem.raid.stage": "The boss grows stronger! Augment tokens for each hunter: %s, and the supplies were refilled",
 	"mayhem.raid.resupply": "The supplies were refilled",
 	"subtitles.mayhem.event.weak_hit": "Weak point hit",
 	"subtitles.mayhem.skill.giant_fist": "Rock fist",

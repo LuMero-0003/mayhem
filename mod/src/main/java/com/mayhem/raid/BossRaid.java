@@ -419,7 +419,8 @@ public final class BossRaid {
 	private static void embody(MinecraftServer server) {
 		RaidSettings settings = RaidState.get(server).settings();
 		RaidScaling.Row table = RaidScaling.row(RaidTeams.hunterCount(server));
-		RaidScaling.Row row = table.withHealth(table.health() * settings.healthPercent() / 100F * RaidScaling.timeScale(settings.fightSeconds()));
+		float health = table.health() * definition(server).map(def -> def.body().health()).orElse(1F);
+		RaidScaling.Row row = table.withHealth(health * settings.healthPercent() / 100F * RaidScaling.timeScale(settings.fightSeconds()));
 		RaidTeams.boss(server).ifPresentOrElse(boss -> definition(server).ifPresent(def -> BossBody.apply(boss, def, row)),
 				() -> BossBody.reserve(row));
 	}

@@ -42,8 +42,6 @@ public final class BossBody {
 	public static final AttachmentType<BossAction> ACTION = AttachmentRegistry.<BossAction>builder()
 			.syncWith(BossAction.CODEC.cast(), AttachmentSyncPredicate.all())
 			.buildAndRegister(Mayhem.id("raid_boss_action"));
-	/** 강화 단계가 오르는 체력 비율 */
-	public static final float[] STAGES = {0.66F, 0.33F};
 	/** 페이즈가 바뀔 때: 무적으로 멈춰 있는 시간, 밀쳐내는 거리와 속도(칸/tick) */
 	static final int SHIFT_TICKS = 80;
 	private static final float SHIFT_RADIUS = 16;
@@ -149,7 +147,7 @@ public final class BossBody {
 
 	/** 페이즈마다 빨라지는 이동 속도 */
 	private static void speed(ServerPlayer player, BossDefinition boss) {
-		modify(player, Attributes.MOVEMENT_SPEED, BODY, boss.body().speed() * (1 + boss.speedPerPhase() * stage) - 1, Operation.ADD_MULTIPLIED_BASE);
+		modify(player, Attributes.MOVEMENT_SPEED, BODY, boss.body().speed() * (1 + boss.phases().speed() * stage) - 1, Operation.ADD_MULTIPLIED_BASE);
 	}
 
 	/** 원래 몸으로. 보스가 아니면 아무것도 하지 않는다. */
@@ -269,20 +267,24 @@ public final class BossBody {
 		// 돌진은 두 칸 턱도 그대로 넘는다
 		toggle(boss, Attributes.STEP_HEIGHT, CAST, 1, BossSkills.busy());
 		lastHealth = boss.getHealth();
-		while (RaidTeams.fighting(server) && stage < STAGES.length && lastHealth <= boss.getMaxHealth() * STAGES[stage]) {
+		if (definition == null) {
+			return;
+		}
+		BossDefinition.Phases phases = definition.phases();
+		while (RaidTeams.fighting(server) && stage < phases.at().size() && lastHealth <= boss.getMaxHealth() * phases.at().get(stage)) {
 			stage++;
 			shift(boss);
 			for (ServerPlayer hunter : RaidTeams.hunters(server)) {
 				if (RaidState.get(server).lives(hunter.getUUID()) > 0) {
-					AugmentService.grantTokens(hunter, 1);
+					AugmentService.grantTokens(hunter, phases.tokens());
 				}
 			}
 			Arena.restock(RaidState.get(server).slot());
-			BossRaid.announce(server, Component.translatable("mayhem.raid.stage"), null);
+			BossRaid.announce(server, Component.translatable("mayhem.raid.stage", phases.tokens()), null);
 		}
 	}
 
-	/** 강화 단계: 0 기본, 1 = 체력 66% 이하였던 적이 있음, 2 = 33% 이하. 회복해도 내려가지 않는다. */
+	/** 강화 단계: 0 기본, n = 체력이 보스 정의의 n번째 경계 이하였던 적이 있음. 회복해도 내려가지 않는다. */
 	public static int stage(ServerPlayer player) {
 		return player.hasAttached(BOSS) ? stage : 0;
 	}
