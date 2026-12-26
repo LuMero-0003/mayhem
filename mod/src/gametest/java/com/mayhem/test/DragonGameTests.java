@@ -9,13 +9,17 @@ import static com.mayhem.test.RaidGameTests.planks;
 import static com.mayhem.test.RaidGameTests.press;
 import static com.mayhem.test.RaidGameTests.target;
 import static com.mayhem.test.RaidGameTests.tickRaid;
+import static com.mayhem.test.RaidGameTests.vulnerable;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.mayhem.game.GameState;
 import com.mayhem.raid.BossBody;
 import com.mayhem.raid.BossDefinition;
 import com.mayhem.raid.BossInput;
 import com.mayhem.raid.BossRegistry;
+import com.mayhem.raid.BreathPatches;
+import com.mayhem.raid.FixedDamage;
 import com.mayhem.raid.Telegraph;
 import com.mayhem.raid.Telegraphs;
 import com.mayhem.raid.boss.SiegeGiant;
@@ -30,8 +34,13 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 /** 엔더 드래곤과, 그것을 위해 보스마다 다르게 만든 공통 규칙. */
 public class DragonGameTests {
@@ -115,6 +124,67 @@ public class DragonGameTests {
 		float[] lost = lost(helper, 12, left, reached);
 		check(helper, lost[0] == 0 && lost[1] > 0, "the range moved with the body");
 		check(helper, Math.abs(boss.getAttributeValue(Attributes.MOVEMENT_SPEED) - speed) < 1e-4, "full speed again");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 방어구와 저항이 있어도 초당 2, 겹쳐도 초당 2 */
+	@GameTest
+	public void breathPatchDealsFixedDamage(GameTestHelper helper) {
+		ServerPlayer boss = plainBoss(helper, fightRaid(helper, 1));
+		LivingEntity target = target(boss, 5, 0);
+		target.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE));
+		target.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 400, 2));
+		LivingEntity outside = target(boss, 5, 5);
+		Telegraph circle = new Telegraph(Telegraph.Shape.CIRCLE, target.position(), 0, 3, 0, 0, Telegraph.Kind.DAMAGE);
+		BreathPatches.leave(boss, circle);
+		BreathPatches.leave(boss, circle);
+		float[] lost = lost(helper, 40, target, outside);
+		check(helper, lost[0] == 4 && lost[1] == 0, "2 a second, lost " + lost[0] + " and outside " + lost[1]);
+		target.setPos(target.getX(), target.getY() + 1.2, target.getZ());
+		check(helper, lost(helper, 20, target)[0] == 2, "jumping does not help");
+		tickRaid(helper, 1);
+		check(helper, BreathPatches.count() == 0, "gone after 3 seconds");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 비행 장판은 끝날 때까지 남았다가 3초 뒤 한꺼번에 사라진다 */
+	@GameTest
+	public void heldPatchesVanishTogether(GameTestHelper helper) {
+		ServerPlayer boss = plainBoss(helper, fightRaid(helper, 1));
+		Telegraph line = new Telegraph(Telegraph.Shape.LINE, boss.position(), 0, 10, 3, 0, Telegraph.Kind.DAMAGE);
+		BreathPatches.hold(boss, line);
+		tickRaid(helper, 100);
+		BreathPatches.hold(boss, line);
+		check(helper, BreathPatches.count() == 2, "still there after 5 seconds");
+		BreathPatches.release();
+		tickRaid(helper, 59);
+		check(helper, BreathPatches.count() == 2, "both until 3 seconds later");
+		tickRaid(helper, 1);
+		check(helper, BreathPatches.count() == 0, "both gone in the same tick");
+		BreathPatches.hold(boss, line);
+		endRaid(helper);
+		check(helper, BreathPatches.count() == 0, "gone with the raid");
+		helper.succeed();
+	}
+
+	/** 고정 피해는 방어구를 무시하고, 보스의 피해로 기록되며, 죽을 양이면 보스의 처치다 */
+	@GameTest
+	public void fixedDamageIsCredited(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 1);
+		ServerPlayer boss = plainBoss(helper, players);
+		ServerPlayer hunter = players.get(1);
+		vulnerable(hunter);
+		hunter.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE));
+		hunter.setHealth(20);
+		check(helper, FixedDamage.deal(hunter, 3, boss, "dragon_breath") && hunter.getHealth() == 17, "3 exactly, left " + hunter.getHealth());
+		var log = GameState.get(helper.getLevel().getServer()).stats().get(boss.getUUID().toString()).dealtLog();
+		check(helper, log.size() == 1 && log.keySet().iterator().next().endsWith("|dragon_breath") && log.containsValue(3F), "logged for the boss, got " + log);
+		LivingEntity target = target(boss, 5, 0);
+		target.setHealth(2);
+		check(helper, FixedDamage.deal(target, 2, boss, "dragon_breath") && target.isDeadOrDying() && target.getLastHurtByMob() == boss,
+				"killed by the boss");
 		endRaid(helper);
 		helper.succeed();
 	}

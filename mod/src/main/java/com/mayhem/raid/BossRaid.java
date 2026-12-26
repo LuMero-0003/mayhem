@@ -94,6 +94,7 @@ public final class BossRaid {
 		RaidSupport.register();
 		BossBody.init();
 		Telegraphs.register();
+		BreathPatches.register();
 		BossInput.register();
 		BossSkills.init();
 		RaidNetworking.register();
@@ -138,6 +139,7 @@ public final class BossRaid {
 		returning = 0;
 		RaidCutscenes.skip();
 		Telegraphs.cancelAll();
+		BreathPatches.clear();
 		BossBody.forget();
 		BossGuard.forget();
 		BossInput.forget();
@@ -521,6 +523,7 @@ public final class BossRaid {
 		}
 		if (raid.phase().fighting()) {
 			Telegraphs.tick();
+			BreathPatches.tick();
 			BossSkills.tick();
 			BossInput.tick(server);
 			tickDead(server, raid);
@@ -891,6 +894,7 @@ public final class BossRaid {
 		Mayhem.LOGGER.info("Boss raid result: {}", RaidLog.line(server, huntersWin));
 		raid.setPhase(RaidPhase.NONE);
 		Telegraphs.cancelAll();
+		BreathPatches.clear();
 		returning = RETURN_TICKS;
 		// 결과 화면은 컷씬이 끝난 뒤에 열리므로(클라이언트) 그만큼 더 머문다. 결과보다 먼저 보낸다
 		RaidTeams.boss(server).filter(player -> BossGuard.isBoss(player) && !player.isDeadOrDying()).ifPresent(player -> {

@@ -46,6 +46,7 @@ public class MayhemClient implements ClientModInitializer {
 				com.mayhem.network.VersionCheckPayload.TYPE, (payload, context) -> context.responseSender()
 						.sendPacket(new com.mayhem.network.VersionReplyPayload(com.mayhem.network.VersionCheck.clientVersion())));
 		com.mayhem.client.raid.TelegraphRenderer.register();
+		com.mayhem.client.raid.BreathPatchRenderer.register();
 		com.mayhem.client.raid.TopView.register();
 		com.mayhem.client.raid.Cutscenes.register();
 		com.mayhem.client.raid.RaidHud.register();

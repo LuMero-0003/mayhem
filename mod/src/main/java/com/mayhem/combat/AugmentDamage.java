@@ -106,6 +106,17 @@ public final class AugmentDamage {
 		}
 	}
 
+	/** action이 주는 피해를 attacker의 증강 피해로 적는다. 배율은 곱하지 않는다 */
+	public static void credit(ServerPlayer attacker, String label, Runnable action) {
+		Hit previous = current;
+		current = new Hit(attacker, false, label);
+		try {
+			action.run();
+		} finally {
+			current = previous;
+		}
+	}
+
 	/** 지금 처리 중인 증강 피해(없으면 null) */
 	public static @Nullable Hit current() {
 		return current;
