@@ -725,11 +725,11 @@ public class RaidGameTests {
 		player.connection.handleAcceptPlayerLoad(new net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket());
 	}
 
-	/** 결전 중인 보스를 감소 없는 체력 3100으로 */
+	/** 결전 중인 보스를 체력 3100으로 */
 	private static ServerPlayer plainBoss(GameTestHelper helper, List<ServerPlayer> players) {
 		ServerPlayer boss = players.getFirst();
 		vulnerable(boss);
-		BossBody.apply(boss, com.mayhem.raid.BossRegistry.get(helper.getLevel().getServer(), GIANT).orElseThrow(), new Row(3100, 0, 0));
+		BossBody.apply(boss, com.mayhem.raid.BossRegistry.get(helper.getLevel().getServer(), GIANT).orElseThrow(), new Row(3100, 0));
 		return boss;
 	}
 
@@ -739,10 +739,10 @@ public class RaidGameTests {
 
 	@GameTest
 	public void scalingTable(GameTestHelper helper) {
-		check(helper, RaidScaling.row(1).equals(new Row(5000, 0F, 0F)), "1");
-		check(helper, RaidScaling.row(4).equals(new Row(17000, 0.14F, 0.15F)), "4");
-		check(helper, RaidScaling.row(8).equals(new Row(28000, 0.30F, 0.32F)), "8");
-		check(helper, RaidScaling.row(10).equals(new Row(35000, 0.30F, 0.35F)), "10 = 28000 + 2 x 3500");
+		check(helper, RaidScaling.row(1).equals(new Row(3500, 0F)), "1");
+		check(helper, RaidScaling.row(4).equals(new Row(11900, 0.15F)), "4");
+		check(helper, RaidScaling.row(8).equals(new Row(23100, 0.32F)), "8");
+		check(helper, RaidScaling.row(10).equals(new Row(28700, 0.35F)), "10 = 23100 + 2 x 2800");
 		helper.succeed();
 	}
 
@@ -750,7 +750,7 @@ public class RaidGameTests {
 	public void bossBodyAppliesAndRemoves(GameTestHelper helper) {
 		List<ServerPlayer> players = fightRaid(helper, 4);
 		ServerPlayer boss = players.getFirst();
-		check(helper, boss.getMaxHealth() == 17000F && boss.getHealth() == 17000F, "health " + boss.getHealth() + "/" + boss.getMaxHealth());
+		check(helper, boss.getMaxHealth() == 11900F && boss.getHealth() == 11900F, "health " + boss.getHealth() + "/" + boss.getMaxHealth());
 		check(helper, Math.abs(boss.getScale() - 6.4F) < 0.001F, "scale " + boss.getScale());
 		check(helper, boss.getInventory().isEmpty(), "no items");
 		check(helper, GIANT.equals(boss.getAttached(BossBody.BOSS)) && !BossGuard.isBoss(players.get(1)), "marked");
@@ -767,13 +767,13 @@ public class RaidGameTests {
 		ServerPlayer boss = players.getFirst();
 		int tokens = AugmentService.data(players.get(1)).tokens();
 		check(helper, BossBody.stage(boss) == 0, "starts at 0");
-		boss.setHealth(10_200);
+		boss.setHealth(7140);
 		tickRaid(helper, 1);
 		check(helper, BossBody.stage(boss) == 1, "60% is stage 1");
-		boss.setHealth(13_600);
+		boss.setHealth(9520);
 		tickRaid(helper, 1);
 		check(helper, BossBody.stage(boss) == 1, "healing does not go back");
-		boss.setHealth(5100);
+		boss.setHealth(3570);
 		tickRaid(helper, 2);
 		check(helper, BossBody.stage(boss) == 2, "30% is stage 2");
 		check(helper, AugmentService.data(players.get(1)).tokens() == tokens + 2, "one token per stage");
@@ -801,7 +801,7 @@ public class RaidGameTests {
 		tickRaid(helper, 5);
 		ServerPlayer again = rejoin(helper, boss);
 		tickRaid(helper, 1);
-		check(helper, again.getMaxHealth() == 17000F && again.getHealth() == 6000F, "health " + again.getHealth() + "/" + again.getMaxHealth());
+		check(helper, again.getMaxHealth() == 11900F && again.getHealth() == 6000F, "health " + again.getHealth() + "/" + again.getMaxHealth());
 		check(helper, BossBody.stage(again) == 1, "stage stays");
 		endRaid(helper);
 		helper.succeed();
@@ -824,13 +824,14 @@ public class RaidGameTests {
 		helper.succeed();
 	}
 
+	/** 인원이 늘어도 한 사람의 피해는 줄지 않는다 */
 	@GameTest
-	public void hunterCountReducesDamage(GameTestHelper helper) {
+	public void hunterCountKeepsDamage(GameTestHelper helper) {
 		List<ServerPlayer> players = fightRaid(helper, 2);
 		ServerPlayer boss = players.getFirst();
 		vulnerable(boss);
 		hit(boss, players.get(1), 100);
-		check(helper, Math.abs(boss.getHealth() - 9405F) < 0.01F, "9500 - 95, health " + boss.getHealth());
+		check(helper, Math.abs(boss.getHealth() - 6200F) < 0.01F, "6300 - 100, health " + boss.getHealth());
 		endRaid(helper);
 		helper.succeed();
 	}
@@ -1263,7 +1264,7 @@ public class RaidGameTests {
 		var bleeding = com.mayhem.combat.Bleed.BLEEDING.value();
 		bleeding.applyEffectTick(boss.level(), boss, 0);
 		check(helper, boss.getHealth() < 3100F && boss.getHealth() >= 3069F, "one bleed tick, health " + boss.getHealth());
-		BossBody.apply(boss, com.mayhem.raid.BossRegistry.get(helper.getLevel().getServer(), GIANT).orElseThrow(), new Row(200, 0, 0));
+		BossBody.apply(boss, com.mayhem.raid.BossRegistry.get(helper.getLevel().getServer(), GIANT).orElseThrow(), new Row(200, 0));
 		bleeding.applyEffectTick(boss.level(), boss, 0);
 		check(helper, boss.getHealth() < 200F && boss.getHealth() >= 198F, "1% of 200, health " + boss.getHealth());
 		endRaid(helper);

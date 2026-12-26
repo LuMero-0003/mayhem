@@ -263,9 +263,9 @@ public final class BossBody {
 		return player.hasAttached(BOSS) ? stage : 0;
 	}
 
-	/** 보스가 받는 피해 배율(보스 고유 × 인원 보정) */
+	/** 보스가 받는 피해 배율(보스 고유) */
 	static float damageScale() {
-		return damageTaken * (1 - (row == null ? 0 : row.reduction()));
+		return damageTaken;
 	}
 
 	/** 보스 고유의 면역과 약점. 보스가 없으면 null */

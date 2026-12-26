@@ -232,7 +232,7 @@ public class RaidDamageProbe {
 		BossRaid.tick(server);
 		RaidGameTests.check(helper, RaidState.get(server).phase() == RaidPhase.FIGHT, "fight");
 		RaidTestAccess.skipCutscene(boss);
-		BossBody.apply(boss, BossRegistry.get(server, GIANT).orElseThrow(), new RaidScaling.Row(3100, 0, 0));
+		BossBody.apply(boss, BossRegistry.get(server, GIANT).orElseThrow(), new RaidScaling.Row(3100, 0));
 		centre = boss.position();
 		// GameTest 서버는 봇 둘레의 청크를 다 움직이지 않는다: 넘어간 소환수가 멈추지 않게
 		for (int x = -4; x <= 4; x++) {

@@ -309,7 +309,7 @@ public final class BossRaid {
 		RaidSettings settings = RaidState.get(server).settings();
 		RaidScaling.Row table = RaidScaling.row(RaidTeams.hunterCount(server));
 		RaidScaling.Row row = new RaidScaling.Row(table.health() * settings.healthPercent() / 100F * RaidScaling.timeScale(settings.fightSeconds()),
-				table.reduction(), table.cooldownCut());
+				table.cooldownCut());
 		RaidTeams.boss(server).ifPresentOrElse(boss -> definition(server).ifPresent(def -> BossBody.apply(boss, def, row)),
 				() -> BossBody.reserve(row));
 	}

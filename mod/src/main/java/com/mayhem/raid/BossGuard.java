@@ -162,7 +162,7 @@ public final class BossGuard {
 		return owner == null ? NOBODY : owner.getUUID();
 	}
 
-	/** 인원 보정, 냉기 약점, 맞은 부위, 보스전 전용 증강 보정 */
+	/** 보스 고유 배율, 냉기 약점, 맞은 부위, 보스전 전용 증강 보정 */
 	public static float modify(Entity target, DamageSource source, float amount) {
 		if (!(target instanceof ServerPlayer boss) || !isBoss(boss)) {
 			return amount;
