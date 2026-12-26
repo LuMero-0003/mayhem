@@ -129,8 +129,19 @@ public final class BossGuard {
 			// 증강 피해·출혈은 스스로 무적 시간을 지우고 되돌린다
 			return hurt.getAsBoolean();
 		}
-		UUID key = attacker(boss, source);
 		LivingEntityHurtAccessor access = (LivingEntityHurtAccessor) boss;
+		if (RaidBalance.extraArrow(source)) {
+			// 같이 쏜 추가 화살: 쏜 사람의 무적 시간에 막히지도, 그 시간을 새로 재지도 않는다
+			boss.damageCooldownTime = 0;
+			access.mayhem$setLastHurt(0);
+			try {
+				return hurt.getAsBoolean();
+			} finally {
+				boss.damageCooldownTime = 0;
+				access.mayhem$setLastHurt(0);
+			}
+		}
+		UUID key = attacker(boss, source);
 		Slot slot = HITS.get(key);
 		boss.damageCooldownTime = slot == null ? 0 : Math.max(0, slot.endTick() - now);
 		access.mayhem$setLastHurt(slot == null ? 0 : slot.lastHurt());
@@ -151,13 +162,14 @@ public final class BossGuard {
 		return owner == null ? NOBODY : owner.getUUID();
 	}
 
-	/** 인원 보정, 냉기 약점, 맞은 부위 */
+	/** 인원 보정, 냉기 약점, 맞은 부위, 보스전 전용 증강 보정 */
 	public static float modify(Entity target, DamageSource source, float amount) {
 		if (!(target instanceof ServerPlayer boss) || !isBoss(boss)) {
 			return amount;
 		}
 		BossDefinition def = BossBody.definition();
-		return amount * BossBody.damageScale() * BossParts.multiplier(boss, source) * (def != null && Frost.cold(source) ? def.coldTaken() : 1);
+		return amount * BossBody.damageScale() * BossParts.multiplier(boss, source) * (def != null && Frost.cold(source) ? def.coldTaken() : 1)
+				* RaidBalance.scale(source);
 	}
 
 	/** 보스의 공격을 방패로 막을 때 줄어드는 비율 */

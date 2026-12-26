@@ -518,7 +518,8 @@ public class RaidClientGameTest implements FabricClientGameTest {
 			context.takeScreenshot(TestScreenshotOptions.of("raid_bar_" + Math.round(health * 100)));
 		}
 		context.waitTicks(5);
-		require(heard(HUM).size() == 1, "the bare core hums once and loops, " + heard(HUM));
+		// 바닐라는 반복하는 소리를 주기적으로 다시 알린다(자막용): 알림이 아니라 소리의 수를 센다
+		require(heard(HUM).stream().mapToInt(Note::sound).distinct().count() == 1, "the bare core hums once and loops, " + heard(HUM));
 		core(context, world);
 		// 죽으면 사망 화면 없이 그 자리에서 남은 시간을 보며 기다린다
 		var died = context.computeOnClient(mc -> mc.player.position());
@@ -752,7 +753,7 @@ public class RaidClientGameTest implements FabricClientGameTest {
 	}
 
 	/** 소리 엔진이 재생하려 한 모드·발소리: 들리는 거리와 그때 카메라에서의 거리 */
-	private record Note(String id, float range, double distance, long tick) {
+	private record Note(String id, float range, double distance, long tick, int sound) {
 	}
 
 	private static final String HUM = "raid.siege_giant.core_hum";
@@ -796,7 +797,8 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		minecraft.getSoundManager().addListener((sound, event, range, loaded) -> {
 			var camera = minecraft.gameRenderer.mainCamera().position();
 			double distance = sound.isRelative() ? 0 : camera.distanceTo(new net.minecraft.world.phys.Vec3(sound.getX(), sound.getY(), sound.getZ()));
-			HEARD.add(new Note(sound.getIdentifier().getPath(), range, distance, minecraft.level == null ? 0 : minecraft.level.getGameTime()));
+			HEARD.add(new Note(sound.getIdentifier().getPath(), range, distance, minecraft.level == null ? 0 : minecraft.level.getGameTime(),
+					System.identityHashCode(sound)));
 		});
 	}
 

@@ -1182,6 +1182,7 @@
 	"augment.mayhem.knight_lance.desc": "Gain an unbreakable diamond spear with Lunge III. Bound",
 	"augment.mayhem.elf_bow": "Elf Bow",
 	"augment.mayhem.elf_bow.desc": "Gain the Elf Bow.",
+	"augment.mayhem.elf_bow.desc.raid": "Gain the Elf Bow.\nBoss raid: Power II",
 	"mayhem.skill.need_spear": "You need to hold a spear.",
 	"attribute.name.mayhem.spear_reach": "Spear Reach",
 	"attribute.name.mayhem.spear_mounted": "Cavalry Charge",

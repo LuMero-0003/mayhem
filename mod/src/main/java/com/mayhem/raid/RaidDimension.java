@@ -13,7 +13,7 @@ import net.minecraft.world.level.Level;
 public final class RaidDimension {
 	public static final ResourceKey<Level> KEY = ResourceKey.create(Registries.DIMENSION, Mayhem.id("boss_arena"));
 	/** 바닐라 한도 1024로는 인원 보정한 보스 체력(3100+)을 담을 수 없다. */
-	private static final double MAX_HEALTH_CAP = 100_000;
+	private static final double MAX_HEALTH_CAP = 1_000_000;
 
 	private RaidDimension() {
 	}

@@ -10,9 +10,11 @@ import net.minecraft.resources.Identifier;
 /**
  * 아이템 1회 지급: 효과가 켜지면(증강 보유·시너지 단계 달성) 게임마다 한 번 item을 count개 준다(진행 중에만).
  * components(선택)는 바닐라 아이템 컴포넌트 패치(예: {"minecraft:unbreakable": {}}).
+ * raid_components(선택)는 보스전에서 components 위에 덮어쓰는 패치(예: 낮은 마법 부여).
  * 지급 기록은 플레이어 첨부 mayhem:granted_items(ItemGrants)에 남고 새 게임에서 비워진다.
  */
-public record GrantItemEffect(Identifier item, int count, DataComponentPatch components, AugmentDefinition.Mode mode)
+public record GrantItemEffect(Identifier item, int count, DataComponentPatch components, DataComponentPatch raidComponents,
+		AugmentDefinition.Mode mode)
 		implements AugmentEffect {
 	public static final String TYPE = "grant_item";
 
@@ -20,6 +22,7 @@ public record GrantItemEffect(Identifier item, int count, DataComponentPatch com
 			Identifier.CODEC.fieldOf("item").forGetter(GrantItemEffect::item),
 			Codec.intRange(1, 64).optionalFieldOf("count", 1).forGetter(GrantItemEffect::count),
 			DataComponentPatch.CODEC.optionalFieldOf("components", DataComponentPatch.EMPTY).forGetter(GrantItemEffect::components),
+			DataComponentPatch.CODEC.optionalFieldOf("raid_components", DataComponentPatch.EMPTY).forGetter(GrantItemEffect::raidComponents),
 			AugmentDefinition.Mode.CODEC.optionalFieldOf("mode", AugmentDefinition.Mode.ANY).forGetter(GrantItemEffect::mode)
 	).apply(instance, GrantItemEffect::new));
 

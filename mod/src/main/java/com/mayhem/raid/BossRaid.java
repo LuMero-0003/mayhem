@@ -306,8 +306,9 @@ public final class BossRaid {
 
 	/** 보스의 몸을 지금 토벌자 수에 맞춰 입힌다 */
 	private static void embody(MinecraftServer server) {
+		RaidSettings settings = RaidState.get(server).settings();
 		RaidScaling.Row table = RaidScaling.row(RaidTeams.hunterCount(server));
-		RaidScaling.Row row = new RaidScaling.Row(table.health() * RaidState.get(server).settings().healthPercent() / 100F,
+		RaidScaling.Row row = new RaidScaling.Row(table.health() * settings.healthPercent() / 100F * RaidScaling.timeScale(settings.fightSeconds()),
 				table.reduction(), table.cooldownCut());
 		RaidTeams.boss(server).ifPresentOrElse(boss -> definition(server).ifPresent(def -> BossBody.apply(boss, def, row)),
 				() -> BossBody.reserve(row));

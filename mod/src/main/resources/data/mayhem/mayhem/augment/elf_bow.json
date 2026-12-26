@@ -14,6 +14,12 @@
           "minecraft:power": 5,
           "minecraft:infinity": 1
         }
+      },
+      "raid_components": {
+        "minecraft:enchantments": {
+          "minecraft:power": 2,
+          "minecraft:infinity": 1
+        }
       }
     }
   ]

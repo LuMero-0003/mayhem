@@ -1,0 +1,80 @@
+package com.mayhem.raid;
+
+import com.mayhem.augment.AugmentRegistry;
+import com.mayhem.augment.AugmentService;
+import com.mayhem.augment.effect.ActiveEffect;
+import com.mayhem.combat.AugmentDamage;
+import com.mayhem.combat.Bleed;
+import com.mayhem.combat.Fighter;
+import com.mayhem.pet.TamerBonus;
+import java.util.Set;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+
+/**
+ * 보스전 전용 증강 보정(2026-12-26): 보스가 받는 피해를 출처로 나눠 곱한다. 야생·배틀로얄에는 닿지 않는다.
+ * 측정 도구는 {@code RaidDamageProbe}. 목표: 근접 100 / 원거리 75 / 소환·조련 80(본인 공격 포함) / 지원 50. 수치 임시.
+ */
+public final class RaidBalance {
+	/** 소환수·길들인 동물 */
+	public static final float PET = 0.35F;
+	/** 한 발에 같이 나간 추가 화살·폭죽. 대신 무적 시간에 막히지 않는다. 최대 다섯 발이 더해지므로 작다 */
+	public static final float EXTRA_ARROW = 0.1F;
+	public static final float FIST = 0.6F;
+	public static final float BLEED = 0.5F;
+	/** 액티브 스킬이 직접 주는 피해 */
+	public static final float ACTIVE = 3;
+	/** 추가 화살에 붙는 엔티티 태그 */
+	public static final String EXTRA_ARROW_TAG = "mayhem_extra_arrow";
+
+	/** 맨손 증강 피해의 출처 이름 */
+	private static final Set<String> FIST_LABELS = Set.of("twin_fists", "inner_force", "finishing_blow", "hundred_fists");
+	/** 소환수가 주지만 피해 출처에 소환수가 남지 않는 것 */
+	private static final String CERBERUS = "hades";
+
+	private RaidBalance() {
+	}
+
+	static boolean extraArrow(DamageSource source) {
+		Entity direct = source.getDirectEntity();
+		return direct != null && direct.entityTags().contains(EXTRA_ARROW_TAG);
+	}
+
+	static float scale(DamageSource source) {
+		if (Bleed.ticking()) {
+			return BLEED;
+		}
+		AugmentDamage.Hit hit = AugmentDamage.current();
+		if (hit != null) {
+			if (FIST_LABELS.contains(hit.label())) {
+				return FIST;
+			}
+			if (active(hit.attacker(), hit.label())) {
+				return ACTIVE;
+			}
+			if (CERBERUS.equals(hit.label())) {
+				return PET;
+			}
+		}
+		if (source.getEntity() instanceof LivingEntity attacker && !(attacker instanceof ServerPlayer) && TamerBonus.owner(attacker) != null) {
+			return PET;
+		}
+		if (extraArrow(source)) {
+			return EXTRA_ARROW;
+		}
+		boolean fist = (hit == null || hit.normalAttack()) && source.is(DamageTypes.PLAYER_ATTACK)
+				&& source.getEntity() instanceof ServerPlayer player && Fighter.unarmed(player);
+		return fist ? FIST : 1;
+	}
+
+	/** label이 player가 가진 액티브 증강의 스킬인가 */
+	private static boolean active(ServerPlayer player, String label) {
+		return AugmentService.data(player).owned().keySet().stream()
+				.flatMap(id -> AugmentRegistry.get(player.level().getServer(), id).stream())
+				.flatMap(def -> def.effects().stream())
+				.anyMatch(effect -> effect instanceof ActiveEffect skill && skill.skill().equals(label));
+	}
+}

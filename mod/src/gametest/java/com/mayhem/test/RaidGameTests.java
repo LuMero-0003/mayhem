@@ -424,7 +424,13 @@ public class RaidGameTests {
 	static List<ServerPlayer> fightRaid(GameTestHelper helper, int hunters) {
 		List<ServerPlayer> players = sealRaid(helper, hunters);
 		players.stream().skip(1).forEach(BossRaid::ready);
+		// 체력은 표준 제한시간(15분)의 것으로, 진행은 시험용 짧은 시간으로
+		RaidState state = RaidState.get(helper.getLevel().getServer());
+		RaidSettings fast = state.settings();
+		state.setSettings(new RaidSettings(fast.pickSeconds(), fast.sealSeconds(), 900, fast.collapseSeconds(), fast.lives(),
+				fast.respawnSeconds(), fast.startTokens(), fast.startFragments(), fast.healthPercent(), fast.damagePercent()));
 		tickRaid(helper, 1);
+		state.setSettings(fast);
 		check(helper, RaidState.get(helper.getLevel().getServer()).phase() == RaidPhase.FIGHT, "fighting");
 		// 컷씬은 따로 확인한다
 		com.mayhem.raid.RaidTestAccess.skipCutscene(players.getFirst());
@@ -733,10 +739,10 @@ public class RaidGameTests {
 
 	@GameTest
 	public void scalingTable(GameTestHelper helper) {
-		check(helper, RaidScaling.row(1).equals(new Row(400, 0F, 0F)), "1");
-		check(helper, RaidScaling.row(4).equals(new Row(1500, 0.14F, 0.15F)), "4");
-		check(helper, RaidScaling.row(8).equals(new Row(3100, 0.30F, 0.32F)), "8");
-		check(helper, RaidScaling.row(10).equals(new Row(3900, 0.30F, 0.35F)), "10 = 3100 + 2 x 400");
+		check(helper, RaidScaling.row(1).equals(new Row(5000, 0F, 0F)), "1");
+		check(helper, RaidScaling.row(4).equals(new Row(17000, 0.14F, 0.15F)), "4");
+		check(helper, RaidScaling.row(8).equals(new Row(28000, 0.30F, 0.32F)), "8");
+		check(helper, RaidScaling.row(10).equals(new Row(35000, 0.30F, 0.35F)), "10 = 28000 + 2 x 3500");
 		helper.succeed();
 	}
 
@@ -744,7 +750,7 @@ public class RaidGameTests {
 	public void bossBodyAppliesAndRemoves(GameTestHelper helper) {
 		List<ServerPlayer> players = fightRaid(helper, 4);
 		ServerPlayer boss = players.getFirst();
-		check(helper, boss.getMaxHealth() == 1500F && boss.getHealth() == 1500F, "health " + boss.getHealth() + "/" + boss.getMaxHealth());
+		check(helper, boss.getMaxHealth() == 17000F && boss.getHealth() == 17000F, "health " + boss.getHealth() + "/" + boss.getMaxHealth());
 		check(helper, Math.abs(boss.getScale() - 6.4F) < 0.001F, "scale " + boss.getScale());
 		check(helper, boss.getInventory().isEmpty(), "no items");
 		check(helper, GIANT.equals(boss.getAttached(BossBody.BOSS)) && !BossGuard.isBoss(players.get(1)), "marked");
@@ -761,13 +767,13 @@ public class RaidGameTests {
 		ServerPlayer boss = players.getFirst();
 		int tokens = AugmentService.data(players.get(1)).tokens();
 		check(helper, BossBody.stage(boss) == 0, "starts at 0");
-		boss.setHealth(900);
+		boss.setHealth(10_200);
 		tickRaid(helper, 1);
 		check(helper, BossBody.stage(boss) == 1, "60% is stage 1");
-		boss.setHealth(1200);
+		boss.setHealth(13_600);
 		tickRaid(helper, 1);
 		check(helper, BossBody.stage(boss) == 1, "healing does not go back");
-		boss.setHealth(450);
+		boss.setHealth(5100);
 		tickRaid(helper, 2);
 		check(helper, BossBody.stage(boss) == 2, "30% is stage 2");
 		check(helper, AugmentService.data(players.get(1)).tokens() == tokens + 2, "one token per stage");
@@ -789,13 +795,13 @@ public class RaidGameTests {
 	public void bossKeepsHealthAfterRejoin(GameTestHelper helper) {
 		List<ServerPlayer> players = fightRaid(helper, 4);
 		ServerPlayer boss = players.getFirst();
-		boss.setHealth(500);
+		boss.setHealth(6000);
 		tickRaid(helper, 1);
 		boss.connection.onDisconnect(new net.minecraft.network.DisconnectionDetails(net.minecraft.network.chat.Component.literal("test")));
 		tickRaid(helper, 5);
 		ServerPlayer again = rejoin(helper, boss);
 		tickRaid(helper, 1);
-		check(helper, again.getMaxHealth() == 1500F && again.getHealth() == 500F, "health " + again.getHealth() + "/" + again.getMaxHealth());
+		check(helper, again.getMaxHealth() == 17000F && again.getHealth() == 6000F, "health " + again.getHealth() + "/" + again.getMaxHealth());
 		check(helper, BossBody.stage(again) == 1, "stage stays");
 		endRaid(helper);
 		helper.succeed();
@@ -824,7 +830,7 @@ public class RaidGameTests {
 		ServerPlayer boss = players.getFirst();
 		vulnerable(boss);
 		hit(boss, players.get(1), 100);
-		check(helper, Math.abs(boss.getHealth() - 655F) < 0.01F, "750 - 95, health " + boss.getHealth());
+		check(helper, Math.abs(boss.getHealth() - 9405F) < 0.01F, "9500 - 95, health " + boss.getHealth());
 		endRaid(helper);
 		helper.succeed();
 	}
@@ -981,7 +987,8 @@ public class RaidGameTests {
 		hunter.setPos(eye.x, eye.y - hunter.getEyeHeight(), eye.z);
 		hunter.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, boss.position().add(at));
 		hunter.getAttribute(com.mayhem.augment.ModAttributes.CRIT_CHANCE).setBaseValue(0);
-		hunter.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.ItemStack.EMPTY);
+		hunter.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,
+				new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STICK));
 	}
 
 	/** 10의 피해로 잃은 체력 */
@@ -1020,6 +1027,139 @@ public class RaidGameTests {
 			check(helper, lost == c.lost(), c.name() + ": 10 -> " + c.lost() + ", got " + lost);
 		}
 		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 보스전 전용 보정: 소환수·맨손·출혈은 줄고 액티브 스킬은 3배. 다른 피해는 그대로 */
+	@GameTest
+	public void raidBalanceScalesDamageBySource(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 1);
+		ServerPlayer boss = standingGiant(helper, players, 0);
+		ServerPlayer hunter = players.get(1);
+		aim(hunter, boss, new Vec3(0, 6, 8), new Vec3(0, 6.2, 1));
+		check(helper, lost(helper, boss, hunter.damageSources().playerAttack(hunter)) == 10F, "a weapon as it is");
+		hunter.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.ItemStack.EMPTY);
+		float fist = lost(helper, boss, hunter.damageSources().playerAttack(hunter));
+		check(helper, fist == 6F, "bare hands, got " + fist);
+
+		var wolf = net.minecraft.world.entity.EntityTypes.WOLF.create(boss.level(), net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+		wolf.setPos(boss.position().add(3, 0, 0));
+		float wild = lost(helper, boss, boss.damageSources().mobAttack(wolf));
+		wolf.tame(hunter);
+		float pet = lost(helper, boss, boss.damageSources().mobAttack(wolf));
+		check(helper, wild == 10F && pet == 3.5F, "wild wolf " + wild + ", tamed wolf " + pet);
+
+		var magic = hunter.damageSources().indirectMagic(hunter, hunter);
+		float before = augment(boss, hunter, magic, "shockwave");
+		AugmentService.giveAugment(hunter, com.mayhem.Mayhem.id("shockwave"), 1);
+		float active = augment(boss, hunter, magic, "shockwave");
+		float passive = augment(boss, hunter, magic, "static_charge");
+		float twin = augment(boss, hunter, hunter.damageSources().playerAttack(hunter), "twin_fists");
+		float cerberus = augment(boss, hunter, boss.damageSources().mobAttack(wolf), "hades");
+		check(helper, before == 10F && active == 30F && passive == 10F, "not owned " + before + ", active " + active + ", passive " + passive);
+		check(helper, twin == 6F && cerberus == 3.5F, "off hand fist " + twin + ", cerberus " + cerberus);
+
+		boss.setHealth(3100F);
+		com.mayhem.combat.Bleed.BLEEDING.value().applyEffectTick(boss.level(), boss, 0);
+		check(helper, boss.getHealth() == 3098F, "half a bleed tick, health " + boss.getHealth());
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	private static float augment(ServerPlayer boss, ServerPlayer hunter, net.minecraft.world.damagesource.DamageSource source, String label) {
+		boss.setHealth(3100F);
+		com.mayhem.combat.AugmentDamage.dealAs(label, hunter, boss, source, 10, false);
+		return Math.round((3100F - boss.getHealth()) * 100) / 100F;
+	}
+
+	/** 같이 쏜 추가 화살은 무적 시간에 막히지 않는 대신 10%. 순서와 관계없다 */
+	@GameTest
+	public void extraArrowsAllCount(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 1);
+		ServerPlayer boss = standingGiant(helper, players, 0);
+		ServerPlayer hunter = players.get(1);
+		aim(hunter, boss, new Vec3(0, 6, 8), new Vec3(0, 6.2, 1));
+		var arrows = new java.util.ArrayList<net.minecraft.world.entity.projectile.arrow.Arrow>();
+		for (int i = 0; i < 3; i++) {
+			var arrow = new net.minecraft.world.entity.projectile.arrow.Arrow(boss.level(), hunter,
+					new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ARROW), null);
+			arrow.setPos(boss.position().add(0, 7, 1.95));
+			arrow.setDeltaMovement(0, 0, -2);
+			if (i != 1) {
+				arrow.addTag("mayhem_extra_arrow");
+			}
+			arrows.add(arrow);
+		}
+		tickRaid(helper, 20);
+		boss.setHealth(3100F);
+		arrows.forEach(arrow -> boss.hurtServer(boss.level(), hunter.damageSources().arrow(arrow, hunter), 10));
+		check(helper, Math.abs(3100F - boss.getHealth() - 12F) < 0.01F, "10 + 2 x 1, lost " + (3100F - boss.getHealth()));
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 다중 발사·분열로 생긴 화살에만 표시가 붙는다 */
+	@GameTest
+	public void volleyMarksTheExtraArrows(GameTestHelper helper) {
+		ServerPlayer hunter = fightRaid(helper, 1).get(1);
+		hunter.getAttribute(com.mayhem.combat.Archery.SPLIT).setBaseValue(1);
+		var bow = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BOW);
+		var arrow = new net.minecraft.world.entity.projectile.arrow.Arrow(hunter.level(), hunter,
+				new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ARROW), bow);
+		arrow.setPos(hunter.getEyePosition().add(0, 3, 0));
+		arrow.setDeltaMovement(0, 0, 2);
+		com.mayhem.combat.Archery.onShot(hunter, arrow);
+		var extra = hunter.level().getEntitiesOfClass(net.minecraft.world.entity.projectile.arrow.Arrow.class, hunter.getBoundingBox().inflate(8));
+		check(helper, extra.size() == 1 && extra.getFirst().entityTags().contains("mayhem_extra_arrow")
+				&& !arrow.entityTags().contains("mayhem_extra_arrow"), "one marked copy, got " + extra);
+		extra.forEach(net.minecraft.world.entity.Entity::discard);
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 엘프의 활은 보스전에서만 힘 II */
+	@GameTest
+	public void elfBowIsWeakerInTheRaid(GameTestHelper helper) {
+		ServerPlayer hunter = fightRaid(helper, 1).get(1);
+		var id = com.mayhem.Mayhem.id("elf_bow");
+		AugmentService.giveAugment(hunter, id, 1);
+		check(helper, power(hunter) == 2, "power in the raid " + power(hunter));
+		endRaid(helper);
+		ServerPlayer other = player(helper);
+		AugmentService.resetIfNewGame(other);
+		AugmentService.giveAugment(other, id, 1);
+		check(helper, power(other) == 5, "power elsewhere " + power(other));
+		helper.succeed();
+	}
+
+	private static int power(ServerPlayer player) {
+		var power = player.level().registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
+				.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.POWER);
+		for (var stack : player.getInventory()) {
+			if (stack.is(com.mayhem.item.ModItems.ELF_BOW)) {
+				return stack.getEnchantments().getLevel(power);
+			}
+		}
+		return -1;
+	}
+
+	/** 체력표는 제한시간 15분 기준, 제한시간에 비례한다 */
+	@GameTest
+	public void healthFollowsTheTimeLimit(GameTestHelper helper) {
+		MinecraftServer server = helper.getLevel().getServer();
+		// 설정으로 만들 수 있는 가장 큰 체력(16명, 1시간, 200%)도 한도에 걸리지 않는다
+		float largest = RaidScaling.row(16).health() * RaidScaling.timeScale(3600) * 2;
+		check(helper, Attributes.MAX_HEALTH.value().sanitizeValue(largest) == largest, "largest health " + largest);
+		for (int seconds : new int[] {900, 450, 1800}) {
+			List<ServerPlayer> players = sealRaid(helper, 2);
+			RaidState.get(server).setSettings(new RaidSettings(3, 5, seconds, 5, 2, 0, 7, 5, 100, 100));
+			players.stream().skip(1).forEach(BossRaid::ready);
+			tickRaid(helper, 1);
+			float expected = RaidScaling.row(2).health() * seconds / 900F;
+			check(helper, players.getFirst().getMaxHealth() == expected,
+					seconds + " s: expected " + expected + ", got " + players.getFirst().getMaxHealth());
+			endRaid(helper);
+		}
 		helper.succeed();
 	}
 

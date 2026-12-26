@@ -188,6 +188,9 @@ public final class ItemGrants {
 		player.setAttached(ATTACHMENT, new Granted(state.gameId(), keys));
 		ItemStack stack = new ItemStack(item.get(), effect.count());
 		stack.applyComponents(effect.components());
+		if (state.bossRaid()) {
+			stack.applyComponents(effect.raidComponents());
+		}
 		give(player, stack);
 		Mayhem.LOGGER.info("Granted {} x{} to {} ({})", effect.item(), effect.count(), player.getPlainTextName(), key);
 	}

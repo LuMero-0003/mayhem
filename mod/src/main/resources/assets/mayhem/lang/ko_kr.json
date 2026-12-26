@@ -1182,6 +1182,7 @@
 	"augment.mayhem.knight_lance.desc": "부서지지 않는 다이아몬드 창(돌진 III)을 얻습니다. 귀속",
 	"augment.mayhem.elf_bow": "엘프의 활",
 	"augment.mayhem.elf_bow.desc": "엘프의 활을 얻습니다.",
+	"augment.mayhem.elf_bow.desc.raid": "엘프의 활을 얻습니다.\n보스전: 힘 II",
 	"mayhem.skill.need_spear": "창을 들고 있어야 합니다.",
 	"attribute.name.mayhem.spear_reach": "창 사거리",
 	"attribute.name.mayhem.spear_mounted": "기병 돌격",

@@ -261,6 +261,7 @@ public final class Archery {
 				source.getX(), source.getY(), source.getZ(), true);
 		rocket.setDeltaMovement(source.getDeltaMovement().yRot((float) Math.toRadians(angle)));
 		rocket.setAttached(ROCKET_DAMAGE, source.getAttached(ROCKET_DAMAGE));
+		rocket.addTag(com.mayhem.raid.RaidBalance.EXTRA_ARROW_TAG);
 		Integer bounces = source.getAttached(BOUNCES);
 		if (bounces != null) {
 			rocket.setAttached(BOUNCES, bounces);
@@ -344,6 +345,7 @@ public final class Archery {
 		arrow.setCritArrow(source.isCritArrow());
 		arrow.setBaseDamage(((com.mayhem.mixin.AbstractArrowAccessor) source).mayhem$baseDamage());
 		arrow.pickup = AbstractArrow.Pickup.CREATIVE_ONLY;
+		arrow.addTag(com.mayhem.raid.RaidBalance.EXTRA_ARROW_TAG);
 		Float gravity = source.getAttached(GRAVITY_SCALE);
 		if (gravity != null) {
 			arrow.setAttached(GRAVITY_SCALE, gravity);
