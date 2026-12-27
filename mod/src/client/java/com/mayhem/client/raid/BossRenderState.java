@@ -14,6 +14,7 @@ public class BossRenderState extends AvatarRenderState {
 	@Nullable BossAction action;
 	/** 동작을 시작한 뒤 지난 tick */
 	float actionAge;
+	com.mayhem.raid.BossTrail.Sample trail = com.mayhem.raid.BossTrail.Sample.STILL;
 
 	BossRenderState(EntityRenderer<?, ? super BossRenderState> renderer) {
 		this.renderer = renderer;

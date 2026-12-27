@@ -535,6 +535,7 @@ public final class BossRaid {
 			BreathPatches.tick();
 			BossSkills.tick();
 			EndCrystals.tick(server);
+			com.mayhem.raid.boss.EnderDragon.tick(server);
 			BossInput.tick(server);
 			tickDead(server, raid);
 			decide(server, raid);

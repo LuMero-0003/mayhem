@@ -23,6 +23,7 @@ import org.joml.Vector3f;
  * 보스전 이펙트(2026-12-26):
  * <ul>
  * <li>{@code boss_phase}: 비취빛 고리 셋이 밀쳐내는 범위까지 퍼지고 겉돌이 사방으로 튄다. 무적인 동안(수명) 보호막이 몸을 감싸다 끝날 때 터진다.</li>
+ * <li>{@code boss_phase_void}: 같은 것의 보랏빛. 흑요석과 자수정이 튀고, 머리가 갈라지는 순간 한 번 더 번쩍인다.</li>
  * <li>{@code pillar_break}: 부딪힌 높이에서 번쩍이고, 기둥에서 떨어진 돌덩이가 쏟아져 바닥에 구른다.</li>
  * </ul>
  */
@@ -35,6 +36,9 @@ final class SkillFxRaid {
 	private static final float TAU = (float) (Math.PI * 2);
 	private static final Vec3 UP = new Vec3(0, 1, 0);
 	private static final float[] JADE = {0.4F, 1F, 0.7F};
+	private static final float[] VIOLET = {0.72F, 0.28F, 1F};
+	/** 하늘로 쳐든 머리의 높이 */
+	private static final float RAISED_HEAD = 10;
 	private static final float[] SPARK = {1F, 0.8F, 0.5F};
 	private static final float[] PLAIN = {1F, 1F, 1F};
 	/** 보호막: 가운데 높이와 반지름(거인의 키 약 12칸) */
@@ -49,7 +53,7 @@ final class SkillFxRaid {
 	}
 
 	static void submit(SkillFxRenderer.State s, PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState camera) {
-		if (s.kind.equals("boss_phase")) {
+		if (s.kind.startsWith("boss_phase")) {
 			phase(s, poseStack, collector, camera);
 		} else {
 			pillar(s, poseStack, collector, camera);
@@ -57,6 +61,8 @@ final class SkillFxRaid {
 	}
 
 	private static void phase(SkillFxRenderer.State s, PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState camera) {
+		boolean dragon = s.kind.equals("boss_phase_void");
+		float[] tint = dragon ? VIOLET : JADE;
 		collector.submitCustomGeometry(poseStack, RenderTypes.energySwirl(RING, 0, 0), (pose, buffer) -> {
 			for (int i = 0; i < 3; i++) {
 				float t = s.time - i * 4;
@@ -64,7 +70,7 @@ final class SkillFxRaid {
 				if (t > 0 && fade > 0) {
 					float r = s.radius * easeOut(t / 9) * (1 - i * 0.12F);
 					// 구덩이 턱에 묻히지 않게 몸 높이에서 퍼진다
-					ring(pose, buffer, r, 2 + i * 3, 3.4F - i * 0.6F, 0.85F * fade);
+					ring(pose, buffer, r, 2 + i * 3, 3.4F - i * 0.6F, 0.85F * fade, tint);
 				}
 			}
 		});
@@ -73,24 +79,33 @@ final class SkillFxRaid {
 		float grow = easeOut(s.time / 5);
 		float burst = Math.max(0, (s.time - end) / 5);
 		float bright = (0.42F + 0.08F * (float) Math.sin(s.time * 0.5F)) * grow * (1 - burst) + 0.5F * burst * (1 - burst);
-		if (bright > 0.01F) {
+		// 갈라지는 머리를 가리지 않게 일찍 걷힌다
+		float shine = dragon ? bright * Math.clamp((14 - s.time) / 6, 0F, 1F) : bright;
+		if (shine > 0.01F) {
 			collector.submitCustomGeometry(poseStack, RenderTypes.energySwirl(SHELL, 0, 0),
-					(pose, buffer) -> shell(pose, buffer, SHELL_RADIUS * (0.4F + 0.6F * grow + 0.5F * burst), s.time * 0.02F, bright));
+					(pose, buffer) -> shell(pose, buffer, SHELL_RADIUS * (0.4F + 0.6F * grow + 0.5F * burst), s.time * 0.02F, shine, tint));
 		}
-		glow(s, poseStack, collector, camera, SHELL_HEIGHT, 13, 7, JADE);
+		glow(s, poseStack, collector, camera, SHELL_HEIGHT, 13, 7, tint, s.time);
+		if (dragon) {
+			glow(s, poseStack, collector, camera, RAISED_HEAD, 12, 9, tint, s.time - com.mayhem.raid.boss.DragonRig.SPLIT_AT);
+			chunks(s, poseStack, collector, "obsidian", 22, 1, SHELL_HEIGHT, 2.5F, 0, 0.55F, 0.35F);
+			chunks(s, poseStack, collector, "crying_obsidian", 12, 2, SHELL_HEIGHT, 2.5F, 0, 0.5F, 0.3F);
+			chunks(s, poseStack, collector, "amethyst_block", 14, 3, SHELL_HEIGHT, 2.5F, 0, 0.6F, 0.25F);
+			return;
+		}
 		chunks(s, poseStack, collector, "sandstone_top", 26, 1, SHELL_HEIGHT, 2.5F, 0, 0.55F, 0.35F);
 		chunks(s, poseStack, collector, "deepslate", 18, 2, SHELL_HEIGHT, 2.5F, 0, 0.5F, 0.3F);
 	}
 
 	private static void pillar(SkillFxRenderer.State s, PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState camera) {
-		glow(s, poseStack, collector, camera, 5, 9, 6, SPARK);
+		glow(s, poseStack, collector, camera, 5, 9, 6, SPARK, s.time);
 		dust(s, poseStack, collector, 0, s.radius, 2.4F);
 		chunks(s, poseStack, collector, "polished_diorite", 24, 1, 5, 2.6F, 0, 0.3F, 0.45F);
 		chunks(s, poseStack, collector, "polished_andesite", 24, 2, 5, 2.6F, 0, 0.3F, 0.4F);
 	}
 
 	/** 납작한 고리와 그 위로 선 낮은 벽: 땅에서도 위에서도 보인다 */
-	private static void ring(PoseStack.Pose pose, VertexConsumer buffer, float r, float y, float width, float b) {
+	private static void ring(PoseStack.Pose pose, VertexConsumer buffer, float r, float y, float width, float b, float[] tint) {
 		int n = 96;
 		for (int i = 0; i < n; i++) {
 			Vec3 a = around(i, n);
@@ -99,8 +114,8 @@ final class SkillFxRaid {
 			float u1 = u0 + 1 / 8F;
 			float in = Math.max(0, r - width);
 			face(pose, buffer, a.scale(in).add(0, y, 0), c.scale(in).add(0, y, 0), c.scale(r).add(0, y, 0), a.scale(r).add(0, y, 0),
-					u0, u1, 0, 1, JADE, b);
-			face(pose, buffer, a.scale(r).add(0, y + width, 0), c.scale(r).add(0, y + width, 0), c.scale(r).add(0, y, 0), a.scale(r).add(0, y, 0), u0, u1, 0, 1, JADE, b * 0.8F);
+					u0, u1, 0, 1, tint, b);
+			face(pose, buffer, a.scale(r).add(0, y + width, 0), c.scale(r).add(0, y + width, 0), c.scale(r).add(0, y, 0), a.scale(r).add(0, y, 0), u0, u1, 0, 1, tint, b * 0.8F);
 		}
 	}
 
@@ -133,13 +148,13 @@ final class SkillFxRaid {
 		});
 	}
 
-	private static void shell(PoseStack.Pose pose, VertexConsumer buffer, float r, float spin, float b) {
+	private static void shell(PoseStack.Pose pose, VertexConsumer buffer, float r, float spin, float b, float[] tint) {
 		int lon = 48;
 		int lat = 16;
 		for (int j = 0; j < lat; j++) {
 			for (int i = 0; i < lon; i++) {
 				face(pose, buffer, onShell(i, j, lon, lat, r, spin), onShell(i + 1, j, lon, lat, r, spin), onShell(i + 1, j + 1, lon, lat, r, spin),
-						onShell(i, j + 1, lon, lat, r, spin), i % 24 / 24F, (i % 24 + 1) / 24F, j / (float) lat, (j + 1) / (float) lat, JADE, b);
+						onShell(i, j + 1, lon, lat, r, spin), i % 24 / 24F, (i % 24 + 1) / 24F, j / (float) lat, (j + 1) / (float) lat, tint, b);
 			}
 		}
 	}
@@ -152,17 +167,22 @@ final class SkillFxRaid {
 
 	/** 카메라를 향한 번쩍임 */
 	private static void glow(SkillFxRenderer.State s, PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState camera, float y,
-			float size, float ticks, float[] tint) {
-		float b = 0.8F * (1 - s.time / ticks);
-		if (b <= 0.01F) {
+			float size, float ticks, float[] tint, float time) {
+		float b = 0.8F * (1 - time / ticks);
+		if (time < 0 || b <= 0.01F) {
 			return;
 		}
 		poseStack.pushPose();
 		poseStack.translate(0, y, 0);
 		poseStack.rotate(camera.orientation);
-		float r = size * (0.5F + 0.5F * easeOut(s.time / 3));
-		collector.submitCustomGeometry(poseStack, RenderTypes.energySwirl(GLOW, 0, 0), (pose, buffer) -> face(pose, buffer, new Vec3(-r, -r, 0),
-				new Vec3(r, -r, 0), new Vec3(r, r, 0), new Vec3(-r, r, 0), 0, 1, 1, 0, tint, b));
+		float r = size * (0.5F + 0.5F * easeOut(time / 3));
+		collector.submitCustomGeometry(poseStack, RenderTypes.energySwirl(GLOW, 0, 0), (pose, buffer) -> {
+			// 같은 자리에 양면을 겹치면 절반이 점무늬로 깨진다
+			vertex(pose, buffer, new Vec3(-r, -r, 0), 0, 1, tint, b, b, FULL_BRIGHT, UP);
+			vertex(pose, buffer, new Vec3(r, -r, 0), 1, 1, tint, b, b, FULL_BRIGHT, UP);
+			vertex(pose, buffer, new Vec3(r, r, 0), 1, 0, tint, b, b, FULL_BRIGHT, UP);
+			vertex(pose, buffer, new Vec3(-r, r, 0), 0, 0, tint, b, b, FULL_BRIGHT, UP);
+		});
 		poseStack.popPose();
 	}
 

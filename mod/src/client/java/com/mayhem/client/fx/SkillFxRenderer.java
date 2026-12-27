@@ -175,9 +175,9 @@ public class SkillFxRenderer extends EntityRenderer<SkillFx, SkillFxRenderer.Sta
 			case "keraunos_strike", "frost_breath", "cerberus_bite" -> SkillFxOlympus.submit(state, poseStack, collector, camera);
 			case "giant_boulder" -> com.mayhem.client.raid.GiantBoulder.submit(poseStack, collector, state.hasMouth ? state.head : null, state.time,
 					state.lifetime, new Vec3(state.x, state.y, state.z));
-			case DragonFx.CLAW, DragonFx.BREATH, DragonFx.GUST, DragonFx.RUSH, DragonFx.IMPACT, DragonFx.SHATTER, DragonFx.STORM, DragonFx.LANE ->
+			case DragonFx.CLAW, DragonFx.TAIL, DragonFx.BREATH, DragonFx.GUST, DragonFx.RUSH, DragonFx.IMPACT, DragonFx.SHATTER, DragonFx.STORM, DragonFx.LANE ->
 					SkillFxDragon.submit(state, poseStack, collector, camera);
-			case "boss_phase", "pillar_break" -> SkillFxRaid.submit(state, poseStack, collector, camera);
+			case "boss_phase", "boss_phase_void", "pillar_break" -> SkillFxRaid.submit(state, poseStack, collector, camera);
 			case "seal_break" -> com.mayhem.client.raid.SealChains.submit(poseStack, collector, state.ageInTicks,
 					state.time - com.mayhem.raid.RaidCutscenes.CHAINS_BREAK, state.lightCoords);
 			case com.mayhem.combat.MagicMissile.BURST + 0, com.mayhem.combat.MagicMissile.BURST + 1 -> SkillFxArcane.submit(state, poseStack, collector, camera);

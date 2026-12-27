@@ -24,6 +24,7 @@ import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
@@ -35,13 +36,15 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
- * 엔더 드래곤({@code mayhem:ender_dragon}): 할퀴기와 브레스·날갯짓·엔더 돌격·엔드 수정·종말의 비행. 브레스가 지나간 바닥에는
+ * 엔더 드래곤({@code mayhem:ender_dragon}): 할퀴기와 브레스·저절로 나가는 꼬리치기·날갯짓·엔더 돌격·엔드 수정·종말의 비행. 브레스가 지나간 바닥에는
  * 고정 피해 장판이 남는다. 놓은 블록은 종말의 비행으로 떠오를 때만 부서진다. 수치는 모두 임시.
  */
 public final class EnderDragon {
 	static final String CLAW = "dragon_claw";
 	/** 세 번째 기본 공격. 따로 쓰는 칸은 없고 피해 기록과 이름에만 쓴다 */
 	public static final String BREATH = "dragon_breath";
+	/** 저절로 나가는 꼬리치기 */
+	static final String TAIL = "dragon_tail";
 	static final String WINGBEAT = "dragon_wingbeat";
 	static final String RUSH = "dragon_rush";
 	static final String CRYSTAL = "dragon_crystal";
@@ -56,18 +59,19 @@ public final class EnderDragon {
 	/** 이만큼 치지 않으면 첫 할퀴기부터 다시 */
 	private static final int COMBO_TICKS = 60;
 
-	/** 브레스: 숨을 머금는 동안(예고) 제자리, 뿜는 동안 절반 속도 */
+	/** 브레스: 숨을 머금는 동안(예고) 떠올라 뒤로 물러나고, 서 있던 자리부터 뿜는다. 뿜는 동안 절반 속도 */
 	private static final int[] INHALE_TICKS = {20, 12};
 	/** 입에서부터 */
-	private static final float[] BREATH_REACH = {8, 9};
+	private static final float[] BREATH_REACH = {10, 13};
 	private static final float[] BREATH_ANGLE = {70, 45};
-	/** 2페이즈의 두 갈래가 가운데에서 벌어진 각도 */
-	private static final float BREATH_SPREAD = 37.5F;
-	/** 뿜는 자세({@link DragonRig})에서 몸 가운데부터 목이 갈라지는 곳까지, 거기서 입까지 */
-	private static final double NECK_ROOT = 2.25;
-	private static final double NECK_LENGTH = 5.85;
+	/** 물러나는 움직임이 숨을 다 머금기 이만큼 전에 끝난다 */
+	private static final int GLIDE_REST = 4;
+	/** 물러난 자리가 이보다 어긋났으면 맞춘다 */
+	private static final double GLIDE_OFF = 0.6;
+	/** 뿜는 자세에서 몸 가운데부터 입까지: 단계마다, x 왼쪽·z 앞 */
+	private static final List<List<Vec3>> MOUTHS = List.of(breathingMouths(0), breathingMouths(1));
 	private static final float BREATH_DAMAGE = 4;
-	private static final int BREATH_HITS = 3;
+	private static final int BREATH_HITS = 6;
 	/** 한 번 닿고 다음에 닿을 때까지 */
 	private static final int BREATH_BEAT = 10;
 	/** 브레스가 끝난 뒤 다음 공격까지 */
@@ -75,6 +79,16 @@ public final class EnderDragon {
 	/** 숨을 머금은 머리가 받는 배율 */
 	private static final float INHALING_HEAD = 2;
 	private static final float WALK = 0.5F;
+
+	/** 꼬리치기: 이 사이의 무작위 시간마다, 몸 뒤쪽 부채꼴 */
+	private static final int TAIL_EVERY = 200;
+	private static final int TAIL_VARIES = 200;
+	private static final int TAIL_TICKS = 18;
+	private static final float TAIL_REACH = 12;
+	public static final float TAIL_ANGLE = 100;
+	private static final float TAIL_DAMAGE = 9;
+	/** 꼬리가 뒤를 지나가기 시작하는 때(타격 전) */
+	private static final int TAIL_SWING = 5;
 
 	/** 엔더 돌격(페이즈마다). 두 번째는 거리와 시간이 절반이라 빠르기는 같다 */
 	private static final int[] RUSH_TICKS = {24, 18};
@@ -101,12 +115,12 @@ public final class EnderDragon {
 	private static final int LANDING_REACH = 16;
 
 	/** 날갯짓: 안쪽 반경(페이즈마다)과 2페이즈의 바깥 바람 */
-	private static final int WINGBEAT_TICKS = 22;
-	private static final float[] WINGBEAT_RADIUS = {10, 13};
+	private static final int WINGBEAT_TICKS = 26;
+	private static final float[] WINGBEAT_RADIUS = {12, 17};
 	private static final float WINGBEAT_DAMAGE = 10;
 	private static final double[] WINGBEAT_PUSH = {1.4, 1.6};
 	private static final double[] WINGBEAT_LIFT = {0.7, 0.8};
-	private static final float WIND_RADIUS = 18;
+	private static final float WIND_RADIUS = 22;
 	private static final float WIND_DAMAGE = 5;
 	/** 2페이즈: 날개를 친 순간부터 이만큼 투사체를 튕겨 낸다 */
 	private static final int REFLECT_TICKS = 10;
@@ -114,8 +128,13 @@ public final class EnderDragon {
 	public static final String REFLECTED = "mayhem_reflected";
 	private static final float REFLECTED_DAMAGE = 0.5F;
 
+	/** 테스트: 저절로 나가는 꼬리치기를 끈다 */
+	static boolean tailOff;
+
 	private static int swings;
 	private static int lastSwing;
+	/** 다음 꼬리치기. 0이면 아직 정하지 않았다 */
+	private static int nextTail;
 
 	private EnderDragon() {
 	}
@@ -133,6 +152,7 @@ public final class EnderDragon {
 	public static void forget() {
 		swings = 0;
 		lastSwing = 0;
+		nextTail = 0;
 		EndCrystals.forget();
 		DragonSounds.forget();
 	}
@@ -176,7 +196,51 @@ public final class EnderDragon {
 		BossBody.act(boss, DragonRig.INHALE, ticks);
 		BossParts.expose(BossRig.Part.HEAD, INHALING_HEAD, ticks);
 		sound(boss, stage == 0 ? "inhale" : "inhale_2");
-		breathe(boss, yaw, stage, 0);
+		Vec3 at = retreat(boss, yaw, stage);
+		glide(boss, at, ticks);
+		breathe(boss, at, yaw, stage, 0);
+	}
+
+	/** 입이 서 있던 자리에 오도록 물러난 곳. 뒤가 막혔거나 맵 끝이면 그 앞까지만 */
+	private static Vec3 retreat(ServerPlayer boss, float yaw, int stage) {
+		Vec3 back = Vec3.directionFromRotation(0, yaw).scale(-1);
+		double length = MOUTHS.get(stage).getFirst().z;
+		Vec3 at = boss.position();
+		for (double done = 0.5; done <= length + 0.25; done += 0.5) {
+			Vec3 floor = floor(boss, boss.position().add(back.scale(Math.min(done, length))));
+			if (floor == null || Math.abs(floor.y - at.y) > 1.1 || !inside(boss, floor)
+					|| boss.level().getBlockCollisions(boss, standing(floor, BODY, boss.getBbHeight())).iterator().hasNext()) {
+				break;
+			}
+			at = floor;
+		}
+		return at;
+	}
+
+	/** 떠올라 물러난다: 천천히 떠나 천천히 멈춘다 */
+	private static void glide(ServerPlayer boss, Vec3 to, int ticks) {
+		int run = ticks - GLIDE_REST;
+		Vec3 way = to.subtract(boss.position()).multiply(1, 0, 1);
+		int[] tick = new int[1];
+		BossSkills.start(boss, false, () -> {
+			int now = tick[0]++;
+			if (BossGuard.halted(boss)) {
+				move(boss, Vec3.ZERO);
+				return true;
+			}
+			if (now < run) {
+				move(boss, way.scale(DragonRig.smooth((now + 1F) / run) - DragonRig.smooth((float) now / run)));
+				return false;
+			}
+			move(boss, Vec3.ZERO);
+			if (now < ticks - 2) {
+				return false;
+			}
+			if (boss.position().distanceTo(to) > GLIDE_OFF) {
+				place(boss, to);
+			}
+			return true;
+		});
 	}
 
 	/** 몸이 at에 있을 때 브레스가 닿는 범위. 입에서 시작한다. side = 1페이즈 0, 2페이즈는 왼쪽 머리 -1과 오른쪽 머리 1 */
@@ -185,30 +249,38 @@ public final class EnderDragon {
 	}
 
 	private static Telegraph breathCone(Vec3 at, float yaw, int stage, int side, int ticks, Telegraph.Kind kind) {
-		return new Telegraph(Telegraph.Shape.CONE, at, yaw + side * BREATH_SPREAD, BREATH_REACH[stage], BREATH_ANGLE[stage], ticks, kind)
-				.covered(Telegraph.Cover.SIGHT).from(mouth(yaw, side));
+		return new Telegraph(Telegraph.Shape.CONE, at, yaw - side * DragonRig.BREATH_CROSS * Mth.RAD_TO_DEG, BREATH_REACH[stage], BREATH_ANGLE[stage], ticks, kind)
+				.covered(Telegraph.Cover.SIGHT).from(mouth(yaw, stage, side));
 	}
 
 	/** 뿜는 동안 몸에서 입까지(수평) */
-	private static Vec3 mouth(float yaw, int side) {
-		return Vec3.directionFromRotation(0, yaw).scale(NECK_ROOT)
-				.add(Vec3.directionFromRotation(0, yaw + side * DragonRig.NECK_SPREAD * Mth.RAD_TO_DEG).scale(NECK_LENGTH));
+	private static Vec3 mouth(float yaw, int stage, int side) {
+		Vec3 mouth = MOUTHS.get(stage).get(Math.max(0, side));
+		return Vec3.directionFromRotation(0, yaw).scale(mouth.z).add(Vec3.directionFromRotation(0, yaw - 90).scale(mouth.x));
+	}
+
+	/** 판정이 화면의 입에서 시작하도록 자세에서 바로 구한다. 왼쪽 머리부터 */
+	private static List<Vec3> breathingMouths(int stage) {
+		DragonRig rig = new DragonRig();
+		rig.pose(new BossRig.Pose(0, stage, 0, 0, 0, 0, new BossAction(BREATH, BREATH_BEAT, 0, 0, WALK), BREATH_BEAT));
+		return rig.mouths(stage).stream().map(mouth -> new Vec3(stage == 0 ? 0 : mouth.x * rig.pixel(), 0, -mouth.z * rig.pixel()))
+				.sorted(java.util.Comparator.comparingDouble(mouth -> -mouth.x)).toList();
 	}
 
 	/**
 	 * beat번째로 닿을 자리를 예고하고, 다 차면 태운 뒤 다음으로. 0은 숨 머금기, 마지막({@link #BREATH_HITS})은 피해 없이 장판만 남긴다.
-	 * 예고가 끊기면(추락·페이즈 전환) 브레스도 거기서 끝난다.
+	 * 예고가 끊기면(추락·페이즈 전환) 브레스도 거기서 끝난다. at = 몸의 자리(숨을 머금는 동안에는 물러날 곳에 미리 예고한다)
 	 */
-	private static void breathe(ServerPlayer boss, float yaw, int stage, int beat) {
+	private static void breathe(ServerPlayer boss, Vec3 at, float yaw, int stage, int beat) {
 		boolean last = beat == BREATH_HITS;
 		int[] sides = stage == 0 ? new int[] {0} : new int[] {-1, 1};
 		int[] waiting = {sides.length};
 		// 두 갈래에 걸쳐도 한 번만 맞는다
 		Set<LivingEntity> hit = new LinkedHashSet<>();
 		for (int side : sides) {
-			Telegraph cone = breathCone(boss.position(), yaw, stage, side, beat == 0 ? INHALE_TICKS[stage] : BREATH_BEAT,
+			Telegraph cone = breathCone(at, yaw, stage, side, beat == 0 ? INHALE_TICKS[stage] : BREATH_BEAT,
 					last ? Telegraph.Kind.SPECIAL : Telegraph.Kind.DAMAGE);
-			Telegraphs.cast(boss, cone.following(boss), targets -> {
+			Telegraphs.cast(boss, beat == 0 ? cone : cone.following(boss), targets -> {
 				hit.addAll(targets);
 				if (--waiting[0] > 0) {
 					return;
@@ -234,10 +306,59 @@ public final class EnderDragon {
 				hit.forEach(target -> burn(boss, target));
 				// 이번에 판이 끝났거나 쓰러졌으면 더 뿜지 않는다
 				if (RaidTeams.fighting(boss.level().getServer()) && !BossGuard.halted(boss)) {
-					breathe(boss, yaw, stage, beat + 1);
+					breathe(boss, boss.position(), yaw, stage, beat + 1);
 				}
 			});
 		}
+	}
+
+	// ---- 꼬리치기 ----
+
+	/** 보스전 tick마다. 다른 공격을 하고 있으면 끝날 때까지 미룬다 */
+	public static void tick(MinecraftServer server) {
+		ServerPlayer boss = RaidTeams.boss(server).filter(BossGuard::isBoss).orElse(null);
+		if (tailOff || boss == null || BossRaid.definition(server).filter(def -> def.basic().equals(CLAW)).isEmpty()) {
+			nextTail = 0;
+			return;
+		}
+		int now = BossInput.now();
+		boolean due = nextTail > 0 && now >= nextTail;
+		if (due && BossInput.free(boss)) {
+			swipe(boss);
+		}
+		if (nextTail == 0 || due && Telegraphs.casting(boss)) {
+			nextTail = now + TAIL_EVERY + boss.getRandom().nextInt(TAIL_VARIES + 1);
+		}
+	}
+
+	/** 걸으면서 뒤를 휩쓴다 */
+	private static void swipe(ServerPlayer boss) {
+		float yaw = boss.getYRot() + 180;
+		BossBody.act(boss, TAIL, TAIL_TICKS, 0, 1);
+		// 꼬리가 지나가는 쪽. 모델과 같은 값에서 정한다
+		int side = DragonRig.whipSide(boss.getAttached(BossBody.ACTION));
+		sound(boss, "tail_ready");
+		int[] left = {TAIL_TICKS - TAIL_SWING};
+		BossSkills.start(boss, false, () -> {
+			if (BossGuard.halted(boss)) {
+				return true;
+			}
+			if (--left[0] > 0) {
+				return false;
+			}
+			sound(boss, "tail");
+			DragonFx.spawn(boss, DragonFx.TAIL, boss.position(), TAIL_REACH, 24, yaw, -side * 30);
+			return true;
+		});
+		Telegraph cone = new Telegraph(Telegraph.Shape.CONE, boss.position(), yaw, TAIL_REACH, TAIL_ANGLE, TAIL_TICKS, Telegraph.Kind.DAMAGE);
+		Vec3 sweep = Vec3.directionFromRotation(0, yaw - side * 90);
+		Telegraphs.cast(boss, cone.following(boss), targets -> targets.forEach(target -> {
+			if (strike(boss, target, TAIL, TAIL_DAMAGE)) {
+				// 꼬리가 지나가는 쪽 바깥으로
+				Vec3 out = target.position().subtract(boss.position()).multiply(1, 0, 1).normalize();
+				BossGuard.push(target, target.position().subtract(sweep.add(out)), 1.1, 0.4);
+			}
+		}));
 	}
 
 	// ---- 날갯짓 ----
@@ -415,8 +536,7 @@ public final class EnderDragon {
 				double angle = 2 * Math.PI * i / around;
 				Vec3 floor = floor(boss, to.add(Math.cos(angle) * r, 0, Math.sin(angle) * r));
 				if (floor != null && inside(boss, floor) && allowed.test(floor)) {
-					AABB body = new AABB(floor.x - half, floor.y + 0.01, floor.z - half, floor.x + half, floor.y + height, floor.z + half);
-					if (boss.level().getBlockCollisions(boss, body).iterator().hasNext()) {
+					if (boss.level().getBlockCollisions(boss, standing(floor, half, height)).iterator().hasNext()) {
 						continue;
 					}
 					return floor;
@@ -424,6 +544,10 @@ public final class EnderDragon {
 			}
 		}
 		return boss.position();
+	}
+
+	private static AABB standing(Vec3 floor, double half, double height) {
+		return new AABB(floor.x - half, floor.y + 0.01, floor.z - half, floor.x + half, floor.y + height, floor.z + half);
 	}
 
 	/** 그 자리 위 3칸~아래 6칸에서 디딜 맵 바닥. 없으면 null */

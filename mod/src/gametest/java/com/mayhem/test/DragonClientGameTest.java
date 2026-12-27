@@ -72,6 +72,7 @@ public class DragonClientGameTest implements FabricClientGameTest {
 		context.getInput().setCursorPos(960, 200);
 		context.waitTicks(10);
 		context.takeScreenshot(TestScreenshotOptions.of("raid_dragon"));
+		com.mayhem.raid.boss.FlightTestAccess.tail(false);
 		RaidClientGameTest.HEARD.clear();
 		context.getInput().pressKey(com.mayhem.client.AugmentKeys.ACTIVE[1]);
 		context.waitTicks(52);
@@ -109,12 +110,21 @@ public class DragonClientGameTest implements FabricClientGameTest {
 		together(context, world, "after landing");
 		require(context.computeOnClient(mc -> Math.abs(mc.player.getY() - centre.y)) < 0.6, "on the ground");
 		RaidClientGameTest.music(context, "phase 1 music", 5, mc -> com.mayhem.client.raid.RaidMusic.audible(mc) && com.mayhem.client.raid.RaidMusic.phase() == 0);
+		breath(context, world, "raid_dragon_breath_1");
+		RaidClientGameTest.HEARD.clear();
 		world.getServer().runOnServer(s -> {
 			var me = s.getPlayerList().getPlayers().getFirst();
 			me.setHealth(me.getMaxHealth() * 0.4F);
 		});
 		RaidClientGameTest.music(context, "phase 2 music", 8, mc -> com.mayhem.client.raid.RaidMusic.phase() == 1);
 		require(context.computeOnClient(mc -> com.mayhem.client.raid.RaidMusic.interruptions()) == 0, "the music never stops");
+		context.waitFor(mc -> com.mayhem.client.raid.TopView.active() && !mc.player.getAttached(com.mayhem.raid.BossBody.ACTION)
+				.holdsFacing(mc.level.getGameTime()), 100);
+		RaidClientGameTest.HEARD.clear();
+		context.waitTicks(40);
+		require(RaidClientGameTest.audible("raid.ender_dragon.flap") && !RaidClientGameTest.audible("raid.ender_dragon.step"),
+				"flies instead of walking, " + RaidClientGameTest.HEARD);
+		breath(context, world, "raid_dragon_breath_2");
 		world.getServer().runOnServer(s -> {
 			com.mayhem.command.MayhemCommand.resetGame(s);
 			com.mayhem.raid.RaidState.get(s).setSettings(d);
@@ -122,6 +132,29 @@ public class DragonClientGameTest implements FabricClientGameTest {
 			s.getCommands().performPrefixedCommand(s.createCommandSourceStack(), "mayhem bot remove Hunter");
 		});
 		context.waitFor(mc -> !com.mayhem.client.raid.TopView.boss() && mc.player.getScale() == 1, 100);
+	}
+
+	/** 두 번 할퀸 뒤 자기 화면에서도 뒤로 떠올라 물러나고, 입에서 뿜은 숨결이 서 있던 자리부터 깔린다 */
+	private static void breath(ClientGameTestContext context, TestSingleplayerContext world, String shot) {
+		context.waitTicks(65);
+		var stood = context.computeOnClient(mc -> mc.player.position());
+		context.getInput().setCursorPos(960, 300);
+		context.waitTicks(3);
+		context.getInput().holdMouse(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT);
+		context.waitFor(mc -> acting(mc, "dragon_inhale"), 80);
+		context.getInput().releaseMouse(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT);
+		context.waitFor(mc -> acting(mc, com.mayhem.raid.boss.EnderDragon.BREATH), 30);
+		double back = context.computeOnClient(mc -> mc.player.position()).distanceTo(stood);
+		require(back > 6 && back < 9.5, "glides back before it breathes, " + back);
+		together(context, world, "after gliding back");
+		context.waitTicks(16);
+		context.takeScreenshot(TestScreenshotOptions.of(shot));
+		context.waitTicks(70);
+	}
+
+	private static boolean acting(net.minecraft.client.Minecraft minecraft, String name) {
+		var action = minecraft.player.getAttached(com.mayhem.raid.BossBody.ACTION);
+		return action != null && action.name().equals(name);
 	}
 
 	/** 겹치는 소리마다 이벤트가 있고, 가리키는 바닐라 음원이 모두 있는지(없는 음원은 게임이 경고만 하고 뺀다) */
@@ -135,7 +168,7 @@ public class DragonClientGameTest implements FabricClientGameTest {
 			throw new java.io.UncheckedIOException(e);
 		}
 		java.util.List<net.minecraft.resources.Identifier> ids = new java.util.ArrayList<>(java.util.List.of(
-				com.mayhem.Mayhem.id("raid.ender_dragon.step"), com.mayhem.Mayhem.id("raid.ender_dragon.core_hum")));
+				com.mayhem.Mayhem.id("raid.ender_dragon.step"), com.mayhem.Mayhem.id("raid.ender_dragon.flap"), com.mayhem.Mayhem.id("raid.ender_dragon.core_hum")));
 		for (String name : com.mayhem.raid.boss.DragonSounds.names()) {
 			for (int i = 0; i < com.mayhem.raid.boss.DragonSounds.delays(name).length; i++) {
 				ids.add(com.mayhem.raid.boss.DragonSounds.event(name, i));

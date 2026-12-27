@@ -9,6 +9,8 @@ public final class DragonFx {
 	public static final String PREFIX = "ender_";
 	/** 부채꼴을 가르는 발톱 자국. extra의 부호 = 왼발(+)·오른발(-) */
 	public static final String CLAW = "ender_claw";
+	/** 뒤를 휩쓴 꼬리. extra의 부호 = 지나간 쪽 */
+	public static final String TAIL = "ender_tail";
 	/** 브레스 한 박자. extra = 부채꼴 각도 */
 	public static final String BREATH = "ender_breath";
 	public static final String GUST = "ender_gust";

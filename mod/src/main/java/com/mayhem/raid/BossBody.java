@@ -249,13 +249,13 @@ public final class BossBody {
 		}
 		BossInput.refresh();
 		perform(boss, BossAction.SHIFT, RaidCutscenes.Kind.SHIFT);
-		SkillFx.spawn(boss.level(), boss.position(), "boss_phase", SHIFT_RADIUS, SHIFT_TICKS, boss);
+		BossRig rig = BossParts.rig(boss);
+		SkillFx.spawn(boss.level(), boss.position(), rig == null ? "boss_phase" : rig.phaseFx(), SHIFT_RADIUS, SHIFT_TICKS, boss);
 		for (LivingEntity target : boss.level().getEntitiesOfClass(LivingEntity.class, boss.getBoundingBox().inflate(SHIFT_RADIUS),
 				e -> Targets.canHit(boss, e) && Math.hypot(e.getX() - boss.getX(), e.getZ() - boss.getZ()) <= SHIFT_RADIUS)) {
 			target.stopRiding();
 			BossGuard.fling(target, boss.position(), SHIFT_PUSH, SHIFT_LIFT);
 		}
-		BossRig rig = BossParts.rig(boss);
 		for (var block : rig == null ? List.<Block>of() : rig.debris()) {
 			boss.level().sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, block.defaultBlockState()), boss.getX(), boss.getY() + 7,
 					boss.getZ(), 160, 2.8, 2.8, 2.8, 0.2);

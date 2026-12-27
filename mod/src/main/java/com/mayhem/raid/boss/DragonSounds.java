@@ -22,11 +22,13 @@ public final class DragonSounds {
 	/** 이름 → 겹마다 늦게 시작하는 tick */
 	private static final Map<String, int[]> MIXES = Map.ofEntries(
 			Map.entry("claw", new int[] {0, 0}),
-			Map.entry("inhale", new int[] {0, 0}),
-			Map.entry("inhale_2", new int[] {0, 0, 0}),
+			Map.entry("inhale", new int[] {0, 0, 2}),
+			Map.entry("inhale_2", new int[] {0, 0, 0, 0}),
 			Map.entry("breath", new int[] {0, 0, 0}),
 			Map.entry("breath_2", new int[] {0, 0, 0, 0}),
 			Map.entry("breath_on", new int[] {0, 0}),
+			Map.entry("tail_ready", new int[] {0}),
+			Map.entry("tail", new int[] {0, 5}),
 			Map.entry("rush_ready", new int[] {0, 0}),
 			Map.entry("rush", new int[] {0, 0}),
 			Map.entry("rush_hit", new int[] {0, 0}),
@@ -46,7 +48,7 @@ public final class DragonSounds {
 			Map.entry("land", new int[] {0, 0}),
 			Map.entry("scene_intro", new int[] {0, 4, 26, 48, 80}),
 			Map.entry("scene_unseal", new int[] {0, 8, 16, 16, 16, 26, 32, 34}),
-			Map.entry("scene_shift_2", new int[] {0, 0, 0, 8, 14, 20}),
+			Map.entry("scene_shift_2", new int[] {26, 26, 11, 0, 57, 56, 37}),
 			Map.entry("scene_boss_defeat", new int[] {6, 10, 44, 44, 52, 86}),
 			Map.entry("scene_boss_win", new int[] {10, 12, 40}));
 

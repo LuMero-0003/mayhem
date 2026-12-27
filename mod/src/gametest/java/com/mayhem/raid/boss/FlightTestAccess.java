@@ -11,6 +11,11 @@ public final class FlightTestAccess {
 		FlightOfTheEnd.testHeading = yaw;
 	}
 
+	/** 저절로 나가는 꼬리치기를 켜거나 끈다 */
+	public static void tail(boolean on) {
+		EnderDragon.tailOff = !on;
+	}
+
 	/** 한 대만 더 맞으면 깨지게 */
 	public static void weaken(DragonCrystal crystal) {
 		crystal.setHits(1);

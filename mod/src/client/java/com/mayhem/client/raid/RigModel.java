@@ -15,6 +15,8 @@ public class RigModel extends EntityModel<BossRenderState> {
 	private final List<StagePart> stageParts = new ArrayList<>();
 	private final ModelPart root;
 	private final BossRig rig;
+	/** 보이는지가 단계에 달린 부위 */
+	private final java.util.Set<ModelPart> staged = new java.util.HashSet<>();
 
 	/** stages = 단계에 따라 보이는 부위의 경로 → 단계 비트 */
 	public RigModel(ModelPart root, BossRig rig, Map<String, Integer> stages) {
@@ -22,6 +24,7 @@ public class RigModel extends EntityModel<BossRenderState> {
 		this.root = root;
 		this.rig = rig;
 		stages.forEach((path, mask) -> stageParts.add(new StagePart(find(path), mask)));
+		stageParts.forEach(part -> staged.add(part.part()));
 	}
 
 	protected final ModelPart find(String path) {
@@ -32,6 +35,10 @@ public class RigModel extends EntityModel<BossRenderState> {
 		return part;
 	}
 
+	int look(BossRenderState state) {
+		return rig.look(state.stage, state.action, state.actionAge);
+	}
+
 	@Override
 	public void setupAnim(BossRenderState state) {
 		super.setupAnim(state);
@@ -39,11 +46,18 @@ public class RigModel extends EntityModel<BossRenderState> {
 			part.part().visible = (part.mask() >> state.stage & 1) != 0;
 		}
 		for (BossRig.Joint joint : rig.pose(new BossRig.Pose(state.ageInTicks, state.stage, state.yRot, state.walkAnimationPos,
-				state.walkAnimationSpeed, state.deathTime, state.action, state.actionAge))) {
+				state.walkAnimationSpeed, state.deathTime, state.action, state.actionAge, state.trail))) {
 			ModelPart part = find(joint.path);
 			var at = joint.offset();
 			part.setPos((float) at.x, (float) at.y, (float) at.z);
 			part.setRotation(joint.xRot, joint.yRot, joint.zRot);
+			part.xScale = joint.xScale;
+			part.zScale = joint.zScale;
+			if (!joint.shown) {
+				part.visible = false;
+			} else if (!staged.contains(part)) {
+				part.visible = true;
+			}
 		}
 	}
 

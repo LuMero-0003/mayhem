@@ -290,6 +290,7 @@ public class DragonGameTests {
 
 	/** 남은 동작을 지우고 +z를 보게 한다 */
 	static ServerPlayer ready(ServerPlayer boss) {
+		com.mayhem.raid.boss.FlightTestAccess.tail(false);
 		vulnerable(boss);
 		BossBody.act(boss, "ready", 0);
 		boss.removeAttached(BossBody.ACTION);
@@ -386,15 +387,19 @@ public class DragonGameTests {
 	public void clawClawBreath(GameTestHelper helper) {
 		ServerPlayer boss = dragon(helper, 1);
 		LivingEntity target = target(boss, 0, 6);
-		LivingEntity ahead = target(boss, 0, 14);
+		LivingEntity under = target(boss, 0, -4);
+		LivingEntity far = target(boss, 0, 11.5);
+		Vec3 stood = boss.position();
 		check(helper, attack(helper, boss, 14, target)[0] == 0, "time to dodge the claw");
 		check(helper, attack(helper, boss, 1, target)[0] == 8, "first claw");
 		check(helper, attack(helper, boss, 24, target)[0] == 8, "second claw");
-		// 49 tick에 숨 머금기 시작, 69부터 세 번
+		// 49 tick에 뒤로 떠오르며 숨 머금기 시작, 69부터 여섯 번
 		check(helper, attack(helper, boss, 29, target)[0] == 0, "inhaling");
-		float[] breath = attack(helper, boss, 22, target, ahead);
-		check(helper, Math.abs(breath[1] - 12) < 0.01, "three breath hits, got " + breath[1]);
-		check(helper, breath[0] == 0, "it comes from the mouth: safe under the head, got " + breath[0]);
+		double back = stood.z - boss.getZ();
+		check(helper, back > 6.5 && back < 9 && Math.abs(boss.getX() - stood.x) < 0.1, "glides back while inhaling, " + back);
+		float[] breath = attack(helper, boss, 52, target, under, far);
+		check(helper, Math.abs(breath[0] - 24) < 0.01, "six breath hits where the claws reached, got " + breath[0]);
+		check(helper, breath[1] == 0 && breath[2] == 0, "from where it stood to 10 blocks ahead, got " + breath[1] + " and " + breath[2]);
 		check(helper, BreathPatches.count() == 0, "no patch while it still breathes");
 		tickRaid(helper, 9);
 		check(helper, BreathPatches.count() == 1, "leaves a patch when the breath ends");
@@ -403,26 +408,85 @@ public class DragonGameTests {
 		helper.succeed();
 	}
 
+	/** 두 머리가 비스듬히 가운데를 보고 뿜어 앞쪽 가운데가 겹친다. 겹친 곳에서도 한 번씩만 맞는다 */
 	@GameTest
-	public void twoHeadsLeaveAGap(GameTestHelper helper) {
+	public void twoHeadsCrossInFront(GameTestHelper helper) {
 		ServerPlayer boss = dragon(helper, 1);
 		Telegraph left = EnderDragon.breathCone(boss.position(), 0, 1, -1);
 		Telegraph right = EnderDragon.breathCone(boss.position(), 0, 1, 1);
-		Vec3 front = boss.position().add(0, 0, 6);
-		check(helper, !left.contains(front) && !right.contains(front), "right in front is safe");
-		check(helper, !left.contains(boss.position().add(0, 0, 14)) && !right.contains(boss.position().add(0, 0, 14)), "all the way");
-		for (int angle : new int[] {-40, 40}) {
-			Vec3 side = boss.position().add(Vec3.directionFromRotation(0, angle).scale(13));
-			check(helper, left.contains(side) ^ right.contains(side), "one head covers " + angle);
+		Vec3 middle = left.at().add(right.at()).scale(0.5);
+		check(helper, Math.abs(middle.x - boss.getX()) < 0.2 && left.at().x - right.at().x > 1, "a mouth on each side, " + left.at() + " and " + right.at());
+		for (double ahead : new double[] {4, 8, 12}) {
+			Vec3 front = middle.add(0, 0, ahead);
+			check(helper, left.contains(front) && right.contains(front), "both cover the middle at " + ahead);
+		}
+		check(helper, left.length() == 13 && EnderDragon.breathCone(boss.position(), 0, 0, 0).length() == 10, "10 and 13 blocks");
+		for (int angle : new int[] {-28, 28}) {
+			Vec3 side = middle.add(Vec3.directionFromRotation(0, angle).scale(11));
+			check(helper, left.contains(side) ^ right.contains(side), "only one head covers " + angle);
 		}
 		secondPhase(helper, boss);
-		LivingEntity gap = target(boss, 0, 6);
-		Vec3 burnt = Vec3.directionFromRotation(0, 40).scale(13);
-		LivingEntity side = target(boss, burnt.x, burnt.z);
-		// 할퀴기 1·21, 숨 머금기 41~53, 브레스 83까지
-		float[] lost = attack(helper, boss, 83, gap, side);
-		check(helper, lost[0] == 16 && Math.abs(lost[1] - 12) < 0.01, "only claws in the gap, only breath out there, " + lost[0] + " and " + lost[1]);
+		LivingEntity target = target(boss, 0, 6);
+		// 할퀴기 1·21, 숨 머금기 41~53, 브레스 113까지
+		float[] lost = attack(helper, boss, 113, target);
+		check(helper, Math.abs(lost[0] - 40) < 0.01, "two claws and six hits, " + lost[0]);
 		check(helper, BreathPatches.count() == 2, "a patch for each head");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 뒤가 막혀 있으면 그 앞까지만 물러난다 */
+	@GameTest
+	public void glideStopsAtWalls(GameTestHelper helper) {
+		ServerPlayer boss = dragon(helper, 1);
+		Vec3 stood = boss.position();
+		attack(helper, boss, UNTIL_BREATH - 1);
+		var wall = planks(boss, -4, 4, 0, 5, -6, -6);
+		attack(helper, boss, 21);
+		double back = stood.z - boss.getZ();
+		check(helper, back > 2 && back < 5, "in front of the wall, " + back);
+		check(helper, wall.stream().noneMatch(pos -> boss.level().getBlockState(pos).isAir()), "the wall stands");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 10~20초마다 저절로 꼬리를 휘둘러 뒤쪽 100도를 친다 */
+	@GameTest
+	public void tailSwipesBehindByItself(GameTestHelper helper) {
+		ServerPlayer boss = longFight(helper, 1).getFirst();
+		com.mayhem.raid.boss.FlightTestAccess.tail(true);
+		boss.setYRot(0);
+		LivingEntity behind = target(boss, 0, -9);
+		LivingEntity corner = target(boss, 6, -7);
+		LivingEntity beside = target(boss, 9, -3);
+		LivingEntity front = target(boss, 0, 6);
+		int since = 0;
+		for (int round = 0; round < 2; round++) {
+			int waited = 0;
+			while (RaidTestAccess.telegraphs().isEmpty() && waited <= 401) {
+				check(helper, lost(helper, 1, behind)[0] == 0, "nothing before the warning");
+				waited++;
+			}
+			check(helper, since + waited >= 200 && since + waited <= 401, "every 10 to 20 seconds, " + (since + waited));
+			Telegraph shape = RaidTestAccess.telegraphs().getFirst();
+			check(helper, shape.shape() == Telegraph.Shape.CONE && shape.width() == 100 && Math.abs(net.minecraft.util.Mth.wrapDegrees(shape.yaw() - 180)) < 0.1F,
+					"100 degrees behind, " + shape);
+			check(helper, shape.ticks() >= 15, "time to get away, " + shape.ticks());
+			float[] lost = lost(helper, shape.ticks(), behind, corner, beside, front);
+			check(helper, lost[0] == 9 && lost[1] == 9 && lost[2] == 0 && lost[3] == 0, "only behind, " + java.util.Arrays.toString(lost));
+			since = shape.ticks();
+		}
+		com.mayhem.raid.boss.FlightTestAccess.tail(false);
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 페이즈가 바뀔 때의 이펙트는 파성거인의 비취색이 아니라 드래곤의 것이다 */
+	@GameTest
+	public void phaseShiftHasItsOwnColour(GameTestHelper helper) {
+		ServerPlayer boss = dragon(helper, 1);
+		secondPhase(helper, boss);
+		check(helper, shown(boss, "boss_phase_void").size() == 1 && shown(boss, "boss_phase").isEmpty(), "violet, not jade");
 		endRaid(helper);
 		helper.succeed();
 	}
@@ -432,9 +496,9 @@ public class DragonGameTests {
 	public void breathStopsAtWalls(GameTestHelper helper) {
 		ServerPlayer boss = dragon(helper, 1);
 		attack(helper, boss, UNTIL_BREATH);
-		var wall = planks(boss, -4, 4, 0, 1, 11, 11);
-		LivingEntity behind = target(boss, 0, 14);
-		check(helper, attack(helper, boss, 51, behind)[0] == 0 && BreathPatches.count() == 1, "the wall takes the breath");
+		var wall = planks(boss, -4, 4, 0, 1, 3, 3);
+		LivingEntity behind = target(boss, 0, 6);
+		check(helper, attack(helper, boss, 81, behind)[0] == 0 && BreathPatches.count() == 1, "the wall takes the breath");
 		check(helper, lost(helper, 40, behind)[0] == 0, "no patch behind it");
 		check(helper, wall.stream().noneMatch(pos -> boss.level().getBlockState(pos).isAir()), "the wall stands");
 		endRaid(helper);
@@ -515,12 +579,12 @@ public class DragonGameTests {
 		double speed = boss.getAttributeValue(Attributes.MOVEMENT_SPEED);
 		attack(helper, boss, UNTIL_BREATH + 5);
 		check(helper, boss.getAttributeValue(Attributes.MOVEMENT_SPEED) < 1e-6, "rooted while inhaling");
-		LivingEntity first = target(boss, 0, 12.5);
-		LivingEntity later = target(boss, 5, 12.5);
+		LivingEntity first = target(boss, 0, 6);
+		LivingEntity later = target(boss, 7, 6);
 		float[] hit = lost(helper, 17, first, later);
 		check(helper, hit[0] == 4 && hit[1] == 0, "the first hit, " + hit[0] + " and " + hit[1]);
 		check(helper, Math.abs(boss.getAttributeValue(Attributes.MOVEMENT_SPEED) - speed / 2) < 1e-4, "half speed");
-		boss.setPos(boss.getX() + 5, boss.getY(), boss.getZ());
+		boss.setPos(boss.getX() + 7, boss.getY(), boss.getZ());
 		boss.setYRot(90);
 		hit = lost(helper, 20, first, later);
 		check(helper, hit[0] == 0 && hit[1] == 8, "the rest from the new place, the same way, " + hit[0] + " and " + hit[1]);
@@ -599,7 +663,7 @@ public class DragonGameTests {
 		tickRaid(helper, 1);
 		check(helper, early.getDeltaMovement().z < 0, "not while the warning fills");
 		early.discard();
-		tickRaid(helper, 12);
+		tickRaid(helper, 16);
 		Arrow turned = arrowAt(boss, hunter);
 		tickRaid(helper, 1);
 		check(helper, turned.getDeltaMovement().z > 0 && turned.getOwner() == boss && turned.entityTags().contains(EnderDragon.REFLECTED), "sent back");
@@ -622,7 +686,7 @@ public class DragonGameTests {
 		List<ServerPlayer> players = fightRaid(helper, 1, DRAGON);
 		ServerPlayer boss = ready(players.getFirst());
 		press(boss, 0, 0, 5);
-		tickRaid(helper, 23);
+		tickRaid(helper, 27);
 		Arrow arrow = arrowAt(boss, players.get(1));
 		tickRaid(helper, 1);
 		check(helper, arrow.getDeltaMovement().z < 0 && arrow.getOwner() == players.get(1), "flies on");
@@ -633,19 +697,19 @@ public class DragonGameTests {
 	@GameTest
 	public void wingbeatRanges(GameTestHelper helper) {
 		ServerPlayer boss = dragon(helper, 1);
-		LivingEntity near = target(boss, 0, 9);
-		LivingEntity far = target(boss, 0, 12);
+		LivingEntity near = target(boss, 0, 11);
+		LivingEntity far = target(boss, 0, 13);
 		press(boss, 0, 0, 5);
-		check(helper, lost(helper, 21, near)[0] == 0, "time to get away");
+		check(helper, lost(helper, 25, near)[0] == 0, "time to get away");
 		float[] lost = lost(helper, 2, near, far);
-		check(helper, lost[0] == 10 && lost[1] == 0, "10 blocks, " + lost[0] + " and " + lost[1]);
+		check(helper, lost[0] == 10 && lost[1] == 0, "12 blocks, " + lost[0] + " and " + lost[1]);
 		near.discard();
 		secondPhase(helper, boss);
-		LivingEntity wind = target(boss, 0, 16);
-		LivingEntity outside = target(boss, 0, 19);
+		LivingEntity wind = target(boss, 0, 20);
+		LivingEntity outside = target(boss, 0, 23);
 		press(boss, 0, 0, 5);
-		lost = lost(helper, 23, far, wind, outside);
-		check(helper, lost[0] == 10 && lost[1] == 5 && lost[2] == 0, "13 and 18 blocks, " + lost[0] + ", " + lost[1] + ", " + lost[2]);
+		lost = lost(helper, 27, far, wind, outside);
+		check(helper, lost[0] == 10 && lost[1] == 5 && lost[2] == 0, "17 and 22 blocks, " + lost[0] + ", " + lost[1] + ", " + lost[2]);
 		endRaid(helper);
 		helper.succeed();
 	}
@@ -658,7 +722,7 @@ public class DragonGameTests {
 		LivingEntity target = target(boss, 0, 8);
 		target.getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(0);
 		press(boss, 0, 0, 5);
-		tickRaid(helper, 22);
+		tickRaid(helper, 26);
 		Vec3 motion = target.getDeltaMovement();
 		check(helper, Math.abs(motion.z - 1.4) < 0.01 && Math.abs(motion.y - 0.7) < 0.01, "blown away, " + motion);
 		check(helper, wall.size() == 14 && wall.stream().noneMatch(pos -> boss.level().getBlockState(pos).isAir()), "the wall stands");
@@ -1617,11 +1681,11 @@ public class DragonGameTests {
 		attack(helper, boss, 15);
 		check(helper, shown(boss, DragonFx.CLAW).equals(List.of(8F)), "claw " + shown(boss, DragonFx.CLAW));
 		attack(helper, boss, 56);
-		check(helper, shown(boss, DragonFx.BREATH).contains(8F), "breath " + shown(boss, DragonFx.BREATH));
+		check(helper, shown(boss, DragonFx.BREATH).contains(10F), "breath " + shown(boss, DragonFx.BREATH));
 		tickRaid(helper, 100);
 		press(boss, 0, 0, 5);
-		tickRaid(helper, 23);
-		check(helper, shown(boss, DragonFx.GUST).equals(List.of(10F)), "wingbeat " + shown(boss, DragonFx.GUST));
+		tickRaid(helper, 27);
+		check(helper, shown(boss, DragonFx.GUST).equals(List.of(12F)), "wingbeat " + shown(boss, DragonFx.GUST));
 		press(boss, 1, 0, 20);
 		tickRaid(helper, 26);
 		check(helper, shown(boss, DragonFx.RUSH).equals(List.of(28F)), "rush " + shown(boss, DragonFx.RUSH));

@@ -99,17 +99,70 @@ for suffix in ('','2'):
             block(h,'boneTurn',11*s,-35,-49,4,4,9,(-8,-8*s,0))
             block(h,'boneTip',9*s,-36,-42,3,3,9,(26,-28*s,0))
 
-tail = part('tail',body,(0,-20,22),(-15,0,0))
-tip = part('tail_tip',tail,(0,-20,52),(-3,0,0))
-for i,(z,w) in enumerate([(29,13),(38,11),(47,9),(55,8)]):
-    p = tail if i<3 else tip
-    block(p,'coil'+str(i),0,-20,z,w,w,12)
-    block(p,'gemScale'+str(i),0,-20-w/2,z,4,5,6,(-16,0,0))
-block(tip,'cuff',0,-20,59,10,10,5)
-block(tip,'gemClub',0,-20,65,11,11,11)
-block(tip,'gemCross',0,-20,64.8,19,6,6)
-block(tip,'gemSpike',0,-20,65,6,19,6)
-block(tip,'gemEnd',0,-20,70,7,7,6)
+# 꼬리는 다섯 마디(DragonRig.TAIL). 마디마다 굽으므로 비늘 두 줄이 겹치게 이어진다
+tip = body
+for i,(name,rx,w) in enumerate([('tail',-20,13),('tail2',-4,11),('tail3',6,10),('tail4',9,9),('tail_tip',6,8)]):
+    base = 22+15*i
+    tip = part(name,tip,(0,-20,base),(rx,0,0))
+    block(tip,'coil'+str(i),0,-20,base+4,w,w,12)
+    if i<4:
+        block(tip,'link'+str(i),0,-20,base+11.5,w-1,w-1,11)
+    block(tip,'gemScale'+str(i),0,-20-w/2,base+4,4,5,6,(-16,0,0))
+block(tip,'cuff',0,-20,91,10,10,5)
+block(tip,'gemClub',0,-20,97,11,11,11)
+block(tip,'gemCross',0,-20,96.8,19,6,6)
+block(tip,'gemSpike',0,-20,97,6,19,6)
+block(tip,'gemEnd',0,-20,102,7,7,6)
+
+# 머리가 갈라지는 장면(DragonRig.split): 가운데 빛나는 선, 좌우 반쪽, 반쪽에서 돋는 새 살. 평소에는 뼈대가 숨긴다.
+seam = part('seam_head','head',(0,-24,-78))
+block(seam,'seamSkull',0,-24.2,-56,1,15,22)
+block(seam,'seamSnout',0,-22.8,-71.5,1,11,14)
+block(part('seam_jaw','jaw',(0,-16,-77)),'seamJaw',0,-15.6,-61.5,1,6,31)
+block(part('seam_neck','neck',(0,-26,-49)),'seamNeck',0,-25.4,-33.5,1,20,31)
+HALVES = {}
+
+
+def halve(side,sign):
+    """목·머리·턱을 x=0에서 자른 반쪽(half)과, 그 반쪽에서 자라는 나머지(fresh)"""
+    joints = {'neck':'','head':'_head','jaw':'_jaw'}
+    for kind,keep in (('half',sign),('fresh',-sign)):
+        made = {}
+        for name,(parent,pivot,rot,mask) in list(PARTS.items()):
+            top = name
+            while top and top not in joints:
+                top = PARTS[top][0]
+            if not top or mask==6 or name.startswith(('seam','half','fresh')):
+                continue
+            if name in joints:
+                if kind=='half':
+                    up = 'body' if name=='neck' else made[parent]
+                    made[name] = part('half_'+side+joints[name],up,pivot,tuple(map(math.degrees,rot)))
+                else:
+                    made[name] = part('fresh_'+side+joints[name],'half_'+side+joints[name],pivot)
+            elif rot==(0,0,0) and mask==1:
+                made[name] = made[parent]
+            elif pivot[0]*keep>=0:
+                made[name] = part(kind+'_'+side+'_'+name,made[parent],pivot,tuple(map(math.degrees,rot)))
+        for p,key,(x,y,z) in list(BOXES):
+            if p not in made or p.startswith(('half','fresh')) or key=='rootScar':
+                continue
+            w,h,d = SIZES[key]
+            if abs(x+w/2)<.01:
+                # 왼쪽(+x)이 한 픽셀 넓다
+                a = (w+1)//2 if keep>0 else w//2
+                new = kind[0]+('+' if keep>0 else '-')+key
+                HALVES[new] = key
+                box(made[p],new,x+(w-a if keep>0 else 0),y,z,a,h,d)
+            elif (x+w/2)*keep>0:
+                new = key if kind=='half' else 'f*'+key
+                if kind!='half':
+                    HALVES[new] = key
+                box(made[p],new,x,y,z,w,h,d)
+
+
+halve('l',1)
+halve('r',-1)
 
 # 날개 배율. 손목(45)이 정확히 57에 온다(DragonRig와 같게)
 W = 46/34
@@ -260,6 +313,26 @@ def blend(pal,val):
 
 
 def pixel(k,f,x,y,w,h,stage):
+    if k in HALVES:
+        base = HALVES[k]
+        fresh,sign = k[0]=='f',k[1]
+        if (sign,f) in (('+','L'),('-','R')):
+            # 잘린 면은 안에서 빛난다
+            edge = min(x,y,w-1-x,h-1-y)
+            return fire[min(5,1+edge)],1
+        full = SIZES[base][0]
+        if f in 'TDFB' and sign in '+-':
+            x += full-w if (sign=='+')!=(f=='B') else 0
+            w = full
+        rgb,layer = pixel(base,f,x,y,w,h,stage)
+        if fresh and rgb:
+            # 새 살: 보랏빛 속살에 빛나는 핏줄
+            if (x*2+y*3+(x*y)//5)%11==0:
+                return fire[2],1
+            return blend(violet,1.6+2.6*sum(rgb)/765+(.5 if y==0 else 0)),0
+        return rgb,layer
+    if k.startswith('seam'):
+        return fire[2 if f in 'TDFB' else 1],1
     top = f=='T'
     t = min(x,w-1-x)
     # 0 외피, 1 고정광, 2 맥동광
@@ -322,8 +395,8 @@ def pixel(k,f,x,y,w,h,stage):
             return fire[4-a],1
         return blend(violet,3.5-a*.8),0
     seam = False
-    if top and (k.startswith(('saddle','coil')) or k in ('ridge','nape','crown','helm','collarPlate','bridge')):
-        if k.startswith(('saddle','coil')):
+    if top and (k.startswith(('saddle','coil','link')) or k in ('ridge','nape','crown','helm','collarPlate','bridge')):
+        if k.startswith(('saddle','coil','link')):
             row = h//2+int(t*.44)-2
             seam = row<=y<row+2
         else:

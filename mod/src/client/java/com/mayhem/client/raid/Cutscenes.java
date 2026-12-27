@@ -53,6 +53,8 @@ public final class Cutscenes {
 	private static @Nullable ClientLevel level;
 	private static int age;
 	private static float turn;
+	/** 머리가 갈라지는 장면은 앞에서 봐야 하므로 이 각도 넘게 돌아가지 않는다 */
+	private static final float SPLIT_TURN = 45;
 	private static boolean asking;
 
 	private Cutscenes() {
@@ -154,6 +156,9 @@ public final class Cutscenes {
 		float best = 0;
 		int fewest = Integer.MAX_VALUE;
 		for (float candidate : TURNS) {
+			if (splits() && Math.abs(candidate) > SPLIT_TURN) {
+				continue;
+			}
 			int blocked = 0;
 			for (int t = 0; t <= scene.kind().ticks; t += 8) {
 				Shot shot = shot(scene.kind(), t);
@@ -192,6 +197,9 @@ public final class Cutscenes {
 				yield shake(shot, 0.35F * fade(t, 16, 10) + 0.28F * hold(t, 34, 62));
 			}
 			case SHIFT -> {
+				if (splits()) {
+					yield splitting(t);
+				}
 				Shot shot = between(new Shot(40, 22, 9, 6, 0), new Shot(-12, 16, 4, 7, 0), smooth(t / 66));
 				yield shake(shot, 0.45F * fade(t, 0, 12) + 0.2F * hold(t, 6, 58));
 			}
@@ -205,6 +213,21 @@ public final class Cutscenes {
 				yield shake(shot, 0.3F * hold(t, 18, 72));
 			}
 		};
+	}
+
+	private static boolean splits() {
+		return scene.kind() == Kind.SHIFT && scene.boss().equals(com.mayhem.raid.boss.DragonSounds.BOSS);
+	}
+
+	/** 드래곤의 머리가 갈라지는 장면: 쳐든 머리를 올려다보다가 갈라질 때 다가가고, 두 머리가 내려오면 물러난다 */
+	private static Shot splitting(float t) {
+		Shot raised = new Shot(10, 15.5F, 4.5F, 9.8F, 0);
+		Shot close = new Shot(-3, 14, 8, 10.5F, 0);
+		int split = com.mayhem.raid.boss.DragonRig.SPLIT_AT;
+		int grown = com.mayhem.raid.boss.DragonRig.GROWN_AT;
+		Shot shot = t < split ? between(new Shot(22, 17, 7, 6, 0), raised, smooth(t / 18))
+				: t < grown ? between(raised, close, smooth((t - split) / 24)) : between(close, new Shot(-10, 17, 4, 7, 0), smooth((t - grown) / 10));
+		return shake(shot, 0.25F * fade(t, 0, 10) + 0.5F * fade(t, split, 12) + 0.22F * hold(t, grown + 4, 78));
 	}
 
 	private static Shot between(Shot a, Shot b, float k) {

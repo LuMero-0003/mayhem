@@ -49,6 +49,7 @@ final class SkillFxDragon {
 	private static final float[] PLAIN = {1F, 1F, 1F};
 	/** 브레스가 벽에 막히는 거리를 재는 갈래 수 */
 	private static final int RAYS = 14;
+	private static final float TAIL_ANGLE = com.mayhem.raid.boss.EnderDragon.TAIL_ANGLE;
 	/** 하늘에서 뿜는 머리: 몸에서 앞으로, 위로 */
 	private static final double MOUTH_AHEAD = 8;
 	private static final double MOUTH_UP = 5.5;
@@ -155,7 +156,11 @@ final class SkillFxDragon {
 			return;
 		}
 		switch (s.kind) {
-			case DragonFx.CLAW -> claw(s, poseStack, collector, camera);
+			case DragonFx.CLAW -> claw(s, poseStack, collector, camera, 120, 2.5F, 1.8F);
+			case DragonFx.TAIL -> {
+				claw(s, poseStack, collector, camera, TAIL_ANGLE, 7, 2.6F);
+				debris(s, poseStack, collector, 24, "end_stone", 0.35, 0.6, 0.25, 1);
+			}
 			case DragonFx.BREATH -> breath(s, poseStack, collector, camera);
 			case DragonFx.GUST -> gust(s, poseStack, collector, camera);
 			case DragonFx.RUSH -> rush(s, poseStack, collector, camera);
@@ -170,45 +175,47 @@ final class SkillFxDragon {
 
 	// ---- 할퀴기 ----
 
-	/** 나란한 칼날 셋이 부채꼴을 가르고, 바닥에는 갈라진 상처가 남아 식는다 */
-	private static void claw(SkillFxRenderer.State s, PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState camera) {
+	/** 나란한 칼날 셋이 부채꼴(각도 angle)을 sweep tick에 걸쳐 가르고, 바닥에는 갈라진 상처가 남아 식는다. gap = 칼날 사이 */
+	private static void claw(SkillFxRenderer.State s, PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState camera,
+			float angle, float sweep, float gap) {
 		float side = Math.signum(s.dragon.extra());
-		float[] radii = {s.radius - 0.9F, s.radius - 2.7F, s.radius - 4.5F};
+		float late = sweep - 2.5F;
+		float[] radii = {s.radius - gap / 2, s.radius - gap * 1.5F, s.radius - gap * 2.5F};
 		float cool = Math.clamp((s.lifetime - s.time) / 9, 0F, 1F);
 		for (Identifier layer : new Identifier[] {SCORCH, SLASH}) {
 			boolean burnt = layer == SCORCH;
 			collector.submitCustomGeometry(poseStack, blend(layer), (pose, buffer) -> {
 				for (int k = 0; k < 3; k++) {
 					float r = radii[k];
-					float head = Math.clamp((s.time - k * 0.4F) / 2.5F, 0F, 1F);
+					float head = Math.clamp((s.time - k * 0.4F) / sweep, 0F, 1F);
 					double y = burnt ? 0.05 : 0.08;
 					surface(pose, buffer, 30, 1, (x, v) -> {
 						double half = (burnt ? 1.15 : 0.6 * (0.4 + 0.6 * cool)) * Math.sin(Math.PI * Math.clamp(x * 0.96 + 0.02, 0, 1));
-						return new P(way(s, side, head * x).scale(r + (v - 0.5) * 2 * half).add(0, y, 0), x, v, burnt ? 0.8F * cool : cool);
+						return new P(way(s, side, angle, head * x).scale(r + (v - 0.5) * 2 * half).add(0, y, 0), x, v, burnt ? 0.8F * cool : cool);
 					});
 				}
 			});
 		}
-		float fade = Math.clamp((9 - s.time) / 4, 0F, 1F);
+		float fade = Math.clamp((9 + late - s.time) / 4, 0F, 1F);
 		if (fade > 0) {
 			collector.submitCustomGeometry(poseStack, blend(SLASH), (pose, buffer) -> {
 				for (int k = 0; k < 3; k++) {
 					float r = radii[k];
-					float head = Math.clamp((s.time - k * 0.4F) / 2.5F, 0F, 1F);
-					float tail = Math.clamp((s.time - 4) / 5, 0F, 1F) * 0.8F;
+					float head = Math.clamp((s.time - k * 0.4F) / sweep, 0F, 1F);
+					float tail = Math.clamp((s.time - 4 - late) / 5, 0F, 1F) * 0.8F;
 					float lift = (s.radius - r) * 0.4F;
 					// 위에서도 땅에서도 넓게 보이게 비스듬한 날
 					surface(pose, buffer, 30, 1, (x, v) -> {
 						float f = tail + (head - tail) * x;
-						Vec3 out = way(s, side, f);
+						Vec3 out = way(s, side, angle, f);
 						return new P(out.scale(r + (v - 0.5) * 1.9).add(0, 1.1 + 3.2 * (1 - f) * (1 - f) + lift + (0.5 - v) * 1.7, 0), x, v, fade);
 					});
 				}
 			});
 			collector.submitCustomGeometry(poseStack, glow(), (pose, buffer) -> {
-				float head = Math.clamp(s.time / 2.5F, 0F, 1F);
+				float head = Math.clamp(s.time / sweep, 0F, 1F);
 				for (float r : radii) {
-					flash(pose, buffer, camera, way(s, side, head).scale(r).add(0, 1.2 + 2.8 * (1 - head), 0), 2.2F * fade, VIOLET, 0.7F * fade);
+					flash(pose, buffer, camera, way(s, side, angle, head).scale(r).add(0, 1.2 + 2.8 * (1 - head), 0), 2.2F * fade, VIOLET, 0.7F * fade);
 				}
 			});
 		}
@@ -216,14 +223,14 @@ final class SkillFxDragon {
 		RandomSource random = RandomSource.create(s.seed * 77L);
 		for (int i = 0; i < 21; i++) {
 			float f = random.nextFloat();
-			float age = (s.time - f * 2.5F - 0.5F) / (9 + random.nextFloat() * 5);
-			roots.add(new Puff(way(s, side, f).scale(radii[i % 3]), 1.3F + random.nextFloat(), age, random.nextFloat(), 1));
+			float age = (s.time - f * sweep - 0.5F) / (9 + random.nextFloat() * 5);
+			roots.add(new Puff(way(s, side, angle, f).scale(radii[i % 3]), 1.3F + random.nextFloat(), age, random.nextFloat(), 1));
 		}
 		mist(s, poseStack, collector, camera, roots);
 	}
 
-	private static Vec3 way(SkillFxRenderer.State s, float side, float f) {
-		return Vec3.directionFromRotation(0, s.dragon.yaw() + side * (-60 + 120 * f));
+	private static Vec3 way(SkillFxRenderer.State s, float side, float angle, float f) {
+		return Vec3.directionFromRotation(0, s.dragon.yaw() + side * angle * (f - 0.5F));
 	}
 
 	// ---- 불길 ----

@@ -86,7 +86,7 @@ public final class BossParts {
 		BossAction action = boss.getAttached(BossBody.ACTION);
 		rig.pose(new BossRig.Pose(boss.tickCount, stage, Mth.wrapDegrees(boss.getYHeadRot() - boss.yBodyRot),
 				boss.walkAnimation.position(), boss.walkAnimation.speed(), boss.deathTime, action,
-				action == null ? 0 : Math.max(0, boss.level().getGameTime() - action.start())));
+				action == null ? 0 : Math.max(0, boss.level().getGameTime() - action.start()), BossTrail.of(boss, 1)));
 		double yaw = boss.yBodyRot * Mth.DEG_TO_RAD;
 		return new Posed(rig, stage, boss.position(), new Vec3(Math.cos(yaw), 0, Math.sin(yaw)),
 				new Vec3(-Math.sin(yaw), 0, Math.cos(yaw)), rig.pixel());

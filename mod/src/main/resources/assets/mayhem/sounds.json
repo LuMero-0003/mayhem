@@ -3420,5 +3420,241 @@
         "attenuation_distance": 64
       }
     ]
+  },
+  "raid.ender_dragon.tail_ready_1": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/enderdragon/wings1",
+        "volume": 0.13,
+        "pitch": 1.35,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings2",
+        "volume": 0.13,
+        "pitch": 1.35,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings3",
+        "volume": 0.13,
+        "pitch": 1.35,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings4",
+        "volume": 0.13,
+        "pitch": 1.35,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings5",
+        "volume": 0.13,
+        "pitch": 1.35,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings6",
+        "volume": 0.13,
+        "pitch": 1.35,
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "raid.ender_dragon.tail_1": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/enderdragon/wings1",
+        "volume": 0.2,
+        "pitch": 0.8,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings2",
+        "volume": 0.2,
+        "pitch": 0.8,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings3",
+        "volume": 0.2,
+        "pitch": 0.8,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings4",
+        "volume": 0.2,
+        "pitch": 0.8,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings5",
+        "volume": 0.2,
+        "pitch": 0.8,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings6",
+        "volume": 0.2,
+        "pitch": 0.8,
+        "attenuation_distance": 80
+      }
+    ],
+    "subtitle": "subtitles.mayhem.raid.ender_dragon.tail"
+  },
+  "raid.ender_dragon.tail_2": {
+    "sounds": [
+      {
+        "name": "minecraft:item/mace/smash_ground_heavy",
+        "volume": 0.11,
+        "pitch": 1.15,
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "raid.ender_dragon.inhale_3": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/enderdragon/wings1",
+        "volume": 0.18,
+        "pitch": 0.6,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings2",
+        "volume": 0.18,
+        "pitch": 0.6,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings3",
+        "volume": 0.18,
+        "pitch": 0.6,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings4",
+        "volume": 0.18,
+        "pitch": 0.6,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings5",
+        "volume": 0.18,
+        "pitch": 0.6,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings6",
+        "volume": 0.18,
+        "pitch": 0.6,
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "raid.ender_dragon.inhale_2_4": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/enderdragon/wings1",
+        "volume": 0.18,
+        "pitch": 0.7,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings2",
+        "volume": 0.18,
+        "pitch": 0.7,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings3",
+        "volume": 0.18,
+        "pitch": 0.7,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings4",
+        "volume": 0.18,
+        "pitch": 0.7,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings5",
+        "volume": 0.18,
+        "pitch": 0.7,
+        "attenuation_distance": 80
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings6",
+        "volume": 0.18,
+        "pitch": 0.7,
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "raid.ender_dragon.flap": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/enderdragon/wings1",
+        "volume": 0.09,
+        "pitch": 0.7,
+        "attenuation_distance": 64
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings2",
+        "volume": 0.09,
+        "pitch": 0.7,
+        "attenuation_distance": 64
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings3",
+        "volume": 0.09,
+        "pitch": 0.7,
+        "attenuation_distance": 64
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings4",
+        "volume": 0.09,
+        "pitch": 0.7,
+        "attenuation_distance": 64
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings5",
+        "volume": 0.09,
+        "pitch": 0.7,
+        "attenuation_distance": 64
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings6",
+        "volume": 0.09,
+        "pitch": 0.7,
+        "attenuation_distance": 64
+      }
+    ],
+    "subtitle": "subtitles.mayhem.raid.ender_dragon.flap"
+  },
+  "raid.ender_dragon.scene_shift_2_7": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/slime/big1",
+        "volume": 0.5,
+        "pitch": 0.55
+      },
+      {
+        "name": "minecraft:mob/slime/big2",
+        "volume": 0.5,
+        "pitch": 0.55
+      },
+      {
+        "name": "minecraft:mob/slime/big3",
+        "volume": 0.5,
+        "pitch": 0.55
+      },
+      {
+        "name": "minecraft:mob/slime/big4",
+        "volume": 0.5,
+        "pitch": 0.55
+      }
+    ]
   }
 }

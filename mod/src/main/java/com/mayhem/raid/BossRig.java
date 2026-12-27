@@ -26,7 +26,12 @@ public abstract class BossRig {
 
 	/** 자세를 정하는 값. headYaw는 도, action이 없으면 null */
 	public record Pose(float age, int stage, float headYaw, float walkPos, float walkSpeed, float deathTime,
-			@org.jspecify.annotations.Nullable BossAction action, float actionAge) {
+			@org.jspecify.annotations.Nullable BossAction action, float actionAge, BossTrail.Sample trail) {
+		/** 서 있는 몸 */
+		public Pose(float age, int stage, float headYaw, float walkPos, float walkSpeed, float deathTime,
+				@org.jspecify.annotations.Nullable BossAction action, float actionAge) {
+			this(age, stage, headYaw, walkPos, walkSpeed, deathTime, action, actionAge, BossTrail.Sample.STILL);
+		}
 	}
 
 	/** 관절 하나. x·y·z는 기본 위치에서 움직인 거리, 회전은 절대값(라디안, x → y → z 순서) */
@@ -43,6 +48,10 @@ public abstract class BossRig {
 		public float xRot;
 		public float yRot;
 		public float zRot;
+		/** 겉모습만: 늘어난 비율과 보이는지. 판정 상자가 있는 관절에는 쓰지 않는다 */
+		public float xScale;
+		public float zScale;
+		public boolean shown;
 
 		private Joint(String path, Joint parent, Vec3 pivot, float restX, float restY, float restZ) {
 			this.path = path;
@@ -59,6 +68,8 @@ public abstract class BossRig {
 			xRot = restX;
 			yRot = restY;
 			zRot = restZ;
+			xScale = zScale = 1;
+			shown = true;
 		}
 
 		/** 회전 전 절대 좌표 */
@@ -100,6 +111,21 @@ public abstract class BossRig {
 	public abstract float pixel();
 
 	protected abstract void animate(Pose pose);
+
+	/** 겉모습의 단계. 변신하는 장면에서 모습이 늦게 바뀌는 보스가 다시 정한다 */
+	public int look(int stage, @org.jspecify.annotations.Nullable BossAction action, float actionAge) {
+		return stage;
+	}
+
+	/** 페이즈가 바뀔 때의 이펙트 */
+	public String phaseFx() {
+		return "boss_phase";
+	}
+
+	/** 걷지 않고 떠 있는 단계면 날갯짓 한 번의 길이(tick), 걸으면 0 */
+	public float flapTicks(int stage) {
+		return 0;
+	}
 
 	/** 걸음 위치 → 다리 각도. π마다 한 발을 딛는다(발소리도 이것으로 맞춘다) */
 	public float stride() {

@@ -2,6 +2,7 @@ package com.mayhem.client.raid;
 
 import com.mayhem.raid.BossAction;
 import com.mayhem.raid.BossBody;
+import com.mayhem.raid.BossFlight;
 import com.mayhem.raid.BossParts;
 import com.mayhem.raid.BossRig;
 import com.mayhem.raid.boss.DragonSounds;
@@ -84,6 +85,11 @@ public final class BossSounds {
 
 	private static void step(Minecraft minecraft, Player player, Identifier boss) {
 		BossRig rig = BossParts.rig(player);
+		float flap = rig == null ? 0 : rig.flapTicks(player.getAttachedOrElse(BossBody.STAGE, 0));
+		if (flap > 0) {
+			flap(minecraft, player, boss, Mth.floor(player.tickCount / flap - 0.75F));
+			return;
+		}
 		int now = rig == null ? 0 : Mth.floor(player.walkAnimation.position() * rig.stride() / Mth.PI);
 		Integer before = STEPS.put(player.getId(), now);
 		BossAction action = player.getAttached(BossBody.ACTION);
@@ -93,11 +99,28 @@ public final class BossSounds {
 		}
 		// 전용 음원에 바닐라의 묵직한 발소리를 겹친다
 		for (String name : new String[] {"step", "step_low"}) {
-			Identifier id = event(boss, name);
-			if (exists(minecraft, id)) {
-				minecraft.getSoundManager().play(new SimpleSoundInstance(id, SoundSource.PLAYERS, STEP_LOUD, 1F, SoundInstance.createUnseededRandom(),
-						false, 0, SoundInstance.Attenuation.LINEAR, player.getX(), player.getY(), player.getZ(), false));
-			}
+			at(minecraft, player, event(boss, name));
+		}
+	}
+
+	/** 떠 있는 보스: 날개를 내려칠 때마다. 하늘을 날거나 쓰러져 있으면 내지 않는다 */
+	private static void flap(Minecraft minecraft, Player player, Identifier boss, int now) {
+		Integer before = STEPS.put(player.getId(), now);
+		BossAction action = player.getAttached(BossBody.ACTION);
+		boolean down = action != null && switch (action.name()) {
+			case BossAction.DEATH, BossAction.TRIUMPH -> true;
+			case BossAction.STUN, BossAction.SHIFT -> action.holdsFacing(player.level().getGameTime());
+			default -> false;
+		};
+		if (before != null && before != now && !down && !BossFlight.flying(player)) {
+			at(minecraft, player, event(boss, "flap"));
+		}
+	}
+
+	private static void at(Minecraft minecraft, Player player, Identifier id) {
+		if (exists(minecraft, id)) {
+			minecraft.getSoundManager().play(new SimpleSoundInstance(id, SoundSource.PLAYERS, STEP_LOUD, 1F, SoundInstance.createUnseededRandom(),
+					false, 0, SoundInstance.Attenuation.LINEAR, player.getX(), player.getY(), player.getZ(), false));
 		}
 	}
 

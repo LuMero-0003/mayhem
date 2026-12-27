@@ -88,7 +88,8 @@ public final class BossInput {
 		return true;
 	}
 
-	private static boolean free(ServerPlayer boss) {
+	/** 지금 새 공격을 시작할 수 있는지 */
+	public static boolean free(ServerPlayer boss) {
 		return RaidTeams.fighting(boss.level().getServer()) && !boss.isDeadOrDying() && !boss.isSpectator() && !BossGuard.halted(boss)
 				&& !Telegraphs.rooting(boss) && !BossSkills.busy();
 	}
