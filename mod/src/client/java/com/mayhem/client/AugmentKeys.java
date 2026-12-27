@@ -96,7 +96,7 @@ public final class AugmentKeys {
 		}
 		while (STATUS.consumeClick()) {
 			if (minecraft.player != null && minecraft.gui.screen() == null) {
-				// 봉인된 보스에게는 자기 보스의 설명
+				// 보스에게는 자기 보스의 설명
 				minecraft.gui.setScreen(com.mayhem.client.raid.RaidHud.hasDetail() ? new com.mayhem.client.screen.BossDetailScreen()
 						: new AugmentStatusScreen());
 			}

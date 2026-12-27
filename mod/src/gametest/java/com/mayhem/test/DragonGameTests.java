@@ -277,6 +277,7 @@ public class DragonGameTests {
 	/** 남은 동작을 지우고 +z를 보게 한다 */
 	static ServerPlayer ready(ServerPlayer boss) {
 		com.mayhem.raid.boss.FlightTestAccess.tail(false);
+		com.mayhem.raid.boss.FlightTestAccess.clearPillars();
 		vulnerable(boss);
 		BossBody.act(boss, "ready", 0);
 		boss.removeAttached(BossBody.ACTION);
@@ -874,9 +875,9 @@ public class DragonGameTests {
 		helper.succeed();
 	}
 
-	/** 2페이즈: 28칸 15, 5초 안에 한 번 더 14칸 9, 그 뒤에는 쿨타임 */
+	/** 2페이즈: 28칸 15, 5초 안에 한 번 더 17칸 9, 그 뒤에는 쿨타임 */
 	@GameTest
-	public void secondRushIsHalfAsLong(GameTestHelper helper) {
+	public void secondRushIsShorter(GameTestHelper helper) {
 		ServerPlayer boss = dragon(helper, 1);
 		secondPhase(helper, boss);
 		standAt(boss, 0, -14);
@@ -891,9 +892,9 @@ public class DragonGameTests {
 		LivingEntity beyond = target(boss, 0, -18);
 		check(helper, BossInput.cooldown(1) == 0, "again within five seconds");
 		press(boss, 1, 0, -20);
-		float[] lost = lost(helper, 28, second, beyond);
+		float[] lost = lost(helper, 29, second, beyond);
 		check(helper, lost[0] == 9 && lost[1] == 0, "9 the second time, " + lost[0] + " and " + lost[1]);
-		check(helper, Math.abs(boss.position().distanceTo(from) - 14) < 0.1, "14 blocks, " + boss.position().distanceTo(from));
+		check(helper, Math.abs(boss.position().distanceTo(from) - 17) < 0.1, "17 blocks, " + boss.position().distanceTo(from));
 		check(helper, BossInput.cooldown(1) > 0, "not a third time");
 		endRaid(helper);
 		helper.succeed();
@@ -1135,7 +1136,7 @@ public class DragonGameTests {
 		helper.succeed();
 	}
 
-	/** 넓은 맵: 파성거인 맵의 끝(45칸)을 넘어도 그대로 있고, 60칸을 넘으면 되돌아온다 */
+	/** 넓은 맵: 파성거인 맵의 끝(45칸)을 넘어도 그대로 있고, 60칸 밖은 공허다: 블록을 놓을 수 없고, 떨어지면 죽는다 */
 	@GameTest
 	public void isleReachesSixtyBlocks(GameTestHelper helper) {
 		List<ServerPlayer> players = longFight(helper, 1);
@@ -1149,7 +1150,116 @@ public class DragonGameTests {
 		check(helper, Arena.isProtected(hunter.level(), BlockPos.containing(centre.add(0, 3, 61))), "walled at 61");
 		hunter.teleportTo(centre.x, centre.y, centre.z + 62);
 		tickRaid(helper, 1);
-		check(helper, hunter.position().distanceTo(centre) < 60, "brought back, " + hunter.position().subtract(centre));
+		check(helper, hunter.position().distanceTo(centre) > 61, "nothing holds a hunter back, " + hunter.position().subtract(centre));
+		check(helper, Arena.canPlace(hunter.level(), BlockPos.containing(centre.add(0, 0, 58))) && !Arena.canPlace(hunter.level(), BlockPos.containing(centre.add(0, 0, 63))),
+				"no bridge over the void");
+		vulnerable(hunter);
+		int lives = RaidState.get(hunter.level().getServer()).lives(hunter.getUUID());
+		hunter.teleportTo(centre.x, centre.y - 21, centre.z + 75);
+		tickRaid(helper, 1);
+		check(helper, hunter.isDeadOrDying() && RaidState.get(hunter.level().getServer()).lives(hunter.getUUID()) == lives - 1, "the void kills");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	private static boolean blocks(ServerPlayer player, Vec3 at) {
+		BlockPos pos = BlockPos.containing(at);
+		return !player.level().getBlockState(pos).getCollisionShape(player.level(), pos, net.minecraft.world.phys.shapes.CollisionContext.of(player)).isEmpty();
+	}
+
+	/** 준비 시간에는 토벌대를 막고, 걷는 보스는 늘 막고, 떠 있는 보스는 바깥 벽까지 공허 위를 다닌다 */
+	@GameTest
+	public void voidOpensWithTheFight(GameTestHelper helper) {
+		List<ServerPlayer> players = RaidGameTests.sealRaid(helper, 1, DRAGON);
+		ServerPlayer boss = players.getFirst();
+		ServerPlayer hunter = players.get(1);
+		Vec3 centre = BossRaid.centre(boss.level().getServer());
+		Vec3 edge = centre.add(0, 1, 60.7);
+		// 섬 밖 남동쪽, 풍경이 없는 곳
+		Vec3 out = centre.add(45, -0.5, 52);
+		check(helper, blocks(hunter, edge) && blocks(boss, edge), "closed while preparing");
+		var pillar = EndCrystals.pillars();
+		check(helper, pillar.size() == 12 && pillar.stream().allMatch(c -> c.getY() == centre.y + 14), "one crystal on every pillar, " + pillar.size());
+		check(helper, !hit(pillar.getFirst(), hunter), "not to be broken yet");
+		tickRaid(helper, 1);
+		check(helper, !hunter.hasEffect(MobEffects.LEVITATION), "no floating yet");
+		players.stream().skip(1).forEach(BossRaid::ready);
+		tickRaid(helper, 1);
+		check(helper, blocks(hunter, edge), "closed during the scene");
+		RaidTestAccess.skipCutscene(boss);
+		check(helper, !blocks(hunter, edge) && blocks(boss, edge) && !blocks(boss, out), "open to hunters, not to a walking dragon");
+		ready(boss);
+		secondPhase(helper, boss);
+		check(helper, !blocks(boss, edge) && blocks(boss, out) && !blocks(hunter, out), "a flying dragon stands over the void");
+		boss.setPos(centre.add(45, 0, 52));
+		tickRaid(helper, 2);
+		check(helper, boss.position().distanceTo(centre.add(45, 0, 52)) < 0.1, "and may stay there, " + boss.position().subtract(centre));
+		press(boss, 1, 10, 12);
+		tickRaid(helper, 45);
+		double away = boss.position().subtract(centre).horizontalDistance();
+		check(helper, away > 90 && away < 108 && boss.getY() == centre.y, "rushes on over the void, " + away);
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 30초마다 토벌대만 1초 떠오른다 */
+	@GameTest
+	public void huntersFloatEveryHalfMinute(GameTestHelper helper) {
+		List<ServerPlayer> players = longFight(helper, 1);
+		ServerPlayer hunter = players.get(1);
+		RaidTestAccess.fightAgain(helper.getLevel().getServer());
+		tickRaid(helper, 598);
+		check(helper, !hunter.hasEffect(MobEffects.LEVITATION), "not before");
+		tickRaid(helper, 3);
+		var effect = hunter.getEffect(MobEffects.LEVITATION);
+		check(helper, effect != null && effect.getAmplifier() == 1 && effect.getDuration() == 20, "one second of Levitation II, " + effect);
+		check(helper, !players.getFirst().hasEffect(MobEffects.LEVITATION), "not the boss");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 기둥의 수정은 하나만 깨도 추락하고, 가까운 셋이 회복 광선을 쏜다 */
+	@GameTest
+	public void onePillarCrystalTopples(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 1, DRAGON);
+		ServerPlayer boss = players.getFirst();
+		vulnerable(boss);
+		tickRaid(helper, 1);
+		var pillar = EndCrystals.pillars();
+		check(helper, pillar.stream().filter(DragonCrystal::healing).count() == 3, "three heal");
+		check(helper, pillar.stream().allMatch(c -> c.link() == null), "no beams between them");
+		DragonCrystal one = pillar.getFirst();
+		Vec3 centre = one.position().add(0, 1.1, 0);
+		check(helper, helper.getLevel().clip(new net.minecraft.world.level.ClipContext(centre.add(20, -8, 0), centre, net.minecraft.world.level.ClipContext.Block.COLLIDER,
+				net.minecraft.world.level.ClipContext.Fluid.NONE, net.minecraft.world.phys.shapes.CollisionContext.empty())).getType() == net.minecraft.world.phys.HitResult.Type.MISS, "arrows reach it");
+		breakCrystals(helper, players.get(1), one);
+		check(helper, BossGuard.stunned(boss) && EndCrystals.pillars().size() == 11, "one is enough");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 1페이즈의 두 수정도 광선으로 이어진다 */
+	@GameTest
+	public void firstPhaseCrystalsAreLinked(GameTestHelper helper) {
+		ServerPlayer boss = longFight(helper, 1).getFirst();
+		var crystals = drop(helper, boss, 0, 15);
+		LivingEntity between = target(boss, 0, 15);
+		check(helper, crystals.size() == 2 && lost(helper, 19, between)[0] == 0, "a second to step out");
+		check(helper, lost(helper, 5, between)[0] == 3, "then it burns");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 꼬리치기는 결과 화면에서 보스 기술로 나온다 */
+	@GameTest
+	public void tailIsABossSkillInTheResults(GameTestHelper helper) {
+		List<ServerPlayer> players = longFight(helper, 1);
+		ServerPlayer boss = players.getFirst();
+		vulnerable(players.get(1));
+		players.get(1).setPos(boss.position().add(0, 0, 5));
+		EnderDragon.strike(boss, players.get(1), "dragon_tail", 5);
+		var log = GameState.get(helper.getLevel().getServer()).stats().get(boss.getUUID().toString()).dealtLog();
+		check(helper, log.containsKey("b|dragon_tail"), "named, got " + log);
 		endRaid(helper);
 		helper.succeed();
 	}
@@ -1265,7 +1375,7 @@ public class DragonGameTests {
 		tickRaid(helper, FIRST_LANE);
 		com.mayhem.raid.boss.FlightTestAccess.heading(null);
 		var lanes = RaidTestAccess.telegraphs();
-		check(helper, lanes.size() == 1 && off(lanes.getFirst(), at) < 0.01 && Math.abs(lanes.getFirst().yaw()) < 0.1 && lanes.getFirst().width() == 10.92F,
+		check(helper, lanes.size() == 1 && off(lanes.getFirst(), at) < 0.01 && Math.abs(lanes.getFirst().yaw()) < 0.1 && lanes.getFirst().width() == 9.1F,
 				"through its victim, wherever the cursor is, " + lanes);
 		check(helper, lanes.getFirst().contains(centre.add(0, 0, 58)) && lanes.getFirst().contains(centre.add(0, 0, -58)), "from edge to edge");
 		tickRaid(helper, 20);
@@ -1322,30 +1432,30 @@ public class DragonGameTests {
 		helper.succeed();
 	}
 
-	/** 2페이즈: 가운데가 겹치는 두 줄로 다섯 번 지나가고, 끝에는 급강하 */
+	/** 2페이즈: 가운데가 겹치는 두 줄로 네 번 지나가고, 끝에는 급강하 */
 	@GameTest
-	public void fiveCrossedPassesAndADive(GameTestHelper helper) {
+	public void fourCrossedPassesAndADive(GameTestHelper helper) {
 		List<ServerPlayer> players = longFight(helper, 1);
 		ServerPlayer boss = players.getFirst();
 		secondPhase(helper, boss);
 		Vec3 centre = boss.position();
 		players.get(1).setPos(centre.add(-30, 0, 0));
 		LivingEntity middle = target(boss, -30, -5);
-		LivingEntity left = target(boss, -24, -5);
-		LivingEntity right = target(boss, -36, -5);
-		LivingEntity outside = target(boss, -21, -5);
-		LivingEntity near = target(boss, 0, 14);
-		LivingEntity far = target(boss, 0, 18);
+		LivingEntity left = target(boss, -24.5, -5);
+		LivingEntity right = target(boss, -35.5, -5);
+		LivingEntity outside = target(boss, -23, -5);
+		LivingEntity near = target(boss, 0, -7);
+		LivingEntity far = target(boss, 0, -9);
 		fly(boss, 0, 0, 10);
 		float[] lost = lost(helper, 62, middle, left, right, outside, near, far);
 		check(helper, lost[0] == 12 && lost[1] == 12 && lost[2] == 12 && lost[3] == 0, "once each, the middle too, " + java.util.Arrays.toString(lost));
 		check(helper, lost[4] == 0 && lost[5] == 0, "nowhere else");
-		lost = lost(helper, 232, near, far);
+		lost = lost(helper, 228, near, far);
 		com.mayhem.raid.boss.FlightTestAccess.heading(null);
 		check(helper, lost[0] == 0 && lost[1] == 0 && BossFlight.flying(boss), "time to leave before the dive, " + lost[0] + " and " + lost[1]);
-		check(helper, BreathPatches.count() == 10, "two patches a pass, five passes, " + BreathPatches.count());
+		check(helper, BreathPatches.count() == 8, "two patches a pass, four passes, " + BreathPatches.count());
 		lost = lost(helper, 1, near, far);
-		check(helper, lost[0] == 14 && lost[1] == 0, "14 within six blocks, " + lost[0] + " and " + lost[1]);
+		check(helper, lost[0] == 14 && lost[1] == 0, "14 within eighteen blocks, " + lost[0] + " and " + lost[1]);
 		check(helper, !BossFlight.flying(boss) && boss.position().distanceTo(centre.add(0, 0, 10)) < 0.1, "lands with the hit");
 		endRaid(helper);
 		helper.succeed();
@@ -1362,7 +1472,7 @@ public class DragonGameTests {
 		tickRaid(helper, FIRST_LANE);
 		boss.setPos(centre);
 		var wall = planks(boss, -2, 2, 0, 1, 9, 11);
-		tickRaid(helper, 275);
+		tickRaid(helper, 271);
 		double off = boss.position().distanceTo(centre.add(0, 0, 10));
 		check(helper, !BossFlight.flying(boss) && off > 2 && off < 6, "beside the blocks, " + off);
 		standsFree(helper, boss, centre.y);
@@ -1370,7 +1480,7 @@ public class DragonGameTests {
 		boss.setPos(centre);
 		tickRaid(helper, BossInput.cooldown(3));
 		press(boss, 3, 11, 11);
-		tickRaid(helper, 296);
+		tickRaid(helper, 292);
 		off = boss.position().distanceTo(centre.add(11, 0, 11));
 		check(helper, !BossFlight.flying(boss) && off > 3 && off < 7, "beside the pillar, " + off);
 		standsFree(helper, boss, centre.y);
@@ -1688,7 +1798,7 @@ public class DragonGameTests {
 						check(helper, !name.contains("purpur") && !name.contains("crying") && !name.contains("amethyst"), "purple floor at " + x + "," + z + " " + name);
 					} else if (away > def.radius() + 3) {
 						for (int y = def.floor() + 1; y < def.size().getY(); y++) {
-							if (!level.getBlockState(origin.offset(x, y, z)).isAir()) {
+							if (!level.getBlockState(origin.offset(x, y, z)).isAir() && !level.getBlockState(origin.offset(x, y, z)).is(Blocks.BARRIER)) {
 								scenery++;
 								check(helper, z < def.boss().getZ() + 20, "in front of the camera at " + x + "," + y + "," + z);
 							}

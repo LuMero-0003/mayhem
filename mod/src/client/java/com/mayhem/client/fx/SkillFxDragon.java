@@ -483,9 +483,11 @@ final class SkillFxDragon {
 		}
 		if (s.time < 7) {
 			float power = 1 - s.time / 7;
+			// 넓은 급강하에도 화면을 덮지 않게
+			float size = Math.min(s.radius, 7);
 			collector.submitCustomGeometry(poseStack, glow(), (pose, buffer) -> {
-				flash(pose, buffer, camera, new Vec3(0, 1.5, 0), s.radius * 1.5F * (0.6F + 0.4F * power), VIOLET, power);
-				flash(pose, buffer, camera, new Vec3(0, 1.5, 0), s.radius * 0.8F * power, WHITE, power);
+				flash(pose, buffer, camera, new Vec3(0, 1.5, 0), size * 1.5F * (0.6F + 0.4F * power), VIOLET, power);
+				flash(pose, buffer, camera, new Vec3(0, 1.5, 0), size * 0.8F * power, WHITE, power);
 			});
 		}
 		List<Puff> roots = new ArrayList<>();

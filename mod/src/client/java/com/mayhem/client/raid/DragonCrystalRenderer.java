@@ -1,9 +1,12 @@
 package com.mayhem.client.raid;
 
 import com.mayhem.Mayhem;
+import com.mayhem.raid.BossFlight;
+import com.mayhem.raid.BossGuard;
 import com.mayhem.raid.boss.DragonCrystal;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EndCrystalRenderer;
 import net.minecraft.client.renderer.entity.EntityRenderer;
@@ -14,11 +17,12 @@ import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
-/** 엔드 수정: 바닐라 엔드 수정 엔티티의 모습 그대로(바닐라 렌더러에 맡긴다). 맞을수록 작아지고, 이어진 수정까지 보라색 광선을 그린다. */
+/** 엔드 수정: 바닐라 엔드 수정 엔티티의 모습 그대로(바닐라 렌더러에 맡긴다). 맞을수록 작아지고, 이어진 수정까지 보라색 광선을, 회복시키는 보스까지 바닐라의 회복 광선을 그린다. */
 public class DragonCrystalRenderer extends EntityRenderer<DragonCrystal, DragonCrystalRenderer.State> {
 	private static final Identifier BEAM = Mayhem.id("textures/fx/void_beam.png");
 	private static final int FULL_BRIGHT = 0xF000F0;
@@ -49,13 +53,32 @@ public class DragonCrystalRenderer extends EntityRenderer<DragonCrystal, DragonC
 	public void extractRenderState(DragonCrystal entity, State state, float partialTick) {
 		super.extractRenderState(entity, state, partialTick);
 		state.size = 0.75F + 0.35F * entity.hits() / DragonCrystal.MAX_HITS;
+		Vec3 boss = healed(entity, partialTick);
+		// 바닐라 렌더러는 줄인 크기 안에서 광선을 그린다
+		state.beamOffset = boss == null ? null : boss.subtract(entity.getPosition(partialTick)).scale(1 / state.size);
 		Entity link = entity.link();
 		state.beam = link == null ? null : link.position().subtract(entity.position());
 	}
 
 	@Override
 	protected AABB getBoundingBoxForCulling(DragonCrystal entity, float partialTick) {
-		return super.getBoundingBoxForCulling(entity, partialTick).inflate(REACH, 1, REACH);
+		AABB box = super.getBoundingBoxForCulling(entity, partialTick).inflate(REACH, 1, REACH);
+		Vec3 boss = healed(entity, partialTick);
+		return boss == null ? box : box.minmax(new AABB(boss, boss));
+	}
+
+	/** 이 수정이 회복시키는 보스의 몸 가운데. 없으면 null */
+	private static @Nullable Vec3 healed(DragonCrystal entity, float partialTick) {
+		if (!entity.healing()) {
+			return null;
+		}
+		for (Player player : entity.level().players()) {
+			if (BossGuard.isBoss(player) && !BossFlight.hidden(player) && player instanceof AbstractClientPlayer boss) {
+				Vec3 at = FlightView.at(boss, partialTick);
+				return (at == null ? boss.getPosition(partialTick) : at).add(0, boss.getBbHeight() * 0.55, 0);
+			}
+		}
+		return null;
 	}
 
 	@Override

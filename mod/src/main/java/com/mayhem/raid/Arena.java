@@ -37,6 +37,7 @@ import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -195,6 +196,7 @@ public final class Arena {
 
 	public static void register() {
 		ArenaDefinition.register();
+		VoidBlock.init();
 		ServerMemory.onStop(() -> testLevel = null);
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
 			Job job = JOBS.peek();
@@ -294,21 +296,74 @@ public final class Arena {
 		return state.getCollisionShape(level, pos).max(Direction.Axis.Y) <= 0.1;
 	}
 
-	/** 가장자리와 하늘을 배리어로 막는다. 붕괴로 땅이 사라진 곳은 배리어도 함께 사라진다. */
+	private static final BlockState VOID_EDGE = VoidBlock.BLOCK.defaultBlockState();
+	private static final BlockState VOID_FLOOR = VOID_EDGE.setValue(VoidBlock.FLOOR, true);
+
+	/** 공허 위의 보이지 않는 바닥 */
+	public static boolean isVoidFloor(BlockGetter level, BlockPos pos) {
+		return level.getBlockState(pos) == VOID_FLOOR;
+	}
+
+	/** 공허의 가장자리(보이지 않음) */
+	public static boolean isVoidEdge(BlockGetter level, BlockPos pos) {
+		return level.getBlockState(pos) == VOID_EDGE;
+	}
+
+	/**
+	 * 기둥 꼭대기의 장식을 치우고 투사체가 닿게 비운다(맵에는 보스 공격이 닿지 않는 높이라 배리어가 차 있다).
+	 *
+	 * @return 기둥마다 비운 자리의 바닥 가운데
+	 */
+	public static List<Vec3> openPillars(int slot) {
+		Placed placed = PLACED.get(slot);
+		if (placed == null) {
+			return List.of();
+		}
+		List<Vec3> tops = new ArrayList<>();
+		for (BlockPos pillar : placed.def().pillars()) {
+			BlockPos top = placed.origin().offset(pillar);
+			while (top.getY() - placed.origin().getY() < placed.def().size().getY() - CROWN && !ornament(placed.level().getBlockState(top))) {
+				top = top.above();
+			}
+			for (BlockPos pos : BlockPos.betweenClosed(top.offset(-3, 0, -3), top.offset(3, CROWN - 1, 3))) {
+				if (isProtected(placed.level(), pos) && ornament(placed.level().getBlockState(pos))) {
+					placed.solid().clear(placed.index(pos));
+					placed.level().setBlock(pos, Blocks.AIR.defaultBlockState(), QUIET);
+				}
+			}
+			tops.add(Vec3.atBottomCenterOf(top));
+		}
+		return tops;
+	}
+
+	/** 기둥 꼭대기에 비우는 높이 */
+	private static final int CROWN = 4;
+
+	private static boolean ornament(BlockState state) {
+		return state.is(Blocks.BARRIER) || state.is(Blocks.AMETHYST_BLOCK) || state.is(Blocks.AMETHYST_CLUSTER);
+	}
+
+	/** 가장자리와 하늘을 배리어로 막는다. 공허가 열린 맵은 그 바깥 끝에서 막는다. 붕괴로 땅이 사라진 곳은 배리어도 함께 사라진다. */
 	private static void enclose(Placed placed, int column, int row) {
 		BlockPos boss = placed.def().boss();
 		int top = placed.def().size().getY() - 1;
 		for (int x = column * PIECE; x < Math.min((column + 1) * PIECE, placed.def().size().getX()); x++) {
 			for (int z = row * PIECE; z < Math.min((row + 1) * PIECE, placed.def().size().getZ()); z++) {
 				double distance = Math.hypot(x - boss.getX(), z - boss.getZ());
-				if (distance > placed.def().radius() + WALL) {
+				ArenaDefinition def = placed.def();
+				int wall = def.open() ? def.outer() : def.radius();
+				if (distance > wall + WALL) {
 					continue;
 				}
-				for (int y = distance >= placed.def().radius() ? 0 : barrierFrom(placed, x, z); y <= top; y++) {
+				int barrier = distance >= wall ? 0 : barrierFrom(placed, x, z);
+				boolean outside = def.open() && distance >= def.radius();
+				for (int y = outside ? 0 : barrier; y <= top; y++) {
+					BlockState fill = y >= barrier ? Blocks.BARRIER.defaultBlockState() : y == def.floor() - 1 ? VOID_FLOOR
+							: distance < def.radius() + WALL ? VOID_EDGE : null;
 					BlockPos pos = placed.origin().offset(x, y, z);
 					int index = placed.index(pos);
-					if (!placed.solid().get(index)) {
-						placed.level().setBlock(pos, Blocks.BARRIER.defaultBlockState(), QUIET);
+					if (fill != null && !placed.solid().get(index)) {
+						placed.level().setBlock(pos, fill, QUIET);
 						placed.solid().set(index);
 						placed.decor().clear(index);
 					}
@@ -496,10 +551,16 @@ public final class Arena {
 				}
 				int bits = (x * placed.def().size().getZ() + z) * placed.def().size().getY();
 				placed.solid().clear(bits, bits + placed.def().size().getY());
+				BlockPos hole = placed.origin().offset(x, placed.def().floor() - 1, z);
 				for (BlockPos pos : BlockPos.betweenClosed(placed.origin().offset(x, 0, z), placed.origin().offset(x, CLEAR_HEIGHT - 1, z))) {
 					if (!placed.level().getBlockState(pos).isAir()) {
 						placed.level().setBlock(pos, air, QUIET);
 					}
+				}
+				if (placed.def().open()) {
+					// 무너진 자리도 공허다: 떠 있는 보스는 그 위에 머문다
+					placed.level().setBlock(hole, VOID_FLOOR, QUIET);
+					placed.solid().set(placed.index(hole));
 				}
 			}
 		}
@@ -587,7 +648,7 @@ public final class Arena {
 		int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING, near.getX(), near.getZ());
 		BlockPos below = near.atY(top - 1);
 		// 전투맵의 배리어 천장은 땅이 아니다
-		while (below.getY() >= level.getMinY() && (level.getBlockState(below).isAir() || level.getBlockState(below).is(Blocks.BARRIER))) {
+		while (below.getY() >= level.getMinY() && (level.getBlockState(below).isAir() || level.getBlockState(below).is(Blocks.BARRIER) || level.getBlockState(below).is(VoidBlock.BLOCK))) {
 			below = below.below();
 		}
 		if (below.getY() < level.getMinY()) {
@@ -655,10 +716,16 @@ public final class Arena {
 		return index >= 0 && placed.decor().get(index) && thin(level, pos, state);
 	}
 
-	/** 플레이어가 그 칸에 블록을 놓아도 되는지: 맵 안쪽·높이 제한. 전투맵이 없는 곳은 항상 true */
+	/** 플레이어가 그 칸에 블록을 놓아도 되는지: 맵 안쪽·높이 제한, 공허 쪽은 안 됨. 전투맵이 없는 곳은 항상 true */
 	public static boolean canPlace(Level level, BlockPos pos) {
 		Placed placed = at(level, pos);
-		return placed == null || placed.index(pos) >= 0 && pos.getY() - placed.origin().getY() <= placed.def().buildHeight();
+		if (placed == null) {
+			return true;
+		}
+		BlockPos at = pos.subtract(placed.origin());
+		BlockPos centre = placed.def().boss();
+		return placed.index(pos) >= 0 && at.getY() <= placed.def().buildHeight()
+				&& (!placed.def().open() || Math.hypot(at.getX() - centre.getX(), at.getZ() - centre.getZ()) < placed.def().radius());
 	}
 
 	/** 개발용: 게임 안에서 고칠 수 있게 보호만 푼다. */

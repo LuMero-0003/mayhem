@@ -2481,7 +2481,7 @@
   "mayhem.result.raid.best": "Top damage",
   "mayhem.result.raid.support": "Healing & shields",
   "boss.mayhem.ender_dragon": "Ender Dragon",
-  "boss.mayhem.ender_dragon.pick": "A flyer that burns the ground away and strikes from the sky. Dragon's breath on the floor deals 2 damage a second through any armor.\n\nTail: sweeps 100 degrees behind every 10-20 s for 9, even while you attack.\n\nBreath: burns away blocks that take all of it. Nothing blocks the breath from the sky.\n\n50% health: always flies low, +15% speed, two heads and two breaths, outer wind and reflected projectiles, rush once more, 3 crystals with beams, dive\n\nWeak: head (double while inhaling), water, falls when all End Crystals break\nImmune: stuns, poison, pushes",
+  "boss.mayhem.ender_dragon.pick": "A flyer that burns the ground away and strikes from the sky. Dragon's breath on the floor deals 2 damage a second through any armor.\n\nTail: sweeps 100 degrees behind every 10-20 s for 9, even while you attack.\n\nBreath: burns away blocks that take all of it. Nothing blocks the breath from the sky.\n\nArena: the void surrounds the isle, and hunters float for 1 s every 30 s.\n\n50% health: always flies low, even over the void, +15% speed, two heads and two breaths, outer wind and reflected projectiles, rush once more, 3 crystals with beams, dive\n\nWeak: head (double while inhaling), water, falls when a pillar crystal or all dropped crystals break\nImmune: stuns, poison, pushes",
   "boss.mayhem.ender_dragon.type": "Flyer",
   "boss.mayhem.ender_dragon.card": "Takes the ground with its breath and burns the arena from above.",
   "boss.mayhem.ender_dragon.weak": "Head, water",
@@ -2489,8 +2489,8 @@
   "boss.mayhem.ender_dragon.trait": "Dragon's breath",
   "boss.mayhem.ender_dragon.trait.limit": "2 per s",
   "boss.mayhem.ender_dragon.trait.desc": "Breath leaves the ground burning for 3 s. It ignores armor and never exceeds 2 a second.",
-  "boss.mayhem.ender_dragon.warning": "Losing every End Crystal drops you for 4 s. Your tail strikes behind every 10-20 s.",
-  "boss.mayhem.ender_dragon.phase2": "Two heads, always flying, and the green upgrades.",
+  "boss.mayhem.ender_dragon.warning": "Losing one pillar crystal, or all dropped ones, drops you for 4 s.",
+  "boss.mayhem.ender_dragon.phase2": "Two heads, flies over the void, and the green upgrades.",
   "boss.part.wing": "Wings",
   "boss.part.tail": "Tail",
   "boss.part.wing.short": "wings",
@@ -2508,8 +2508,8 @@
   "boss.skill.dragon_wingbeat.phase2": "17 blocks, outer wind, reflects",
   "boss.skill.dragon_rush.desc": "Rushes 28 blocks through structures for 12, knocking aside.",
   "boss.skill.dragon_rush.phase2": "15 damage, again within 5 s",
-  "boss.skill.dragon_crystal.desc": "Drops 2 crystals for 10. They heal you until broken.",
-  "boss.skill.dragon_crystal.phase2": "3 crystals joined by beams",
+  "boss.skill.dragon_crystal.desc": "Drops 2 crystals for 10, joined by a beam. They heal you until broken.",
+  "boss.skill.dragon_crystal.phase2": "3 crystals, all joined by beams",
   "boss.skill.dragon_flight.desc": "Clears placed blocks, then crosses 3 times from random sides. 12 each.",
-  "boss.skill.dragon_flight.phase2": "5 passes, crossing breaths, dive for 14"
+  "boss.skill.dragon_flight.phase2": "4 crossing passes, wide dive for 14"
 }

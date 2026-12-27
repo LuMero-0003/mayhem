@@ -25,25 +25,28 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * 종말의 비행: 솟구치며 폭풍으로 놓은 블록을 모두 지우고, 무작위 방향에서 날아와 맵 끝에서 끝까지 브레스를 쏘며 세 번 지나간 뒤 커서에 내려온다.
- * 2페이즈에는 가운데가 겹치는 두 줄로 다섯 번 쏘고 마지막에 급강하한다. 브레스는 블록에 막히지 않는다. 몸은 서버가 매 tick 옮긴다. 수치는 모두 임시.
+ * 2페이즈에는 가운데가 겹치는 두 줄로 네 번 쏘고 마지막에 급강하한다. 브레스는 블록에 막히지 않는다. 몸은 서버가 매 tick 옮긴다. 수치는 모두 임시.
  */
 final class FlightOfTheEnd {
 	/** 솟구치는 동안. 그 가운데 RISE 뒤에는 보이지 않는다 */
 	private static final int TAKEOFF = 20;
 	private static final int RISE = 10;
 	/** 지나가는 횟수(페이즈마다) */
-	private static final int[] PASSES = {3, 5};
+	private static final int[] PASSES = {3, 4};
 	private static final int WARN = 26;
 	private static final int SWEEP = 16;
 	private static final int PASS = WARN + SWEEP + 8;
 	private static final int LAND = 10;
-	private static final int DIVE = 24;
-	private static final float DIVE_RADIUS = 6;
+	/** 급강하의 예고: 가운데에서도 달려서 벗어날 시간. 내려오는 소리와 자세는 마지막 SWOOP 동안 */
+	private static final int DIVE = 70;
+	private static final int SWOOP = 24;
+	private static final float DIVE_RADIUS = 18;
 	private static final float DIVE_DAMAGE = 14;
 	private static final float DAMAGE = 12;
 	/** 띠의 폭과, 가운데 줄에서 옆으로 떨어진 거리(페이즈마다) */
-	private static final float[] WIDTH = {10.92F, 7.8F};
-	private static final double[][] LANES = {{0}, {-3.4, 3.4}};
+	private static final float[] WIDTH = {9.1F, 6.5F};
+	private static final double[][] LANES = {{0}, {-2.75, 2.75}};
+	private static final double RIM = 2;
 	/** 지나갈 때의 높이와, 보이지 않는 동안 머무는 높이 */
 	private static final double HEIGHT = 9;
 	private static final double AWAY = 20;
@@ -128,11 +131,15 @@ final class FlightOfTheEnd {
 		int length = stage == 0 ? LAND : DIVE;
 		if (descent == 0) {
 			to = ground(boss, aim(), focus);
-			BossBody.act(boss, DragonRig.LAND, length);
 			if (stage > 0) {
-				DragonSounds.play(boss.level(), to, "dive");
 				Telegraphs.release(boss, new Telegraph(Telegraph.Shape.CIRCLE, to, 0, DIVE_RADIUS, 0, DIVE, Telegraph.Kind.DAMAGE),
 						targets -> targets.forEach(target -> EnderDragon.strike(boss, target, EnderDragon.FLIGHT, DIVE_DAMAGE)));
+			}
+		}
+		if (descent == length - Math.min(length, SWOOP)) {
+			BossBody.act(boss, DragonRig.LAND, length - descent);
+			if (stage > 0) {
+				DragonSounds.play(boss.level(), to, "dive");
 			}
 		}
 		// 예고가 다 차는 tick에 닿는다
@@ -199,6 +206,11 @@ final class FlightOfTheEnd {
 		// 맵 끝에서 끝까지
 		double edge = BossRaid.edge(boss.level().getServer());
 		Vec3 off = victim.subtract(focus).multiply(1, 0, 1);
+		if (off.length() > edge - RIM) {
+			// 섬 끝이나 공허에 있어도 섬을 제대로 가로지른다
+			off = off.normalize().scale(edge - RIM);
+			victim = focus.add(off);
+		}
 		double along = off.dot(forward);
 		double half = Math.sqrt(Math.max(1, edge * edge - off.lengthSqr() + along * along));
 		middle = new Vec3(victim.x, focus.y, victim.z).add(forward.scale(-along - half));

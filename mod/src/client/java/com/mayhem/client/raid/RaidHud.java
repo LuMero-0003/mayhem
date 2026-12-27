@@ -42,6 +42,8 @@ public final class RaidHud implements HudElement {
 	public static void register() {
 		ClientPlayNetworking.registerGlobalReceiver(RaidStatePayload.TYPE, (payload, context) -> apply(payload));
 		HudElementRegistry.addLast(Mayhem.id("boss_raid"), new RaidHud());
+		HudElementRegistry.addLast(Mayhem.id("boss_aim"), new AimMarker());
+		com.mayhem.raid.VoidBlock.clientClosed = () -> state.phase() == RaidPhase.SEAL || Cutscenes.playing();
 		// 보스는 바닐라 체력·허기·단축바 대신 전용 화면을 본다
 		for (Identifier element : List.of(VanillaHudElements.HEALTH_BAR, VanillaHudElements.ARMOR_BAR, VanillaHudElements.FOOD_BAR,
 				VanillaHudElements.AIR_BAR, VanillaHudElements.INFO_BAR, VanillaHudElements.INFO_BAR_FOREGROUND,
@@ -85,9 +87,9 @@ public final class RaidHud implements HudElement {
 		return detail;
 	}
 
-	/** 토벌대가 직업을 고르는 동안과 봉인 중의 보스인지: 자기 보스의 설명창을 볼 수 있다 */
+	/** 토벌대가 직업을 고를 때부터 판이 끝날 때까지의 보스인지: 자기 보스의 설명창을 볼 수 있다 */
 	public static boolean hasDetail() {
-		return (state.phase() == RaidPhase.JOBS || state.phase() == RaidPhase.SEAL) && state.me().role() == RaidStatePayload.Role.BOSS && detail.id().isPresent();
+		return (state.phase() == RaidPhase.JOBS || state.phase().inArena()) && state.me().role() == RaidStatePayload.Role.BOSS && detail.id().isPresent();
 	}
 
 	public static RaidStatePayload state() {
@@ -114,7 +116,7 @@ public final class RaidHud implements HudElement {
 			minecraft.gui.setScreen(new BossPickScreen());
 		} else if (!Cutscenes.busy() && !jobs.offered().isEmpty()) {
 			minecraft.gui.setScreen(new RaidJobScreen());
-		} else if (!Cutscenes.busy() && !explained && hasDetail()) {
+		} else if (!Cutscenes.busy() && !explained && hasDetail() && !state.phase().fighting()) {
 			explained = true;
 			minecraft.gui.setScreen(new BossDetailScreen());
 		}

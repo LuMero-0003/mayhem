@@ -313,6 +313,11 @@ public final class BossBody {
 		}
 	}
 
+	/** 언제나 떠 있는 2페이즈부터의 몸인지(공허 위로 나갈 수 있음). 양쪽 사이드에서 쓴다 */
+	public static boolean airborne(Player player) {
+		return player.hasAttached(BOSS) && player.getAttachedOrElse(STAGE, 0) >= 1;
+	}
+
 	/** 다음 페이즈의 체력에 닿았는데 아직 바뀌지 않았다(다음 tick이나 착지한 뒤에 바뀐다) */
 	public static boolean shiftDue(ServerPlayer boss) {
 		return definition != null && stage < definition.phases().at().size()
@@ -342,6 +347,11 @@ public final class BossBody {
 	/** 인원 보정: 던지는 스킬이 커서 말고 더 노리는 토벌자 수 */
 	public static int extraTargets() {
 		return row == null ? 0 : row.extraTargets();
+	}
+
+	/** 몸에 적용한 인원 보정. 아직 없으면 null */
+	static RaidScaling.@Nullable Row row() {
+		return row;
 	}
 
 	static int killRefund() {

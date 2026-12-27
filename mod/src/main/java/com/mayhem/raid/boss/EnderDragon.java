@@ -94,12 +94,12 @@ public final class EnderDragon {
 	/** 꼬리가 뒤를 지나가기 시작하는 때(타격 전) */
 	private static final int TAIL_SWING = 5;
 
-	/** 엔더 돌격(페이즈마다). 두 번째는 거리와 시간이 절반이라 빠르기는 같다 */
+	/** 엔더 돌격(페이즈마다). 두 번째는 더 짧고 빠르기는 같다 */
 	private static final int[] RUSH_TICKS = {24, 18};
 	private static final int[] RUSH_RUN = {18, 13};
-	private static final int RUSH_AGAIN_RUN = 7;
+	private static final int RUSH_AGAIN_RUN = 8;
 	private static final float RUSH_LENGTH = 28;
-	private static final float RUSH_AGAIN_LENGTH = 14;
+	private static final float RUSH_AGAIN_LENGTH = 17;
 	public static final float RUSH_WIDTH = 8;
 	private static final float[] RUSH_DAMAGE = {12, 15};
 	private static final float RUSH_AGAIN_DAMAGE = 9;
@@ -154,7 +154,9 @@ public final class EnderDragon {
 		BossSkills.register(CRYSTAL, EnderDragon::crystal);
 		DragonCrystal.register();
 		BossSkills.register(FLIGHT, FlightOfTheEnd::cast);
+		// 스킬 칸은 없지만 결과 화면이 보스 기술로 알아보게
 		BossSkills.register(BREATH, (boss, aim, stage) -> false);
+		BossSkills.register(TAIL, (boss, aim, stage) -> false);
 	}
 
 	public static void forget() {
@@ -244,8 +246,8 @@ public final class EnderDragon {
 		double length = MOUTHS.get(stage).getFirst().z;
 		Vec3 at = boss.position();
 		for (double done = 0.5; done <= length + 0.25; done += 0.5) {
-			Vec3 floor = floor(boss, boss.position().add(back.scale(Math.min(done, length))));
-			if (floor == null || Math.abs(floor.y - at.y) > 1.1 || !inside(boss, floor)
+			Vec3 floor = floor(boss, boss.position().add(back.scale(Math.min(done, length))), BossBody.airborne(boss));
+			if (floor == null || Math.abs(floor.y - at.y) > 1.1 || !inside(boss, floor, BossBody.airborne(boss))
 					|| boss.level().getBlockCollisions(boss, standing(floor, BODY, boss.getBbHeight())).iterator().hasNext()) {
 				break;
 			}
@@ -554,27 +556,33 @@ public final class EnderDragon {
 	/** from에서 forward 쪽으로 맵 안에 남아 있는 만큼(최대 length) */
 	private static double insideAlong(ServerPlayer boss, Vec3 from, Vec3 forward, double length) {
 		double reach = length;
-		while (reach > 0 && !inside(boss, from.add(forward.scale(reach)))) {
+		while (reach > 0 && !inside(boss, from.add(forward.scale(reach)), BossBody.airborne(boss))) {
 			reach -= 0.5;
 		}
 		return Math.max(0, reach);
 	}
 
-	private static boolean inside(ServerPlayer boss, Vec3 at) {
+	/** air = 떠 있어서 공허 위도 되는지 */
+	private static boolean inside(ServerPlayer boss, Vec3 at, boolean air) {
 		Vec3 centre = BossRaid.centre(boss.level().getServer());
-		return centre == null || Math.hypot(at.x - centre.x, at.z - centre.z) <= BossRaid.edge(boss.level().getServer()) - EDGE;
+		return centre == null || Math.hypot(at.x - centre.x, at.z - centre.z) <= limit(boss, air);
 	}
 
-	/** to에서 가장 가까운, 몸이 들어가는 맵 바닥. 기둥과 놓은 블록을 피한다. 없으면 지금 자리 */
+	private static double limit(ServerPlayer boss, boolean air) {
+		MinecraftServer server = boss.level().getServer();
+		return (air ? BossRaid.outer(server) : BossRaid.edge(server)) - EDGE;
+	}
+
+	/** to에서 가장 가까운, 몸이 들어가는 맵 바닥(떠 있는 페이즈에는 공허 위도). 기둥과 놓은 블록을 피한다. 없으면 지금 자리 */
 	public static Vec3 landing(ServerPlayer boss, Vec3 to) {
-		return landing(boss, to, BODY, boss.getBbHeight(), at -> true);
+		return landing(boss, to, BODY, boss.getBbHeight(), BossBody.airborne(boss), at -> true);
 	}
 
 	/** 반폭 half, 높이 height인 것이 설 수 있는, allowed인 자리. 커서가 기둥 옆면을 가리켜도 바닥 높이에서 찾는다 */
-	static Vec3 landing(ServerPlayer boss, Vec3 aim, double half, double height, Predicate<Vec3> allowed) {
+	static Vec3 landing(ServerPlayer boss, Vec3 aim, double half, double height, boolean air, Predicate<Vec3> allowed) {
 		Vec3 centre = BossRaid.centre(boss.level().getServer());
 		Vec3 out = centre == null ? Vec3.ZERO : aim.subtract(centre).multiply(1, 0, 1);
-		double limit = BossRaid.edge(boss.level().getServer()) - EDGE;
+		double limit = limit(boss, air);
 		// 맵 밖을 가리키면 그쪽 가장자리에서부터 찾는다
 		Vec3 inside = out.length() <= limit ? aim : centre.add(out.normalize().scale(limit));
 		Vec3 to = centre == null ? aim : new Vec3(inside.x, centre.y, inside.z);
@@ -582,8 +590,8 @@ public final class EnderDragon {
 			int around = r == 0 ? 1 : 24;
 			for (int i = 0; i < around; i++) {
 				double angle = 2 * Math.PI * i / around;
-				Vec3 floor = floor(boss, to.add(Math.cos(angle) * r, 0, Math.sin(angle) * r));
-				if (floor != null && inside(boss, floor) && allowed.test(floor)) {
+				Vec3 floor = floor(boss, to.add(Math.cos(angle) * r, 0, Math.sin(angle) * r), air);
+				if (floor != null && inside(boss, floor, air) && allowed.test(floor)) {
 					if (boss.level().getBlockCollisions(boss, standing(floor, half, height)).iterator().hasNext()) {
 						continue;
 					}
@@ -598,17 +606,21 @@ public final class EnderDragon {
 		return new AABB(floor.x - half, floor.y + 0.01, floor.z - half, floor.x + half, floor.y + height, floor.z + half);
 	}
 
-	/** 그 자리 위 3칸~아래 6칸에서 디딜 맵 바닥. 없으면 null */
-	private static @Nullable Vec3 floor(ServerPlayer boss, Vec3 at) {
+	/** 그 자리 위 3칸~아래 6칸에서 디딜 맵 바닥. air면 공허 위도 바닥으로 친다. 없으면 null */
+	private static @Nullable Vec3 floor(ServerPlayer boss, Vec3 at, boolean air) {
 		ServerLevel level = boss.level();
 		for (int i = 3; i >= -6; i--) {
 			BlockPos pos = BlockPos.containing(at.x, at.y + i + 0.01, at.z);
-			if (Arena.isProtected(level, pos) && !Arena.isProtected(level, pos.above())) {
-				double top = level.getBlockState(pos).getCollisionShape(level, pos).max(Direction.Axis.Y);
+			if (solid(level, pos) && !solid(level, pos.above())) {
+				double top = Arena.isVoidFloor(level, pos) ? air ? 1 : 0 : level.getBlockState(pos).getCollisionShape(level, pos).max(Direction.Axis.Y);
 				return top <= 0 ? null : new Vec3(at.x, pos.getY() + top, at.z);
 			}
 		}
 		return null;
+	}
+
+	private static boolean solid(ServerLevel level, BlockPos pos) {
+		return Arena.isProtected(level, pos) && !Arena.isVoidEdge(level, pos);
 	}
 
 	/** 브레스에 한 번 닿았다. 막아도 방패가 무력화되지 않는다({@link BossGuard#onShielded}) */

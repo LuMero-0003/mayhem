@@ -139,5 +139,7 @@
   "floor": 20,
   "build_height": 28,
   "radius": 60,
+  "outer": 108,
+  "levitate_seconds": 30,
   "biome": "mayhem:end_isle"
 }

@@ -83,6 +83,14 @@ public class DragonClientGameTest implements FabricClientGameTest {
 		context.getInput().setCursorPos(960, 200);
 		context.waitTicks(10);
 		context.takeScreenshot(TestScreenshotOptions.of("raid_dragon"));
+		context.getInput().pressKey(com.mayhem.client.AugmentKeys.STATUS);
+		context.waitForScreen(com.mayhem.client.screen.BossDetailScreen.class);
+		context.waitTicks(3);
+		context.getInput().pressKey(com.mayhem.client.AugmentKeys.STATUS);
+		context.waitTicks(3);
+		require(context.computeOnClient(mc -> mc.gui.screen() == null && com.mayhem.client.raid.TopView.active() && !mc.mouseHandler.isMouseGrabbed()), "H opens and closes the details in the fight");
+		context.getInput().setCursorPos(960, 200);
+		context.waitTicks(3);
 		com.mayhem.raid.boss.FlightTestAccess.tail(false);
 		RaidClientGameTest.HEARD.clear();
 		context.getInput().pressKey(com.mayhem.client.AugmentKeys.ACTIVE[1]);

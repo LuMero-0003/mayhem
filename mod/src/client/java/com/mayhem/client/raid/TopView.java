@@ -127,6 +127,8 @@ public final class TopView {
 		}
 		boolean attacking = active() && minecraft.isWindowActive() && minecraft.options.keyAttack.isDown();
 		if (active()) {
+			// 다른 화면이나 창을 오가다 커서가 잡혀 있으면 놓는다
+			minecraft.mouseHandler.releaseMouse();
 			player.setSprinting(false);
 			Vec3 cursor = cursor(minecraft);
 			// 공격 방향은 시전할 때 정해지므로 끝날 때까지 몸을 돌리지 않는다. 봉인 중에는 아예

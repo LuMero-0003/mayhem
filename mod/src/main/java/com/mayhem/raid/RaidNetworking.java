@@ -94,7 +94,8 @@ public final class RaidNetworking {
 		if (raid.phase() != RaidPhase.JOBS && !raid.phase().inArena() || !RaidTeams.isBoss(server, player.getUUID())) {
 			return BossDetailPayload.NONE;
 		}
-		RaidScaling.Row row = BossRaid.scaling(server);
+		// 싸우는 동안에는 봉인이 풀릴 때 정해진 값 그대로
+		RaidScaling.Row row = raid.phase().fighting() && BossBody.row() != null ? BossBody.row() : BossRaid.scaling(server);
 		return BossRaid.definition(server).map(def -> new BossDetailPayload(raid.boss(), row.health(), def.basic(), def.basicInterval(),
 				def.skills().stream().map(active -> active.cooldown().stream().map(row::cooldown).toList()).toList(),
 				Math.round(row.cooldownCut() * 100), def.parts(), def.weakness().cold(), def.weakness().water(), def.projectiles().taken(), def.projectiles().weak(),

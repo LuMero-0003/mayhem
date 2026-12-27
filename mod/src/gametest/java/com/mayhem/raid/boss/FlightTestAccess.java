@@ -16,6 +16,11 @@ public final class FlightTestAccess {
 		EnderDragon.tailOff = !on;
 	}
 
+	/** 기둥의 수정을 없앤다(스킬 수정만 보는 테스트) */
+	public static void clearPillars() {
+		EndCrystals.pillars().forEach(EndCrystals::vanish);
+	}
+
 	/** 한 대만 더 맞으면 깨지게 */
 	public static void weaken(DragonCrystal crystal) {
 		crystal.setHits(1);

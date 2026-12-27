@@ -56,6 +56,7 @@ public final class BossRaid {
 	/** 붕괴는 가장자리 배리어 바깥에서 시작한다 */
 	private static final double COLLAPSE_FROM = 7;
 	private static final float FALL_DAMAGE = 6F;
+	private static final int LEVITATE_TICKS = 20;
 	/** 결전 동안 보급이 다시 채워지는 간격(페이즈가 바뀔 때와 따로) */
 	private static final int RESUPPLY_TICKS = 20 * 60 * 5;
 	private static final int FULL_FOOD = 20;
@@ -331,6 +332,7 @@ public final class BossRaid {
 		RaidState raid = RaidState.get(server);
 		raid.setPhase(RaidPhase.SEAL);
 		embody(server);
+		EndCrystals.plant(server);
 		RaidTeams.boss(server).ifPresent(BossRaid::toCentre);
 		List<ServerPlayer> hunters = RaidTeams.hunters(server);
 		for (int i = 0; i < hunters.size(); i++) {
@@ -533,6 +535,7 @@ public final class BossRaid {
 			BossBody.tick(server);
 		}
 		if (raid.phase().fighting()) {
+			levitate(server, ticks);
 			Telegraphs.tick();
 			BreathPatches.tick();
 			BossSkills.tick();
@@ -541,6 +544,19 @@ public final class BossRaid {
 			BossInput.tick(server);
 			tickDead(server, raid);
 			decide(server, raid);
+		}
+	}
+
+	/** 맵 기믹: 일정 시간마다 토벌대가 1초 동안 떠오른다 */
+	private static void levitate(MinecraftServer server, long ticks) {
+		int every = arena(server).map(ArenaDefinition::levitateSeconds).orElse(0) * 20;
+		if (every == 0 || ticks == 0 || ticks % every != 0) {
+			return;
+		}
+		for (ServerPlayer hunter : RaidTeams.hunters(server)) {
+			if (hunter.level() == Arena.level(server) && hunter.isAlive() && !hunter.isSpectator()) {
+				hunter.addEffect(new MobEffectInstance(MobEffects.LEVITATION, LEVITATE_TICKS, 1));
+			}
 		}
 	}
 
@@ -655,7 +671,7 @@ public final class BossRaid {
 		return Math.min(edge(server), radiusAt(server, (int) Math.min(total, raid.phaseTicks() / 20), total));
 	}
 
-	/** 맵 밖으로 나가거나 떨어진 참가자를 가장 가까운 안쪽 바닥으로 되돌린다. 떨어졌으면 피해 */
+	/** 맵 밖으로 나가거나 떨어진 참가자를 가장 가까운 안쪽 바닥으로 되돌린다. 떨어졌으면 피해. 공허가 열린 맵에서는 싸우는 동안 떨어진 토벌자가 죽는다 */
 	private static void keepInside(MinecraftServer server, RaidState raid) {
 		ServerLevel level = Arena.level(server);
 		Vec3 centre = centre(server);
@@ -665,6 +681,7 @@ public final class BossRaid {
 		List<ServerPlayer> players = new ArrayList<>(RaidTeams.hunters(server));
 		RaidTeams.boss(server).ifPresent(players::add);
 		double radius = radius(server, raid);
+		ArenaDefinition def = arena(server).orElseThrow();
 		for (ServerPlayer player : players) {
 			if (player.level() != level || player.gameMode() == GameType.SPECTATOR || player.isDeadOrDying() || BossFlight.flying(player)) {
 				continue;
@@ -673,15 +690,41 @@ public final class BossRaid {
 			double dz = player.getZ() - centre.z;
 			double distance = Math.hypot(dx, dz);
 			boolean fell = player.getY() < Arena.origin(raid.slot()).getY();
-			if (!fell && distance <= edge(server)) {
+			boolean hunter = raid.phase().fighting() && raid.hunter(player.getUUID());
+			if (!fell && distance <= (def.open() && (hunter || BossBody.airborne(player)) ? def.outer() : edge(server))) {
+				if (def.open() && hunter && player.onGround() && player.getY() >= centre.y + Telegraph.ABOVE) {
+					offPillar(player, raid, def);
+				}
 				continue;
 			}
-			double back = Math.min(distance, Math.max(3, radius - 4)) / Math.max(0.01, distance);
-			teleport(player, level, Arena.ground(level, BlockPos.containing(centre.x + dx * back, centre.y, centre.z + dz * back)));
-			if (fell && raid.phase().fighting() && raid.hunter(player.getUUID())) {
+			if (fell && def.open() && hunter && !RaidCutscenes.running()) {
+				player.hurtServer(level, level.damageSources().fellOutOfWorld(), Float.MAX_VALUE);
+				// 죽음을 막는 증강은 저마다 자리를 정한다. 그대로 살아 있으면 안쪽으로
+				if (player.isDeadOrDying() || player.gameMode() == GameType.SPECTATOR || player.getY() >= Arena.origin(raid.slot()).getY()) {
+					continue;
+				}
+			}
+			teleport(player, level, inward(level, centre, player.position(), radius));
+			if (fell && hunter && !def.open()) {
 				player.hurtServer(level, level.damageSources().fall(), FALL_DAMAGE);
 			}
 		}
+	}
+
+	/** at과 같은 쪽의, radius보다 조금 안쪽 바닥 */
+	private static Vec3 inward(ServerLevel level, Vec3 centre, Vec3 at, double radius) {
+		double dx = at.x - centre.x;
+		double dz = at.z - centre.z;
+		double distance = Math.hypot(dx, dz);
+		double back = Math.min(distance, Math.max(3, radius - 4)) / Math.max(0.01, distance);
+		return Arena.ground(level, BlockPos.containing(centre.x + dx * back, centre.y, centre.z + dz * back));
+	}
+
+	/** 보스 공격이 닿지 않는 기둥 꼭대기에는 서 있을 수 없다 */
+	private static void offPillar(ServerPlayer player, RaidState raid, ArenaDefinition def) {
+		def.pillars().stream().map(at -> Vec3.atBottomCenterOf(Arena.origin(raid.slot()).offset(at)))
+				.min(java.util.Comparator.comparingDouble(at -> at.subtract(player.position()).horizontalDistanceSqr()))
+				.ifPresent(at -> BossGuard.fling(player, at, 0.6, 0.25));
 	}
 
 	static void onDeath(ServerPlayer player) {
@@ -702,13 +745,20 @@ public final class BossRaid {
 		}
 		raid.setLives(id, left);
 		BossInput.hasten(BossBody.killRefund());
-		FALLEN.put(id, new Fallen(player.position(), player.getYRot(), player.getXRot()));
+		FALLEN.put(id, new Fallen(watchFrom(server, raid, player), player.getYRot(), player.getXRot()));
 		if (left > 0) {
 			player.sendSystemMessage(Component.translatable("mayhem.br.lives_left", left));
 			return;
 		}
 		GameResults.markEliminated(server, id, player.getPlainTextName());
 		announce(server, Component.translatable("mayhem.raid.eliminated", player.getPlainTextName(), RaidTeams.hunterCount(server)), null);
+	}
+
+	/** 부활을 기다리며 머물 자리: 죽은 곳, 공허로 떨어졌으면 가까운 섬 위 */
+	private static Vec3 watchFrom(MinecraftServer server, RaidState raid, ServerPlayer player) {
+		Vec3 centre = centre(server);
+		return centre == null || player.getY() >= centre.y - Telegraph.BELOW ? player.position()
+				: inward(Arena.level(server), centre, player.position(), radius(server, raid));
 	}
 
 	/** 목숨이 남은 토벌자가 부활 대기를 거치는 중인지: 부활 보너스는 대기가 끝난 뒤 준다 */
@@ -798,6 +848,11 @@ public final class BossRaid {
 	/** 지금 맵에서 돌아다닐 수 있는 반지름. 넘어가면 안쪽으로 되돌린다 */
 	public static double edge(MinecraftServer server) {
 		return arena(server).map(ArenaDefinition::radius).orElse(0);
+	}
+
+	/** 떠 있는 보스가 나갈 수 있는 반지름. 공허가 열리지 않은 맵은 {@link #edge}와 같다 */
+	public static double outer(MinecraftServer server) {
+		return arena(server).map(def -> def.open() ? def.outer() : def.radius()).orElse(0);
 	}
 
 	private static Optional<ArenaDefinition> arena(MinecraftServer server) {

@@ -18,7 +18,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
 
-/** 봉인된 동안 보스에게만 보이는 자기 보스의 상세 설명. 숫자는 서버의 보스 정의에서, 글은 번역 파일에서 온다. */
+/** 판이 끝날 때까지 보스에게만 보이는 자기 보스의 상세 설명. 숫자는 서버의 보스 정의에서, 글은 번역 파일에서 온다. */
 public class BossDetailScreen extends RaidStageScreen {
 	private static final int X = 14;
 	private static final int Y = 14;

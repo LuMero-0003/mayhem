@@ -783,7 +783,7 @@ def end_isle():
 
     info = {"size": [size, height, size], "boss": [int(c), floor, int(c)], "camps": [list(p) for p in camps],
             "chests": [list(p) for p in chests], "pillars": [list(p) for p in pillars], "rubble": [], "floor": floor,
-            "build_height": floor + 8, "radius": radius, "biome": "mayhem:end_isle"}
+            "build_height": floor + 8, "radius": radius, "outer": 108, "levitate_seconds": 30, "biome": "mayhem:end_isle"}
     return grid, info
 
 
@@ -843,7 +843,7 @@ def save(name, grid, info):
             total += write_piece(os.path.join(folder, f"{x0 // PIECE}_{z0 // PIECE}.nbt"), grid, x0, z0)
     path = os.path.join(DATA, "mayhem", "boss_arena", name + ".json")
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    data = {k: info[k] for k in ("size", "boss", "camps", "chests", "pillars", "rubble", "floor", "build_height", "radius", "biome") if k in info}
+    data = {k: info[k] for k in ("size", "boss", "camps", "chests", "pillars", "rubble", "floor", "build_height", "radius", "outer", "levitate_seconds", "biome") if k in info}
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write(json.dumps(data, indent=2) + "\n")
     print("SAVED", name, total, "blocks")

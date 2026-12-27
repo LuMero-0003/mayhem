@@ -43,6 +43,11 @@ public class DragonCrystal extends Mob {
 	/** 광선이 이어진 수정의 엔티티 id. 없으면 -1 */
 	private static final EntityDataAccessor<Integer> LINK = SynchedEntityData.defineId(DragonCrystal.class, EntityDataSerializers.INT);
 
+	/** 보스에게 회복 광선을 쏘는 중 */
+	private static final EntityDataAccessor<Boolean> HEALING = SynchedEntityData.defineId(DragonCrystal.class, EntityDataSerializers.BOOLEAN);
+
+	/** 처음부터 기둥에 박혀 있던 것 */
+	boolean pillar;
 	/** 때린 사람 → 다시 셀 수 있는 tick */
 	final Map<UUID, Integer> hitBy = new HashMap<>();
 	/** 켜질 광선의 상대와 켜지는 tick */
@@ -64,6 +69,7 @@ public class DragonCrystal extends Mob {
 		super.defineSynchedData(builder);
 		builder.define(HITS, MAX_HITS);
 		builder.define(LINK, -1);
+		builder.define(HEALING, false);
 	}
 
 	/** 깨질 때까지 남은 대 */
@@ -77,6 +83,14 @@ public class DragonCrystal extends Mob {
 
 	void setLink(@Nullable DragonCrystal other) {
 		entityData.set(LINK, other == null ? -1 : other.getId());
+	}
+
+	void setHealing(boolean healing) {
+		entityData.set(HEALING, healing);
+	}
+
+	public boolean healing() {
+		return entityData.get(HEALING);
 	}
 
 	/** 광선이 이어진 수정. 없으면 null */
