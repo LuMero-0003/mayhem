@@ -7,6 +7,7 @@ import com.mayhem.raid.BossFlight;
 import com.mayhem.raid.BossGuard;
 import com.mayhem.raid.BossRaid;
 import com.mayhem.raid.FixedDamage;
+import com.mayhem.raid.RaidCutscenes;
 import com.mayhem.raid.RaidPhase;
 import com.mayhem.raid.RaidState;
 import com.mayhem.raid.RaidTeams;
@@ -58,6 +59,8 @@ public final class EndCrystals {
 	/** 광선에 닿은 대상 → 다음에 다칠 수 있는 tick */
 	private static final Map<UUID, Integer> BURNT = ServerMemory.map();
 	private static boolean toppleLater;
+	/** 보스가 받을 수 없을 때(나가 있음, 하늘에 숨음, 전환 중) 깬 사람들: 받을 수 있게 되면 하나마다 피해가 들어간다 */
+	private static final List<UUID> OWED = ServerMemory.list();
 	private static int now;
 
 	private EndCrystals() {
@@ -68,6 +71,7 @@ public final class EndCrystals {
 		CRYSTALS.forEach(DragonCrystal::discard);
 		CRYSTALS.clear();
 		BURNT.clear();
+		OWED.clear();
 		toppleLater = false;
 		now = 0;
 	}
@@ -169,12 +173,27 @@ public final class EndCrystals {
 		crystal.discard();
 		sound(crystal, "crystal_break");
 		com.mayhem.fx.SkillFx.spawn(level, crystal.position(), DragonFx.SHATTER, 4, 22, null);
+		OWED.add(hitter.getUUID());
+		toppleLater = CRYSTALS.isEmpty();
 		RaidTeams.boss(level.getServer()).filter(BossGuard::isBoss).ifPresent(boss -> {
-			FixedDamage.deal(boss, boss.getMaxHealth() * BREAK_DAMAGE, hitter, EnderDragon.CRYSTAL);
-			toppleLater = CRYSTALS.isEmpty();
+			settle(boss);
 			topple(boss);
 		});
 		return true;
+	}
+
+	private static void settle(ServerPlayer boss) {
+		if (OWED.isEmpty() || BossGuard.shifting(boss) || BossFlight.hidden(boss) || RaidCutscenes.running()) {
+			return;
+		}
+		// 깬 사람이 나가 있거나 보스가 막 돌아와 무적이면 들어갈 때까지 남겨 둔다
+		for (UUID id : List.copyOf(OWED)) {
+			ServerPlayer hitter = boss.level().getServer().getPlayerList().getPlayer(id);
+			// 앞의 피해로 판이 끝났으면 목록이 비어 있다
+			if (hitter != null && OWED.contains(id) && FixedDamage.deal(boss, boss.getMaxHealth() * BREAK_DAMAGE, hitter, EnderDragon.CRYSTAL)) {
+				OWED.remove(id);
+			}
+		}
 	}
 
 	/** 모두 깨졌으면 추락시킨다. 페이즈가 바뀌거나(곧 바뀔 때도) 나는 중이면 끝난 뒤에 */
@@ -202,6 +221,7 @@ public final class EndCrystals {
 		if (boss == null) {
 			return;
 		}
+		settle(boss);
 		topple(boss);
 		if (now % 20 == 0 && RaidState.get(server).phase() == RaidPhase.FIGHT) {
 			heal(server, boss);

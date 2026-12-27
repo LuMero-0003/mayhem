@@ -32,6 +32,10 @@ public final class RaidTestAccess {
 	}
 
 	/** 지금 내민 카드 대신 이 직업을 바로 고르게 한다 */
+	public static void unseal(net.minecraft.server.MinecraftServer server) {
+		BossRaid.onUnseal(server);
+	}
+
 	public static boolean take(ServerPlayer hunter, net.minecraft.resources.Identifier job) {
 		RaidJobs.offerOnly(hunter, job);
 		return RaidJobs.pick(hunter, job);

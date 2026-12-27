@@ -291,11 +291,12 @@ public final class RaidJobs {
 		return new RaidJobsPayload.Card(id, job.augment(), AugmentRegistry.get(server, job.augment()).flatMap(def -> def.icon()), job.tags(), kit);
 	}
 
-	/** 토벌자에게 보일 직업 화면 상태. 볼 것이 없으면 {@link RaidJobsPayload#NONE} */
+	/** 토벌자에게 보일 직업 화면 상태. 보스는 봉인이 풀리기 전까지 토벌대 현황만 본다. 볼 것이 없으면 {@link RaidJobsPayload#NONE} */
 	public static RaidJobsPayload view(ServerPlayer player) {
 		MinecraftServer server = player.level().getServer();
 		RaidState raid = RaidState.get(server);
-		if (raid.phase() != RaidPhase.JOBS && !raid.phase().inArena() || !raid.hunter(player.getUUID()) || !enabled(server)) {
+		boolean before = raid.phase() == RaidPhase.JOBS || raid.phase() == RaidPhase.SEAL;
+		if (!before && !raid.phase().inArena() || !raid.hunter(player.getUUID()) && !(before && RaidTeams.isBoss(server, player.getUUID())) || !enabled(server)) {
 			return RaidJobsPayload.NONE;
 		}
 		Offer offer = OFFERS.get(player.getUUID());

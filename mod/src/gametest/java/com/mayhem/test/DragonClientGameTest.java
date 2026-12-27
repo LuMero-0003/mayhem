@@ -1,6 +1,5 @@
 package com.mayhem.test;
 
-import static com.mayhem.test.RaidClientGameTest.botJob;
 import static com.mayhem.test.RaidClientGameTest.choose;
 import static com.mayhem.test.RaidClientGameTest.orange;
 import static com.mayhem.test.RaidClientGameTest.phase;
@@ -44,7 +43,23 @@ public class DragonClientGameTest implements FabricClientGameTest {
 		context.waitTicks(3);
 		require(orange(context.takeScreenshot(TestScreenshotOptions.of("raid_dragon_detail"))) == 0, "two phases, nothing in orange");
 		require(context.computeOnClient(mc -> com.mayhem.client.raid.RaidHud.detail().phases()).equals(java.util.List.of(0.5F)), "changes at half health");
-		botJob(context, world);
+		require(context.computeOnClient(mc -> com.mayhem.client.raid.RaidHud.detail().health()) > 1000, "health before it has its body");
+		context.clickScreenButton("Hunter jobs 0/1");
+		context.waitForScreen(com.mayhem.client.screen.RaidJobScreen.class);
+		context.clickScreenButton("Boss details");
+		context.waitForScreen(com.mayhem.client.screen.BossDetailScreen.class);
+		context.clickScreenButton("Hunter jobs 0/1");
+		context.waitForScreen(com.mayhem.client.screen.RaidJobScreen.class);
+		world.getServer().runOnServer(s -> {
+			ServerPlayer hunter = s.getPlayerList().getPlayerByName("Hunter");
+			require(com.mayhem.raid.RaidJobs.pick(hunter, com.mayhem.raid.RaidJobs.offered(hunter).getFirst()), "the bot takes a job");
+		});
+		context.waitFor(mc -> com.mayhem.client.raid.RaidHud.jobs().party().getFirst().job().isPresent(), 40);
+		context.waitTicks(3);
+		context.takeScreenshot(TestScreenshotOptions.of("raid_boss_party"));
+		context.getInput().pressKey(com.mayhem.client.AugmentKeys.STATUS);
+		context.waitTicks(2);
+		require(context.computeOnClient(mc -> mc.gui.screen() == null), "H closes the hunters' jobs");
 		phase(context, world, com.mayhem.raid.RaidPhase.FIGHT);
 		context.waitFor(mc -> com.mayhem.client.raid.TopView.active(), 200);
 		var centre = world.getServer().computeOnServer(com.mayhem.raid.BossRaid::centre);

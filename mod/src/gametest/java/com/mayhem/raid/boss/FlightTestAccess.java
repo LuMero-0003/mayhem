@@ -10,4 +10,9 @@ public final class FlightTestAccess {
 	public static void heading(@Nullable Float yaw) {
 		FlightOfTheEnd.testHeading = yaw;
 	}
+
+	/** 한 대만 더 맞으면 깨지게 */
+	public static void weaken(DragonCrystal crystal) {
+		crystal.setHits(1);
+	}
 }

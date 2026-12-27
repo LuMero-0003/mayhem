@@ -11,7 +11,12 @@ public final class RaidScaling {
 	 * killRefund 토벌자를 쓰러뜨릴 때마다 줄어드는 액티브 쿨다운(tick)
 	 */
 	public record Row(float health, float cooldownCut, int extraTargets, int killRefund) {
-		public Row(float health, float cooldownCut) {
+		/** 줄어든 쿨타임(tick) */
+	int cooldown(int ticks) {
+		return Math.round(ticks * (1 - cooldownCut));
+	}
+
+	public Row(float health, float cooldownCut) {
 			this(health, cooldownCut, 0, 0);
 		}
 

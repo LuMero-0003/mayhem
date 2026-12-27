@@ -4,6 +4,7 @@ import com.mayhem.client.AugmentKeys;
 import com.mayhem.client.raid.Cutscenes;
 import com.mayhem.client.raid.RaidCards;
 import com.mayhem.client.raid.RaidHud;
+import com.mayhem.client.ui.MayhemButton;
 import com.mayhem.client.ui.MayhemUi;
 import com.mayhem.network.BossDetailPayload;
 import com.mayhem.network.RaidStatePayload;
@@ -11,6 +12,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -28,15 +30,34 @@ public class BossDetailScreen extends RaidStageScreen {
 	private static final int BRONZE = 0xFF8A8171;
 	private static final int BRONZE_DARK = 0xFF3A352D;
 
+	private Button party;
+
 	public BossDetailScreen() {
 		super(Component.translatable("mayhem.raid.detail.title"));
+	}
+
+	@Override
+	protected void init() {
+		super.init();
+		party = button(partyText(), X + 10, Y + 306, 150, 18, MayhemButton.Style.NORMAL, b -> minecraft.gui.setScreen(new RaidJobScreen()));
+		party.setVisible(!RaidHud.jobs().party().isEmpty());
+		addRenderableWidget(party);
+	}
+
+	/** 토벌대가 고른 직업을 보러 가는 버튼: 고른 사람 수 */
+	private static Component partyText() {
+		var members = RaidHud.jobs().party();
+		return Component.translatable("mayhem.raid.detail.party", members.stream().filter(member -> member.job().isPresent()).count(), members.size());
 	}
 
 	@Override
 	public void tick() {
 		if (!RaidHud.hasDetail() || Cutscenes.busy()) {
 			onClose();
+			return;
 		}
+		party.setVisible(!RaidHud.jobs().party().isEmpty());
+		party.setMessage(partyText());
 	}
 
 	@Override
@@ -72,12 +93,12 @@ public class BossDetailScreen extends RaidStageScreen {
 		RaidCards.text(g, Component.translatable("mayhem.raid.detail.private"), X + 85, Y + 170, MayhemUi.TEXT_MUTED, 1, 1, 148);
 		RaidStatePayload state = RaidHud.state();
 		int y = Y + 188;
-		stat(g, Component.translatable("mayhem.raid.detail.health"), Component.literal(String.format("%,d", Math.round(state.boss().maxHealth()))), MayhemUi.TEXT, y);
+		stat(g, Component.translatable("mayhem.raid.detail.health"), Component.literal(String.format("%,d", Math.round(detail.health()))), MayhemUi.TEXT, y);
 		stat(g, Component.translatable("mayhem.raid.detail.hunters"), Component.translatable("mayhem.raid.detail.people", state.hunters()), MayhemUi.TEXT, y + 13);
 		stat(g, Component.translatable("mayhem.raid.detail.cooldown"), Component.literal("-" + detail.cooldownCut() + "%"), MayhemUi.ACCENT, y + 26);
 		stat(g, Component.translatable(key + ".trait"), Component.translatable(key + ".trait.limit"), MayhemUi.TEXT, y + 39);
 		g.fill(X + 10, y + 54, X + 160, y + 55, 0x20FFFFFF);
-		RaidCards.paragraph(g, Component.translatable("mayhem.raid.detail.scaling"), X + 12, y + 62, 146, 11, MayhemUi.TEXT_DIM, 7);
+		RaidCards.paragraph(g, Component.translatable("mayhem.raid.detail.scaling"), X + 12, y + 62, 146, 10, MayhemUi.TEXT_DIM, 5);
 	}
 
 	private static void stat(GuiGraphicsExtractor g, Component name, Component value, int color, int y) {
@@ -97,12 +118,12 @@ public class BossDetailScreen extends RaidStageScreen {
 		g.pose().scale(scale, scale);
 		skill(g, detail, detail.basic(), minecraft.options.keyAttack.getTranslatedKeyMessage(), detail.basicTicks(), 0);
 		for (int i = 0; i < actives.size(); i++) {
-			skill(g, detail, actives.get(i).id(), RaidHud.key(i), actives.get(i).cooldown(), (i + 1) * 59);
+			skill(g, detail, actives.get(i).id(), RaidHud.key(i), i < detail.cooldowns().size() ? detail.cooldowns().get(i) : List.of(), (i + 1) * 59);
 		}
 		g.pose().popMatrix();
 	}
 
-	private void skill(GuiGraphicsExtractor g, BossDetailPayload detail, String id, Component key, int ticks, int y) {
+	private void skill(GuiGraphicsExtractor g, BossDetailPayload detail, String id, Component key, List<Integer> ticks, int y) {
 		int width = 238;
 		g.fill(0, y, width, y + 55, ROW);
 		MayhemUi.bevel(g, 0, y, width, 55, 0x20FFFFFF, 0x80000000);
@@ -115,7 +136,7 @@ public class BossDetailScreen extends RaidStageScreen {
 		int keyWidth = Math.min(60, font.width(key));
 		g.fill(51 + nameWidth, y + 4, 57 + nameWidth + keyWidth, y + 16, 0x30FFCC33);
 		RaidCards.text(g, key, 54 + nameWidth, y + 6, MayhemUi.GOLD, 60);
-		RaidCards.text(g, Component.translatable("mayhem.raid.detail.seconds", seconds(ticks)), width - 6, y + 6, MayhemUi.ACCENT, 1, 2, 40);
+		RaidCards.text(g, Component.translatable("mayhem.raid.detail.seconds", seconds(ticks)), width - 6, y + 6, MayhemUi.ACCENT, 1, 2, width - 71 - nameWidth - keyWidth);
 		RaidCards.paragraph(g, Component.translatable("boss.skill." + id + ".desc"), 45, y + 18, width - 50, 10, MayhemUi.TEXT_DIM, 2);
 		// 페이즈가 하나만 더 있으면 그 칸을 넓게 쓴다
 		int phases = Math.min(PHASES.length, detail.phases().size());
@@ -127,6 +148,12 @@ public class BossDetailScreen extends RaidStageScreen {
 	private static void upgrade(GuiGraphicsExtractor g, String key, int x, int y, int color, int width) {
 		g.fill(x, y, x + 4, y + 8, color);
 		RaidCards.text(g, Component.translatable(key), x + 7, y, color, width);
+	}
+
+	/** 페이즈마다 다르면 차례대로 */
+	private static String seconds(List<Integer> ticks) {
+		return ticks.stream().distinct().count() == 1 ? seconds(ticks.getFirst())
+				: String.join(" / ", ticks.stream().map(each -> seconds((int) each)).toList());
 	}
 
 	private static String seconds(int ticks) {

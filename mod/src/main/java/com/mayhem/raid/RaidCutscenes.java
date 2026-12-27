@@ -72,7 +72,7 @@ public final class RaidCutscenes {
 	}
 
 	/** 컷씬 때문에 아무도 다치지 않는 동안인지 */
-	static boolean running() {
+	public static boolean running() {
 		return playing != null;
 	}
 

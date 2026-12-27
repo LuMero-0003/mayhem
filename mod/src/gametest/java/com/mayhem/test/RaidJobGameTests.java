@@ -531,7 +531,7 @@ public class RaidJobGameTests {
 		helper.succeed();
 	}
 
-	/** 토벌대는 서로가 고른 직업과 준비 상태를 본다. 보스에게는 보내지 않는다 */
+	/** 토벌대는 서로가 고른 직업과 준비 상태를 본다. 보스도 봉인이 풀릴 때까지 본다 */
 	@GameTest
 	public void partySeesTheJobs(GameTestHelper helper) {
 		List<ServerPlayer> players = jobRaid(helper, 2);
@@ -542,7 +542,10 @@ public class RaidJobGameTests {
 		var view = RaidJobs.view(players.get(2));
 		check(helper, view.party().size() == 2 && view.party().stream().anyMatch(m -> m.name().equals(hunter.getPlainTextName())
 				&& m.job().equals(Optional.of(Mayhem.id("lancer"))) && m.ready()), "party " + view.party());
-		check(helper, RaidJobs.view(players.getFirst()).equals(com.mayhem.network.RaidJobsPayload.NONE), "nothing for the boss");
+		var boss = RaidJobs.view(players.getFirst());
+		check(helper, boss.offered().isEmpty() && boss.party().equals(view.party()), "the boss sees the same party, " + boss);
+		RaidTestAccess.unseal(server(helper));
+		check(helper, RaidJobs.view(players.getFirst()).equals(com.mayhem.network.RaidJobsPayload.NONE), "nothing for the boss once it fights");
 		endRaid(helper);
 		helper.succeed();
 	}
@@ -565,8 +568,10 @@ public class RaidJobGameTests {
 	public void onlyTheBossGetsTheDetails(GameTestHelper helper) {
 		List<ServerPlayer> players = jobRaid(helper, 2);
 		var detail = RaidNetworking.detail(players.getFirst());
-		check(helper, detail.id().equals(Optional.of(Mayhem.id("siege_giant"))) && detail.basic().equals("giant_fist") && detail.basicTicks() == 33,
+		check(helper, detail.id().equals(Optional.of(Mayhem.id("siege_giant"))) && detail.basic().equals("giant_fist") && detail.basicTicks().equals(List.of(33, 30, 26)),
 				"basic " + detail);
+		check(helper, detail.cooldowns().equals(List.of(List.of(304), List.of(342), List.of(551), List.of(1140, 950, 760))), "cooldowns " + detail.cooldowns());
+		check(helper, detail.health() == players.getFirst().getMaxHealth(), "health " + detail.health() + " and " + players.getFirst().getMaxHealth());
 		check(helper, detail.cooldownCut() == 5, "two hunters cut 5%, got " + detail.cooldownCut());
 		check(helper, detail.parts().equals(java.util.Map.of("head", 1.2F, "core", 1.5F, "torso", 1F, "back", 1.3F, "leg", 0.8F, "arm", 0.6F))
 				&& detail.cold() == 2F && detail.projectiles() == 0.5F && detail.weak().equals(List.of("back", "core")), "damage taken " + detail);
@@ -574,6 +579,26 @@ public class RaidJobGameTests {
 		endRaid(helper);
 		check(helper, RaidNetworking.detail(players.getFirst()).equals(com.mayhem.network.BossDetailPayload.NONE), "nothing afterwards");
 		helper.succeed();
+	}
+
+	/** 직업을 고르는 동안(아직 보스의 몸이 없다)에도 체력과 토벌대가 보인다 */
+	@GameTest
+	public void theBossReadsWhileOthersChoose(GameTestHelper helper) {
+		List<ServerPlayer> players = choosingRaid(helper, 2);
+		ServerPlayer boss = players.getFirst();
+		float health = RaidNetworking.detail(boss).health();
+		check(helper, RaidJobs.view(boss).party().size() == 2 && RaidJobs.view(boss).party().stream().allMatch(m -> m.job().isEmpty()), "nobody has chosen");
+		RaidTestAccess.take(players.get(1), RaidJobs.offered(players.get(1)).getFirst());
+		check(helper, RaidJobs.view(boss).party().stream().filter(m -> m.job().isPresent()).count() == 1, "one has chosen");
+		RaidTestAccess.skipJobs(server(helper));
+		Arena.finishJobs();
+		check(helper, health > 0 && health == boss.getMaxHealth(), "the health it will have, " + health + " and " + boss.getMaxHealth());
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	private static net.minecraft.server.MinecraftServer server(GameTestHelper helper) {
+		return helper.getLevel().getServer();
 	}
 
 	/** 결과: 토벌자의 직업, 보스의 종류·남은 체력·페이즈 */

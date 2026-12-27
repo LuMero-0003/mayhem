@@ -94,9 +94,10 @@ public final class RaidNetworking {
 		if (raid.phase() != RaidPhase.JOBS && !raid.phase().inArena() || !RaidTeams.isBoss(server, player.getUUID())) {
 			return BossDetailPayload.NONE;
 		}
-		float cut = RaidScaling.row(RaidTeams.hunterCount(server)).cooldownCut();
-		return BossRaid.definition(server).map(def -> new BossDetailPayload(raid.boss(), def.basic(), def.basicInterval().getFirst(),
-				Math.round(cut * 100), def.parts(), def.weakness().cold(), def.weakness().water(), def.projectiles().taken(), def.projectiles().weak(),
+		RaidScaling.Row row = BossRaid.scaling(server);
+		return BossRaid.definition(server).map(def -> new BossDetailPayload(raid.boss(), row.health(), def.basic(), def.basicInterval(),
+				def.skills().stream().map(active -> active.cooldown().stream().map(row::cooldown).toList()).toList(),
+				Math.round(row.cooldownCut() * 100), def.parts(), def.weakness().cold(), def.weakness().water(), def.projectiles().taken(), def.projectiles().weak(),
 				def.phases().at())).orElse(BossDetailPayload.NONE);
 	}
 

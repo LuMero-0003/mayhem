@@ -1,5 +1,6 @@
 package com.mayhem.client.screen;
 
+import com.mayhem.client.AugmentKeys;
 import com.mayhem.client.AugmentText;
 import com.mayhem.client.raid.Cutscenes;
 import com.mayhem.client.raid.RaidCards;
@@ -16,12 +17,14 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 
 /**
+ * 보스는 직업을 고르지 않고 토벌대가 고른 카드만 본다({@link BossDetailScreen}의 버튼으로 연다).
  * 토벌자의 직업 화면: 보스 카드를 보여 주고, 왼쪽으로 옮긴 뒤 오른쪽에 직업 카드 3장. 고르고 나면 오른쪽이 토벌대원들이 고른 카드로 바뀐다.
  */
 public class RaidJobScreen extends RaidStageScreen {
@@ -75,6 +78,10 @@ public class RaidJobScreen extends RaidStageScreen {
 			return;
 		}
 		if (shown.isEmpty()) {
+			if (RaidHud.hasDetail()) {
+				addRenderableWidget(button(Component.translatable("mayhem.raid.party.boss"), JOB_X, 320, 90, 20, MayhemButton.Style.NORMAL,
+						b -> minecraft.gui.setScreen(new BossDetailScreen())));
+			}
 			addRenderableWidget(button(Component.translatable("mayhem.raid.party.close"), 296, 320, 186, 20, MayhemButton.Style.PRIMARY, b -> onClose()));
 			return;
 		}
@@ -104,6 +111,12 @@ public class RaidJobScreen extends RaidStageScreen {
 		} else if (!shown.equals(offered()) || children().isEmpty() && age() >= REVEAL + MOVE) {
 			rebuildWidgets();
 		}
+	}
+
+	/** 보스는 설명창처럼 H로도 닫는다 */
+	@Override
+	public boolean keyPressed(KeyEvent event) {
+		return RaidHud.hasDetail() && ScreenToggle.closeOnKey(this, event, AugmentKeys.STATUS) || super.keyPressed(event);
 	}
 
 	@Override
@@ -141,7 +154,8 @@ public class RaidJobScreen extends RaidStageScreen {
 		int slide = Math.round((1 - moved) * (RaidStage.WIDTH - JOB_X));
 		if (jobs.offered().isEmpty()) {
 			boolean waiting = RaidHud.state().phase() == RaidPhase.JOBS;
-			header(g, Component.translatable("mayhem.raid.party.title"), waiting ? Component.translatable("mayhem.raid.party.hint.jobs")
+			header(g, Component.translatable("mayhem.raid.party.title"), RaidHud.hasDetail() ? Component.translatable("mayhem.raid.party.hint.boss")
+					: waiting ? Component.translatable("mayhem.raid.party.hint.jobs")
 					: Component.translatable("mayhem.raid.party.hint",
 					com.mayhem.client.AugmentKeys.OPEN.getTranslatedKeyMessage(), com.mayhem.client.AugmentKeys.RAID_READY.getTranslatedKeyMessage()),
 					RaidHud.state().seconds());

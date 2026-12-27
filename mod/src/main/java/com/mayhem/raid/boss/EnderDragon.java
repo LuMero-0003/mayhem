@@ -137,9 +137,13 @@ public final class EnderDragon {
 		DragonSounds.forget();
 	}
 
-	/** 판이 끝났다: 날고 있으면 내려놓는다 */
+	/** 판이 끝났다: 날고 있으면 내려놓고, 돌격하며 기둥을 지나던 중이면 옆 바닥에 세운다 */
 	public static void land(ServerPlayer boss) {
 		FlightOfTheEnd.stop(boss);
+		if (BossBody.phasing(boss)) {
+			place(boss, landing(boss, boss.position()));
+			BossBody.endAct(boss, BossAction.RUSH);
+		}
 	}
 
 	// ---- 할퀴기와 브레스 ----

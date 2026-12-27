@@ -418,12 +418,17 @@ public final class BossRaid {
 		RaidTeams.boss(server).ifPresent(boss -> BossBody.perform(boss, BossAction.UNSEAL, RaidCutscenes.Kind.UNSEAL));
 	}
 
-	/** 보스의 몸을 지금 토벌자 수에 맞춰 입힌다 */
-	private static void embody(MinecraftServer server) {
+	/** 지금 토벌자 수와 이 보스, 설정에 맞춘 보정 */
+	static RaidScaling.Row scaling(MinecraftServer server) {
 		RaidSettings settings = RaidState.get(server).settings();
 		RaidScaling.Row table = RaidScaling.row(RaidTeams.hunterCount(server));
 		float health = table.health() * definition(server).map(def -> def.body().health()).orElse(1F);
-		RaidScaling.Row row = table.withHealth(health * settings.healthPercent() / 100F * RaidScaling.timeScale(settings.fightSeconds()));
+		return table.withHealth(health * settings.healthPercent() / 100F * RaidScaling.timeScale(settings.fightSeconds()));
+	}
+
+	/** 보스의 몸을 지금 토벌자 수에 맞춰 입힌다 */
+	private static void embody(MinecraftServer server) {
+		RaidScaling.Row row = scaling(server);
 		RaidTeams.boss(server).ifPresentOrElse(boss -> definition(server).ifPresent(def -> BossBody.apply(boss, def, row)),
 				() -> BossBody.reserve(row));
 	}

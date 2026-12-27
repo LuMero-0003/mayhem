@@ -1269,6 +1269,87 @@ public class DragonGameTests {
 		helper.succeed();
 	}
 
+	/** 돌격하던 중에 판이 끝나면 기둥 밖 바닥에 선다 */
+	@GameTest
+	public void rushEndsWithTheRaid(GameTestHelper helper) {
+		ServerPlayer boss = dragon(helper, 1);
+		standAt(boss, 11, -17);
+		double ground = boss.getY();
+		press(boss, 1, 0, 20);
+		tickRaid(helper, 26);
+		// 기둥 한가운데를 지나는 순간
+		standAt(boss, 11, -11);
+		check(helper, BossBody.phasing(boss) && !boss.level().noCollision(boss, boss.getBoundingBox().deflate(1.0E-3)), "inside the pillar");
+		BossRaid.finish(helper.getLevel().getServer(), true);
+		standsFree(helper, boss, ground);
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 하늘에 숨어 있을 때 깨도 1% 피해는 사라지지 않고 다시 나타나면 들어간다 */
+	@GameTest
+	public void crystalDamageWaitsWhileUnseen(GameTestHelper helper) {
+		List<ServerPlayer> players = longFight(helper, 1);
+		ServerPlayer boss = players.getFirst();
+		var crystals = drop(helper, boss, 0, 14);
+		press(boss, 3, 5, 5);
+		tickRaid(helper, 1);
+		for (int i = 0; i < 4; i++) {
+			hit(crystals.getFirst(), players.get(1));
+			tickRaid(helper, 10);
+		}
+		check(helper, BossFlight.hidden(boss), "out of sight");
+		float health = boss.getHealth();
+		check(helper, hit(crystals.getFirst(), players.get(1)) && crystals.getFirst().isRemoved() && boss.getHealth() == health, "not while it is unseen");
+		for (int i = 0; i < 60 && BossFlight.hidden(boss); i++) {
+			tickRaid(helper, 1);
+		}
+		tickRaid(helper, 1);
+		check(helper, health - boss.getHealth() > boss.getMaxHealth() * 0.009F, "takes it afterwards, " + health + " to " + boss.getHealth());
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 페이즈가 바뀌는 동안 깨도 마찬가지 */
+	@GameTest
+	public void crystalDamageWaitsForThePhaseShift(GameTestHelper helper) {
+		List<ServerPlayer> players = longFight(helper, 1);
+		ServerPlayer boss = players.getFirst();
+		var crystals = drop(helper, boss, 0, 14);
+		boss.setHealth(boss.getMaxHealth() * 0.49F);
+		tickRaid(helper, 1);
+		check(helper, BossGuard.shifting(boss), "changing");
+		float health = boss.getHealth();
+		com.mayhem.raid.boss.FlightTestAccess.weaken(crystals.getFirst());
+		check(helper, hit(crystals.getFirst(), players.get(1)) && crystals.getFirst().isRemoved(), "broken");
+		check(helper, boss.getHealth() == health, "nothing yet");
+		RaidTestAccess.skipCutscene(boss);
+		tickRaid(helper, 1);
+		check(helper, health - boss.getHealth() > boss.getMaxHealth() * 0.009F, "takes it afterwards, " + health + " to " + boss.getHealth());
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 보스가 나가 있는 동안 모두 깨면 돌아왔을 때 피해를 받고 추락한다 */
+	@GameTest
+	public void crystalsBrokenWhileTheBossIsAway(GameTestHelper helper) {
+		List<ServerPlayer> players = longFight(helper, 1);
+		ServerPlayer boss = players.getFirst();
+		var crystals = drop(helper, boss, 0, 14);
+		float health = boss.getHealth();
+		boss.connection.onDisconnect(new net.minecraft.network.DisconnectionDetails(net.minecraft.network.chat.Component.literal("test")));
+		breakCrystals(helper, players.get(1), crystals.toArray(DragonCrystal[]::new));
+		ServerPlayer again = RaidGameTests.rejoin(helper, boss);
+		tickRaid(helper, 2);
+		check(helper, again.getHealth() == health, "not while it is still loading");
+		vulnerable(again);
+		tickRaid(helper, 1);
+		check(helper, health - again.getHealth() > again.getMaxHealth() * 0.019F, "two broken crystals, " + health + " to " + again.getHealth());
+		check(helper, BossGuard.stunned(again), "and it falls");
+		endRaid(helper);
+		helper.succeed();
+	}
+
 	@GameTest
 	public void toppleWaitsForTheLanding(GameTestHelper helper) {
 		List<ServerPlayer> players = longFight(helper, 1);

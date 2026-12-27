@@ -349,6 +349,6 @@ public final class BossBody {
 
 	/** 인원 보정을 적용한 액티브 쿨다운(tick) */
 	public static int cooldown(int ticks) {
-		return Math.round(ticks * (1 - (row == null ? 0 : row.cooldownCut())));
+		return row == null ? ticks : row.cooldown(ticks);
 	}
 }
