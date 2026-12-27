@@ -195,7 +195,7 @@ final class SkillFxSpear {
 	// ---------------------------------------------------------------- 도형
 
 	/** 시선 기준 좌표축. */
-	private record Basis(Vec3 forward, Vec3 right, Vec3 up) {
+	record Basis(Vec3 forward, Vec3 right, Vec3 up) {
 		static Basis of(Vec3 look) {
 			Vec3 f = look.lengthSqr() < 1e-6 ? new Vec3(0, 0, 1) : look.normalize();
 			Vec3 helper = Math.abs(f.y) > 0.95 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);

@@ -9,7 +9,6 @@ import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
@@ -385,13 +384,13 @@ final class SkillFxWater {
 
 	// ---- 그리기 ----
 
-	private static float easeOut(float x) {
+	static float easeOut(float x) {
 		float k = 1 - Math.clamp(x, 0F, 1F);
 		return 1 - k * k * k;
 	}
 
 	/** 번호마다 정해진 0~1 */
-	private static float hash(int i, int salt) {
+	static float hash(int i, int salt) {
 		int h = i * 0x27d4eb2d + salt * 0x165667b1;
 		h = (h ^ h >>> 15) * 0x85ebca6b;
 		h = (h ^ h >>> 13) * 0xc2b2ae35;
@@ -399,7 +398,7 @@ final class SkillFxWater {
 	}
 
 	/** 둘레를 따라 이어지는 들쭉날쭉한 0~1 */
-	private static float jag(float u, int teeth, int salt) {
+	static float jag(float u, int teeth, int salt) {
 		float at = u * teeth;
 		int i = (int) at;
 		float k = at - i;
@@ -430,26 +429,8 @@ final class SkillFxWater {
 		return points;
 	}
 
-	/** 언제나 카메라를 향하는 사각형 */
 	private static void face(PoseStack.Pose pose, VertexConsumer buffer, Vec3 eye, float[] tint, float[]... c) {
-		if (c[0][5] <= 0.01F && c[1][5] <= 0.01F && c[2][5] <= 0.01F && c[3][5] <= 0.01F) {
-			return;
-		}
-		Vector3f normal = new Vector3f(c[2][0] - c[0][0], c[2][1] - c[0][1], c[2][2] - c[0][2])
-				.cross(c[3][0] - c[1][0], c[3][1] - c[1][1], c[3][2] - c[1][2]);
-		if (normal.lengthSquared() < 1e-10F) {
-			return;
-		}
-		normal.normalize();
-		boolean front = normal.x * (eye.x - c[0][0]) + normal.y * (eye.y - c[0][1]) + normal.z * (eye.z - c[0][2]) >= 0;
-		if (!front) {
-			normal.negate();
-		}
-		for (int k = 0; k < 4; k++) {
-			float[] v = c[front ? k : 3 - k];
-			buffer.addVertex(pose, v[0], v[1], v[2]).setColor(tint[0], tint[1], tint[2], Math.clamp(v[5], 0F, 1F)).setUv(v[3], v[4]).setOverlay(OverlayTexture.NO_OVERLAY)
-					.setLight(0xF000F0).setNormal(pose, normal.x, normal.y, normal.z);
-		}
+		FxPen.face(pose, buffer, eye, tint, false, false, null, c);
 	}
 
 	/** 바닥에 놓인 그림 */
