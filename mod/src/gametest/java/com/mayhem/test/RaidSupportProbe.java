@@ -32,7 +32,8 @@ import net.minecraft.world.phys.Vec3;
  * 보스전 회복·보호막 측정 도구(테스트 묶음에는 들어 있지 않다. 실행은 {@code tools/raid_damage.ps1 -Probe RaidSupportProbe}).
  * 토벌자들이 정해진 빈도로 파성거인의 주먹을 맞는 동안 지원하는 한 명이 스킬을 쉬지 않고 쓴다. 맞는 순서는 조합마다 같다.
  * 죽으면 바로 가득 찬 체력으로 이어 가며 횟수만 센다.
- * 입력 한 줄: "이름;직업(없으면 비움);증강,증강;한 사람이 맞는 간격(초);측정 시간(초);범위 안에 있는 비율(0~1)".
+ * 입력 한 줄: "이름;직업(없으면 비움);증강,증강;한 사람이 맞는 간격(초);측정 시간(초);범위 안에 있는 비율(0~1);아군의 증강*가진 사람 수(생략 가능)".
+ * cast = 모두 다친 채 첫 액티브를 한 번 썼을 때 가장 약한 아군 한 명이 회복한 양, burst = 싸우는 동안 한 명이 1초 사이 가장 많이 회복한 양.
  */
 public class RaidSupportProbe {
 	private static final float[] HITS = {9, 9, 13, 12, 10};
@@ -40,7 +41,7 @@ public class RaidSupportProbe {
 	/** 범위 안팎을 다시 정하는 간격 */
 	private static final int MOVE = 200;
 
-	private record Build(String name, String job, List<Identifier> augments, double every, int ticks, double near) {
+	private record Build(String name, String job, List<Identifier> augments, double every, int ticks, double near, String allyAugment) {
 	}
 
 	private static final class Tally {
@@ -50,6 +51,8 @@ public class RaidSupportProbe {
 		private double healed;
 		private int deaths;
 		private boolean near;
+		private final double[] recent = new double[20];
+		private double burst;
 	}
 
 	private final Map<ServerPlayer, Tally> tallies = new HashMap<>();
@@ -62,6 +65,7 @@ public class RaidSupportProbe {
 	private int next;
 	private int clock;
 	private float supportBefore;
+	private float cast;
 	private boolean hitting;
 	/** 정한 타격이 아닌 피해(있으면 측정이 틀렸다) */
 	private final Map<String, Double> stray = new java.util.TreeMap<>();
@@ -73,7 +77,7 @@ public class RaidSupportProbe {
 		List<Build> builds = Files.readAllLines(Path.of(System.getenv("RAID_BUILDS"))).stream().filter(l -> !l.isBlank()).map(l -> {
 			String[] p = l.split(";");
 			return new Build(p[0], p[1], p[2].isBlank() ? List.of() : java.util.Arrays.stream(p[2].split(",")).map(s -> Mayhem.id(s.trim())).toList(),
-					Double.parseDouble(p[3]), Integer.parseInt(p[4].trim()) * 20, Double.parseDouble(p[5]));
+					Double.parseDouble(p[3]), Integer.parseInt(p[4].trim()) * 20, Double.parseDouble(p[5]), p.length > 6 ? p[6] : "");
 		}).toList();
 		Path result = Path.of(System.getenv("RAID_RESULT"));
 		players = new ArrayList<>();
@@ -186,7 +190,24 @@ public class RaidSupportProbe {
 				throw new IllegalStateException("augment " + id);
 			}
 		}
+		if (!b.allyAugment().isBlank()) {
+			String[] held = b.allyAugment().split("\\*");
+			for (int i = 0; i < Integer.parseInt(held[1]); i++) {
+				AugmentService.giveAugment(players.get(3 + i), Mayhem.id(held[0]), 1);
+			}
+		}
+		cast = 0;
 		SkillService.resetCooldowns(healer());
+	}
+
+	/** 모두 다친 채 종을 한 번: 가장 약한 아군이 얼마나 회복하는가 */
+	private void castOnce() {
+		ServerPlayer weak = players.get(2);
+		weak.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(100);
+		players.subList(1, players.size()).forEach(p -> p.setHealth(10));
+		SkillService.useActive(healer(), 0);
+		cast = weak.getHealth() - 10;
+		weak.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(20);
 	}
 
 	private void hold(ServerPlayer player, double x, double z) {
@@ -212,7 +233,7 @@ public class RaidSupportProbe {
 			if (clock % MOVE == 0) {
 				tally.near = moves.nextDouble() < build.near();
 			}
-			hold(ally, ((i - 2) % 3 - 1) * 2, (tally.near ? 11 : -13) + (i - 2) / 3 * 1.6);
+			hold(ally, ((i - 2) % 3 - 1) * 2, (tally.near || clock < SETTLE ? 11 : -13) + (i - 2) / 3 * 1.6);
 		}
 		for (ServerPlayer hunter : players.subList(1, players.size())) {
 			Tally tally = tallies.get(hunter);
@@ -225,8 +246,12 @@ public class RaidSupportProbe {
 					hunter.setAbsorptionAmount(0);
 				}
 			} else {
-				tally.healed += Math.max(0, hunter.getHealth() - tally.last);
+				tally.recent[clock % 20] = 0;
+				count(hunter);
 			}
+		}
+		if (clock == SETTLE / 2 && !build.job().isBlank()) {
+			castOnce();
 		}
 		if (clock == SETTLE) {
 			SkillService.resetCooldowns(healer());
@@ -239,6 +264,8 @@ public class RaidSupportProbe {
 			for (int slot = 0; slot < 4 && hurt; slot++) {
 				SkillService.useActive(healer(), slot);
 			}
+			// 스킬을 쓴 순간의 회복은 때리기 전에 센다
+			players.subList(1, players.size()).forEach(this::count);
 			for (ServerPlayer hunter : players.subList(1, players.size())) {
 				if (hits.nextDouble() < 1 / (build.every() * 20)) {
 					hit(hunter, HITS[hits.nextInt(HITS.length)]);
@@ -246,6 +273,17 @@ public class RaidSupportProbe {
 			}
 		}
 		players.subList(1, players.size()).forEach(hunter -> tallies.get(hunter).last = hunter.getHealth());
+	}
+
+	private void count(ServerPlayer hunter) {
+		Tally tally = tallies.get(hunter);
+		double gained = Math.max(0, hunter.getHealth() - tally.last);
+		tally.last = hunter.getHealth();
+		if (clock > SETTLE) {
+			tally.healed += gained;
+			tally.recent[clock % 20] += gained;
+			tally.burst = Math.max(tally.burst, java.util.Arrays.stream(tally.recent).sum());
+		}
 	}
 
 	private void hit(ServerPlayer hunter, float amount) {
@@ -270,9 +308,10 @@ public class RaidSupportProbe {
 		List<Tally> allies = players.subList(2, players.size()).stream().map(tallies::get).toList();
 		double minutes = build.ticks() / 1200.0 * allies.size();
 		Tally self = tallies.get(healer());
-		return String.format(Locale.ROOT, "%s;every=%.0f;taken=%.1f;absorbed=%.1f;healed=%.1f;deaths=%.2f;support=%.1f;selfDeaths=%.2f;stray=%s", build.name(), build.every(),
+		return String.format(Locale.ROOT, "%s;every=%.0f;taken=%.1f;absorbed=%.1f;healed=%.1f;deaths=%.2f;support=%.1f;selfDeaths=%.2f;cast=%.1f;burst=%.1f;stray=%s", build.name(), build.every(),
 				allies.stream().mapToDouble(t -> t.taken).sum() / minutes, allies.stream().mapToDouble(t -> t.absorbed).sum() / minutes,
 				allies.stream().mapToDouble(t -> t.healed).sum() / minutes, allies.stream().mapToInt(t -> t.deaths).sum() / minutes,
-				(support() - supportBefore) / (build.ticks() / 1200.0), self.deaths / (build.ticks() / 1200.0), stray);
+				(support() - supportBefore) / (build.ticks() / 1200.0), self.deaths / (build.ticks() / 1200.0), cast,
+				allies.stream().mapToDouble(t -> t.burst).max().orElse(0), stray);
 	}
 }

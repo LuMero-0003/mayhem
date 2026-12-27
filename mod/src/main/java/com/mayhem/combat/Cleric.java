@@ -30,7 +30,7 @@ import net.minecraft.world.phys.AABB;
  * <ul>
  * <li>{@code mayhem:heal_received}(성직자 2): 받는 모든 회복 × (1 + 값) — mixin/LivingEntityHealMixin</li>
  * <li>{@code mayhem:heal_given}(성직자 2): 내 회복 스킬의 회복량 × (1 + 값) — {@link #heal}</li>
- * <li>{@code mayhem:heal_absorb}(성직자 3): 내가 회복시킨 아군에게 흡수 I(2칸) 30초</li>
+ * <li>{@code mayhem:heal_absorb}(성직자 3): 내가 회복시킨 아군에게 흡수 I(2칸) 30초. 저절로 되는 회복({@link #healPassively})은 주지 않는다</li>
  * <li>{@code mayhem:undead_damage}(퇴마사): 언데드에게 주는 피해 × (1 + 값)</li>
  * <li>{@code mayhem:divine_will}(신성의 의지): 체력이 20% 이하가 되면 1초 무적, 재사용 3분(메모리)</li>
  * <li>{@code mayhem:holy_water}(성수): 내가 던진 물약은 아군을 {@link #HOLY_WATER_HEAL} 회복시키고(물약 1개당 대상마다 1번) 해로운 효과는 걸리지 않는다(alchemy/Alchemy)</li>
@@ -97,13 +97,21 @@ public final class Cleric {
 
 	/** 회복 스킬 공통: 주는 회복량 보너스 + 성직자 3단계 흡수. @return 실제로 회복했는지 */
 	public static boolean heal(ServerPlayer healer, LivingEntity target, float amount) {
-		if (!target.isAlive() || target.getHealth() >= target.getMaxHealth()
-				&& ModAttributes.value(healer, ModAttributes.HEAL_ABSORB) <= 0) {
+		return heal(healer, target, amount, ModAttributes.value(healer, ModAttributes.HEAL_ABSORB) > 0);
+	}
+
+	/** 스킬을 쓰지 않아도 저절로 되풀이되는 회복: 흡수 체력을 주지 않는다(주면 끊임없이 다시 채워진다) */
+	public static boolean healPassively(ServerPlayer healer, LivingEntity target, float amount) {
+		return heal(healer, target, amount, false);
+	}
+
+	private static boolean heal(ServerPlayer healer, LivingEntity target, float amount, boolean shield) {
+		if (!target.isAlive() || target.getHealth() >= target.getMaxHealth() && !shield) {
 			return false;
 		}
 		Support.give(healer, target, () -> {
 			target.heal(amount * (1 + (float) ModAttributes.value(healer, ModAttributes.HEAL_GIVEN)));
-			if (ModAttributes.value(healer, ModAttributes.HEAL_ABSORB) > 0) {
+			if (shield) {
 				target.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 600, 0), healer);
 			}
 		});
@@ -116,7 +124,7 @@ public final class Cleric {
 	public static void aura(ServerPlayer player) {
 		float amount = (float) ModAttributes.value(player, ModAttributes.HEAL_AURA);
 		if (amount > 0 && player.isAlive() && !player.isSpectator()) {
-			allies(player, BELL_RADIUS).forEach(ally -> heal(player, ally, amount));
+			allies(player, BELL_RADIUS).forEach(ally -> healPassively(player, ally, amount));
 		}
 	}
 

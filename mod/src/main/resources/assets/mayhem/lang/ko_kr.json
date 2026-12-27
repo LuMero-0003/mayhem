@@ -1453,6 +1453,7 @@
 	"synergy.mayhem.cleric": "성직자",
 	"synergy.mayhem.cleric.step.0": "받는 회복량 +25%, 주는 회복량 +15%",
 	"synergy.mayhem.cleric.step.1": "내가 회복시킨 아군에게 흡수 체력 2칸",
+	"synergy.mayhem.cleric.step.1.raid": "회복 스킬로 회복시킨 아군에게 흡수 체력 2칸",
 	"synergy.mayhem.hunter": "사냥꾼",
 	"synergy.mayhem.hunter.step.0": "몹 전리품을 한 번 더 굴립니다.",
 	"synergy.mayhem.hunter.step.1": "몹 처치 시 증강 경험치 획득량 +50%",

@@ -531,6 +531,27 @@ public class RaidJobGameTests {
 		helper.succeed();
 	}
 
+	/** 성직자 3단계: 저절로 되는 회복은 보호막을 주지 않고, 직접 쓴 회복 스킬만 준다 */
+	@GameTest
+	public void onlyCastHealsGiveTheClericShield(GameTestHelper helper) {
+		List<ServerPlayer> players = jobRaid(helper, 2);
+		ServerPlayer priest = players.get(1);
+		ServerPlayer friend = players.get(2);
+		RaidTestAccess.take(priest, Mayhem.id("priest"));
+		AugmentService.giveAugment(priest, Mayhem.id("divine_shield"), 1);
+		AugmentService.giveAugment(priest, Mayhem.id("prayer"), 1);
+		check(helper, com.mayhem.augment.ModAttributes.value(priest, com.mayhem.augment.ModAttributes.HEAL_ABSORB) > 0, "cleric 3");
+		friend.snapTo(priest.getX() + 3, priest.getY(), priest.getZ());
+		friend.setHealth(10);
+		com.mayhem.combat.Cleric.aura(priest);
+		check(helper, friend.getHealth() > 10.9F, "healed to " + friend.getHealth());
+		check(helper, friend.getAbsorptionAmount() == 0, "aura shield " + friend.getAbsorptionAmount());
+		com.mayhem.combat.Cleric.heal(priest, friend, 1);
+		check(helper, friend.getAbsorptionAmount() == 4, "cast shield " + friend.getAbsorptionAmount());
+		endRaid(helper);
+		helper.succeed();
+	}
+
 	/** 토벌대는 서로가 고른 직업과 준비 상태를 본다. 보스도 봉인이 풀릴 때까지 본다 */
 	@GameTest
 	public void partySeesTheJobs(GameTestHelper helper) {

@@ -1453,6 +1453,7 @@
 	"synergy.mayhem.cleric": "Cleric",
 	"synergy.mayhem.cleric.step.0": "+25% healing received, +15% healing given.",
 	"synergy.mayhem.cleric.step.1": "Allies you heal gain 2 hearts of absorption.",
+	"synergy.mayhem.cleric.step.1.raid": "Allies healed by your skills gain 2 hearts of absorption.",
 	"synergy.mayhem.hunter": "Hunter",
 	"synergy.mayhem.hunter.step.0": "Mob loot is rolled one more time.",
 	"synergy.mayhem.hunter.step.1": "Augment XP from mob kills +50%",

@@ -293,7 +293,7 @@ public final class RaidSupport {
 		}
 		weakest(owner, BOND_RADIUS).filter(ally -> ally.getHealth() < ally.getMaxHealth()).ifPresent(ally -> {
 			BOND_READY.put(owner.getUUID(), clock + BOND_INTERVAL);
-			Cleric.heal(owner, ally, (float) amount);
+			Cleric.healPassively(owner, ally, (float) amount);
 		});
 	}
 
