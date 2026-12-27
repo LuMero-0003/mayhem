@@ -465,20 +465,10 @@ def arcane(dx, dy, r, a):
     return ink
 
 
-def war(dx, dy, r, a):
-    """전투의 문장: 안팎으로 솟은 창날"""
-    ink = np.maximum(ring_line(r, 0.93, 0.016), ring_line(r, 0.52, 0.010))
-    k = np.abs(((a / (2 * np.pi) * 16) % 1) - 0.5) * 2
-    ink = np.maximum(ink, step(0, 0.08, (1 - k) - (r - 0.54) / 0.34) * (r > 0.54) * step(0, 0.05, k * 0 + (0.88 - r)) * 0.9)
-    k = np.abs(((a / (2 * np.pi) * 8 + 0.5) % 1) - 0.5) * 2
-    return np.maximum(ink, step(0, 0.10, (1 - k) * 0.9 - (0.50 - r) / 0.34) * (r < 0.50))
-
-
 def sigils():
     sigil("fx_sigil_holy", holy)
     sigil("fx_sigil_clock", clock)
     sigil("fx_sigil_arcane", arcane)
-    sigil("fx_sigil_war", war)
 
 
 def rune_band(w=1024, h=64):

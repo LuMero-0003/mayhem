@@ -63,7 +63,7 @@ final class FxHoly {
 	private static void divine(FxScene x) {
 		float fade = x.fade(2, 6);
 		float r = x.r * (0.6F + 0.4F * easeOut(x.time / 4));
-		circle(x, "sigil_holy", GOLD, x.r * 1.45F, 2.6F, fade);
+		light(x, GOLD, x.r * 1.45F, 2.6F, fade);
 		float seen = fade * x.own(0.35F);
 		x.paint("shell", p -> p.tint(GOLD).dome(0, 0.95, 0, r, 1.06F, 2, x.time * 0.03F, 0, 1, 0.40F * seen, 1.1F * seen));
 		x.paint("veil", p -> p.tint(0xFFB52E).dome(0, 0.95, 0, r * 1.02F, 1.06F, 2, -x.time * 0.04F, 0, 1, 0.20F * seen, 0.5F * seen));

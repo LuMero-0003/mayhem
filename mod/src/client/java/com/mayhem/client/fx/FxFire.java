@@ -78,8 +78,9 @@ final class FxFire {
 		float fall = (float) Math.ceil(offset.length() / MoreSkills.METEOR_SPEED);
 		if (x.time < fall) {
 			float k = x.time / fall;
-			x.paint("sigil_war", p -> p.tint(0xFF5A1E).floor(0, 0.07, 0, x.r, x.r * easeOut(x.time / 5), x.time * 0.05F, 0.35F + 0.6F * k));
-			x.shine("halo", p -> p.tint(0xFF6A20).floor(0, 0.06, 0, x.r * 1.2F, x.r * 1.2F, 0, 0.7F * k));
+			// 바위의 그림자가 짙어지며 땅이 달아오른다. 둘레 = 맞는 범위
+			x.embers(0xFF4A10, x.r, x.r * easeOut(x.time / 5), 0.45F + 0.5F * k, 0.4F + 0.6F * k);
+			x.paint("pressure", p -> p.tint(0xFF6A24).ring(x.r * 0.82F, x.r, 0.08F, 4, 0, 0.7F + 0.3F * k));
 			Vec3 at = offset.scale(1 - k).add(0, 0.6, 0);
 			Vec3 back = offset.normalize();
 			x.paint("smoke", p -> p.tint(0x4A3B36).cloud(18, i -> {
