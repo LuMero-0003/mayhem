@@ -1,0 +1,14 @@
+{
+  "tier": "iron",
+  "tags": [
+    "hydromancer"
+  ],
+  "icon": "mayhem:augment_icon/water_pressure",
+  "effects": [
+    {
+      "type": "attribute",
+      "attribute": "mayhem:water_damage",
+      "amount": 0.3
+    }
+  ]
+}

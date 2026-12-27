@@ -1,0 +1,44 @@
+{
+  "levels": [
+    {
+      "count": 2,
+      "effects": [
+        {
+          "type": "attribute",
+          "attribute": "mayhem:water_resist",
+          "amount": 0.5
+        },
+        {
+          "type": "attribute",
+          "attribute": "mayhem:water_damage",
+          "amount": 0.2
+        }
+      ]
+    },
+    {
+      "count": 3,
+      "effects": [
+        {
+          "type": "attribute",
+          "attribute": "mayhem:water_prison_chance",
+          "amount": 0.05
+        }
+      ]
+    },
+    {
+      "count": 4,
+      "effects": [
+        {
+          "type": "attribute",
+          "attribute": "mayhem:prison_bonus",
+          "amount": 0.2
+        },
+        {
+          "type": "attribute",
+          "attribute": "mayhem:prison_duration",
+          "amount": 1
+        }
+      ]
+    }
+  ]
+}

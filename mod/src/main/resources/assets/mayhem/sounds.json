@@ -659,6 +659,351 @@
     ],
     "subtitle": "subtitles.mayhem.skill.earthquake"
   },
+  "skill.rainstorm_1": {
+    "sounds": [
+      {
+        "name": "minecraft:ambient/weather/rain1",
+        "volume": 0.571,
+        "pitch": 0.85,
+        "attenuation_distance": 28
+      }
+    ],
+    "subtitle": "subtitles.mayhem.skill.rainstorm"
+  },
+  "skill.rainstorm_2": {
+    "sounds": [
+      {
+        "name": "minecraft:ambient/weather/thunder1",
+        "volume": 0.2,
+        "pitch": 1.15,
+        "attenuation_distance": 28
+      }
+    ]
+  },
+  "skill.rainstorm_3": {
+    "sounds": [
+      {
+        "name": "minecraft:ambient/weather/rain4",
+        "volume": 0.571,
+        "pitch": 1.0,
+        "attenuation_distance": 28
+      }
+    ]
+  },
+  "skill.rainstorm_4": {
+    "sounds": [
+      {
+        "name": "minecraft:liquid/splash2",
+        "volume": 0.514,
+        "pitch": 1.15,
+        "attenuation_distance": 28
+      }
+    ]
+  },
+  "skill.rainstorm_5": {
+    "sounds": [
+      {
+        "name": "minecraft:ambient/weather/rain7",
+        "volume": 0.571,
+        "pitch": 1.1,
+        "attenuation_distance": 28
+      }
+    ]
+  },
+  "skill.rainstorm_6": {
+    "sounds": [
+      {
+        "name": "minecraft:ambient/weather/rain4",
+        "volume": 0.571,
+        "pitch": 0.85,
+        "attenuation_distance": 28
+      }
+    ]
+  },
+  "skill.rainstorm_7": {
+    "sounds": [
+      {
+        "name": "minecraft:ambient/weather/rain1",
+        "volume": 0.571,
+        "pitch": 0.95,
+        "attenuation_distance": 28
+      }
+    ]
+  },
+  "skill.rainstorm_8": {
+    "sounds": [
+      {
+        "name": "minecraft:ambient/weather/rain7",
+        "volume": 0.571,
+        "pitch": 0.9,
+        "attenuation_distance": 28
+      }
+    ]
+  },
+  "skill.whirlpool_1": {
+    "sounds": [
+      {
+        "name": "minecraft:liquid/heavy_splash",
+        "volume": 0.314,
+        "pitch": 0.6,
+        "attenuation_distance": 28
+      }
+    ],
+    "subtitle": "subtitles.mayhem.skill.whirlpool"
+  },
+  "skill.whirlpool_2": {
+    "sounds": [
+      {
+        "name": "minecraft:item/trident/riptide1",
+        "volume": 0.229,
+        "pitch": 0.6,
+        "attenuation_distance": 28
+      }
+    ]
+  },
+  "skill.whirlpool_3": {
+    "sounds": [
+      {
+        "name": "minecraft:block/bubble_column/whirlpool_inside",
+        "volume": 0.571,
+        "pitch": 0.8,
+        "attenuation_distance": 28
+      }
+    ]
+  },
+  "skill.whirlpool_4": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/dolphin/splash1",
+        "volume": 0.2,
+        "pitch": 0.75,
+        "attenuation_distance": 28
+      }
+    ]
+  },
+  "skill.whirlpool_5": {
+    "sounds": [
+      {
+        "name": "minecraft:block/bubble_column/whirlpool_inside",
+        "volume": 0.571,
+        "pitch": 0.7,
+        "attenuation_distance": 28
+      }
+    ]
+  },
+  "skill.whirlpool_6": {
+    "sounds": [
+      {
+        "name": "minecraft:block/bubble_column/upwards_inside",
+        "volume": 0.514,
+        "pitch": 0.7,
+        "attenuation_distance": 28
+      }
+    ]
+  },
+  "skill.whirlpool_7": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/dolphin/splash2",
+        "volume": 0.229,
+        "pitch": 0.8,
+        "attenuation_distance": 28
+      }
+    ]
+  },
+  "skill.whirlpool_8": {
+    "sounds": [
+      {
+        "name": "minecraft:block/bubble_column/whirlpool_inside",
+        "volume": 0.571,
+        "pitch": 0.85,
+        "attenuation_distance": 28
+      }
+    ]
+  },
+  "skill.whirlpool_9": {
+    "sounds": [
+      {
+        "name": "minecraft:ambient/underwater/exit1",
+        "volume": 0.343,
+        "pitch": 0.9,
+        "attenuation_distance": 28
+      }
+    ]
+  },
+  "skill.water_bomb_1": {
+    "sounds": [
+      {
+        "name": "minecraft:liquid/heavy_splash",
+        "volume": 0.4,
+        "pitch": 1.15,
+        "attenuation_distance": 28
+      }
+    ],
+    "subtitle": "subtitles.mayhem.skill.water_bomb"
+  },
+  "skill.water_bomb_2": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/breeze/wind_burst1",
+        "volume": 0.257,
+        "pitch": 0.75,
+        "attenuation_distance": 28
+      }
+    ]
+  },
+  "skill.water_bomb_3": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/dolphin/splash1",
+        "volume": 0.4,
+        "pitch": 0.9,
+        "attenuation_distance": 28
+      }
+    ]
+  },
+  "skill.water_bomb_4": {
+    "sounds": [
+      {
+        "name": "minecraft:random/splash",
+        "volume": 0.114,
+        "pitch": 1.0,
+        "attenuation_distance": 28
+      }
+    ]
+  },
+  "skill.water_bomb_throw_1": {
+    "sounds": [
+      {
+        "name": "minecraft:item/bucket/empty1",
+        "volume": 0.514,
+        "pitch": 1.35,
+        "attenuation_distance": 28
+      }
+    ],
+    "subtitle": "subtitles.mayhem.skill.water_bomb_throw"
+  },
+  "skill.water_bomb_throw_2": {
+    "sounds": [
+      {
+        "name": "minecraft:item/trident/throw1",
+        "volume": 0.171,
+        "pitch": 0.8,
+        "attenuation_distance": 28
+      }
+    ]
+  },
+  "skill.water_jet_1": {
+    "sounds": [
+      {
+        "name": "minecraft:item/trident/riptide3",
+        "volume": 0.257,
+        "pitch": 1.25,
+        "attenuation_distance": 28
+      }
+    ],
+    "subtitle": "subtitles.mayhem.skill.water_jet"
+  },
+  "skill.water_jet_2": {
+    "sounds": [
+      {
+        "name": "minecraft:item/bucket/empty2",
+        "volume": 0.571,
+        "pitch": 1.1,
+        "attenuation_distance": 28
+      }
+    ]
+  },
+  "skill.water_jet_3": {
+    "sounds": [
+      {
+        "name": "minecraft:ambient/weather/rain7",
+        "volume": 0.571,
+        "pitch": 1.6,
+        "attenuation_distance": 28
+      }
+    ]
+  },
+  "skill.water_jet_4": {
+    "sounds": [
+      {
+        "name": "minecraft:liquid/splash2",
+        "volume": 0.571,
+        "pitch": 1.3,
+        "attenuation_distance": 28
+      }
+    ]
+  },
+  "skill.water_jet_5": {
+    "sounds": [
+      {
+        "name": "minecraft:block/bubble_column/upwards_inside",
+        "volume": 0.457,
+        "pitch": 1.5,
+        "attenuation_distance": 28
+      }
+    ]
+  },
+  "skill.water_jet_6": {
+    "sounds": [
+      {
+        "name": "minecraft:block/bubble_column/upwards_inside",
+        "volume": 0.457,
+        "pitch": 1.4,
+        "attenuation_distance": 28
+      }
+    ]
+  },
+  "skill.water_jet_7": {
+    "sounds": [
+      {
+        "name": "minecraft:block/bubble_column/upwards_inside",
+        "volume": 0.457,
+        "pitch": 1.55,
+        "attenuation_distance": 28
+      }
+    ]
+  },
+  "skill.water_jet_8": {
+    "sounds": [
+      {
+        "name": "minecraft:ambient/weather/rain4",
+        "volume": 0.571,
+        "pitch": 1.6,
+        "attenuation_distance": 28
+      }
+    ]
+  },
+  "skill.water_jet_9": {
+    "sounds": [
+      {
+        "name": "minecraft:block/bubble_column/upwards_inside",
+        "volume": 0.457,
+        "pitch": 1.45,
+        "attenuation_distance": 28
+      }
+    ]
+  },
+  "skill.water_jet_10": {
+    "sounds": [
+      {
+        "name": "minecraft:ambient/underwater/exit1",
+        "volume": 0.2,
+        "pitch": 1.4,
+        "attenuation_distance": 28
+      }
+    ]
+  },
+  "skill.water_jet_hit_1": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/dolphin/splash2",
+        "volume": 0.229,
+        "pitch": 1.2,
+        "attenuation_distance": 28
+      }
+    ]
+  },
   "skill.tidal_wave": {
     "sounds": [
       {

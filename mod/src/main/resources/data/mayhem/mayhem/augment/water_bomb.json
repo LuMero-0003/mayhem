@@ -1,0 +1,15 @@
+{
+  "tier": "iron",
+  "tags": [
+    "hydromancer",
+    "engineer"
+  ],
+  "icon": "mayhem:augment_icon/water_bomb",
+  "effects": [
+    {
+      "type": "active",
+      "skill": "water_bomb",
+      "cooldown": 200
+    }
+  ]
+}

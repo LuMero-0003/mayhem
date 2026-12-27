@@ -279,6 +279,15 @@ public final class ModAttributes {
 	// 천둥·성직자·음악가
 	public static final Holder<Attribute> LIGHTNING_ROD = server("lightning_rod", 60);
 	public static final Holder<Attribute> CHAIN_LIGHTNING = server("chain_lightning", 2);
+	/** 하이드로맨서(combat/Hydromancer): 받는·주는 물 피해, 물 피해 흡혈, 공격이 물 감옥을 걸 확률, 걸린 적에게 주는 피해, 내 물 감옥 +초·+단계 */
+	public static final Holder<Attribute> WATER_RESIST = server("water_resist", 1);
+	public static final Holder<Attribute> WATER_DAMAGE = server("water_damage", 10);
+	public static final Holder<Attribute> WATER_LIFESTEAL = server("water_lifesteal", 1);
+	public static final Holder<Attribute> WATER_PRISON_CHANCE = server("water_prison_chance", 1);
+	public static final Holder<Attribute> PRISON_BONUS = server("prison_bonus", 10);
+	public static final Holder<Attribute> PRISON_DURATION = server("prison_duration", 30);
+	public static final Holder<Attribute> PRISON_LEVEL = server("prison_level", 2);
+
 	/** 2026-12-20 천둥 보강: 전도체(물·비 속 대상 번개 피해 +배율), 감전(번개 맞은 대상 받는 피해 +배율 3초),
 	 * 천둥 화살(화살 적중 시 낙뢰 확률), 천둥 5단계(번개 맞은 대상 구속 II 초) */
 	public static final Holder<Attribute> CONDUCTOR = server("conductor", 5);

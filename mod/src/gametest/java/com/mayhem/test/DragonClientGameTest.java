@@ -193,13 +193,15 @@ public class DragonClientGameTest implements FabricClientGameTest {
 				ids.add(com.mayhem.raid.boss.DragonSounds.event(name, i));
 			}
 		}
+		// 물 스킬도 바닐라 음원을 겹친다
+		ids.addAll(com.mayhem.combat.Hydromancer.soundIds());
 		for (var id : ids) {
 			var event = minecraft.getSoundManager().getSoundEvent(id);
 			if (event == null || event.getWeight() != files.get(id.getPath())) {
 				missing.add(id + " " + (event == null ? "none" : event.getWeight() + "/" + files.get(id.getPath())));
 			}
 		}
-		require(missing.isEmpty(), "dragon sounds, " + missing);
+		require(missing.isEmpty(), "layered sounds, " + missing);
 	}
 
 	/** 이름이 있는 보스 기술은 모두 아이콘이 있어야 한다: 스킬 칸에 없는 것(용의 숨결)도 킬로그와 결과 화면에 나온다 */

@@ -1,6 +1,7 @@
 package com.mayhem.combat;
 
 import com.mayhem.Mayhem;
+import com.mayhem.augment.ModAttributes;
 import com.mayhem.fx.SkillFx;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -43,6 +44,11 @@ public final class WaterPrison {
 
 	/** 물 감옥 amplifier(0 = I)단계를 ticks 동안. */
 	public static boolean apply(LivingEntity target, int ticks, int amplifier, @Nullable ServerPlayer owner) {
+		boolean trapped = active(target);
+		if (owner != null) {
+			ticks += (int) Math.round(ModAttributes.value(owner, ModAttributes.PRISON_DURATION) * 20);
+			amplifier += (int) Math.round(ModAttributes.value(owner, ModAttributes.PRISON_LEVEL));
+		}
 		if (owner != null && !Targets.canHit(owner, target)
 				|| !target.addEffect(new MobEffectInstance(EFFECT, ticks, Math.clamp(amplifier, 0, MAX_LEVEL - 1)), owner)) {
 			return false;
@@ -51,6 +57,11 @@ public final class WaterPrison {
 			// 이 효과로 익사하면 건 플레이어의 처치
 			OWNER.put(target, owner);
 			target.setLastHurtByPlayer(owner, ticks + 20);
+			Hydromancer.slow(owner, target, ticks);
+		}
+		if (trapped) {
+			// 이어서 거는 동안 물소리를 되풀이하지 않는다
+			return true;
 		}
 		target.level().playSound(null, target.getX(), target.getEyeY(), target.getZ(), SoundEvents.PLAYER_SPLASH, SoundSource.PLAYERS,
 				0.7F, 1.2F);

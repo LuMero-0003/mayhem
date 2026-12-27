@@ -104,12 +104,12 @@ public class RaidGameTests {
 
 	/** 배틀로얄 풀 321개 중 야생 요소·전제가 있거나 보스전에서 쓸모없는 106개를 뺀 215개 */
 	@GameTest
-	public void raidPoolHas215Augments(GameTestHelper helper) {
+	public void raidPoolHas222Augments(GameTestHelper helper) {
 		List<AugmentDefinition> br = AugmentRegistry.lookup(helper.getLevel().getServer()).listElements()
 				.filter(h -> h.key().identifier().getNamespace().equals("mayhem") && !h.key().identifier().equals(AugmentService.NO_AUGMENT))
 				.map(h -> h.value()).filter(d -> d.mode().allows(true)).toList();
 		long raid = br.stream().filter(AugmentDefinition::bossRaid).count();
-		check(helper, br.size() == 321 && raid == 215, "battle royale " + br.size() + ", raid " + raid);
+		check(helper, br.size() == 328 && raid == 222, "battle royale " + br.size() + ", raid " + raid);
 		helper.succeed();
 	}
 

@@ -51,6 +51,8 @@ public final class VisualCueManager {
 			Map.entry("sandevistan", new CueSpec("skill/sandevistan", 8, true, Priority.BUFF)),
 			Map.entry("sandevistan_start", new CueSpec("skill/sandevistan_start", 10, false, Priority.IMPACT)),
 			Map.entry("sandevistan_end", new CueSpec("skill/sandevistan_end", 10, false, Priority.IMPACT)),
+			// 물 스킬 시전: 물 감옥과 같은 물빛 막을 잠깐
+			Map.entry("water_cast", new CueSpec("skill/water_prison", 8, true, Priority.BUFF)),
 			Map.entry(WATER_PRISON, new CueSpec("skill/water_prison", 8, true, Priority.BUFF)),
 			Map.entry(STUNNED, new CueSpec("skill/stunned", 8, true, Priority.STUN)),
 			Map.entry("ink", new CueSpec("skill/ink", 16, false, Priority.IMPACT)));

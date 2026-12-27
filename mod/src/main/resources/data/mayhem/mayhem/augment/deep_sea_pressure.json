@@ -1,0 +1,14 @@
+{
+  "tier": "diamond",
+  "tags": [
+    "hydromancer"
+  ],
+  "icon": "mayhem:augment_icon/deep_sea_pressure",
+  "effects": [
+    {
+      "type": "attribute",
+      "attribute": "mayhem:prison_level",
+      "amount": 1
+    }
+  ]
+}

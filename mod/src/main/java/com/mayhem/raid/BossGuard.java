@@ -5,7 +5,6 @@ import com.mayhem.combat.AugmentDamage;
 import com.mayhem.combat.Bleed;
 import com.mayhem.combat.DamageCredit;
 import com.mayhem.combat.Frost;
-import com.mayhem.combat.KeraunosBolt;
 import com.mayhem.combat.TimedModifiers;
 import com.mayhem.combat.WaterPrison;
 import com.mayhem.mixin.LivingEntityHurtAccessor;
@@ -37,7 +36,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
-import net.minecraft.world.entity.projectile.arrow.ThrownTrident;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
@@ -193,12 +191,7 @@ public final class BossGuard {
 		if (def == null) {
 			return 1;
 		}
-		return Frost.cold(source) ? def.weakness().cold() : water(source) ? def.weakness().water() : 1;
-	}
-
-	/** 익사(물 감옥)와 던진 삼지창 */
-	private static boolean water(DamageSource source) {
-		return source.is(DamageTypes.DROWN) || source.getDirectEntity() instanceof ThrownTrident && !(source.getDirectEntity() instanceof KeraunosBolt);
+		return Frost.cold(source) ? def.weakness().cold() : com.mayhem.combat.Hydromancer.water(source) ? def.weakness().water() : 1;
 	}
 
 	/** 보스 공격 피해에서 방어력을 무시하는 비율. 방어력을 많이 쌓은 탱커가 사실상 죽지 않던 문제(2026-12-26). 보호 인챈트·저항·피해 감소는 그대로 듣는다 */

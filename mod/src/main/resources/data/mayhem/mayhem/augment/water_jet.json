@@ -1,0 +1,14 @@
+{
+  "tier": "gold",
+  "tags": [
+    "hydromancer"
+  ],
+  "icon": "mayhem:augment_icon/water_jet",
+  "effects": [
+    {
+      "type": "active",
+      "skill": "water_jet",
+      "cooldown": 400
+    }
+  ]
+}

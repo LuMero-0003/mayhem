@@ -141,6 +141,7 @@ public final class DamageHooks {
 		}
 		amount *= Storm.shockScale(target);
 		amount = Frost.modify(target, source, amount);
+		amount = Hydromancer.modify(target, source, amount);
 		amount = Cleric.modify(target, source, amount);
 		amount = Hunter.modify(target, source, amount);
 		amount = com.mayhem.engineer.Engineer.modify(target, source, amount);

@@ -1,0 +1,14 @@
+{
+  "tier": "gold",
+  "tags": [
+    "hydromancer"
+  ],
+  "icon": "mayhem:augment_icon/whirlpool",
+  "effects": [
+    {
+      "type": "active",
+      "skill": "whirlpool",
+      "cooldown": 500
+    }
+  ]
+}

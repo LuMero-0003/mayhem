@@ -124,6 +124,7 @@ public class Mayhem implements ModInitializer {
 		com.mayhem.skill.SkillService.register();
 		com.mayhem.combat.TimedModifiers.register();
 		com.mayhem.combat.Frost.register();
+		com.mayhem.combat.Hydromancer.register();
 		com.mayhem.combat.Cleric.register();
 		com.mayhem.combat.Hunter.register();
 		com.mayhem.engineer.Engineer.register();

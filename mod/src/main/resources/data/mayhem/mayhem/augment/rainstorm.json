@@ -1,0 +1,15 @@
+{
+  "tier": "diamond",
+  "tags": [
+    "hydromancer",
+    "thunder"
+  ],
+  "icon": "mayhem:augment_icon/rainstorm",
+  "effects": [
+    {
+      "type": "active",
+      "skill": "rainstorm",
+      "cooldown": 600
+    }
+  ]
+}

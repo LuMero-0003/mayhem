@@ -65,6 +65,8 @@ public class SkillFxRenderer extends EntityRenderer<SkillFx, SkillFxRenderer.Sta
 		Vec3 look = new Vec3(0, 0, 1);
 		/** 내 화면 1인칭에서 내 브레스: 시야를 덜 가리게 흐리게·조금 앞에서 시작. */
 		boolean ownView;
+		/** 물대포: 눈에서 물줄기가 멈추는 곳까지 */
+		float reach;
 		/** 따라가는 대상의 키(머리 위 아이콘 높이). */
 		float ownerHeight;
 		/** 따라가는 대상의 머리 중심(렌더 위치 기준, 물 감옥). */
@@ -118,6 +120,10 @@ public class SkillFxRenderer extends EntityRenderer<SkillFx, SkillFxRenderer.Sta
 				state.head = state.head.add(front);
 			}
 			state.mouth = eye.add(look.scale(0.5)).add(0, -0.2, 0).subtract(state.x, state.y, state.z);
+			if ("water_jet".equals(state.kind)) {
+				state.reach = (float) owner.level().clip(new net.minecraft.world.level.ClipContext(eye, eye.add(look.scale(state.radius)),
+						net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, owner)).getLocation().distanceTo(eye);
+			}
 			Minecraft minecraft = Minecraft.getInstance();
 			state.ownView = owner == minecraft.getCameraEntity() && minecraft.options.getCameraType().isFirstPerson();
 		}
@@ -128,7 +134,7 @@ public class SkillFxRenderer extends EntityRenderer<SkillFx, SkillFxRenderer.Sta
 	protected AABB getBoundingBoxForCulling(SkillFx entity, float partialTick) {
 		// 던진 바위는 보스 머리 위에서 온다
 		float r = entity.kind().startsWith(DragonFx.PREFIX) ? entity.radius() + 20F : SkillFx.anchored(entity.kind()) ? 40F : entity.radius() + 1.5F;
-		return entity.getBoundingBox().inflate(r, Math.max(2F, r), r);
+		return entity.getBoundingBox().inflate(r, Math.max("rainstorm".equals(entity.kind()) ? SkillFxWater.SKY + 4 : 2F, r), r);
 	}
 
 	@Override
@@ -177,6 +183,7 @@ public class SkillFxRenderer extends EntityRenderer<SkillFx, SkillFxRenderer.Sta
 					state.lifetime, new Vec3(state.x, state.y, state.z));
 			case DragonFx.CLAW, DragonFx.TAIL, DragonFx.BREATH, DragonFx.GUST, DragonFx.RUSH, DragonFx.IMPACT, DragonFx.SHATTER, DragonFx.STORM, DragonFx.LANE ->
 					SkillFxDragon.submit(state, poseStack, collector, camera);
+			case "rainstorm", "whirlpool", "water_orb", "water_burst", "water_jet" -> SkillFxWater.submit(state, poseStack, collector, camera);
 			case "boss_phase", "boss_phase_void", "pillar_break" -> SkillFxRaid.submit(state, poseStack, collector, camera);
 			case "seal_break" -> com.mayhem.client.raid.SealChains.submit(poseStack, collector, state.ageInTicks,
 					state.time - com.mayhem.raid.RaidCutscenes.CHAINS_BREAK, state.lightCoords);

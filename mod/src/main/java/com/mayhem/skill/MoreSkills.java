@@ -427,15 +427,20 @@ public final class MoreSkills {
 			int best = targets.stream().mapToInt(com.mayhem.combat.Targets::rank).min().orElse(0);
 			List<LivingEntity> top = targets.stream().filter(e -> com.mayhem.combat.Targets.rank(e) == best).toList();
 			LivingEntity target = top.get(player.getRandom().nextInt(top.size()));
-			LightningBolt bolt = EntityTypes.LIGHTNING_BOLT.create(player.level(), EntitySpawnReason.TRIGGERED);
-			if (bolt != null) {
-				bolt.snapTo(target.getX(), target.getY(), target.getZ());
-				bolt.setCause(player);
-				STORM_BOLTS.add(bolt);
-				player.level().addFreshEntity(bolt);
-			}
+			stormBolt(player, target.position());
 			return false;
 		});
+	}
+
+	/** 시전자와 그 동물을 맞히지 않는 낙뢰 */
+	public static void stormBolt(ServerPlayer player, Vec3 at) {
+		LightningBolt bolt = EntityTypes.LIGHTNING_BOLT.create(player.level(), EntitySpawnReason.TRIGGERED);
+		if (bolt != null) {
+			bolt.snapTo(at.x, at.y, at.z);
+			bolt.setCause(player);
+			STORM_BOLTS.add(bolt);
+			player.level().addFreshEntity(bolt);
+		}
 	}
 
 	/** 먹구름: 시전자 위 5~6칸에 낙뢰 범위(STORM_RADIUS)만큼 퍼진 연기 + 가끔 전기. 지속 시간 동안 4 tick마다. */
@@ -456,7 +461,7 @@ public final class MoreSkills {
 		}
 	}
 
-	/** EntityThunderMixin(Swordsman.immuneToLightning): 폭풍 소환 낙뢰는 시전자와 그 동물을 맞히지 않는다 */
+	/** EntityThunderMixin(Swordsman.immuneToLightning): 폭풍 소환·폭풍우 낙뢰는 시전자와 그 동물을 맞히지 않는다 */
 	public static boolean ownStormBolt(net.minecraft.world.entity.Entity entity, LightningBolt bolt) {
 		ServerPlayer cause = bolt.getCause();
 		return cause != null && STORM_BOLTS.contains(bolt)

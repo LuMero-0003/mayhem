@@ -1,7 +1,8 @@
 {
   "tier": "gold",
   "tags": [
-    "sailor"
+    "sailor",
+    "hydromancer"
   ],
   "icon": "mayhem:augment_icon/tidal_wave",
   "effects": [

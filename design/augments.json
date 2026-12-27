@@ -980,6 +980,28 @@
         }
       ],
       "note": "맨손 = 주 손이 비었을 때(보조 손 무관). 6단계 무적 시간 무시는 배틀로얄 플레이어 대상이면 절반(0.25초). 원시인과 히든 조합 후보. 수치 임시. 8단계 추가 타격은 쌍검(DualBlades)처럼 0.2초 뒤 보조 손 휘두르기 + 피해. 6단계 무적 시간 무시와 겹쳐 피해가 커지니 수치 확인."
+    },
+    {
+      "id": "hydromancer",
+      "name": "하이드로맨서",
+      "levels": [
+        {
+          "count": 2,
+          "battleRoyale": false,
+          "effect": "받는 물 피해 -50%, 가하는 물 피해 +20%"
+        },
+        {
+          "count": 3,
+          "battleRoyale": false,
+          "effect": "내 모든 공격이 5% 확률로 1초 동안 물 감옥 I 상태를 부여합니다."
+        },
+        {
+          "count": 4,
+          "battleRoyale": false,
+          "effect": "물 감옥에 걸린 적에게 주는 피해 +20%, 내가 거는 물 감옥 지속시간 +1초"
+        }
+      ],
+      "note": "물 피해 = 익사(물 감옥 포함), 물 스킬, 던진 삼지창"
     }
   ],
   "augments": [
@@ -3694,7 +3716,8 @@
       "name": "해일",
       "tier": "gold",
       "synergies": [
-        "sailor"
+        "sailor",
+        "hydromancer"
       ],
       "battleRoyale": false,
       "description": "[액티브] 앞쪽으로 물결을 일으켜 적을 밀쳐내고 5의 피해와 3초 동안 구속 II를 겁니다. (쿨다운 25초)",
@@ -4731,7 +4754,8 @@
       "description": "항해사 삼지창이 트리아이나로 진화합니다.\n\n던진 삼지창 투사체에 화살 특수 효과 (튕기는 화살, 유도 화살 등)이 적용됩니다.\n던진 삼지창이 대상을 3초 동안 물 감옥 상태로 만듭니다.",
       "synergies": [
         "sailor",
-        "olympus"
+        "olympus",
+        "hydromancer"
       ],
       "battleRoyale": false,
       "battleRoyaleExtra": "",
@@ -5201,7 +5225,7 @@
         "survivor"
       ],
       "battleRoyale": false,
-      "description": "내가 받는 회복의 40%만큼 12칸 안에서 체력이 가장 낮은 아군도 회복합니다.",
+      "description": "내가 받는 회복의 40%만큼 12칸 안에서 체력이 가장 낮은 아군도 회복합니다. (아군마다 1초에 한 번)",
       "battleRoyaleExtra": "",
       "bossRaidOnly": true
     },
@@ -5256,6 +5280,86 @@
       "description": "[액티브] 16칸 안의 아군이 6초 동안 이동 속도 +20% (쿨다운 25초)",
       "battleRoyaleExtra": "",
       "bossRaidOnly": true
+    },
+    {
+      "id": "rainstorm",
+      "name": "폭풍우",
+      "tier": "diamond",
+      "description": "[액티브] 시전하면 영역 지정을 시작하고(최대 24블록), 좌클릭하면 지정한 위치(반경 5블록)에 3초 동안 폭우와 낙뢰를 내립니다. 폭우는 0.25초마다 1의 물 피해를 입히고 물 감옥 I 상태를 부여합니다. 낙뢰는 범위 안의 적에게 처음 1회, 이후 1초마다 총 4회 칩니다. (쿨다운 30초)",
+      "synergies": [
+        "hydromancer",
+        "thunder"
+      ],
+      "battleRoyale": false,
+      "battleRoyaleExtra": ""
+    },
+    {
+      "id": "water_bomb",
+      "name": "물폭탄",
+      "tier": "iron",
+      "description": "[액티브] 물 폭탄을 던져 터진 곳 3블록 안의 적에게 8의 물 피해를 입히고 2초 동안 물 감옥 I 상태를 부여합니다. (쿨다운 10초)",
+      "synergies": [
+        "hydromancer",
+        "engineer"
+      ],
+      "battleRoyale": false,
+      "battleRoyaleExtra": ""
+    },
+    {
+      "id": "water_pressure",
+      "name": "수압",
+      "tier": "iron",
+      "description": "가하는 물 피해 +30%\n(물 피해: 익사, 물 스킬, 던진 삼지창)",
+      "synergies": [
+        "hydromancer"
+      ],
+      "battleRoyale": false,
+      "battleRoyaleExtra": ""
+    },
+    {
+      "id": "spring_of_life",
+      "name": "생명의 샘",
+      "tier": "gold",
+      "description": "입힌 물 피해의 20%만큼 체력을 회복합니다.\n(물 피해: 익사, 물 스킬, 던진 삼지창)",
+      "synergies": [
+        "hydromancer"
+      ],
+      "battleRoyale": false,
+      "battleRoyaleExtra": "",
+      "note": "보스전에서는 8%"
+    },
+    {
+      "id": "whirlpool",
+      "name": "소용돌이",
+      "tier": "gold",
+      "description": "[액티브] 시전하면 영역 지정을 시작하고(최대 24블록), 좌클릭하면 지정한 위치(반경 5블록)에 3초 동안 소용돌이를 일으켜 적을 가운데로 끌어당기고 0.5초마다 2의 물 피해를 입힙니다. (쿨다운 25초)",
+      "synergies": [
+        "hydromancer"
+      ],
+      "battleRoyale": false,
+      "battleRoyaleExtra": ""
+    },
+    {
+      "id": "water_jet",
+      "name": "물대포",
+      "tier": "gold",
+      "description": "[액티브] 2초 동안 바라보는 방향으로 12블록까지 물줄기를 뿜어 0.25초마다 1.5의 물 피해를 입히고 적을 밀어냅니다. (쿨다운 20초)",
+      "synergies": [
+        "hydromancer"
+      ],
+      "battleRoyale": false,
+      "battleRoyaleExtra": ""
+    },
+    {
+      "id": "deep_sea_pressure",
+      "name": "심해의 압력",
+      "tier": "diamond",
+      "description": "내가 거는 물 감옥이 한 단계 강해지고, 걸린 적은 그동안 구속 II에 걸립니다.",
+      "synergies": [
+        "hydromancer"
+      ],
+      "battleRoyale": false,
+      "battleRoyaleExtra": ""
     }
   ],
   "log": [
@@ -25438,11 +25542,195 @@
         }
       },
       "applied": true
+    },
+    {
+      "seq": 953,
+      "time": "2026-12-27T20:59:02",
+      "action": "add",
+      "kind": "synergy",
+      "id": "hydromancer",
+      "name": "하이드로맨서",
+      "data": {
+        "id": "hydromancer",
+        "name": "하이드로맨서",
+        "levels": [
+          {
+            "count": 2,
+            "battleRoyale": false,
+            "effect": "ㅁ"
+          }
+        ],
+        "note": ""
+      },
+      "applied": true
+    },
+    {
+      "seq": 954,
+      "time": "2026-12-27T20:59:12",
+      "action": "edit",
+      "kind": "augment",
+      "id": "tidal_wave",
+      "name": "해일",
+      "changes": {
+        "synergies": {
+          "before": [
+            "sailor"
+          ],
+          "after": [
+            "sailor",
+            "hydromancer"
+          ]
+        }
+      },
+      "applied": true
+    },
+    {
+      "seq": 955,
+      "time": "2026-12-27T20:59:19",
+      "action": "edit",
+      "kind": "augment",
+      "id": "poseidon",
+      "name": "포세이돈",
+      "changes": {
+        "synergies": {
+          "before": [
+            "sailor",
+            "olympus"
+          ],
+          "after": [
+            "sailor",
+            "olympus",
+            "hydromancer"
+          ]
+        }
+      },
+      "applied": true
+    },
+    {
+      "seq": 956,
+      "time": "2026-12-27T21:01:37",
+      "action": "add",
+      "kind": "augment",
+      "id": "rainstorm",
+      "name": "폭풍우",
+      "data": {
+        "id": "rainstorm",
+        "name": "폭풍우",
+        "tier": "diamond",
+        "description": "지정한 위치에 3초 동안 폭우와 낙뢰를 내립니다. 폭우는 0.25초마다 1의 피해를 입히고, 물 감옥 I 상태를 부여합니다. 낙뢰는 범위 내 적에게 최초 1회, 이후 1초마다 총 4회 칩니다. 쿨다운 30초",
+        "synergies": [
+          "hydromancer",
+          "thunder"
+        ],
+        "battleRoyale": false,
+        "battleRoyaleExtra": ""
+      },
+      "applied": true
+    },
+    {
+      "seq": 957,
+      "time": "2026-12-27T21:02:24",
+      "action": "add",
+      "kind": "augment",
+      "id": "water_bomb",
+      "name": "물폭탄",
+      "data": {
+        "id": "water_bomb",
+        "name": "물폭탄",
+        "tier": "iron",
+        "description": "[액티브] 물 폭탄을 던져 8의 피해를 입히고 2초 동안 물 감옥 I 상태를 부여합니다. 쿨다운 10초",
+        "synergies": [
+          "hydromancer",
+          "engineer"
+        ],
+        "battleRoyale": false,
+        "battleRoyaleExtra": ""
+      },
+      "applied": true
+    },
+    {
+      "seq": 958,
+      "time": "2026-12-27T21:02:49",
+      "action": "edit",
+      "kind": "augment",
+      "id": "rainstorm",
+      "name": "폭풍우",
+      "changes": {
+        "description": {
+          "before": "지정한 위치에 3초 동안 폭우와 낙뢰를 내립니다. 폭우는 0.25초마다 1의 피해를 입히고, 물 감옥 I 상태를 부여합니다. 낙뢰는 범위 내 적에게 최초 1회, 이후 1초마다 총 4회 칩니다. 쿨다운 30초",
+          "after": "[액티브] 지정한 위치에 3초 동안 폭우와 낙뢰를 내립니다. 폭우는 0.25초마다 1의 피해를 입히고, 물 감옥 I 상태를 부여합니다. 낙뢰는 범위 내 적에게 최초 1회, 이후 1초마다 총 4회 칩니다. 쿨다운 30초"
+        }
+      },
+      "applied": true
+    },
+    {
+      "seq": 959,
+      "time": "2026-12-27T21:03:23",
+      "action": "edit",
+      "kind": "synergy",
+      "id": "hydromancer",
+      "name": "하이드로맨서",
+      "changes": {
+        "levels": {
+          "before": [
+            {
+              "count": 2,
+              "battleRoyale": false,
+              "effect": "ㅁ"
+            }
+          ],
+          "after": [
+            {
+              "count": 2,
+              "battleRoyale": false,
+              "effect": "받는 물 피해 -50%, 가하는 물 피해 +20%"
+            }
+          ]
+        }
+      },
+      "applied": true
+    },
+    {
+      "seq": 960,
+      "time": "2026-12-27T21:05:55",
+      "action": "edit",
+      "kind": "synergy",
+      "id": "hydromancer",
+      "name": "하이드로맨서",
+      "changes": {
+        "levels": {
+          "before": [
+            {
+              "count": 2,
+              "battleRoyale": false,
+              "effect": "받는 물 피해 -50%, 가하는 물 피해 +20%"
+            }
+          ],
+          "after": [
+            {
+              "count": 2,
+              "battleRoyale": false,
+              "effect": "받는 물 피해 -50%, 가하는 물 피해 +20%"
+            },
+            {
+              "count": 3,
+              "battleRoyale": false,
+              "effect": "내 모든 공격이 1초의 물 감옥 I를 부여할 확률 5%"
+            },
+            {
+              "count": 4,
+              "battleRoyale": false,
+              "effect": "."
+            }
+          ]
+        }
+      },
+      "applied": true
     }
   ],
   "memo": {
-    "text": "바이킹: \n- 보조손 도끼가 같이 휘둘러졌으면 좋겠어 지금 보조 손에 도끼를 들면 대미지는 같이 들어가긴 하는데 손이 안움직여. \n- 보조 손 도끼를 던질 때 메인 손도 도끼면 한 번에 같이 던지는게 아니라 보조 손은 0.2초 뒤에 던져서 연달아 던지는 느낌이 나게 해줘. \n- 부메랑 도끼가 아니어도 보조 손에서 던졌던 도끼면 보조 손으로 들어오게 해줘.\n\n- 부메랑 도끼: 박힐 때 소리, 돌아오는 소리 나게 해줘. 바로 돌아오면서 소리는 안나서 밋밋해.\n\n- 도끼 투척&부메랑 도끼: 키 큰 잔디에도 막히는거 같아. 통과되는 블록 중 통과되지 않고있는 것들 찾아서 다 통과되게 해줘.",
-    "updated": "2026-12-21T21:00:11",
-    "checkedText": "바이킹: \n- 보조손 도끼가 같이 휘둘러졌으면 좋겠어 지금 보조 손에 도끼를 들면 대미지는 같이 들어가긴 하는데 손이 안움직여. \n- 보조 손 도끼를 던질 때 메인 손도 도끼면 한 번에 같이 던지는게 아니라 보조 손은 0.2초 뒤에 던져서 연달아 던지는 느낌이 나게 해줘. \n- 부메랑 도끼가 아니어도 보조 손에서 던졌던 도끼면 보조 손으로 들어오게 해줘.\n\n- 부메랑 도끼: 박힐 때 소리, 돌아오는 소리 나게 해줘. 바로 돌아오면서 소리는 안나서 밋밋해.\n\n- 도끼 투척&부메랑 도끼: 키 큰 잔디에도 막히는거 같아. 통과되는 블록 중 통과되지 않고있는 것들 찾아서 다 통과되게 해줘."
+    "text": "",
+    "updated": "2026-12-21T21:27:54",
+    "checkedText": ""
   }
 }

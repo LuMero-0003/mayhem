@@ -1,0 +1,14 @@
+{
+  "tier": "gold",
+  "tags": [
+    "hydromancer"
+  ],
+  "icon": "mayhem:augment_icon/spring_of_life",
+  "effects": [
+    {
+      "type": "attribute",
+      "attribute": "mayhem:water_lifesteal",
+      "amount": 0.2
+    }
+  ]
+}
