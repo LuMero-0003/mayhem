@@ -166,6 +166,7 @@ public class MayhemClient implements ClientModInitializer {
 		HudElementRegistry.addLast(Mayhem.id("kill_feed"), new KillFeedHud());
 		HudElementRegistry.addLast(Mayhem.id("active_bar"), new ActiveBarHud());
 		HudElementRegistry.addLast(Mayhem.id("stun"), new StunHud());
+		HudElementRegistry.addLast(Mayhem.id("respawn_guard"), new com.mayhem.client.raid.RespawnGuardHud());
 		HudElementRegistry.addLast(Mayhem.id("hunter_bars"), new com.mayhem.client.raid.HunterBars());
 		HudElementRegistry.addLast(Mayhem.id("start_effect"), new StartEffectOverlay());
 		HudElementRegistry.addLast(Mayhem.id("raid_roll"), new com.mayhem.client.raid.BossRollOverlay());

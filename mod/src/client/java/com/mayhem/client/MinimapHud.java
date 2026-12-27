@@ -276,18 +276,6 @@ public final class MinimapHud implements HudElement {
 		}
 		float pulse = 0.75F + 0.25F * (float) Math.sin(MayhemUi.now() / 250.0);
 		int alpha = (int) (Math.min(1, 0.35 + outside / 60.0) * 150 * pulse);
-		int edge = Math.max(24, graphics.guiHeight() / 6);
-		int red = MayhemUi.withAlpha(0xFFB01010, alpha);
-		int clear = 0x00B01010;
-		int w = graphics.guiWidth();
-		int h = graphics.guiHeight();
-		graphics.fillGradient(0, 0, w, edge, red, clear);
-		graphics.fillGradient(0, h - edge, w, h, clear, red);
-		// 좌우는 세로 그라데이션만 있어 띠를 여러 겹으로 옅게
-		for (int k = 0; k < 6; k++) {
-			int a = MayhemUi.withAlpha(0xFFB01010, alpha * (6 - k) / 10);
-			graphics.fill(k * edge / 6, 0, (k + 1) * edge / 6, h, a);
-			graphics.fill(w - (k + 1) * edge / 6, 0, w - k * edge / 6, h, a);
-		}
+		MayhemUi.edgeGlow(graphics, 0xFFB01010, alpha);
 	}
 }

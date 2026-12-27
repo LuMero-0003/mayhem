@@ -426,7 +426,8 @@ public final class Guards {
 
 	/** 이미 계산이 끝난 피해를 그대로 깎는다(흡수 체력 먼저). 죽을 양이면 attacker의 처치로 마무리한다. */
 	public static void loseHealth(ServerPlayer player, float amount, @Nullable LivingEntity attacker) {
-		if (amount <= 0 || !player.isAlive() || player.isSpectator() || player.getAbilities().invulnerable || Survivor.invulnerableNow(player)) {
+		if (amount <= 0 || !player.isAlive() || player.isSpectator() || player.getAbilities().invulnerable || Survivor.invulnerableNow(player)
+				|| com.mayhem.raid.RespawnGuard.active(player)) {
 			return;
 		}
 		float absorbed = Math.min(player.getAbsorptionAmount(), amount);

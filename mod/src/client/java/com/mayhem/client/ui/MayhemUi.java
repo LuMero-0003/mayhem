@@ -146,4 +146,21 @@ public final class MayhemUi {
 				: net.minecraft.client.resources.DefaultPlayerSkin.getDefaultSkin();
 		net.minecraft.client.gui.components.PlayerFaceExtractor.extractRenderState(g, skin, x, y, size);
 	}
+
+	/** 화면 가장자리를 color로 물들인다(안쪽으로 옅어짐) */
+	public static void edgeGlow(GuiGraphicsExtractor g, int color, int alpha) {
+		int edge = Math.max(24, g.guiHeight() / 6);
+		int strong = withAlpha(color, alpha);
+		int clear = withAlpha(color, 0);
+		int w = g.guiWidth();
+		int h = g.guiHeight();
+		g.fillGradient(0, 0, w, edge, strong, clear);
+		g.fillGradient(0, h - edge, w, h, clear, strong);
+		// 좌우는 세로 그라데이션만 있어 띠를 여러 겹으로 옅게
+		for (int k = 0; k < 6; k++) {
+			int a = withAlpha(color, alpha * (6 - k) / 10);
+			g.fill(k * edge / 6, 0, (k + 1) * edge / 6, h, a);
+			g.fill(w - (k + 1) * edge / 6, 0, w - k * edge / 6, h, a);
+		}
+	}
 }

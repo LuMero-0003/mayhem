@@ -12,11 +12,11 @@ public final class RaidScaling {
 	 */
 	public record Row(float health, float cooldownCut, int extraTargets, int killRefund) {
 		/** 줄어든 쿨타임(tick) */
-	int cooldown(int ticks) {
-		return Math.round(ticks * (1 - cooldownCut));
-	}
+		int cooldown(int ticks) {
+			return Math.round(ticks * (1 - cooldownCut));
+		}
 
-	public Row(float health, float cooldownCut) {
+		public Row(float health, float cooldownCut) {
 			this(health, cooldownCut, 0, 0);
 		}
 

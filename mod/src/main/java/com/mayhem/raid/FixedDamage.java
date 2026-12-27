@@ -15,7 +15,7 @@ public final class FixedDamage {
 
 	/** label = 결과 화면에 적을 출처(스킬 id). @return 피해가 들어갔는지 */
 	public static boolean deal(LivingEntity target, float amount, ServerPlayer source, String label) {
-		if (amount <= 0 || !target.isAlive() || target.isInvulnerable() || immune(target) || BossGuard.shifting(target) || RaidCutscenes.running()) {
+		if (amount <= 0 || !target.isAlive() || target.isInvulnerable() || immune(target) || RespawnGuard.active(target) || BossGuard.shifting(target) || RaidCutscenes.running()) {
 			return false;
 		}
 		float before = target.getHealth() + target.getAbsorptionAmount();
@@ -29,7 +29,7 @@ public final class FixedDamage {
 		return lethal || lost > 0;
 	}
 
-	/** 저항 V는 피해를 아예 받지 않는 상태다(부활 직후의 보호) */
+	/** 저항 V는 피해를 아예 받지 않는 상태다 */
 	private static boolean immune(LivingEntity target) {
 		MobEffectInstance resistance = target.getEffect(MobEffects.RESISTANCE);
 		return resistance != null && resistance.getAmplifier() >= 4;

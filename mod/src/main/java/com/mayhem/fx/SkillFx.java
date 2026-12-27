@@ -1,6 +1,7 @@
 package com.mayhem.fx;
 
 import com.mayhem.Mayhem;
+import com.mayhem.raid.RespawnGuard;
 import com.mayhem.raid.boss.DragonFx;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -101,7 +102,7 @@ public class SkillFx extends Entity {
 
 	/** 정해진 지점에 그대로 있고, 따라갈 대상은 시작점(손·머리 위)으로만 쓰는 이펙트 */
 	public static boolean anchored(String kind) {
-		return "grapple".equals(kind) || "giant_boulder".equals(kind)
+		return "grapple".equals(kind) || "giant_boulder".equals(kind) || RespawnGuard.ZONE.equals(kind)
 				|| kind.startsWith(DragonFx.PREFIX);
 	}
 
@@ -121,7 +122,8 @@ public class SkillFx extends Entity {
 		// 따라가던 대상이 사라지거나 죽으면 같이 끝난다(머리 위 아이콘 등)
 		if (!level().isClientSide() && entityData.get(FOLLOW) >= 0 && (follow == null || !follow.isAlive()
 				|| com.mayhem.combat.WaterPrison.FX.equals(kind()) && follow instanceof net.minecraft.world.entity.LivingEntity living
-						&& !com.mayhem.combat.WaterPrison.active(living))) {
+						&& !com.mayhem.combat.WaterPrison.active(living)
+				|| (RespawnGuard.SHELL.equals(kind()) || RespawnGuard.ZONE.equals(kind())) && !RespawnGuard.active(follow))) {
 			discard();
 			return;
 		}

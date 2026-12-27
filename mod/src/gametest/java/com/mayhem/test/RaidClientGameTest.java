@@ -576,6 +576,23 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		require(context.computeOnClient(mc -> mc.player.isSpectator() && mc.player.position().closerThan(died, 1)
 				&& com.mayhem.client.raid.RaidHud.state().me().respawn() > 0), "stays where it died with the timer");
 		context.takeScreenshot(TestScreenshotOptions.of("raid_respawn"));
+		// 돌아오면 소환 구역 안에서 무적이고, 화면에 남은 시간이 보인다
+		context.waitFor(mc -> !mc.player.isSpectator() && com.mayhem.client.raid.RespawnGuardHud.remaining() > 0, 400);
+		context.waitTicks(20);
+		require(context.computeOnClient(mc -> java.util.stream.StreamSupport.stream(mc.level.entitiesForRendering().spliterator(), false)
+				.filter(e -> e instanceof com.mayhem.fx.SkillFx fx && fx.kind().startsWith("respawn_")).count()) == 2, "the shell and the zone");
+		context.takeScreenshot(TestScreenshotOptions.of("raid_respawn_guard"));
+		context.runOnClient(mc -> mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK));
+		context.waitTicks(3);
+		context.takeScreenshot(TestScreenshotOptions.of("raid_respawn_guard_out"));
+		context.runOnClient(mc -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
+		world.getServer().runOnServer(s -> {
+			// 부활한 사람은 접속자 목록의 끝으로 간다
+			var me = s.getPlayerList().getPlayers().stream().filter(p -> !p.getPlainTextName().equals("Giant")).findFirst().orElseThrow();
+			var to = com.mayhem.raid.BossRaid.centre(s).subtract(me.position()).multiply(1, 0, 1).normalize().scale(10);
+			me.teleportTo(me.getX() + to.x, me.getY() + 1, me.getZ() + to.z);
+		});
+		context.waitFor(mc -> com.mayhem.client.raid.RespawnGuardHud.remaining() == 0, 20);
 		// 보스 승리: 컷씬이 끝난 뒤에 결과가 열린다
 		world.getServer().runOnServer(s -> com.mayhem.raid.BossRaid.finish(s, false));
 		scene(context, com.mayhem.raid.RaidCutscenes.Kind.BOSS_WIN);

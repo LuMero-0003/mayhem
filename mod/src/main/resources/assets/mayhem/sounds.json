@@ -431,6 +431,17 @@
     ],
     "subtitle": "subtitles.mayhem.skill.static"
   },
+  "skill.guard_end": {
+    "sounds": [
+      {
+        "name": "minecraft:block.beacon.deactivate",
+        "type": "event",
+        "volume": 0.8,
+        "pitch": 1.5
+      }
+    ],
+    "subtitle": "subtitles.mayhem.skill.guard_end"
+  },
   "skill.divine": {
     "sounds": [
       {

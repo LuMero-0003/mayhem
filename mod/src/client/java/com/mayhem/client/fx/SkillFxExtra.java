@@ -1,6 +1,7 @@
 package com.mayhem.client.fx;
 
 import com.mayhem.Mayhem;
+import com.mayhem.raid.RespawnGuard;
 import com.mayhem.skill.MoreSkills;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -33,6 +34,8 @@ final class SkillFxExtra {
 	private static final Identifier GOLD_RING = tex("gold_ring");
 	private static final Identifier REWIND_RING = tex("rewind_ring");
 	private static final Identifier DIVINE_SHELL = tex("divine_shell");
+	private static final Identifier RESPAWN_SHELL = tex("respawn_shell");
+	private static final Identifier RESPAWN_WALL = tex("respawn_wall");
 	private static final Identifier METEOR_CORE = tex("meteor_core");
 	private static final Identifier SHOCK_RING = tex("shock_ring");
 	private static final Identifier GROUND_CRACK = tex("ground_crack");
@@ -112,6 +115,19 @@ final class SkillFxExtra {
 				float pulse = 0.85F + 0.15F * (float) Math.sin(s.time * 0.8F);
 				collector.submitCustomGeometry(poseStack, additive(DIVINE_SHELL),
 						(p, b) -> sphere(p, b, 1.15F, 0.95F, s.time * 0.05F, 0.45F * fade * pulse));
+			}
+			case RespawnGuard.SHELL -> {
+				// 1인칭 본인은 화면 가장자리와 바닥 테두리로 안다
+				if (!s.ownView) {
+					float fade = fadeInOut(s, 3F, 30F) * (0.85F + 0.15F * (float) Math.sin(s.time * 0.3F));
+					collector.submitCustomGeometry(poseStack, RenderTypes.entityTranslucentEmissive(RESPAWN_SHELL),
+							(p, b) -> sphere(p, b, s.radius, 0.95F, s.time * 0.03F, fade));
+				}
+			}
+			case RespawnGuard.ZONE -> {
+				float fade = fadeInOut(s, 6F, 30F);
+				collector.submitCustomGeometry(poseStack, RenderTypes.entityTranslucentEmissive(RESPAWN_WALL), 
+						(p, b) -> cylinder(p, b, s.radius, 0.02F, 2.2F, s.time * 0.01F, fade));
 			}
 			case "rewind" -> collector.submitCustomGeometry(poseStack, additive(REWIND_RING), (p, b) -> {
 				float t = Math.clamp(s.time / s.lifetime, 0F, 1F);

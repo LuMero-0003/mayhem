@@ -6,7 +6,9 @@
 param(
 	[Parameter(Mandatory)][string]$Builds,
 	[Parameter(Mandatory)][string]$Result,
-	[int]$Parallel = 1
+	[int]$Parallel = 1,
+	# RaidSupportProbe measures healing and shields instead (its own line format, see the class)
+	[string]$Probe = 'RaidDamageProbe'
 )
 $mod = Split-Path $PSScriptRoot -Parent
 $env:RAID_BUILDS = (Resolve-Path $Builds).Path
@@ -16,7 +18,7 @@ $json = Join-Path $mod 'src\gametest\resources\fabric.mod.json'
 $original = [IO.File]::ReadAllText($json)
 Push-Location $mod
 try {
-	[IO.File]::WriteAllText($json, ($original -replace '(?s)("fabric-gametest": \[).*?\]', '$1"com.mayhem.test.RaidDamageProbe"]'))
+	[IO.File]::WriteAllText($json, ($original -replace '(?s)("fabric-gametest": \[).*?\]', ('$1"com.mayhem.test.' + $Probe + '"]')))
 	.\gradlew.bat runGameTest --console=plain
 } finally {
 	[IO.File]::WriteAllText($json, $original)

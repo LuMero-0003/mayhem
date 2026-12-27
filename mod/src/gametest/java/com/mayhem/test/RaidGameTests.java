@@ -3078,6 +3078,103 @@ public class RaidGameTests {
 		helper.succeed();
 	}
 
+	/** 부활 대기 없이 바로 돌아온 토벌자 */
+	private static ServerPlayer justBack(GameTestHelper helper, List<ServerPlayer> players) {
+		RaidSettings f = FAST;
+		RaidState.get(helper.getLevel().getServer()).setSettings(new RaidSettings(f.pickSeconds(), f.sealSeconds(), 900, f.collapseSeconds(), 5, 0,
+				f.startTokens(), f.startFragments(), 100, 100));
+		ServerPlayer hunter = players.get(1);
+		vulnerable(hunter);
+		die(hunter);
+		net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents.AFTER_RESPAWN.invoker().afterRespawn(hunter, hunter, false);
+		hunter.setHealth(hunter.getMaxHealth());
+		hunter.setAbsorptionAmount(0);
+		return hunter;
+	}
+
+	/** 부활하면 소환 구역 안에서 10초 동안 피해·기절·밀치기를 모두 받지 않는다 */
+	@GameTest
+	public void safeInTheCampAfterRespawning(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 1);
+		ServerPlayer boss = players.getFirst();
+		ServerPlayer hunter = justBack(helper, players);
+		float health = hunter.getHealth();
+		for (int waited : new int[] {1, 98, 98}) {
+			tickRaid(helper, waited);
+			check(helper, !com.mayhem.raid.boss.SiegeGiant.melee(boss, hunter, "giant_fist", 9), "a punch lands");
+			check(helper, !com.mayhem.raid.FixedDamage.deal(hunter, 2, boss, "dragon_breath"), "breath burns");
+			com.mayhem.combat.Guards.loseHealth(hunter, 2, boss);
+			hunter.setDeltaMovement(Vec3.ZERO);
+			com.mayhem.raid.BossGuard.fling(hunter, boss.position(), 1, 0.5);
+			com.mayhem.raid.BossGuard.push(hunter, boss.position(), 1, 0.5);
+			check(helper, hunter.getHealth() == health && hunter.getDeltaMovement().lengthSqr() < 1e-6 && hunter.getActiveEffects().stream()
+					.noneMatch(e -> e.getEffect().equals(net.minecraft.world.effect.MobEffects.SLOWNESS)), "hurt or thrown, " + hunter.getHealth());
+		}
+		tickRaid(helper, 4);
+		check(helper, com.mayhem.raid.boss.SiegeGiant.melee(boss, hunter, "giant_fist", 9) && hunter.getHealth() < health, "only for 10 seconds");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 소환 구역에서 나오면 바로 풀리고, 되돌아가도 다시 켜지지 않는다 */
+	@GameTest
+	public void leavingTheCampEndsTheProtection(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 1);
+		ServerPlayer boss = players.getFirst();
+		ServerPlayer hunter = justBack(helper, players);
+		Vec3 camp = hunter.position();
+		tickRaid(helper, 1);
+		Vec3 out = BossRaid.centre(helper.getLevel().getServer()).subtract(camp).multiply(1, 0, 1).normalize();
+		hunter.setPos(camp.add(out.scale(2)));
+		tickRaid(helper, 1);
+		check(helper, !com.mayhem.raid.boss.SiegeGiant.melee(boss, hunter, "giant_fist", 9), "still in the camp");
+		hunter.setPos(camp.add(out.scale(10)));
+		tickRaid(helper, 1);
+		check(helper, com.mayhem.raid.boss.SiegeGiant.melee(boss, hunter, "giant_fist", 4), "out of the camp");
+		hunter.setPos(camp);
+		tickRaid(helper, 1);
+		check(helper, com.mayhem.raid.boss.SiegeGiant.melee(boss, hunter, "giant_fist", 4), "not again");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 보스를 공격하면 소환 구역 안에서도 바로 풀린다. 남아 있던 독이나 스스로 쏘는 포탑으로는 풀리지 않는다 */
+	@GameTest
+	public void attackingTheBossEndsTheProtection(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 1);
+		ServerPlayer boss = plainBoss(helper, players);
+		ServerPlayer hunter = justBack(helper, players);
+		tickRaid(helper, 1);
+		boss.setLastHurtByPlayer(hunter, 100);
+		check(helper, boss.hurtServer(boss.level(), boss.damageSources().magic(), 2), "poison hurts the boss");
+		var arrow = new net.minecraft.world.entity.projectile.arrow.Arrow(net.minecraft.world.entity.EntityTypes.ARROW, boss.level());
+		arrow.setOwner(hunter);
+		arrow.addTag(com.mayhem.raid.RaidBalance.TURRET_ARROW_TAG);
+		boss.damageCooldownTime = 0;
+		check(helper, boss.hurtServer(boss.level(), boss.damageSources().arrow(arrow, hunter), 5), "the turret hurts the boss");
+		check(helper, !com.mayhem.raid.boss.SiegeGiant.melee(boss, hunter, "giant_fist", 4), "still protected");
+		boss.damageCooldownTime = 0;
+		check(helper, boss.hurtServer(boss.level(), boss.damageSources().playerAttack(hunter), 5), "the hunter strikes");
+		check(helper, com.mayhem.raid.boss.SiegeGiant.melee(boss, hunter, "giant_fist", 4), "no longer protected");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 판이 끝나면 무적도 남지 않는다. /kill은 막지 않는다 */
+	@GameTest
+	public void protectionEndsWithTheRaid(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 1);
+		ServerPlayer hunter = justBack(helper, players);
+		tickRaid(helper, 1);
+		check(helper, !hunter.hurtServer(hunter.level(), hunter.damageSources().magic(), 1), "protected");
+		check(helper, hunter.hurtServer(hunter.level(), hunter.damageSources().genericKill(), 1), "not from /kill");
+		endRaid(helper);
+		tickRaid(helper, 1);
+		hunter.damageCooldownTime = 0;
+		check(helper, hunter.hurtServer(hunter.level(), hunter.damageSources().magic(), 1), "after the raid");
+		helper.succeed();
+	}
+
 	/** 팀 HUD: 토벌대끼리만 보인다. 부활 대기·탈락·접속 끊김을 구분하고 탈락자는 맨 뒤 */
 	@GameTest
 	public void partyShowsHunters(GameTestHelper helper) {

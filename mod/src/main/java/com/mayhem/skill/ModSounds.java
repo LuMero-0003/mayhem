@@ -59,6 +59,7 @@ public final class ModSounds {
 	public static final Holder<SoundEvent> SKILL_STORM = register("skill.storm");
 	public static final Holder<SoundEvent> SKILL_STATIC = register("skill.static");
 	public static final Holder<SoundEvent> SKILL_DIVINE = register("skill.divine");
+	public static final Holder<SoundEvent> SKILL_GUARD_END = register("skill.guard_end");
 	public static final Holder<SoundEvent> SKILL_TRADER = register("skill.trader");
 	public static final Holder<SoundEvent> SKILL_TNT_TOSS = register("skill.tnt_toss");
 	public static final Holder<SoundEvent> SKILL_FLAME_DASH = register("skill.flame_dash");

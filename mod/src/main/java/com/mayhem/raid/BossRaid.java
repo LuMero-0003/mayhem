@@ -94,6 +94,7 @@ public final class BossRaid {
 		RaidJobs.register();
 		RaidSupport.register();
 		BossBody.init();
+		RespawnGuard.register();
 		Telegraphs.register();
 		BreathPatches.register();
 		BossInput.register();
@@ -114,6 +115,7 @@ public final class BossRaid {
 		// 싸움이 시작되기 전과 컷씬 동안, 결과가 나온 뒤에는 참가자가 다치지 않는다(/kill 제외)
 		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> !(entity instanceof ServerPlayer player)
 				|| source.is(DamageTypeTags.BYPASSES_INVULNERABILITY) || !preparing(player) && !watching(player));
+		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> source.is(DamageTypeTags.BYPASSES_INVULNERABILITY) || !RespawnGuard.active(entity));
 		ServerPlayerEvents.AFTER_RESPAWN.register(Mayhem.AFTER_COPY, (oldPlayer, newPlayer, alive) -> {
 			if (!alive) {
 				onRespawn(newPlayer);
@@ -452,6 +454,7 @@ public final class BossRaid {
 	public static void tick(MinecraftServer server) {
 		BossGuard.tick();
 		RaidCutscenes.tick();
+		RespawnGuard.tick(RaidState.get(server).phase().fighting());
 		if (returning > 0 && --returning == 0) {
 			sendHome(server);
 			clearMap(server);
@@ -770,8 +773,7 @@ public final class BossRaid {
 		if (!RaidState.get(server).phase().fighting() || player.hasDisconnected()) {
 			return;
 		}
-		toCamp(player, farthestCamp(server));
-		player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 60, 4));
+		RespawnGuard.start(player, toCamp(player, farthestCamp(server)));
 		com.mayhem.augment.SimplePassives.revived(player);
 		RaidSupport.cameBack(player);
 	}
@@ -812,8 +814,8 @@ public final class BossRaid {
 		}
 	}
 
-	/** index번째 진지의 빈자리로, 보스 쪽을 보게. 붕괴로 진지가 사라졌으면 남은 바닥으로 */
-	private static void toCamp(ServerPlayer player, int index) {
+	/** index번째 진지의 빈자리로, 보스 쪽을 보게. 붕괴로 진지가 사라졌으면 남은 바닥으로. @return 소환 구역의 가운데 */
+	private static Vec3 toCamp(ServerPlayer player, int index) {
 		MinecraftServer server = player.level().getServer();
 		RaidState raid = RaidState.get(server);
 		ArenaDefinition def = arena(server).orElseThrow();
@@ -826,9 +828,12 @@ public final class BossRaid {
 		Vec3 out = spot.subtract(centre).multiply(1, 0, 1);
 		if (out.length() > limit) {
 			spot = centre.add(out.normalize().scale(Math.max(3, limit)));
+			camp = spot;
 		}
-		teleport(player, level, Arena.ground(level, BlockPos.containing(spot)));
+		Vec3 ground = Arena.ground(level, BlockPos.containing(spot));
+		teleport(player, level, ground);
 		player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, centre.add(0, 2, 0));
+		return new Vec3(camp.x, ground.y, camp.z);
 	}
 
 	private static void toOwnPlace(ServerPlayer player) {

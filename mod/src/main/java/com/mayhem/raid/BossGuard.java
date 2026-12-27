@@ -425,6 +425,9 @@ public final class BossGuard {
 
 	/** from에서 바깥으로 날린다. 밀치기 저항을 보지 않고, 떨어져도 다치지 않는다 */
 	public static void fling(LivingEntity target, Vec3 from, double out, double up) {
+		if (RespawnGuard.active(target)) {
+			return;
+		}
 		Vec3 away = target.position().subtract(from).multiply(1, 0, 1);
 		away = away.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : away.normalize();
 		target.setDeltaMovement(away.x * out, up, away.z * out);
@@ -439,7 +442,7 @@ public final class BossGuard {
 	public static void push(LivingEntity target, Vec3 from, double out, double up) {
 		double scale = 1 - Math.clamp(target.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE), 0, 1);
 		Vec3 away = target.position().subtract(from).multiply(1, 0, 1);
-		if (scale <= 0 || away.lengthSqr() < 1e-4 || target.getDeltaMovement().horizontalDistance() >= out * scale) {
+		if (scale <= 0 || RespawnGuard.active(target) || away.lengthSqr() < 1e-4 || target.getDeltaMovement().horizontalDistance() >= out * scale) {
 			return;
 		}
 		away = away.normalize().scale(out * scale);

@@ -32,6 +32,15 @@ public final class RaidTestAccess {
 	}
 
 	/** 지금 내민 카드 대신 이 직업을 바로 고르게 한다 */
+	public static void clearJobs(net.minecraft.server.MinecraftServer server) {
+		RaidState.get(server).clearJobs();
+	}
+
+	/** 결전 시간을 처음부터 다시 센다 */
+	public static void fightAgain(net.minecraft.server.MinecraftServer server) {
+		RaidState.get(server).setPhase(RaidPhase.FIGHT);
+	}
+
 	public static void unseal(net.minecraft.server.MinecraftServer server) {
 		BossRaid.onUnseal(server);
 	}
