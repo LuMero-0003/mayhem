@@ -167,9 +167,7 @@ final class FxNature {
 			double a = age * 5 + i;
 			return new FxPen.Puff(Math.cos(a) * 0.22 * (1 + age), 0.25 + 1.5 * age, Math.sin(a) * 0.22 * (1 + age), 0.16F + 0.20F * age, i + age, 0.6F * fade * (float) Math.sin(age * Math.PI));
 		}));
-		x.paint("rune_band", p -> {
-			float age = x.time / 30 % 1;
-			p.tint(0xFFB070).wall(x.r * (0.6F + 2.4F * age), 0.05F, x.r * (0.6F + 2.4F * age), 0.18F, 2, 0, fade * (1 - age));
-		});
+		float wave = x.time / 30 % 1;
+		x.band(0xFFB45A, x.r * (0.6F + 2.4F * wave), 0.05F, 0.30F, 0, fade * Math.min(1, 2.5F * (1 - wave)));
 	}
 }

@@ -362,7 +362,7 @@ final class FxSteel {
 				p.crystal(out.scale(x.r), out.scale(1 - 1.6 * shut).add(0, 0.35 + 0.8 * shut, 0), 0.6F, 0.08F, fade);
 			}
 		});
-		x.paint("rune_band", p -> p.tint(0x8A929E).wall(x.r, 0.02F, x.r, 0.14F, 1, 0, fade));
+		x.band(0xFFC46A, x.r * 1.25F, 0.03F, 0.26F, x.time * 0.01F, fade);
 		x.sparks("spark", 0xFFD27A, 14, 5, 0.3, 0.14, 0.2, 0.03, 0.045F, 3.5F, 10);
 	}
 

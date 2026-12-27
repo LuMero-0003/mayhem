@@ -72,9 +72,6 @@ final class FxFire {
 		});
 	}
 
-	/** 메테오 마법진에서 가운데 그림이 차지하는 비율(그림 두 장을 나눈 자리, tools/gen_fx_textures_k.py meteor_circle) */
-	private static final float GAP = 0.60F;
-
 	/** 마법진 위로 불타는 바위가 떨어져 땅을 깨고, 불기둥이 솟은 뒤 달아오른 균열이 남는다 */
 	private static void meteor(FxScene x) {
 		Vec3 offset = MoreSkills.METEOR_OFFSET;
@@ -84,8 +81,7 @@ final class FxFire {
 			// 떨어질 자리의 마법진(둘레 = 맞는 범위): 테와 가운데가 서로 반대로, 바위가 가까울수록 빠르게 돈다
 			float turn = 0.02F * x.time + 1.1F * k * k;
 			float seen = 0.55F + 0.45F * k;
-			x.paint("meteor_ring", p -> p.flat().floor(0, 0.07, 0, x.r, x.r * easeOut(x.time / 5), turn, seen));
-			x.paint("meteor_core", p -> p.flat().floor(0, 0.09, 0, x.r * GAP, x.r * GAP * easeOut((x.time - 2) / 5), -1.6F * turn, seen));
+			x.emblem("meteor", x.r, turn, seen);
 			Vec3 at = offset.scale(1 - k).add(0, 0.6, 0);
 			Vec3 back = offset.normalize();
 			x.paint("smoke", p -> p.tint(0x4A3B36).cloud(18, i -> {

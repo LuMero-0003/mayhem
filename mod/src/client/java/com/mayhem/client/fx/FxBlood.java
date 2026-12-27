@@ -23,12 +23,12 @@ final class FxBlood {
 	private static void ring(FxScene x) {
 		float out = x.r * easeOut(x.time / 9);
 		float gone = Math.clamp((x.s.lifetime - x.time) / 6, 0F, 1F);
-		x.paint("blood_splat", p -> p.floor(0, 0.05, 0, x.r * 0.95F, out, x.s.seed, 0.95F * gone));
-		x.paint("sigil_arcane", p -> p.tint(0xFF5048).floor(0, 0.08, 0, x.r * 0.62F, x.r * 0.62F * easeOut(x.time / 4), x.time * 0.05F, gone));
+		x.paint("blood_splat", p -> p.floor(0, 0.05, 0, x.r * 0.95F, out, x.s.seed, 0.5F * gone));
+		x.emblem("blood", x.r * 0.75F, x.time * 0.05F, gone);
 		x.paint("blood_sheet", p -> {
-			for (int k = 0; k < 3; k++) {
-				float far = out * (1 - 0.27F * k);
-				float high = (1.5F - 0.3F * k) * (float) Math.sin(Math.PI * Math.clamp(0.12F + x.life * 0.95F, 0F, 1F));
+			for (int k = 0; k < 2; k++) {
+				float far = out * (1 - 0.14F * k);
+				float high = (1.5F - 0.8F * k) * (float) Math.sin(Math.PI * Math.clamp(0.12F + x.life * 0.95F, 0F, 1F));
 				int salt = x.s.seed + k * 31;
 				p.grid(72, 5, (u, t) -> FxPen.round(u, far * (0.88F + 0.16F * t * t), high * (0.65F + 0.5F * SkillFxWater.jag(u, 20, salt)) * (t - 0.25F * t * t * t), u * 4, t * 0.98F, gone));
 			}

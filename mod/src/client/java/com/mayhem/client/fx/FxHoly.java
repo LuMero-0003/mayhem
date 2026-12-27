@@ -27,14 +27,6 @@ final class FxHoly {
 		book.put("heal_touch", FxHoly::touch);
 	}
 
-	/** 발밑의 문양, 위로 사라지는 빛기둥 */
-	static void circle(FxScene x, String sigil, int color, float r, float high, float alpha) {
-		float grow = easeOut(x.time / 5);
-		x.paint(sigil, p -> p.tint(color).floor(0, 0.07, 0, r, r * grow, x.time * 0.03F, alpha));
-		if (high > 0) {
-			x.paint("shaft", p -> p.tint(color).wall(r * 0.95F, 0.05F, r, high * grow, Math.max(1, Math.round(r)), x.time * 0.004F, 0.85F * alpha));
-		}
-	}
 	/** 발밑에 고인 빛, 위로 사라지는 빛기둥 */
 	static void light(FxScene x, int color, float r, float high, float alpha) {
 		float grow = easeOut(x.time / 5);
@@ -74,7 +66,7 @@ final class FxHoly {
 	/** 머리 위에서 흔들리는 금종과, 울릴 때마다 판정 끝까지 번지는 빛의 물결 */
 	private static void bell(FxScene x) {
 		float fade = x.fade(3, 7);
-		circle(x, "sigil_holy", GOLD, x.r * 0.42F, 0, fade);
+		x.emblem("bell", x.r * 0.5F, x.time * 0.03F, fade);
 		x.paint("shaft", p -> {
 			for (int k = 0; k < 3; k++) {
 				float age = (x.time - k * 4) / 11;
@@ -188,6 +180,6 @@ final class FxHoly {
 				p.tint(i % 3 == 0 ? 0xF0FFD8 : 0x58DB6A).sprite(Math.cos(a) * x.r * 0.7, 0.5 + 1.3 * age, Math.sin(a) * x.r * 0.7, 0.12F, 0.12F, 0, (float) Math.sin(age * Math.PI) * x.own(0.6F));
 			}
 		});
-		x.paint("rune_band", p -> p.tint(0x7FE88C).wall(x.r * 0.8F, 1.8F * x.life, x.r * 0.8F, 1.8F * x.life + 0.22F, 1, x.time * 0.02F, (float) Math.sin(x.life * Math.PI) * x.own(0.4F)));
+		x.band(0x7FF090, x.r * 0.85F, 1.7F * x.life, 0.32F, x.time * 0.02F, Math.min(1, 2.4F * (float) Math.sin(x.life * Math.PI)) * x.own(0.6F));
 	}
 }

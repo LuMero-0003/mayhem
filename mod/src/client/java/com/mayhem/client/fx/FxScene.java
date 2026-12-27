@@ -1,5 +1,6 @@
 package com.mayhem.client.fx;
 
+import static com.mayhem.client.fx.SkillFxWater.easeOut;
 import static com.mayhem.client.fx.SkillFxWater.hash;
 
 import com.mayhem.Mayhem;
@@ -174,6 +175,20 @@ final class FxScene {
 	/** 켜질 때 in tick, 꺼질 때 out tick에 걸쳐 */
 	float fade(float in, float out) {
 		return Math.clamp(Math.min(time / in, (s.lifetime - time) / out), 0F, 1F);
+	}
+
+	/** 마법진 그림에서 가운데 그림이 차지하는 비율(그림을 둘로 나눈 자리, tools/gen_fx_textures_k.py circles) */
+	private static final float GAP = 0.60F;
+
+	/** Codex가 그린 마법진: 테와 가운데 그림이 서로 반대로 돈다. 텍스처 = name_ring·name_core */
+	void emblem(String name, float r, float turn, float alpha) {
+		paint(name + "_ring", p -> p.flat().floor(0, 0.07, 0, r, r * easeOut(time / 5), turn, alpha));
+		paint(name + "_core", p -> p.flat().floor(0, 0.09, 0, r * GAP, r * GAP * easeOut((time - 2) / 5), -1.6F * turn, alpha));
+	}
+
+	/** 둘레에 두른 굵은 글자 띠. 글자가 눌리지 않게 되풀이 수를 높이에 맞춘다 */
+	void band(int color, float r, float y, float high, float spin, float alpha) {
+		paint("rune_bold", p -> p.flat().tint(color).wall(r, y, r, y + high, Math.max(1, Math.round((float) (Math.PI * 2) * r / (8 * high))), spin, alpha));
 	}
 
 	/** 1인칭의 나를 감싸는 막은 시야를 가리지 않게 옅게 */

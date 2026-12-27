@@ -404,17 +404,6 @@ def petals(r, a, count, inner, outer, width, turn=0.0):
     return line(d, width) * (np.abs(r - mid) < half)
 
 
-def holy(dx, dy, r, a):
-    ink = np.maximum.reduce([ring_line(r, 0.955, 0.012), ring_line(r, 0.90, 0.004), ring_line(r, 0.60, 0.005), ring_line(r, 0.225, 0.008)])
-    ink = np.maximum(ink, petals(r, a, 12, 0.60, 0.90, 0.006))
-    ink = np.maximum(ink, petals(r, a, 8, 0.225, 0.60, 0.007))
-    k = (a / (2 * np.pi) * 24) % 1 - 0.5
-    ray = np.clip(1 - np.abs(k) * 2 / np.maximum(0.55 * (0.89 - r) / 0.28, 1e-3), 0, 1) * (r > 0.61) * (r < 0.89)
-    ink = np.maximum(ink, step(0, 0.3, ray) * 0.55)
-    cross = np.maximum(line(np.abs(dx) + 0.10 * np.abs(dy), 0.026) * (np.abs(dy) < 0.185), line(np.abs(dy) + 0.10 * np.abs(dx), 0.026) * (np.abs(dx) < 0.185))
-    return np.maximum(ink, cross)
-
-
 def clock(dx, dy, r, a):
     ink = np.maximum.reduce([ring_line(r, 0.955, 0.012), ring_line(r, 0.90, 0.004), ring_line(r, 0.70, 0.004), ring_line(r, 0.34, 0.006), ring_line(r, 0.05, 0.03)])
     minute = np.abs(((a / (2 * np.pi) * 60) + 0.5) % 1 - 0.5) * 2 * np.pi * r / 60
@@ -450,27 +439,8 @@ def clock(dx, dy, r, a):
     return ink
 
 
-def arcane(dx, dy, r, a):
-    ink = np.maximum.reduce([ring_line(r, 0.955, 0.010), ring_line(r, 0.80, 0.005), ring_line(r, 0.40, 0.006)])
-    for turn in (0.0, np.pi / 7):
-        pts = [(np.cos(turn + i * 2 * np.pi / 7) * 0.80, np.sin(turn + i * 2 * np.pi / 7) * 0.80) for i in range(7)]
-        for i in range(7 if turn == 0 else 0):
-            b = pts[(i + 3) % 7]
-            ink = np.maximum(ink, line(seg(dx, dy, *pts[i], *b), 0.005))
-    rng = np.random.default_rng(9)
-    for i in range(28):
-        t = i / 28 * 2 * np.pi
-        px, py = -dx * np.sin(t) + dy * np.cos(t), dx * np.cos(t) + dy * np.sin(t)
-        spot = [(rng.uniform(-0.035, 0.035), rng.uniform(0.825, 0.93)) for _ in range(4)]
-        for p, q in zip(spot, spot[1:]):
-            ink = np.maximum(ink, line(seg(px, py, *p, *q), 0.0055))
-    return ink
-
-
 def sigils():
-    sigil("fx_sigil_holy", holy)
     sigil("fx_sigil_clock", clock)
-    sigil("fx_sigil_arcane", arcane)
 
 
 def rune_band(w=1024, h=64):
@@ -484,6 +454,34 @@ def rune_band(w=1024, h=64):
         for p, q in zip(spot, spot[1:]):
             ink = np.maximum(ink, line(seg(u, v, *p, *q), 0.034, 0.014))
     save("fx_rune_band", mix((190, 190, 190), WHITE, ink), np.clip(ink + 0.10, 0, 1))
+
+
+def rune_bold(w=1024, h=128):
+    """작은 이펙트에 두르는 굵은 글자 띠: 지어낸 글자 8개. 밝은 획에 짙은 테를 둘러 어디서나 읽힌다"""
+    y, x = np.mgrid[0:h, 0:w]
+    u, v = x / h, y / h
+    d = np.minimum(np.abs(v - 0.08), np.abs(v - 0.92)) + 0.03
+    # 글자마다 꺾은선들(가운데 = 0, 위 = -)과 둥근 것들(x, y, 반지름. 반지름 0 = 점)
+    glyphs = (
+        ([[(0, -0.27), (0.22, 0), (0, 0.27), (-0.22, 0), (0, -0.27)]], [(0, 0, 0)]),
+        ([[(0, 0.02), (0, 0.27)], [(-0.15, 0.27), (0.15, 0.27)]], [(0, -0.12, 0.14)]),
+        ([[(-0.2, -0.02), (0, -0.25), (0.2, -0.02)], [(-0.2, 0.22), (0, -0.01), (0.2, 0.22)]], []),
+        ([[(-0.2, -0.25), (-0.2, 0.0), (0, 0.12), (0.2, 0.0), (0.2, -0.25)], [(0, -0.2), (0, 0.27)]], []),
+        ([[(0, -0.25), (0.23, 0.24), (-0.23, 0.24), (0, -0.25)]], [(0, 0.09, 0)]),
+        ([[(-0.2, -0.25), (0.2, -0.25), (-0.2, 0.25), (0.2, 0.25), (-0.2, -0.25)]], []),
+        ([[(-0.24, 0.05), (0.24, 0.05)]], [(0, 0.05, 0.19), (0, -0.25, 0)]),
+        ([[(-0.15, -0.26), (-0.15, 0.27)], [(0.15, -0.26), (0.15, 0.27)], [(-0.15, 0.0), (0.15, -0.14)], [(-0.15, 0.17), (0.15, 0.03)]], []),
+    )
+    for i, (lines, rounds) in enumerate(glyphs):
+        cx = i + 0.5
+        for pts in lines:
+            for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+                d = np.minimum(d, seg(u, v, cx + ax, 0.5 + ay, cx + bx, 0.5 + by))
+        for px, py, r in rounds:
+            far = np.hypot(u - cx - px, v - 0.5 - py)
+            d = np.minimum(d, np.abs(far - r) if r else far - 0.02)
+    ink = line(d, 0.045, 0.014)
+    save("fx_rune_bold", mix((38, 38, 38), WHITE, ink), np.maximum(line(d, 0.095, 0.03) * 0.85, ink))
 
 
 # ---- 바닥의 빛·소용돌이, 꽃, 북 ----
@@ -740,26 +738,35 @@ def rift(w=256, h=512):
     save("fx_rift", mix(mix((176, 176, 176), WHITE, np.clip(rim, 0, 1)), (10, 2, 20), core), np.clip(core * 0.97 + rim + 0.6 * glow, 0, 1) * np.clip((1 - np.abs(v)) / 0.05, 0, 1) * np.clip((1 - np.abs(u)) / 0.2, 0, 1), clamp=True)
 
 
-def meteor_circle(n=1024, gap=0.60):
-    """메테오 마법진(Codex 그림): 따로 돌리도록 빈 자리(gap)에서 테와 가운데로 나눈다. gap은 FxFire.GAP과 같다"""
-    art = Image.open(Path(__file__).parents[2] / "design/meteor_circle/candidate_a.png").convert("RGB")
-    lit = np.asarray(art).max(axis=2) > 60
-    ys, xs = np.where(lit)
-    art = art.crop((int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1))
-    for name, part, size in (("ring", 1.0, n), ("core", gap, n // 2)):
-        w = art.width
-        cut = w * (1 - part) / 2
-        rgb = np.asarray(art.resize((size, size), Image.LANCZOS, box=(cut, cut, w - cut, w - cut))).astype(float)
-        r = polar(size)[2] * part
-        # 검은 바탕 = 투명. 색은 알파로 나눠 검은 테가 끼지 않게 한다
-        alpha = np.clip(rgb.max(axis=2) / 150, 0, 1)
-        color = np.clip(rgb / np.maximum(alpha, 0.02)[..., None], 0, 255)
-        color = np.where((alpha < 0.05)[..., None], (160.0, 24.0, 8.0), color)
-        save("fx_meteor_" + name, color, alpha * ((r >= gap) if name == "ring" else (r < gap)), clamp=True)
+# 이름: 테 그림, 가운데 그림
+CIRCLES = {
+    "meteor": ("meteor_circle/candidate_a", "meteor_circle/candidate_a"),
+    "bell": ("skill_circles/bell_b", "skill_circles/bell_a"),
+    "blood": ("skill_circles/blood_b", "skill_circles/blood_b"),
+}
+
+
+def circles(n=1024, gap=0.60):
+    """스킬 전용 마법진(Codex 그림, design/): 따로 돌리도록 빈 자리(gap)에서 테와 가운데로 나눈다. gap은 FxScene.GAP과 같다"""
+    for title, sources in CIRCLES.items():
+        for name, source, part, size in (("ring", sources[0], 1.0, n), ("core", sources[1], gap, n // 2)):
+            art = Image.open(Path(__file__).parents[2] / "design" / (source + ".png")).convert("RGB")
+            ys, xs = np.where(np.asarray(art).max(axis=2) > 60)
+            art = art.crop((int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1))
+            w = art.width
+            cut = w * (1 - part) / 2
+            rgb = np.asarray(art.resize((size, size), Image.LANCZOS, box=(cut, cut, w - cut, w - cut))).astype(float)
+            r = polar(size)[2] * part
+            # 검은 바탕 = 투명. 색은 알파로 나눠 검은 테가 끼지 않게 한다
+            alpha = np.clip(rgb.max(axis=2) / 140, 0, 1)
+            color = np.clip(rgb / np.maximum(alpha, 0.02)[..., None], 0, 255)
+            lit = alpha > 0.9
+            color = np.where((alpha < 0.05)[..., None], color[lit].mean(axis=0) * 0.7, color)
+            save(f"fx_{title}_{name}", color, alpha * ((r >= gap) if name == "ring" else (r < gap)), clamp=True)
 
 
 ALL = (smoke, flame, flame_sheet, spark, halo, glint, slash, wind, pressure, beam, shatter, scorch, rock, ice, frost, frost_edge, snow, flake, blood, sigils,
-       rune_band, light, swirl, flower, drum, shaft, shell, veil, feather, plus, shield, note, skull, wisp, leaf, vine, bubble, chain, metal, rift, meteor_circle)
+       rune_band, rune_bold, light, swirl, flower, drum, shaft, shell, veil, feather, plus, shield, note, skull, wisp, leaf, vine, bubble, chain, metal, rift, circles)
 
 if __name__ == "__main__":
     for make in ALL:

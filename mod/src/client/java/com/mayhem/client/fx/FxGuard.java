@@ -63,8 +63,8 @@ final class FxGuard {
 	private static void charge(FxScene x) {
 		float y = 2 * x.life;
 		float gone = (float) Math.sin(x.life * Math.PI);
-		x.paint("rune_band", p -> p.tint(BLUE).wall(x.r * 0.8F, y, x.r * 0.8F, y + 0.35F, 1, x.time * 0.03F, gone * x.own(0.5F)));
-		x.paint("shell", p -> p.tint(BLUE).dome(0, 0.95, 0, x.r, 1.08F, 2, 0, 0, 1, 0, 0.8F * gone * x.own(0.3F)));
+		x.band(BLUE, x.r * 0.85F, y, 0.40F, x.time * 0.03F, Math.min(1, 2.4F * gone) * x.own(0.7F));
+		x.paint("shell", p -> p.tint(BLUE).dome(0, 0.95, 0, x.r, 1.08F, 2, 0, 0, 1, 0, Math.min(1, 1.6F * gone) * x.own(0.35F)));
 	}
 
 	/** 수호의 결계: 둘레는 뚜렷하고 안은 맑은 커다란 돔 */
@@ -128,10 +128,8 @@ final class FxGuard {
 		float flash = Math.clamp(1 - x.time / 14, 0F, 1F);
 		float fade = x.fade(2, 8);
 		x.paint("metal", p -> p.tint(STEEL).dome(0, 0.95, 0, x.r * (1.35F - 0.35F * easeOut(x.time / 5)), 1.12F, 2, 0, 0, 1, 0.75F * flash * x.own(0.25F), flash * x.own(0.35F)));
-		x.paint("rune_band", p -> {
-			p.tint(STEEL).wall(x.r, 0.10F, x.r, 0.42F, 1, x.time * 0.02F, fade * x.own(0.6F));
-			p.wall(x.r * 0.9F, 1.45F, x.r * 0.9F, 1.75F, 1, -x.time * 0.02F, 0.8F * fade * x.own(0.3F));
-		});
+		x.band(0xE8EEF6, x.r, 0.10F, 0.42F, x.time * 0.02F, fade * x.own(0.8F));
+		x.band(0xE8EEF6, x.r * 0.9F, 1.42F, 0.36F, -x.time * 0.02F, fade * x.own(0));
 		x.sparks("spark", 0xFFE0A0, 22, 4, 1, 0.24, 0.15, 0.02, 0.05F, 4, 12);
 		if (x.time < 10) {
 			x.paint("pressure", p -> p.tint(0xE6ECF2).ring(x.r * 0.8F * easeOut(x.time / 6), x.r * 1.9F * easeOut(x.time / 6), 0.08F, 3, 0, 1 - x.time / 10));
