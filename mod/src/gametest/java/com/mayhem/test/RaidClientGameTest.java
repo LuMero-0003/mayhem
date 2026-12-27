@@ -16,7 +16,8 @@ public class RaidClientGameTest implements FabricClientGameTest {
 	@Override
 	public void runTest(ClientGameTestContext context) {
 		RaidMixerTest.run();
-		context.runOnClient(RaidClientGameTest::songs);
+		context.runOnClient(mc -> songs(mc, "siege_giant", 3));
+		context.runOnClient(mc -> songs(mc, "ender_dragon", 2));
 		context.runOnClient(RaidClientGameTest::sounds);
 		try (TestSingleplayerContext world = context.worldBuilder().create()) {
 			require(world.getServer().computeOnServer(s -> RaidDimension.level(s) != null), "arena dimension exists");
@@ -893,7 +894,7 @@ public class RaidClientGameTest implements FabricClientGameTest {
 	}
 
 	/** 음악은 tick이 아니라 실제 시간으로 흐른다 */
-	private static void music(ClientGameTestContext context, String what, int seconds,
+	static void music(ClientGameTestContext context, String what, int seconds,
 			java.util.function.Predicate<net.minecraft.client.Minecraft> done) {
 		long start = System.nanoTime();
 		while (!context.computeOnClient(done::test)) {
@@ -903,14 +904,17 @@ public class RaidClientGameTest implements FabricClientGameTest {
 	}
 
 	/** 바닐라 디코더로 풀어도 곡의 길이가 마디에 딱 맞는지(반복 이음새) */
-	private static void songs(net.minecraft.client.Minecraft minecraft) {
+	private static void songs(net.minecraft.client.Minecraft minecraft, String boss, int phases) {
 		int bar = com.mayhem.client.raid.RaidMixer.BAR;
 		java.util.Map.of("seal", 24 * bar, "phase_1", 48 * bar, "phase_2", 48 * bar, "phase_3", 48 * bar,
 				"shift_12", 141_120, "shift_23", 141_120, "victory", 4 * bar, "defeat", 4 * bar).forEach((name, frames) -> {
+			if (phases < 3 && (name.equals("phase_3") || name.equals("shift_23"))) {
+				return;
+			}
 			try {
 				int actual = com.mayhem.client.raid.RaidMusic.decode(minecraft.getResourceManager(),
-						com.mayhem.client.raid.RaidMusic.file(com.mayhem.Mayhem.id("siege_giant"), name)).length / 2;
-				require(actual == frames, name + " has " + actual + " frames, expected " + frames);
+						com.mayhem.client.raid.RaidMusic.file(com.mayhem.Mayhem.id(boss), name)).length / 2;
+				require(actual == frames, boss + " " + name + " has " + actual + " frames, expected " + frames);
 			} catch (java.io.IOException e) {
 				throw new java.io.UncheckedIOException(e);
 			}

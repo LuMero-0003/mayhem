@@ -17,6 +17,7 @@ public class DragonClientGameTest implements FabricClientGameTest {
 	@Override
 	public void runTest(ClientGameTestContext context) {
 		context.runOnClient(DragonClientGameTest::texts);
+		context.runOnClient(DragonClientGameTest::icons);
 		require(context.computeOnClient(mc -> mc.getSoundManager().getSoundEvent(com.mayhem.Mayhem.id("raid.ender_dragon.hurt"))) != null, "a cry when it is hit");
 		context.runOnClient(RaidClientGameTest::listen);
 		context.runOnClient(DragonClientGameTest::sounds);
@@ -107,6 +108,13 @@ public class DragonClientGameTest implements FabricClientGameTest {
 		context.waitTicks(15);
 		together(context, world, "after landing");
 		require(context.computeOnClient(mc -> Math.abs(mc.player.getY() - centre.y)) < 0.6, "on the ground");
+		RaidClientGameTest.music(context, "phase 1 music", 5, mc -> com.mayhem.client.raid.RaidMusic.audible(mc) && com.mayhem.client.raid.RaidMusic.phase() == 0);
+		world.getServer().runOnServer(s -> {
+			var me = s.getPlayerList().getPlayers().getFirst();
+			me.setHealth(me.getMaxHealth() * 0.4F);
+		});
+		RaidClientGameTest.music(context, "phase 2 music", 8, mc -> com.mayhem.client.raid.RaidMusic.phase() == 1);
+		require(context.computeOnClient(mc -> com.mayhem.client.raid.RaidMusic.interruptions()) == 0, "the music never stops");
 		world.getServer().runOnServer(s -> {
 			com.mayhem.command.MayhemCommand.resetGame(s);
 			com.mayhem.raid.RaidState.get(s).setSettings(d);
@@ -140,6 +148,23 @@ public class DragonClientGameTest implements FabricClientGameTest {
 			}
 		}
 		require(missing.isEmpty(), "dragon sounds, " + missing);
+	}
+
+	/** 이름이 있는 보스 기술은 모두 아이콘이 있어야 한다: 스킬 칸에 없는 것(용의 숨결)도 킬로그와 결과 화면에 나온다 */
+	private static void icons(net.minecraft.client.Minecraft minecraft) {
+		java.util.List<String> missing = new java.util.ArrayList<>();
+		try (var reader = minecraft.getResourceManager().getResourceOrThrow(com.mayhem.Mayhem.id("lang/en_us.json")).openAsReader()) {
+			com.google.gson.JsonParser.parseReader(reader).getAsJsonObject().keySet().forEach(key -> {
+				String skill = key.startsWith("boss.skill.") ? key.substring("boss.skill.".length()) : ".";
+				if (!skill.contains(".") && minecraft.getResourceManager()
+						.getResource(com.mayhem.client.raid.RaidHud.skillIcon(skill).withPath(p -> "textures/gui/sprites/" + p + ".png")).isEmpty()) {
+					missing.add(skill);
+				}
+			});
+		} catch (java.io.IOException e) {
+			throw new java.io.UncheckedIOException(e);
+		}
+		require(missing.isEmpty(), "boss skill icons, missing " + missing);
 	}
 
 	/** 두 언어의 보스 설명이 모두 그려지는 줄 수 안에 들어가는지(넘치면 뒤가 잘린다) */
