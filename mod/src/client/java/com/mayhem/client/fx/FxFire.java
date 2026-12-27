@@ -72,15 +72,20 @@ final class FxFire {
 		});
 	}
 
-	/** 불타는 바위가 떨어져 땅을 깨고, 불기둥이 솟았다 연기로 꺼진다 */
+	/** 메테오 마법진에서 가운데 그림이 차지하는 비율(그림 두 장을 나눈 자리, tools/gen_fx_textures_k.py meteor_circle) */
+	private static final float GAP = 0.60F;
+
+	/** 마법진 위로 불타는 바위가 떨어져 땅을 깨고, 불기둥이 솟은 뒤 달아오른 균열이 남는다 */
 	private static void meteor(FxScene x) {
 		Vec3 offset = MoreSkills.METEOR_OFFSET;
 		float fall = (float) Math.ceil(offset.length() / MoreSkills.METEOR_SPEED);
 		if (x.time < fall) {
 			float k = x.time / fall;
-			// 바위의 그림자가 짙어지며 땅이 달아오른다. 둘레 = 맞는 범위
-			x.embers(0xFF4A10, x.r, x.r * easeOut(x.time / 5), 0.45F + 0.5F * k, 0.4F + 0.6F * k);
-			x.paint("pressure", p -> p.tint(0xFF6A24).ring(x.r * 0.82F, x.r, 0.08F, 4, 0, 0.7F + 0.3F * k));
+			// 떨어질 자리의 마법진(둘레 = 맞는 범위): 테와 가운데가 서로 반대로, 바위가 가까울수록 빠르게 돈다
+			float turn = 0.02F * x.time + 1.1F * k * k;
+			float seen = 0.55F + 0.45F * k;
+			x.paint("meteor_ring", p -> p.flat().floor(0, 0.07, 0, x.r, x.r * easeOut(x.time / 5), turn, seen));
+			x.paint("meteor_core", p -> p.flat().floor(0, 0.09, 0, x.r * GAP, x.r * GAP * easeOut((x.time - 2) / 5), -1.6F * turn, seen));
 			Vec3 at = offset.scale(1 - k).add(0, 0.6, 0);
 			Vec3 back = offset.normalize();
 			x.paint("smoke", p -> p.tint(0x4A3B36).cloud(18, i -> {
@@ -99,16 +104,19 @@ final class FxFire {
 			x.shine("halo", p -> p.tint(0xFFA040).sprite(at.x, at.y, at.z, 3, 3, 0, 0.8F));
 			return;
 		}
-		blast(x, x.time - fall, x.s.lifetime - fall);
+		blast(x, x.time - fall, x.s.lifetime - fall, true);
 	}
 
-	/** 땅에서 터지는 불: 지난 tick과 남은 수명 */
-	private static void blast(FxScene x, float t, float last) {
+	/** 땅에서 터지는 불: 지난 tick과 남은 수명. hot = 균열과 맞는 범위의 테두리가 끝까지 달아올라 있다 */
+	private static void blast(FxScene x, float t, float last, boolean hot) {
 		float out = x.r * easeOut(t / 5);
 		float gone = Math.clamp((last - t) / 8, 0F, 1F);
 		x.paint("scorch", p -> p.floor(0, 0.04, 0, x.r * 1.1F, out * 1.1F, x.s.seed, gone));
 		x.paint("shatter", p -> p.floor(0, 0.06, 0, x.r, out, x.s.seed, gone));
-		x.shine("shatter_glow", p -> p.tint(0xFF6A18).floor(0, 0.08, 0, x.r, out, x.s.seed, Math.clamp(1 - t / last, 0F, 1F)));
+		x.shine("shatter_glow", p -> p.tint(0xFF6A18).floor(0, 0.08, 0, x.r, out, x.s.seed, hot ? gone : Math.clamp(1 - t / last, 0F, 1F)));
+		if (hot) {
+			x.paint("pressure", p -> p.tint(0xFF6A24).ring(out * 0.82F, out, 0.10F, 4, 0, gone));
+		}
 		float ring = Math.clamp(1 - t / 9, 0F, 1F);
 		x.paint("pressure", p -> p.tint(0xFFC070).ring(out * 0.55F, out * 1.03F, 0.12F, 4, 0, ring));
 		float rise = easeOut(t / 4) * Math.clamp(1 - (t - 5) / 10, 0F, 1F);
@@ -266,6 +274,6 @@ final class FxFire {
 
 	/** 지뢰·폭발: 운석의 착지와 같은 불 */
 	private static void mine(FxScene x) {
-		blast(x, x.time, x.s.lifetime);
+		blast(x, x.time, x.s.lifetime, false);
 	}
 }

@@ -4,8 +4,10 @@
 실행: python gen_fx_textures_k.py [이름…]  (numpy, Pillow)
 """
 import sys
+from pathlib import Path
 
 import numpy as np
+from PIL import Image
 
 from gen_fx_textures_h import mix, save
 from gen_fx_textures_i import noise, polar, sample, step, web
@@ -738,8 +740,26 @@ def rift(w=256, h=512):
     save("fx_rift", mix(mix((176, 176, 176), WHITE, np.clip(rim, 0, 1)), (10, 2, 20), core), np.clip(core * 0.97 + rim + 0.6 * glow, 0, 1) * np.clip((1 - np.abs(v)) / 0.05, 0, 1) * np.clip((1 - np.abs(u)) / 0.2, 0, 1), clamp=True)
 
 
+def meteor_circle(n=1024, gap=0.60):
+    """메테오 마법진(Codex 그림): 따로 돌리도록 빈 자리(gap)에서 테와 가운데로 나눈다. gap은 FxFire.GAP과 같다"""
+    art = Image.open(Path(__file__).parents[2] / "design/meteor_circle/candidate_a.png").convert("RGB")
+    lit = np.asarray(art).max(axis=2) > 60
+    ys, xs = np.where(lit)
+    art = art.crop((int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1))
+    for name, part, size in (("ring", 1.0, n), ("core", gap, n // 2)):
+        w = art.width
+        cut = w * (1 - part) / 2
+        rgb = np.asarray(art.resize((size, size), Image.LANCZOS, box=(cut, cut, w - cut, w - cut))).astype(float)
+        r = polar(size)[2] * part
+        # 검은 바탕 = 투명. 색은 알파로 나눠 검은 테가 끼지 않게 한다
+        alpha = np.clip(rgb.max(axis=2) / 150, 0, 1)
+        color = np.clip(rgb / np.maximum(alpha, 0.02)[..., None], 0, 255)
+        color = np.where((alpha < 0.05)[..., None], (160.0, 24.0, 8.0), color)
+        save("fx_meteor_" + name, color, alpha * ((r >= gap) if name == "ring" else (r < gap)), clamp=True)
+
+
 ALL = (smoke, flame, flame_sheet, spark, halo, glint, slash, wind, pressure, beam, shatter, scorch, rock, ice, frost, frost_edge, snow, flake, blood, sigils,
-       rune_band, light, swirl, flower, drum, shaft, shell, veil, feather, plus, shield, note, skull, wisp, leaf, vine, bubble, chain, metal, rift)
+       rune_band, light, swirl, flower, drum, shaft, shell, veil, feather, plus, shield, note, skull, wisp, leaf, vine, bubble, chain, metal, rift, meteor_circle)
 
 if __name__ == "__main__":
     for make in ALL:
