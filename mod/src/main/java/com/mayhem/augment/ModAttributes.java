@@ -243,7 +243,7 @@ public final class ModAttributes {
 	public static final Holder<Attribute> SHIPWRECK_XP = server("shipwreck_xp", 5);
 	public static final Holder<Attribute> DROWN_GUARD = server("drown_guard", 1);
 	/** 던진 삼지창 속도 +(항해사 3·5단계, 2026-12-16) */
-	public static final Holder<Attribute> TRIDENT_SPEED = server("trident_speed", 5);
+	public static final Holder<Attribute> TRIDENT_SPEED = synced("trident_speed", 5);
 	/** 삼지창을 던지기까지 당기는 시간 감소율(삼지창 달인). 클라이언트도 판정하므로 동기화 */
 	public static final Holder<Attribute> TRIDENT_CHARGE = synced("trident_charge", 0.9);
 	/** 돌아오는 삼지창도 피해(항해사 5단계) */

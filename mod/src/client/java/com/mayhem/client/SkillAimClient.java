@@ -53,6 +53,7 @@ public final class SkillAimClient {
 			return false;
 		}
 		active = false;
+		com.mayhem.client.raid.HunterView.sendLook();
 		ClientPlayNetworking.send(SkillAimConfirmPayload.INSTANCE);
 		return true;
 	}

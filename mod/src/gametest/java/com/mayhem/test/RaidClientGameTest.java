@@ -454,6 +454,73 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		context.waitFor(mc -> !mc.player.hasEffect(com.mayhem.combat.Stun.EFFECT), 40);
 	}
 
+	/** F5 두 번: 정면 카메라 대신 가까운 탑뷰. 커서 쪽을 보고, 커서 방향의 적을 때리고, 화면 기준으로 달린다. 한 번 더 누르면 1인칭 */
+	private static void hunterView(ClientGameTestContext context, TestSingleplayerContext world) {
+		context.getInput().pressKey(options -> options.keyTogglePerspective);
+		context.waitTicks(2);
+		require(!context.computeOnClient(mc -> com.mayhem.client.raid.HunterView.on()), "the back camera stays vanilla");
+		context.getInput().pressKey(options -> options.keyTogglePerspective);
+		context.waitTicks(3);
+		require(context.computeOnClient(mc -> com.mayhem.client.raid.HunterView.on() && !mc.mouseHandler.isMouseGrabbed()), "top view with a free cursor");
+		var camera = context.computeOnClient(mc -> mc.gameRenderer.mainCamera().position().subtract(mc.player.getEyePosition()));
+		require(camera.y > 5 && camera.length() < 13, "close above me, " + camera);
+		// 바로 오른쪽(동쪽)의 보스: 커서는 그 앞 바닥
+		float[] health = new float[1];
+		double[][] back = new double[2][];
+		world.getServer().runOnServer(s -> {
+			var giant = s.getPlayerList().getPlayerByName("Giant");
+			var me = s.getPlayerList().getPlayers().stream().filter(p -> p != giant).findFirst().orElseThrow();
+			back[0] = new double[] {giant.getX(), giant.getY(), giant.getZ()};
+			back[1] = new double[] {me.getX(), me.getY(), me.getZ()};
+			me.getInventory().setItem(0, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_SWORD));
+			me.getInventory().setItem(1, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.OAK_PLANKS, 8));
+			giant.setPos(me.getX() + 4.6, me.getY(), me.getZ());
+			health[0] = giant.getHealth();
+		});
+		context.getInput().pressKey(options -> options.keyHotbarSlots[0]);
+		context.getInput().setCursorPos(1120, 600);
+		context.waitTicks(20);
+		float yaw = context.computeOnClient(mc -> net.minecraft.util.Mth.wrapDegrees(mc.player.getYRot()));
+		require(Math.abs(yaw + 90) < 35, "faces the cursor, " + yaw);
+		context.getInput().pressMouse(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT);
+		context.waitTicks(4);
+		require(world.getServer().computeOnServer(s -> s.getPlayerList().getPlayerByName("Giant").getHealth()) < health[0], "hits the enemy towards the cursor");
+		context.takeScreenshot(TestScreenshotOptions.of("raid_hunter_top"));
+		world.getServer().runOnServer(s -> s.getPlayerList().getPlayerByName("Giant").setPos(back[0][0], back[0][1], back[0][2]));
+		// 블록은 커서가 가리키는 바닥에
+		context.getInput().pressKey(options -> options.keyHotbarSlots[1]);
+		context.getInput().setCursorPos(700, 640);
+		context.waitTicks(4);
+		context.getInput().pressMouse(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT);
+		context.waitTicks(4);
+		require(world.getServer().computeOnServer(s -> s.getPlayerList().getPlayers().stream()
+				.anyMatch(p -> p.getInventory().getItem(1).is(net.minecraft.world.item.Items.OAK_PLANKS) && p.getInventory().getItem(1).getCount() == 7)), "places a block at the cursor");
+		// 화면 위(북쪽)로 달린다: 동쪽을 보고 있어도
+		context.getInput().setCursorPos(1500, 560);
+		context.waitTicks(2);
+		var from = context.computeOnClient(mc -> mc.player.position());
+		context.getInput().holdKey(options -> options.keySprint);
+		context.getInput().holdKey(options -> options.keyUp);
+		context.waitTicks(8);
+		boolean sprinting = context.computeOnClient(mc -> mc.player.isSprinting());
+		context.getInput().releaseKey(options -> options.keyUp);
+		context.getInput().releaseKey(options -> options.keySprint);
+		var moved = context.computeOnClient(mc -> mc.player.position()).subtract(from);
+		require(moved.z < -1 && Math.abs(moved.x) < 0.5 && sprinting, "runs up the screen, " + moved + " sprinting " + sprinting);
+		context.getInput().pressKey(options -> options.keyTogglePerspective);
+		context.waitTicks(3);
+		require(context.computeOnClient(mc -> mc.options.getCameraType().isFirstPerson() && mc.mouseHandler.isMouseGrabbed()), "back to first person");
+		context.getInput().pressKey(options -> options.keyHotbarSlots[0]);
+		world.getServer().runOnServer(s -> {
+			var giant = s.getPlayerList().getPlayerByName("Giant");
+			var me = s.getPlayerList().getPlayers().stream().filter(p -> p != giant).findFirst().orElseThrow();
+			me.connection.teleport(back[1][0], back[1][1], back[1][2], 0, 0);
+			me.getInventory().setItem(1, net.minecraft.world.item.ItemStack.EMPTY);
+			giant.setHealth(health[0]);
+		});
+		context.waitTicks(3);
+	}
+
 	/** 이번에는 봇이 보스, 나는 토벌대: 준비 키와 토벌대 화면, 관리자 보스전 탭 */
 	static void hunter(ClientGameTestContext context, TestSingleplayerContext world) {
 		world.getServer().runOnServer(s -> {
@@ -523,6 +590,7 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		require(context.computeOnClient(mc -> mc.gui.screen() == null && mc.options.getCameraType().isFirstPerson()), "back to my own view");
 		require(!guide(context, com.mayhem.client.raid.RaidGuide::showsTips) && !guide(context, com.mayhem.client.raid.RaidGuide::showsMove), "no tips in the fight");
 		context.takeScreenshot(TestScreenshotOptions.of("raid_fight_hunter"));
+		hunterView(context, world);
 		staff(context, world);
 		// 예고: 토벌대에게만, 한꺼번에 여러 개가 떠도 한 번
 		HEARD.clear();

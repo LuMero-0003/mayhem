@@ -49,9 +49,9 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class Archery {
 	public static final Holder<Attribute> DAMAGE = attribute("arrow_damage", 10, false);
-	public static final Holder<Attribute> SPEED = attribute("arrow_speed", 10, false);
+	public static final Holder<Attribute> SPEED = attribute("arrow_speed", 10, true);
 	/** 중력 감소 비율(0~0.95) */
-	public static final Holder<Attribute> GRAVITY = attribute("arrow_gravity", 0.95, false);
+	public static final Holder<Attribute> GRAVITY = attribute("arrow_gravity", 0.95, true);
 	/** 당기는 시간 배율 변화(-0.5 = 절반, +0.5 = 1.5배). 클라이언트 쇠뇌 장전 계산에도 쓰여 동기화한다. */
 	public static final Holder<Attribute> DRAW_TIME = Registry.registerForHolder(BuiltInRegistries.ATTRIBUTE,
 			Mayhem.id("draw_time"), new RangedAttribute("attribute.name.mayhem.draw_time", 0.0, -0.9, 5.0).setSyncable(true));

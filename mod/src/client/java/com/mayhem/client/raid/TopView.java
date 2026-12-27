@@ -220,15 +220,21 @@ public final class TopView {
 		return flight == null ? player.getY() : flight.focus().y;
 	}
 
-	/** 커서가 가리키는 지점: 전투맵 블록과 만나는 곳, 없으면 보스 발 높이의 평면 */
-	public static Vec3 cursor(Minecraft minecraft) {
-		LocalPlayer player = minecraft.player;
+	/** 카메라에서 커서를 지나는 방향 */
+	static Vec3 ray(Minecraft minecraft) {
 		Camera camera = minecraft.gameRenderer.mainCamera();
 		double x = 2 * minecraft.mouseHandler.getScaledXPos(minecraft.getWindow()) / minecraft.getWindow().getGuiScaledWidth() - 1;
 		double y = 1 - 2 * minecraft.mouseHandler.getScaledYPos(minecraft.getWindow()) / minecraft.getWindow().getGuiScaledHeight();
 		double tan = Math.tan(Math.toRadians(camera.getFov()) / 2);
 		double aspect = (double) minecraft.getWindow().getWidth() / minecraft.getWindow().getHeight();
-		Vec3 ray = vec(camera.forwardVector()).add(vec(camera.leftVector()).scale(-x * tan * aspect)).add(vec(camera.upVector()).scale(y * tan));
+		return vec(camera.forwardVector()).add(vec(camera.leftVector()).scale(-x * tan * aspect)).add(vec(camera.upVector()).scale(y * tan));
+	}
+
+	/** 커서가 가리키는 지점: 전투맵 블록과 만나는 곳, 없으면 발 높이의 평면 */
+	public static Vec3 cursor(Minecraft minecraft) {
+		LocalPlayer player = minecraft.player;
+		Camera camera = minecraft.gameRenderer.mainCamera();
+		Vec3 ray = ray(minecraft);
 		Vec3 from = camera.position();
 		double floor = floor(player);
 		Vec3 plane = atHeight(from, ray, floor);

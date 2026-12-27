@@ -48,6 +48,7 @@ public class MayhemClient implements ClientModInitializer {
 		com.mayhem.client.raid.TelegraphRenderer.register();
 		com.mayhem.client.raid.BreathPatchRenderer.register();
 		com.mayhem.client.raid.TopView.register();
+		com.mayhem.client.raid.HunterView.register();
 		com.mayhem.client.raid.Cutscenes.register();
 		com.mayhem.client.raid.RaidHud.register();
 		com.mayhem.client.raid.BossRenderers.register();

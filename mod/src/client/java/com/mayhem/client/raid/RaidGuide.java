@@ -12,11 +12,11 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 
 /**
- * 첫 플레이 안내. 보스: 봉인이 풀리면 이동 키 한 줄, 걸어 보면 사라진다(스킬은 H 설명창). 토벌대: 봉인 동안 짧은 세 줄, 준비를 마치면 사라진다.
+ * 첫 플레이 안내. 보스: 봉인이 풀리면 이동 키 한 줄, 걸어 보면 사라진다(스킬은 H 설명창). 토벌대: 봉인 동안 짧은 네 줄(마지막은 탑뷰 전환), 준비를 마치면 사라진다.
  * 보스에 대한 정보는 알려 주지 않는다.
  */
 public final class RaidGuide {
-	private static final List<String> HUNTER = List.of("dodge", "supply", "stage");
+	private static final List<String> HUNTER = List.of("dodge", "supply", "stage", "view");
 	/** 이만큼 걸으면 이동 안내를 치운다(tick) */
 	private static final int LEARNED = 10;
 	private static final int PAD = 6;
@@ -86,7 +86,8 @@ public final class RaidGuide {
 	}
 
 	private static void tips(GuiGraphicsExtractor g, Font font) {
-		List<Component> lines = HUNTER.stream().map(line -> (Component) Component.translatable("mayhem.raid.guide." + line)).toList();
+		List<Component> lines = HUNTER.stream().map(line -> (Component) Component.translatable("mayhem.raid.guide." + line,
+				Minecraft.getInstance().options.keyTogglePerspective.getTranslatedKeyMessage())).toList();
 		int width = lines.stream().mapToInt(font::width).max().orElse(0) + PAD * 2 + 2;
 		int x = g.guiWidth() - width - 6;
 		MayhemUi.accentPanel(g, x, TOP, width, lines.size() * LINE + PAD * 2 - 3, MayhemUi.ACCENT);

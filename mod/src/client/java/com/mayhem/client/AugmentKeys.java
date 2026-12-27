@@ -61,6 +61,7 @@ public final class AugmentKeys {
 					if (com.mayhem.client.raid.TopView.boss()) {
 						com.mayhem.client.raid.TopView.skill(i);
 					} else {
+						com.mayhem.client.raid.HunterView.beforeSkill();
 						ClientSkillState.use(i);
 					}
 				}

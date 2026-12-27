@@ -1,8 +1,12 @@
 package com.mayhem.client.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mayhem.client.raid.Cutscenes;
+import com.mayhem.client.raid.HunterView;
 import com.mayhem.client.raid.TopView;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.MouseHandler;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -19,6 +23,12 @@ public abstract class MinecraftTopViewMixin {
 			Cutscenes.drainKeys(((Minecraft) (Object) this).options);
 			ci.cancel();
 		}
+	}
+
+	/** 토벌자 탑뷰는 커서를 풀어 두지만 누르고 있으면 계속 캔다 */
+	@WrapOperation(method = "handleKeybinds", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/MouseHandler;isMouseGrabbed()Z"))
+	private boolean mayhem$freeCursor(MouseHandler mouse, Operation<Boolean> original) {
+		return original.call(mouse) || HunterView.aiming();
 	}
 
 	@Inject(method = "startAttack", at = @At("HEAD"), cancellable = true)

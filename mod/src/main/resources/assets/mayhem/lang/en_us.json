@@ -2431,6 +2431,8 @@
   "mayhem.raid.guide.dodge": "Dodge the floor markings",
   "mayhem.raid.guide.supply": "Loot the supply chests",
   "mayhem.raid.guide.stage": "1 augment pick per phase",
+  "mayhem.raid.guide.view": "%s twice: top view",
+  "mayhem.raid.view.zoom": "Alt+wheel: zoom",
   "mayhem.raid.pick.hint": "Click a card to become that boss. Hover to see how it changes in each phase",
   "mayhem.raid.pick.timeout": "Time is up. The boss was chosen at random: %s",
   "mayhem.raid.card.weak": "Weak",

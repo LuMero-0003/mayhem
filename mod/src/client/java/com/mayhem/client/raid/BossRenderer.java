@@ -49,7 +49,7 @@ public class BossRenderer extends LivingEntityRenderer<AbstractClientPlayer, Bos
 
 			private void light(PoseStack poseStack, SubmitNodeCollector collector, int order, Identifier texture, int light, BossRenderState state,
 					float brightness) {
-				int shade = Math.round(255 * brightness);
+				int shade = Math.round(255 * brightness * (state.isInvisible ? 0.2F : 1));
 				collector.order(order).submitModel(getParentModel(), state, poseStack, RenderTypes.eyes(texture), light,
 						OverlayTexture.NO_OVERLAY, 0xFF000000 | shade << 16 | shade << 8 | shade, null, state.outlineColor);
 			}
@@ -102,6 +102,11 @@ public class BossRenderer extends LivingEntityRenderer<AbstractClientPlayer, Bos
 	@Override
 	public void extractRenderState(AbstractClientPlayer player, BossRenderState state, float partialTick) {
 		super.extractRenderState(player, state, partialTick);
+		if (HunterView.veils()) {
+			// 바닐라가 투명한 아군을 그리는 방식: 옅게 비친다
+			state.isInvisible = true;
+			state.isInvisibleToPlayer = false;
+		}
 		state.skin = player.getSkin();
 		state.id = player.getId();
 		state.stage = Math.clamp(player.getAttachedOrElse(BossBody.STAGE, 0), 0, STAGES - 1);

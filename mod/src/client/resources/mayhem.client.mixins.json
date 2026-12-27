@@ -17,6 +17,8 @@
 		"EntityRenderDispatcherBossMixin",
 		"MouseHandlerTopViewMixin",
 		"KeyboardInputTopViewMixin",
+		"ClientInputTopViewMixin",
+		"LivingEntityJumpTopViewMixin",
 		"EntityTeamColorMixin",
 		"LavaFogMixin",
 		"HudWaterPrisonMixin",

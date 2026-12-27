@@ -2431,6 +2431,8 @@
   "mayhem.raid.guide.dodge": "바닥 표시를 피하세요",
   "mayhem.raid.guide.supply": "보급 상자를 챙기세요",
   "mayhem.raid.guide.stage": "페이즈마다 선택권 1장",
+  "mayhem.raid.guide.view": "%s 두 번: 탑뷰",
+  "mayhem.raid.view.zoom": "Alt+휠: 확대·축소",
   "mayhem.raid.pick.hint": "카드를 누르면 그 보스가 됩니다. 마우스를 올리면 페이즈별 변화를 볼 수 있습니다",
   "mayhem.raid.pick.timeout": "고르는 시간이 끝나 보스가 무작위로 정해졌습니다: %s",
   "mayhem.raid.card.weak": "약점",
