@@ -52,7 +52,7 @@ public final class NatureSkills {
 	public static final int WAVE_SOUND_INTERVAL = 3;
 	public static final int WAVE_SOUND_COUNT = 6;
 	private static final float WAVE_VOLUME = 1.2F;
-	/** 파도 이펙트 수명(tick), SkillFxBatch.tidalWave의 진행과 같게 위치를 맞춘다 */
+	/** 파도 이펙트 수명(tick), 클라이언트 이펙트의 진행과 같게 위치를 맞춘다 */
 	private static final int WAVE_FX_TICKS = 20;
 
 	private NatureSkills() {

@@ -103,7 +103,6 @@ def flame_sheet(w=512, h=256):
     heat = np.clip(0.18 + body * 0.82, 0, 1)
     alpha = step(0.0, 0.22, body) * np.clip((1 - v) / 0.05, 0, 1)
     save("fx_flame_sheet", ramp(FIRE, heat), alpha)
-    save("fx_flame_sheet_violet", ramp(VIOLET, heat), alpha)
 
 
 def spark(w=32, h=128):
@@ -133,21 +132,6 @@ def glint(n=256):
     big = star(dx, dy, 0.42)
     small = star((dx + dy) * c * 1.7, (dx - dy) * c * 1.7, 0.42)
     save("fx_glint", WHITE, np.clip(np.maximum(big, small) * 5.5 + 0.5 * np.clip(1 - r / 0.42, 0, 1) ** 2, 0, 1), clamp=True)
-
-
-def burst(n=512):
-    """만화처럼 뾰족하게 터지는 타격 모양. 안쪽이 희고 테두리가 어둡다"""
-    dx, dy, r, a = polar(n)
-    spikes = 15
-    k = (a / (2 * np.pi) % 1) * spikes
-    i = np.floor(k).astype(int)
-    size = RNG.uniform(0.62, 0.98, spikes)
-    size[::3] = RNG.uniform(0.9, 0.99, len(size[::3]))
-    near = np.abs(k - i - 0.5) * 2
-    edge = 0.34 + (size[i % spikes] - 0.34) * (1 - near) ** 1.5
-    inside = edge - r
-    core = step(0.05, 0.13, inside)
-    save("fx_burst", mix((110, 110, 110), WHITE, core), step(0, 0.018, inside), clamp=True)
 
 
 # ---- 베기 ----
@@ -699,21 +683,8 @@ def rift(w=256, h=512):
     save("fx_rift", mix(mix((176, 176, 176), WHITE, np.clip(rim, 0, 1)), (10, 2, 20), core), np.clip(core * 0.97 + rim + 0.6 * glow, 0, 1) * np.clip((1 - np.abs(v)) / 0.05, 0, 1) * np.clip((1 - np.abs(u)) / 0.2, 0, 1), clamp=True)
 
 
-def accretion(n=768):
-    """블랙홀을 도는 원반: 안쪽이 희고 뜨겁다"""
-    _, _, r, a = polar(n)
-    s = np.log(r + 0.05)
-    wind_ = a / (2 * np.pi) - s * 1.05
-    streak = noise(512, 512, 1.4, 0.3)
-    band = sample(streak, wind_ * 2, s * 0.5) + 0.6 * sample(streak, wind_ * 5, s * 1.1 + 0.4)
-    heat = np.clip(1.18 - r * 1.05 + 0.13 * band, 0, 1)
-    tone = [(0, (44, 8, 74)), (0.28, (128, 32, 176)), (0.5, (232, 74, 118)), (0.7, (255, 156, 60)), (0.88, (255, 232, 160)), (1, (255, 255, 246))]
-    body = step(0.27, 0.33, r) * step(0, 0.55, 1 - r)
-    save("fx_accretion", ramp(tone, heat), body * np.clip(0.62 + 0.32 * band, 0.05, 1), clamp=True)
-
-
-ALL = (smoke, flame, flame_sheet, spark, halo, glint, burst, slash, wind, pressure, beam, shatter, scorch, rock, ice, frost, frost_edge, snow, flake, blood, sigils,
-       rune_band, shaft, shell, veil, feather, plus, shield, note, skull, wisp, leaf, vine, bubble, chain, metal, rift, accretion)
+ALL = (smoke, flame, flame_sheet, spark, halo, glint, slash, wind, pressure, beam, shatter, scorch, rock, ice, frost, frost_edge, snow, flake, blood, sigils,
+       rune_band, shaft, shell, veil, feather, plus, shield, note, skull, wisp, leaf, vine, bubble, chain, metal, rift)
 
 if __name__ == "__main__":
     for make in ALL:

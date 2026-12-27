@@ -73,7 +73,7 @@ public final class MoreSkills {
 	public static final double SONIC_RANGE = 10;
 	/**
 	 * 운석이 떨어지기 시작하는 위치(목표 기준)와 낙하 tick. 효과음(sounds/ai/skill/meteor.ogg)의 폭발이 0.94초에 터지므로
-	 * 19 tick째에 착지한다(효과음을 바꾸면 같이 맞출 것). 클라이언트 이펙트(SkillFxExtra)도 같은 값으로 그린다.
+	 * 19 tick째에 착지한다(효과음을 바꾸면 같이 맞출 것). 클라이언트 이펙트(FxFire)도 같은 값으로 그린다.
 	 */
 	public static final Vec3 METEOR_OFFSET = new Vec3(-6, 24, -6);
 	public static final int METEOR_FALL_TICKS = 19;

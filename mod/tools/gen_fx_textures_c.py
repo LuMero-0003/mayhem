@@ -139,16 +139,3 @@ intensity = np.clip(0.22 * scan + rim * 0.78, 0, 1)
 color = np.broadcast_to(teal, (N, N, 3)) * (0.75 + 0.25 * rim[..., None])
 rgb, a = additive(np.clip(color, 0, 1), intensity)
 save("sandevistan_ghost_face.png", rgb, a, clamp=True)
-
-# ---------------------------------------------------------------- 광역 강타: 휘두른 궤적 띠(가로 = 원호 머리 0 → 꼬리 1, 세로 0 안쪽 → 1 바깥)
-W, H = 512, 64
-uu, vv = np.meshgrid((np.arange(W) + 0.5) / W, (np.arange(H) + 0.5) / H)
-blade = np.exp(-((vv - 0.72) / 0.07) ** 2)
-trail = np.clip(vv, 0, 1) ** 1.5 * 0.55 * (0.8 + 0.2 * np.sin(uu * 40 + vv * 6))
-intensity = np.clip(blade + trail, 0, 1) * np.clip((1 - vv) / 0.12, 0, 1)
-white = np.array([1.0, 0.97, 0.92])
-red = np.array([1.0, 0.35, 0.22])
-k = (blade / np.maximum(0.001, blade + trail))[..., None]
-color = red + (white - red) * k
-rgb, a = additive(color, intensity)
-save("cleave_arc.png", rgb, a, clamp=True)

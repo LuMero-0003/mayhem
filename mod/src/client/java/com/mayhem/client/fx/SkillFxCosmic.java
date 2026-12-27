@@ -32,8 +32,6 @@ final class SkillFxCosmic {
 	private static final Identifier STAR_STREAK = tex("star_streak");
 	private static final Identifier GHOST_FACE = tex("sandevistan_ghost_face");
 	private static final Identifier WATER_ORB = tex("water_orb");
-	private static final Identifier CLEAVE_ARC = tex("cleave_arc");
-	private static final Identifier SHOCK_RING = tex("shock_ring");
 	private static final int FULL_BRIGHT = 0xF000F0;
 	private static final float TAU = (float) (Math.PI * 2);
 	private static final float HOLE = (float) ExtraSkills.GRAVITY_HOLE;
@@ -58,7 +56,6 @@ final class SkillFxCosmic {
 		switch (s.kind) {
 			case "gravity_well" -> gravityWell(s, poseStack, collector, camera);
 			case "sandevistan_ghost" -> ghost(s, poseStack, collector, camera);
-			case "cleave" -> cleave(s, poseStack, collector);
 			case "water_prison" -> waterPrison(s, poseStack, collector);
 			default -> {
 				return false;
@@ -238,17 +235,6 @@ final class SkillFxCosmic {
 
 	// ---------------------------------------------------------------- 광역 강타
 
-	private static void cleave(SkillFxRenderer.State s, PoseStack poseStack, SubmitNodeCollector collector) {
-		float sweep = easeOut(s.time / 5F);
-		float fade = Math.clamp((s.lifetime - s.time) / 4F, 0F, 1F);
-		float start = (s.seed % 360) * TAU / 360F;
-		collector.submitCustomGeometry(poseStack, additive(CLEAVE_ARC), (p, b) -> band(p, b, s.radius * 0.8F, 0.9F, 0F,
-				start + TAU * sweep, TAU * (0.25F + 0.55F * sweep), 0.9F * fade));
-		float ring = s.radius * easeOut(s.time / 5F);
-		collector.submitCustomGeometry(poseStack, additive(SHOCK_RING),
-				(p, b) -> ring(p, b, Math.max(0F, ring - 0.5F), ring, 0.6F * fade));
-	}
-
 	// ---------------------------------------------------------------- 도형
 
 	private static float easeOut(float x) {
@@ -280,34 +266,6 @@ final class SkillFxCosmic {
 			vertex(pose, buffer, c1 * outer, 0, s1 * outer, f1, 1, bright, 0, -1, 0);
 			vertex(pose, buffer, c1 * inner, 0, s1 * inner, f1, 0, bright, 0, -1, 0);
 			vertex(pose, buffer, c0 * inner, 0, s0 * inner, f0, 0, bright, 0, -1, 0);
-		}
-	}
-
-	/** 수평 원호 띠(양면): head에서 거꾸로 arc만큼. 텍스처 가로 0 = 머리. */
-	private static void band(PoseStack.Pose pose, VertexConsumer buffer, float radius, float width, float y, float head, float arc,
-			float bright) {
-		if (bright <= 0.01F) {
-			return;
-		}
-		int segments = 64;
-		float inner = Math.max(0.05F, radius - width / 2);
-		float outer = radius + width / 2;
-		for (int i = 0; i < segments; i++) {
-			float f0 = i / (float) segments;
-			float f1 = (i + 1) / (float) segments;
-			float a0 = head - arc * f0;
-			float a1 = head - arc * f1;
-			float b0 = bright * (1F - f0) * (1F - f0);
-			float b1 = bright * (1F - f1) * (1F - f1);
-			float c0 = (float) Math.cos(a0), s0 = (float) Math.sin(a0), c1 = (float) Math.cos(a1), s1 = (float) Math.sin(a1);
-			vertex(pose, buffer, c0 * inner, y, s0 * inner, f0, 0, b0, 0, 1, 0);
-			vertex(pose, buffer, c1 * inner, y, s1 * inner, f1, 0, b1, 0, 1, 0);
-			vertex(pose, buffer, c1 * outer, y, s1 * outer, f1, 1, b1, 0, 1, 0);
-			vertex(pose, buffer, c0 * outer, y, s0 * outer, f0, 1, b0, 0, 1, 0);
-			vertex(pose, buffer, c0 * outer, y, s0 * outer, f0, 1, b0, 0, -1, 0);
-			vertex(pose, buffer, c1 * outer, y, s1 * outer, f1, 1, b1, 0, -1, 0);
-			vertex(pose, buffer, c1 * inner, y, s1 * inner, f1, 0, b1, 0, -1, 0);
-			vertex(pose, buffer, c0 * inner, y, s0 * inner, f0, 0, b0, 0, -1, 0);
 		}
 	}
 
