@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 public abstract class LivingEntityHealMixin {
 	@ModifyVariable(method = "heal", at = @At("HEAD"), argsOnly = true)
 	private float mayhem$healReceived(float amount) {
-		float received = Cleric.received((LivingEntity) (Object) this, amount);
+		float received = com.mayhem.raid.RaidSupport.limit((LivingEntity) (Object) this, Cleric.received((LivingEntity) (Object) this, amount));
 		com.mayhem.combat.Guards.onHeal((LivingEntity) (Object) this, received);
 		com.mayhem.raid.RaidSupport.onHeal((LivingEntity) (Object) this, received);
 		return received;

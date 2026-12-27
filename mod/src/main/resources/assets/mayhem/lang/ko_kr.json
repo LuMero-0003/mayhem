@@ -2367,7 +2367,7 @@
 	"augment.mayhem.swift_order": "신속 명령",
 	"augment.mayhem.swift_order.desc": "[액티브] 16칸 안의 아군이 6초 동안 이동 속도 +20% (쿨다운 25초)",
 	"augment.mayhem.life_link": "생명 공유",
-	"augment.mayhem.life_link.desc": "내가 받는 회복의 40%만큼 12칸 안에서 체력이 가장 낮은 아군도 회복합니다.",
+	"augment.mayhem.life_link.desc": "내가 받는 회복의 40%만큼 12칸 안에서 체력이 가장 낮은 아군도 회복합니다. (아군마다 1초에 한 번)",
 	"augment.mayhem.spirit_bond": "정령의 유대",
 	"augment.mayhem.spirit_bond.desc": "내 소환수나 동물이 보스를 때리면 16칸 안에서 체력이 가장 낮은 아군이 1 회복합니다. (1초에 한 번)",
 	"augment.mayhem.healing_touch.desc.raid": "[액티브] 12블록 안의 모든 아군 체력을 7 회복시킵니다. (쿨다운 30초)",

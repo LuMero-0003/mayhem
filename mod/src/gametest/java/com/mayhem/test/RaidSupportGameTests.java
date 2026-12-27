@@ -12,6 +12,7 @@ import com.mayhem.augment.AugmentService;
 import com.mayhem.augment.ModAttachments;
 import com.mayhem.augment.ModAttributes;
 import com.mayhem.augment.PlayerAugmentData;
+import com.mayhem.combat.Cleric;
 import com.mayhem.combat.DamageCredit;
 import com.mayhem.combat.SpectatorHold;
 import com.mayhem.engineer.Engineer;
@@ -378,6 +379,55 @@ public class RaidSupportGameTests {
 		near(helper, giver.getHealth(), 10, "own");
 		near(helper, ally.getHealth(), 7, "shared");
 		near(helper, support(giver), 2, "support");
+		done(helper);
+	}
+
+	/** 생명 공유를 여럿이 가져도 한 아군은 1초에 한 번만 나눠 받는다 */
+	@GameTest
+	public void lifeLinkReachesAnAllyOnceASecond(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 3);
+		ServerPlayer first = players.get(1);
+		ServerPlayer second = players.get(2);
+		ServerPlayer weak = players.get(3);
+		for (ServerPlayer holder : List.of(first, second)) {
+			holder.setPos(weak.getX() + 3, weak.getY(), weak.getZ());
+			AugmentService.giveAugment(holder, Mayhem.id("life_link"), 1);
+			holder.setHealth(10);
+		}
+		weak.setHealth(2);
+		first.heal(5);
+		second.heal(5);
+		near(helper, weak.getHealth(), 4, "shared once");
+		tickRaid(helper, 20);
+		float before = weak.getHealth();
+		second.heal(5);
+		near(helper, weak.getHealth() - before, 2, "again after a second");
+		done(helper);
+	}
+
+	/** 남에게 받는 회복은 10까지 그대로, 넘는 만큼은 30%. 10초에 걸쳐 다시 찬다. 스스로 하는 회복은 줄지 않는다 */
+	@GameTest
+	public void healingFromOthersHasALimit(GameTestHelper helper) {
+		List<ServerPlayer> players = pair(helper, 5, "healing_touch");
+		ServerPlayer giver = players.get(1);
+		ServerPlayer ally = players.get(2);
+		ally.getAttribute(Attributes.MAX_HEALTH).setBaseValue(100);
+		ally.setHealth(99);
+		Cleric.heal(giver, ally, 10);
+		near(helper, ally.getHealth(), 100, "full");
+		// 넘쳐서 버려진 회복은 한도를 쓰지 않는다: 9 남음
+		ally.setHealth(10);
+		Cleric.heal(giver, ally, 8);
+		near(helper, ally.getHealth(), 18, "within the limit");
+		Cleric.heal(giver, ally, 8);
+		near(helper, ally.getHealth(), 18 + 1 + 7 * 0.3, "past the limit");
+		float before = ally.getHealth();
+		ally.heal(8);
+		near(helper, ally.getHealth() - before, 8, "own healing");
+		tickRaid(helper, 100);
+		before = ally.getHealth();
+		Cleric.heal(giver, ally, 8);
+		near(helper, ally.getHealth() - before, 5 + 3 * 0.3, "half back after 5s");
 		done(helper);
 	}
 

@@ -41,6 +41,11 @@ public final class Support {
 		}
 	}
 
+	/** 지금 target이 받는 회복을 다른 사람이 주고 있는가 */
+	public static boolean fromOther(LivingEntity target) {
+		return measuring == target;
+	}
+
 	public static void give(@Nullable Entity giver, LivingEntity target, Runnable action) {
 		give(giver, target, () -> {
 			action.run();

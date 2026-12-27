@@ -2367,7 +2367,7 @@
 	"augment.mayhem.swift_order": "Swift Order",
 	"augment.mayhem.swift_order.desc": "[Active] Allies within 16 blocks gain +20% movement speed for 6 seconds. (Cooldown 25s)",
 	"augment.mayhem.life_link": "Life Link",
-	"augment.mayhem.life_link.desc": "The weakest ally within 12 blocks also heals for 40% of the healing you receive.",
+	"augment.mayhem.life_link.desc": "The weakest ally within 12 blocks also heals for 40% of the healing you receive. (Once per second for each ally)",
 	"augment.mayhem.spirit_bond": "Spirit Bond",
 	"augment.mayhem.spirit_bond.desc": "When your summons or pets hit the boss, the weakest ally within 16 blocks heals 1. (Once per second)",
 	"augment.mayhem.healing_touch.desc.raid": "[Active] Heal all allies within 12 blocks for 7. (Cooldown 30s)",

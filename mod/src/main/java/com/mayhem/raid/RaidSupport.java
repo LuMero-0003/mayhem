@@ -39,6 +39,7 @@ public final class RaidSupport {
 	public static final double AID_RADIUS = 16;
 	public static final double STANDARD_RADIUS = 10;
 	public static final double LINK_RADIUS = 12;
+	public static final int LINK_INTERVAL = 20;
 	public static final double BOND_RADIUS = 16;
 	public static final int BOND_INTERVAL = 20;
 	public static final float ANGEL_SHIELD = 8;
@@ -78,6 +79,9 @@ public final class RaidSupport {
 
 	private static final List<Zone> ZONES = ServerMemory.list();
 	private static final Map<UUID, Integer> BOND_READY = ServerMemory.map();
+	/** 생명 공유로 다시 회복할 수 있는 때 */
+	private static final Map<UUID, Integer> LINK_READY = ServerMemory.map();
+	private static final Map<UUID, Pool> POOLS = ServerMemory.map();
 	private static int clock;
 	private static boolean linking;
 
@@ -91,6 +95,8 @@ public final class RaidSupport {
 	static void forget() {
 		ZONES.clear();
 		BOND_READY.clear();
+		LINK_READY.clear();
+		POOLS.clear();
 		clock = 0;
 	}
 
@@ -105,6 +111,29 @@ public final class RaidSupport {
 	public static final float HUNGER = 0.5F;
 	/** 힐링 팩터({@code mayhem:raid_regeneration})가 회복시키는 간격. 전투 밖에서는 두 배로 회복한다 */
 	public static final int REGENERATION_TICKS = 100;
+
+	/** 남에게 받는 회복은 이만큼까지 그대로 받는다. 여러 사람의 회복이 겹쳐 한 번에 가득 차지 않게(2026-12-27, 임시) */
+	public static final float HEAL_LIMIT = 10;
+	/** 한도가 다시 다 차는 시간 */
+	public static final int HEAL_LIMIT_TICKS = 200;
+	/** 한도를 넘은 회복에 곱하는 값 */
+	public static final float OVER_LIMIT = 0.3F;
+
+	/** 남은 한도와 그것을 잰 때 */
+	private record Pool(float left, int at) {
+	}
+
+	/** mixin/LivingEntityHealMixin: 토벌자가 남에게 받는 회복량. 체력이 차서 버려지는 회복은 한도를 쓰지 않는다 */
+	public static float limit(LivingEntity entity, float amount) {
+		if (amount <= 0 || !Support.fromOther(entity) || !(entity instanceof ServerPlayer player) || !BossRaid.participating(player)) {
+			return amount;
+		}
+		Pool pool = POOLS.getOrDefault(player.getUUID(), new Pool(HEAL_LIMIT, clock));
+		float left = Math.min(HEAL_LIMIT, pool.left + (clock - pool.at) * HEAL_LIMIT / HEAL_LIMIT_TICKS);
+		float full = Math.min(left, amount);
+		POOLS.put(player.getUUID(), new Pool(left - Math.min(full, player.getMaxHealth() - player.getHealth()), clock));
+		return full + (amount - full) * OVER_LIMIT;
+	}
 
 	private static void regenerate(ServerPlayer player) {
 		float amount = (float) ModAttributes.value(player, ModAttributes.RAID_REGENERATION);
@@ -255,6 +284,7 @@ public final class RaidSupport {
 	}
 
 	static void cameBack(ServerPlayer player) {
+		POOLS.remove(player.getUUID());
 		angel(player).ifPresent(angel -> shield(angel, player, "guardian_angel", ANGEL_SHIELD, 200));
 	}
 
@@ -263,7 +293,7 @@ public final class RaidSupport {
 		return BossRaid.participating(attacker) ? 1 + (float) best(attacker, ModAttributes.BATTLE_STANDARD, STANDARD_RADIUS) : 1;
 	}
 
-	/** 생명 공유: 받은 회복의 일부를 가장 약한 아군에게도. 나눠 받은 회복은 다시 나누지 않는다 */
+	/** 생명 공유: 받은 회복의 일부를 가장 약한 아군에게도. 나눠 받은 회복은 다시 나누지 않고, 한 아군은 1초에 한 번만 나눠 받는다 */
 	public static void onHeal(LivingEntity entity, float amount) {
 		if (linking || amount <= 0 || !(entity instanceof ServerPlayer player) || !player.isAlive()) {
 			return;
@@ -274,8 +304,11 @@ public final class RaidSupport {
 		}
 		linking = true;
 		try {
-			weakest(player, LINK_RADIUS).filter(ally -> ally.getHealth() < ally.getMaxHealth())
-					.ifPresent(ally -> Support.give(player, ally, () -> ally.heal(amount * (float) share)));
+			weakest(player, LINK_RADIUS).filter(ally -> ally.getHealth() < ally.getMaxHealth()
+					&& LINK_READY.getOrDefault(ally.getUUID(), 0) <= clock).ifPresent(ally -> {
+						LINK_READY.put(ally.getUUID(), clock + LINK_INTERVAL);
+						Support.give(player, ally, () -> ally.heal(amount * (float) share));
+					});
 		} finally {
 			linking = false;
 		}
