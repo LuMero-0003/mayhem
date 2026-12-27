@@ -8,7 +8,7 @@ import java.util.Map;
 import java.util.function.Consumer;
 import net.minecraft.world.phys.Vec3;
 
-/** 신성: 금빛 문양과 빛기둥, 깃털 */
+/** 신성: 문양과 빛기둥, 깃털 */
 final class FxHoly {
 	static final int GOLD = 0xFFC93E;
 	static final int PALE = 0xFFF3C8;
@@ -31,6 +31,14 @@ final class FxHoly {
 	static void circle(FxScene x, String sigil, int color, float r, float high, float alpha) {
 		float grow = easeOut(x.time / 5);
 		x.paint(sigil, p -> p.tint(color).floor(0, 0.07, 0, r, r * grow, x.time * 0.03F, alpha));
+		if (high > 0) {
+			x.paint("shaft", p -> p.tint(color).wall(r * 0.95F, 0.05F, r, high * grow, Math.max(1, Math.round(r)), x.time * 0.004F, 0.85F * alpha));
+		}
+	}
+	/** 발밑에 고인 빛, 위로 사라지는 빛기둥 */
+	static void light(FxScene x, int color, float r, float high, float alpha) {
+		float grow = easeOut(x.time / 5);
+		x.pool(color, r, r * grow, alpha);
 		if (high > 0) {
 			x.paint("shaft", p -> p.tint(color).wall(r * 0.95F, 0.05F, r, high * grow, Math.max(1, Math.round(r)), x.time * 0.004F, 0.85F * alpha));
 		}
@@ -106,7 +114,7 @@ final class FxHoly {
 	/** 축복: 하늘에서 내려온 빛기둥과 깃털 */
 	private static void blessing(FxScene x) {
 		float fade = x.fade(3, 9);
-		circle(x, "sigil_holy", GOLD, x.r * 0.98F, 0, 0.9F * fade);
+		light(x, GOLD, x.r * 0.98F, 0, 0.9F * fade);
 		float down = 1 - easeOut(x.time / 8);
 		x.paint("shaft", p -> {
 			for (int i = 0; i < 9; i++) {
@@ -126,12 +134,13 @@ final class FxHoly {
 	private static void mist(FxScene x) {
 		float fade = x.fade(8, 16);
 		float r = x.r * easeOut(x.time / 10);
-		x.paint("sigil_holy", p -> p.tint(0x7FE08A).floor(0, 0.06, 0, x.r, r, x.time * 0.004F, 0.55F * fade));
+		x.pool(0x8FE89A, x.r, r, 0.7F * fade);
+		flowers(x, 46, r, fade);
 		x.paint("shaft", p -> p.tint(0x8BE79A).wall(r, 0.03F, r, 0.7F, Math.round(x.r), x.time * 0.002F, 0.8F * fade));
 		x.paint("smoke", p -> p.tint(0xC9F5CF).cloud(40, i -> {
 			double part = Math.sqrt((i + 0.5) / 40);
 			double a = i * 2.39996 + x.time * 0.008;
-			return new FxPen.Puff(Math.cos(a) * r * 0.92 * part, 0.3 + 0.35 * hash(i, 1), Math.sin(a) * r * 0.92 * part, 0.9F + 0.5F * hash(i, 2), i + x.time * 0.01F, 0.30F * fade);
+			return new FxPen.Puff(Math.cos(a) * r * 0.92 * part, 0.3 + 0.35 * hash(i, 1), Math.sin(a) * r * 0.92 * part, 0.9F + 0.5F * hash(i, 2), i + x.time * 0.01F, 0.17F * fade);
 		}));
 		x.paint("plus", p -> {
 			for (int i = 0; i < 26; i++) {
@@ -144,16 +153,28 @@ final class FxHoly {
 		});
 	}
 
+	/** 범위 안에 돋아났다 지는 꽃 */
+	private static void flowers(FxScene x, int count, float r, float fade) {
+		x.paint("flower", p -> {
+			for (int i = 0; i < count; i++) {
+				double far = x.r * 0.95 * Math.sqrt((i + 0.5) / count);
+				double a = i * 2.39996;
+				float grow = easeOut((x.time - 2 - 10 * (float) far / x.r) / 8) * Math.clamp((r - (float) far) * 4, 0F, 1F);
+				if (grow <= 0) {
+					continue;
+				}
+				float size = (0.26F + 0.14F * hash(i, 21)) * grow;
+				p.cell(i & 3, Math.cos(a) * far, size, Math.sin(a) * far, size, 0.12F * (float) Math.sin(x.time * 0.1 + i), fade);
+			}
+		});
+	}
+
 	/** 기사회생: 아래에서 차오르는 금빛과 초록 십자 */
 	private static void revive(FxScene x) {
 		float fade = x.fade(2, 10);
-		circle(x, "sigil_holy", GOLD, x.r * 1.2F, 0, fade);
-		x.paint("rune_band", p -> {
-			for (int k = 0; k < 3; k++) {
-				float age = (x.time / 16 + k / 3F) % 1;
-				p.tint(k == 1 ? 0x8CF09A : GOLD).wall(x.r * (1 - 0.25F * age), 2.1F * age, x.r * (1 - 0.25F * age), 2.1F * age + 0.3F, 1, x.time * 0.03F, (float) Math.sin(age * Math.PI) * fade * x.own(0.45F));
-			}
-		});
+		light(x, GOLD, x.r * 1.2F, 0, fade);
+		x.helix(GOLD, 2, x.r * 0.75F, 0.05, 2.2, 0.16F, 0.22F, fade * x.own(0.45F));
+		x.helix(0x7FF08E, 2, x.r * 0.55F, 0.05, 1.9, 0.12F, -0.18F, fade * x.own(0.4F));
 		x.sparks("plus", 0x6BE36A, 16, 3, 0.4, 0.07, 0.10, 0, 0.12F, 1, 20);
 		x.sparks("glint", PALE, 12, 6, 1, 0.09, 0.08, 0, 0.12F, 1, 16);
 	}

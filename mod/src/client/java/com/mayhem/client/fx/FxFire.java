@@ -197,7 +197,7 @@ final class FxFire {
 			});
 			burstRing(x, 0xFF6A50, x.r * 2.6F);
 		}
-		x.paint("sigil_war", p -> p.tint(0xFF3020).floor(0, 0.07, 0, x.r * 1.3F, x.r * 1.3F * easeOut(x.time / 5), x.time * 0.05F, (0.35F + 0.6F * burst) * fade));
+		x.embers(0xFF2C18, x.r * 1.3F, x.r * 1.3F * easeOut(x.time / 5), 0.8F * fade, (0.45F + 0.55F * burst) * fade);
 		x.paint("spark", p -> {
 			for (int i = 0; i < 18; i++) {
 				float age = (x.time / 18 + hash(i, 1)) % 1;

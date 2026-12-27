@@ -494,6 +494,71 @@ def rune_band(w=1024, h=64):
     save("fx_rune_band", mix((190, 190, 190), WHITE, ink), np.clip(ink + 0.10, 0, 1))
 
 
+# ---- 바닥의 빛·소용돌이, 꽃, 북 ----
+
+def light(n=512):
+    """바닥에 고인 빛: 가운데가 밝고, 나뭇잎 사이로 든 볕처럼 둥근 얼룩이 겹치다 둘레에서 풀어진다"""
+    dx, dy, r, a = polar(n)
+    body = 0.62 * np.clip(1 - r, 0, 1) ** 1.1
+    spots = np.zeros((n, n))
+    for _ in range(46):
+        t, d, size = RNG.uniform(0, 6.28), 0.86 * RNG.uniform(0, 1) ** 0.6, RNG.uniform(0.05, 0.13)
+        spots = np.maximum(spots, np.clip((size - np.hypot(dx - np.cos(t) * d, dy - np.sin(t) * d)) / 0.035, 0, 1) * RNG.uniform(0.3, 0.7) * (1.1 - 0.7 * d))
+    save("fx_light", mix((226, 226, 226), WHITE, np.clip(spots + body, 0, 1)), np.clip(body + spots * 0.6, 0, 0.95) * np.clip((1 - r) / 0.08, 0, 1), clamp=True)
+
+
+def swirl(n=512):
+    """빨려 드는 공허: 검은 가운데로 감겨 드는 보랏빛 팔"""
+    dx, dy, r, a = polar(n)
+    arm = 0.5 + 0.5 * np.sin(3 * a + 9 * np.log(r + 0.08) + 0.5 * noise(n, n, 1.6))
+    edge = np.clip((1 - r + 0.04 * noise(n, n, 1.2)) / 0.35, 0, 1)
+    lit = arm ** 3 * step(0.16, 0.45, r)
+    rgb = ramp([(0, (10, 3, 22)), (0.35, (58, 20, 112)), (0.7, (150, 84, 240)), (1, (232, 204, 255))], lit)
+    save("fx_swirl", rgb, np.clip(0.35 + 0.65 * lit + 0.9 * np.clip(1 - r / 0.4, 0, 1), 0, 0.96) * edge, clamp=True)
+
+
+def flower(n=128):
+    """줄기 위의 꽃 네 가지"""
+    colors, alphas = [], []
+    for k, (petal, count) in enumerate((((255, 246, 250), 5), ((255, 206, 92), 6), ((255, 150, 178), 5), ((186, 206, 255), 7))):
+        dx, dy, _, _ = polar(n)
+        stem = line(np.abs(dx - 0.06 * np.sin(dy * 3)), 0.035, 0.02) * (dy > -0.3) * (dy < 0.98)
+        leaf_ = np.zeros((n, n))
+        for side in (-1, 1):
+            u, v = dx * side - 0.24, dy - 0.55 + 0.35 * (dx * side)
+            leaf_ = np.maximum(leaf_, np.clip((1 - (u / 0.24) ** 2 - (v / 0.09) ** 2) * 4, 0, 1))
+        fx, fy = dx, dy + 0.42
+        fr, fa = np.hypot(fx, fy), np.arctan2(fy, fx)
+        shape = 0.27 + 0.20 * np.abs(np.cos(fa * count / 2 + 0.3))
+        bloom = np.clip((shape - fr) / 0.03, 0, 1)
+        heart = np.clip((0.13 - fr) / 0.03, 0, 1)
+        green = mix((58, 132, 48), (128, 200, 84), np.clip(0.5 - dx, 0, 1))
+        rgb = green * (1 - bloom[..., None]) + mix(np.array(petal) * 0.72, petal, np.clip(fr / 0.32, 0, 1)) * bloom[..., None]
+        rgb = rgb * (1 - heart[..., None]) + np.array((250, 176, 40) if k != 1 else (158, 88, 30)) * heart[..., None]
+        colors.append(rgb)
+        alphas.append(np.maximum(np.maximum(stem, leaf_), bloom))
+    save("fx_flower", np.vstack([np.hstack(colors[:2]), np.hstack(colors[2:])]), atlas(alphas), clamp=True)
+
+
+def drum(w=256, h=256):
+    """북: 붉은 옻칠에 금빛 끈을 엇갈려 맨 통과, 못을 박은 가죽"""
+    u, v = np.meshgrid((np.arange(w) + 0.5) / w, (np.arange(h) + 0.5) / h)
+    grain = 0.9 + 0.05 * noise(h, w, 1.2)
+    zig = np.abs((u * 4) % 1 * 2 - 1)
+    rope = line(np.abs(zig - (v - 0.14) / 0.72) * 0.6, 0.075, 0.02) * (v > 0.12) * (v < 0.88)
+    band = ((v < 0.13) | (v > 0.87)).astype(float)
+    rgb = np.array((176, 40, 32.0)) * grain[..., None]
+    gold = mix((168, 104, 24), (255, 218, 116), np.clip(0.55 + 0.3 * np.cos(v * 50) * band + 0.25 * rope, 0, 1))
+    k = np.maximum(rope, band)[..., None]
+    save("fx_drum_side", rgb * (1 - k) + gold * k, np.ones((h, w)))
+    dx, dy, r, a = polar(h)
+    skin = mix((226, 196, 146), (255, 240, 208), np.clip(1 - r + 0.08 * noise(h, h, 1.4), 0, 1))
+    rim = np.clip((r - 0.84) / 0.02, 0, 1)[..., None]
+    nail = np.clip((0.05 - np.hypot((r - 0.92), (((a / (2 * np.pi)) * 20) % 1 - 0.5) * 0.3)) / 0.015, 0, 1)[..., None]
+    rgb = skin * (1 - rim) + np.array((150, 34, 28)) * rim
+    save("fx_drum_head", rgb * (1 - nail) + np.array((255, 214, 110)) * nail, np.clip((0.99 - r) / 0.015, 0, 1), clamp=True)
+
+
 def shaft(w=512, h=256):
     """위로 사라지는 빛기둥의 벽. v 0 = 바닥. 가로로 이어진다"""
     v = (np.mgrid[0:h, 0:w][0] + 0.5) / h
@@ -684,7 +749,7 @@ def rift(w=256, h=512):
 
 
 ALL = (smoke, flame, flame_sheet, spark, halo, glint, slash, wind, pressure, beam, shatter, scorch, rock, ice, frost, frost_edge, snow, flake, blood, sigils,
-       rune_band, shaft, shell, veil, feather, plus, shield, note, skull, wisp, leaf, vine, bubble, chain, metal, rift)
+       rune_band, light, swirl, flower, drum, shaft, shell, veil, feather, plus, shield, note, skull, wisp, leaf, vine, bubble, chain, metal, rift)
 
 if __name__ == "__main__":
     for make in ALL:

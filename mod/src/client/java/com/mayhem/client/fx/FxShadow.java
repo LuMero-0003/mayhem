@@ -30,7 +30,7 @@ final class FxShadow {
 	private static void gate(FxScene x) {
 		float open = (float) Math.sin(Math.PI * Math.clamp(x.life * 1.1F, 0F, 1F));
 		x.paint("rift", p -> p.tint(0xC9A2FF).sprite(0, 1.3, 0, x.r * 0.75F * open, x.r * (0.55F + 0.35F * open), 0, Math.min(1, open * 1.6F) * x.own(0.3F)));
-		x.paint("sigil_arcane", p -> p.tint(VIOLET).floor(0, 0.07, 0, x.r * 1.2F, x.r * 1.2F * easeOut(x.time / 4), -x.time * 0.12F, open));
+		x.paint("swirl", p -> p.floor(0, 0.07, 0, x.r * 1.3F, x.r * 1.3F * easeOut(x.time / 4), x.time * 0.22F, open));
 		x.paint("wisp", p -> {
 			p.tint(0xC79BFF);
 			for (int i = 0; i < 14; i++) {
@@ -95,11 +95,10 @@ final class FxShadow {
 			p.tint(0x9A6BFF).dome(0, 0.95, 0, x.r * (0.55F + 0.5F * x.life), 1.6F, 4, x.time * 0.06F, 0, 1, 0.8F * gone, gone);
 			p.tint(0x6FE6FF).dome(0, 0.95 + 0.4 * x.life, 0, x.r * (0.45F + 0.3F * x.life), 1.8F, 4, -x.time * 0.08F, 0, 1, 0.7F * gone, gone);
 		});
-		x.paint("sigil_arcane", p -> p.tint(0x7FD8FF).floor(0, 0.07, 0, x.r * 1.3F, x.r * 1.3F * easeOut(x.time / 5), x.time * 0.1F, gone));
-		x.paint("rune_band", p -> {
-			for (int k = 0; k < 4; k++) {
-				float y = 0.15F + 0.5F * k + 0.8F * x.life;
-				p.tint(k % 2 == 0 ? 0xB48CFF : 0x7FE8FF).wall(x.r * 0.6F, y, x.r * 0.6F, y + 0.22F, 1, x.time * (k % 2 == 0 ? 0.03F : -0.03F), gone * x.own(0.4F));
+		x.paint("pressure", p -> {
+			for (int k = 0; k < 2; k++) {
+				float out = x.r * 1.6F * easeOut((x.time - 4 * k) / 12);
+				p.tint(k == 0 ? 0x9A6BFF : 0x7FE8FF).ring(out * 0.7F, out, 0.07F, 3, 0, gone);
 			}
 		});
 		x.paint("wisp", p -> {

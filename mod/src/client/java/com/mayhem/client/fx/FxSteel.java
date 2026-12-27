@@ -228,10 +228,10 @@ final class FxSteel {
 		x.dust(0xC9C2B4, 10, 1.4F, x.s.lifetime, 0.4F, 0.6F);
 	}
 
-	/** 전쟁의 북: 북소리처럼 끊어지는 물결 세 번과 음표 */
+	/** 전쟁의 북: 둥둥 울리는 북과, 북소리마다 퍼지는 물결, 음표 */
 	private static void drum(FxScene x) {
 		beat(x, 0xFF8A3C, 0xFFD27A);
-		x.paint("sigil_war", p -> p.tint(0xFF6A2A).floor(0, 0.07, 0, 2.4F, 2.4F * easeOut(x.time / 5), 0, x.fade(2, 8)));
+		body(x);
 		x.paint("note", p -> {
 			for (int i = 0; i < 22; i++) {
 				float age = Math.clamp((x.time - 8 * hash(i, 1)) / 15, 0F, 1F);
@@ -240,6 +240,21 @@ final class FxSteel {
 				p.tint(i % 2 == 0 ? 0xFFB24A : 0xFF6A3A).cell(i & 3, Math.cos(a) * far, 0.7 + 1.7 * age, Math.sin(a) * far, 0.3F, 0.3F * (float) Math.sin(x.time * 0.4 + i), (float) Math.sin(age * Math.PI));
 			}
 		});
+	}
+
+	/** 머리 위에 뜬 북: 울릴 때마다 부풀고 가죽이 떨린다 */
+	private static void body(FxScene x) {
+		float hit = Math.clamp(1 - x.time % 4.5F / 4.5F, 0F, 1F) * Math.clamp((15 - x.time) / 2, 0F, 1F);
+		float size = 0.62F * easeOut(x.time / 4) * (1 + 0.14F * hit);
+		float fade = x.fade(2, 8);
+		float low = 2.55F;
+		float high = low + 0.95F * size / 0.62F * (1 - 0.12F * hit);
+		x.paint("drum_side", p -> p.grid(32, 8, (u, t) -> FxPen.round(u, size * (0.86F + 0.22F * (float) Math.sin(Math.PI * t)), low + (high - low) * t, u * 3, 1 - t, fade)));
+		x.paint("drum_head", p -> {
+			p.floor(0, high, 0, size * 0.88F, size * 0.88F, 0, fade);
+			p.floor(0, low, 0, size * 0.88F, size * 0.88F, 0, fade);
+		});
+		x.paint("pressure", p -> p.tint(0xFFE2A0).ring(size, size * (1.2F + 1.3F * (1 - hit)), high, 2, 0, hit));
 	}
 
 	/** 신속 명령: 바깥으로 달려 나가는 바람 */

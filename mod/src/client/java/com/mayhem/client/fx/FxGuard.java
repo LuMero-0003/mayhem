@@ -51,7 +51,11 @@ final class FxGuard {
 		float flash = Math.clamp(1 - (x.time - 4) / 6, 0F, 1F) * Math.clamp(x.time / 4, 0F, 1F);
 		x.paint("shell", p -> p.tint(color).dome(0, 0.95, 0, x.r * (1.7F - 0.7F * close), 1.08F, 2, x.time * 0.02F, 0, 1, (0.25F + 0.45F * flash) * fade * x.own(0.3F), 1.1F * fade * x.own(0.4F)));
 		shields(x, color, 3, x.r * (1.9F - 0.75F * close), 0.34F, fade * x.own(0.6F));
-		x.paint("sigil_holy", p -> p.tint(color).floor(0, 0.07, 0, x.r * 1.2F, x.r * 1.2F * close, x.time * 0.04F, 0.9F * fade));
+		x.pool(color, x.r * 1.3F, x.r * 1.3F, 0.8F * fade);
+		if (x.time < 10) {
+			float in = x.r * (2.4F - 1.2F * close);
+			x.paint("pressure", p -> p.tint(color).ring(in + 0.7F, in, 0.09F, 3, 0, 1 - x.time / 10));
+		}
 		x.sparks("glint", 0xE8F6FF, 12, 6, 1, 0.10, 0.08, 0, 0.13F, 1, 14);
 	}
 
@@ -68,17 +72,17 @@ final class FxGuard {
 		float fade = x.fade(5, 12);
 		float r = x.r * easeOut(x.time / 7);
 		x.paint("shell", p -> p.tint(0x6FC4FF).dome(0, 0, 0, r, 1, Math.max(3, Math.round(x.r)), x.time * 0.003F, 0, 0.5F, 0.13F * fade, 0.95F * fade));
-		x.paint("rune_band", p -> p.tint(GOLD).wall(r, 0.06F, r * 0.995F, 0.55F, Math.max(2, Math.round(x.r * 0.7F)), x.time * 0.002F, fade));
 		x.paint("shaft", p -> p.tint(GOLD).wall(r, 0.03F, r, 1.2F, Math.round(x.r), -x.time * 0.003F, 0.45F * fade));
-		x.paint("sigil_holy", p -> p.tint(GOLD).floor(0, 0.06, 0, r * 0.98F, r * 0.98F, x.time * 0.004F, 0.45F * fade));
+		x.pool(0xFFDC82, r, r, 0.45F * fade);
 	}
 
 	/** 보호막 발생 장치: 가운데 떠 있는 수정과 주기마다 퍼지는 물결 */
 	private static void beacon(FxScene x) {
 		float fade = x.fade(6, 12);
 		float r = x.r;
-		x.paint("sigil_holy", p -> p.tint(BLUE).floor(0, 0.07, 0, 1.5F, 1.5F * easeOut(x.time / 6), x.time * 0.03F, fade));
-		x.paint("rune_band", p -> p.tint(BLUE).wall(r, 0.05F, r, 0.75F, Math.round(r * 0.4F), x.time * 0.002F, fade));
+		x.pool(BLUE, 1.5F, 1.5F * easeOut(x.time / 6), fade);
+		x.paint("shaft", p -> p.tint(BLUE).wall(r, 0.03F, r, 0.8F, Math.round(r), x.time * 0.002F, fade));
+		x.paint("pressure", p -> p.tint(0x9AD8FF).ring(r - 0.8F, r, 0.07F, Math.round(r), 0, 0.8F * fade));
 		double bob = 1.5 + 0.12 * Math.sin(x.time * 0.12);
 		x.paint("ice", p -> {
 			p.tint(0x9FE0FF);
@@ -93,12 +97,20 @@ final class FxGuard {
 		}
 	}
 
-	/** 인과응보: 받은 만큼 붉게 달아오르는 문양 */
+	/** 인과응보: 받은 만큼 달아올라 갈라지는 땅 */
 	private static void karma(FxScene x) {
 		float fade = x.fade(4, 4);
 		float heat = x.life;
 		int color = 0xFF0000 | (int) (190 - 150 * heat) << 8 | (int) (70 - 40 * heat);
-		x.paint("sigil_war", p -> p.tint(color).floor(0, 0.07, 0, x.r * 1.5F, x.r * 1.5F * easeOut(x.time / 6), x.time * (0.02F + 0.08F * heat), fade));
+		// 맞을수록 달아오르고, 받은 힘이 안으로 모여든다
+		x.embers(color, x.r * 1.5F, x.r * 1.5F * easeOut(x.time / 6), 0.8F * fade, (0.35F + 0.65F * heat) * fade);
+		x.paint("pressure", p -> {
+			for (int k = 0; k < 2; k++) {
+				float age = (x.time / 14 + k * 0.5F) % 1;
+				float in = x.r * (2.1F - 1.4F * age);
+				p.tint(color).ring(in + 0.6F, in, 0.09F, 3, 0, (float) Math.sin(age * Math.PI) * fade);
+			}
+		});
 		x.paint("shell", p -> p.tint(color).dome(0, 0.95, 0, x.r * (1 + 0.04F * (float) Math.sin(x.time * (0.3 + heat))), 1.06F, 2, x.time * 0.02F, 0, 1, 0.16F * fade * x.own(0.3F), (0.7F + 0.4F * heat) * fade * x.own(0.4F)));
 		x.paint("spark", p -> {
 			p.tint(color);
@@ -233,7 +245,7 @@ final class FxGuard {
 	private static void last(FxScene x) {
 		float fade = x.fade(2, 10);
 		x.paint("flame_sheet", p -> p.tint(0xFFB0A0).wall(x.r * 0.75F, 0.02F, x.r * 0.95F, 1.9F + 0.2F * (float) Math.sin(x.time * 0.6), 2, x.time * 0.03F, 0.85F * fade * x.own(0.25F)));
-		x.paint("sigil_war", p -> p.tint(0xFF3A24).floor(0, 0.07, 0, x.r * 1.5F, x.r * 1.5F * easeOut(x.time / 4), -x.time * 0.05F, fade));
+		x.embers(0xFF3A1C, x.r * 1.5F, x.r * 1.5F * easeOut(x.time / 4), 0.85F * fade, (0.8F + 0.2F * (float) Math.sin(x.time * 0.7)) * fade);
 		shields(x, 0xFF6A4A, 2, x.r * 1.1F, 0.32F, fade * x.own(0.5F));
 		x.sparks("spark", 0xFF8A5A, 30, 7, 0.3, 0.14, 0.28, 0.01, 0.05F, 4, 26);
 	}

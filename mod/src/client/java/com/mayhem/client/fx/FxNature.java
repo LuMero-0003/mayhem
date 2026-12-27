@@ -51,7 +51,8 @@ final class FxNature {
 	private static void snare(FxScene x) {
 		float fade = x.fade(1, 10);
 		float grow = easeOut(x.time / 7);
-		x.paint("sigil_arcane", p -> p.tint(0x5FBF3A).floor(0, 0.06, 0, x.r, x.r * grow, x.time * 0.01F, 0.75F * fade));
+		x.paint("shatter", p -> p.tint(0xB89A6A).floor(0, 0.05, 0, x.r, x.r * grow, x.s.seed, 0.9F * fade));
+		x.pool(0x5FBF3A, x.r, x.r * grow, 0.55F * fade);
 		x.paint("vine", p -> {
 			for (int i = 0; i < 26; i++) {
 				boolean rim = i < 16;

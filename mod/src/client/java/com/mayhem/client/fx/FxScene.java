@@ -139,6 +139,38 @@ final class FxScene {
 		});
 	}
 
+	/** 갈라져 속이 달아오른 땅 */
+	void embers(int color, float size, float shown, float dark, float heat) {
+		paint("scorch", p -> p.floor(0, 0.04, 0, size * 1.05F, shown * 1.05F, s.seed, dark));
+		shine("shatter_glow", p -> p.tint(color).floor(0, 0.06, 0, size, shown, s.seed, heat));
+	}
+
+	/** 바닥에 고인 빛: 물 아래처럼 일렁인다 */
+	void pool(int color, float size, float shown, float alpha) {
+		// 물감이 아니라 빛으로 보이게 흰 쪽으로 옮긴다
+		int pale = (color >> 1 & 0x7F7F7F) + 0x7F7F7F;
+		paint("light", p -> {
+			p.flat().tint(pale).floor(0, 0.06, 0, size, shown, time * 0.012F, 0.6F * alpha);
+			p.floor(0, 0.08, 0, size * 0.85F, shown * 0.85F, 2 - time * 0.017F, 0.4F * alpha);
+		});
+	}
+
+	/** 몸을 감아 오르는 빛줄기들. turn = 감는 방향과 빠르기 */
+	void helix(int color, int strands, float far, double from, double to, float width, float turn, float alpha) {
+		paint("beam", p -> {
+			p.flat().tint(color);
+			for (int k = 0; k < strands; k++) {
+				Vec3[] way = new Vec3[25];
+				for (int i = 0; i < way.length; i++) {
+					double t = i / 24.0;
+					double a = k * TAU / strands + t * 3.6 * Math.signum(turn) + time * turn;
+					way[i] = new Vec3(Math.cos(a) * far, from + (to - from) * t, Math.sin(a) * far);
+				}
+				p.ribbon(way, t -> width * (float) Math.sin(Math.PI * t), 1, -time * 0.05F, t -> alpha);
+			}
+		});
+	}
+
 	/** 켜질 때 in tick, 꺼질 때 out tick에 걸쳐 */
 	float fade(float in, float out) {
 		return Math.clamp(Math.min(time / in, (s.lifetime - time) / out), 0F, 1F);

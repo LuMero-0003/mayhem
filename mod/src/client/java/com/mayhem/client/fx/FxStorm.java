@@ -66,11 +66,20 @@ final class FxStorm {
 		x.dust(0x8A94A6, 8, x.r, x.s.lifetime, 0.4F, 0.5F);
 	}
 
-	/** 뇌신: 몸을 휘감는 전류와 발밑의 문양 */
+	/** 뇌신: 몸을 휘감고 땅을 기는 전류 */
 	private static void god(FxScene x) {
 		float fade = x.fade(4, 12);
 		float open = easeOut(x.time / 6);
-		x.paint("sigil_war", p -> p.tint(BLUE).floor(0, 0.07, 0, x.r * 1.15F, x.r * 1.15F * open, x.time * 0.06F, 0.9F * fade));
+		x.paint("scorch", p -> p.floor(0, 0.04, 0, x.r * 1.1F, x.r * 1.1F * open, x.s.seed, 0.85F * fade));
+		x.paint("beam", p -> {
+			// 땅을 기는 전류: 줄마다 다른 때에 자리를 바꾼다
+			for (int i = 0; i < 11; i++) {
+				int turn = (int) ((x.time + i * 1.7F) / 4);
+				double a = (i + 0.8 * hash(i, turn)) / 11 * TAU;
+				double far = x.r * open * (0.75 + 0.35 * hash(i, turn + 4));
+				bolt(p, new Vec3(Math.cos(a) * 0.3, 0.10, Math.sin(a) * 0.3), new Vec3(Math.cos(a) * far, 0.09, Math.sin(a) * far), 0.10F, 0.4, x.s.seed + i * 9 + turn, fade);
+			}
+		});
 		int beat = (int) (x.time / 2);
 		x.paint("beam", p -> {
 			for (int i = 0; i < 5; i++) {
