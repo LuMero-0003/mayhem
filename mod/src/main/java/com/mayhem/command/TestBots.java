@@ -2,6 +2,11 @@ package com.mayhem.command;
 
 import com.mayhem.Mayhem;
 import com.mayhem.ServerMemory;
+import com.mayhem.raid.BossRaid;
+import com.mayhem.raid.BossRegistry;
+import com.mayhem.raid.RaidPhase;
+import com.mayhem.raid.RaidState;
+import com.mayhem.raid.RaidTeams;
 import com.mojang.authlib.GameProfile;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.context.CommandContext;
@@ -20,6 +25,7 @@ import net.minecraft.network.DisconnectionDetails;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.game.ServerboundClientCommandPacket;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerPlayer;
@@ -27,6 +33,7 @@ import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.permissions.PermissionCheck;
 import net.minecraft.server.permissions.PermissionProviderCheck;
 import net.minecraft.server.permissions.Permissions;
+import org.jspecify.annotations.Nullable;
 
 /**
  * 개발 환경 전용 테스트 봇(2026-12-20): 서버 안에서 연결을 흉내 낸 오프라인 플레이어(바닐라 GameTest 가짜 플레이어와 같은 방식).
@@ -36,6 +43,12 @@ public final class TestBots {
 	private static final PermissionProviderCheck<CommandSourceStack> GAME_MASTER =
 			Commands.hasPermission(new PermissionCheck.Require(Permissions.COMMANDS_GAMEMASTER));
 	private static final Set<UUID> BOTS = ServerMemory.set();
+	/** 보스가 된 봇이 고를 보스. null이면 무작위 */
+	private static @Nullable Identifier boss;
+
+	static {
+		ServerMemory.onStop(() -> boss = null);
+	}
 
 	private TestBots() {
 	}
@@ -55,6 +68,8 @@ public final class TestBots {
 								.then(Commands.argument("name", StringArgument.word()).executes(TestBots::add)))
 						.then(Commands.literal("remove")
 								.then(Commands.argument("name", StringArgument.word()).executes(TestBots::remove)))
+						.then(Commands.literal("boss")
+								.then(Commands.argument("boss", StringArgument.word()).executes(TestBots::boss)))
 						.then(Commands.literal("list").executes(TestBots::list))));
 	}
 
@@ -96,6 +111,26 @@ public final class TestBots {
 		return 1;
 	}
 
+	/** 보스전에서 보스가 된 봇이 정해 둔 보스를 고른다 */
+	public static void pickBoss(MinecraftServer server) {
+		if (boss != null && RaidState.get(server).phase() == RaidPhase.PICK) {
+			RaidTeams.boss(server).filter(player -> BOTS.contains(player.getUUID())).ifPresent(player -> BossRaid.pickBoss(player, boss));
+		}
+	}
+
+	/** 봇이 보스가 되면 고를 보스를 정해 둔다(random = 시간이 다 되면 무작위). 다시 바꿀 때까지 이어진다 */
+	private static int boss(CommandContext<CommandSourceStack> ctx) {
+		String name = StringArgument.getString(ctx, "boss");
+		MinecraftServer server = ctx.getSource().getServer();
+		if (!name.equals("random") && BossRegistry.ids(server).stream().noneMatch(id -> id.equals(Identifier.tryBuild(Mayhem.MOD_ID, name)))) {
+			ctx.getSource().sendFailure(Component.literal("없는 보스: " + name + " (random, " + String.join(", ", BossRegistry.ids(server).stream().map(Identifier::getPath).toList()) + ")"));
+			return 0;
+		}
+		boss = name.equals("random") ? null : Mayhem.id(name);
+		ctx.getSource().sendSuccess(() -> Component.literal("봇이 고를 보스: " + name), true);
+		return 1;
+	}
+
 	private static int list(CommandContext<CommandSourceStack> ctx) {
 		StringBuilder names = new StringBuilder();
 		for (UUID id : BOTS) {
@@ -111,6 +146,7 @@ public final class TestBots {
 	private static void tick(MinecraftServer server) {
 		if (BOTS.isEmpty()) return;
 		BOTS.removeIf(id -> server.getPlayerList().getPlayer(id) == null);
+		pickBoss(server);
 		for (UUID id : BOTS) {
 			ServerPlayer bot = server.getPlayerList().getPlayer(id);
 			if (bot == null) continue;

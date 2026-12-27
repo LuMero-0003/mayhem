@@ -583,6 +583,31 @@ public class RaidGameTests {
 		helper.succeed();
 	}
 
+	/** 개발용 /mayhem bot boss: 보스가 된 테스트 봇은 정해 둔 보스를 고른다 */
+	@GameTest
+	public void botsPickTheBossSetForThem(GameTestHelper helper) {
+		MinecraftServer server = helper.getLevel().getServer();
+		var source = server.createCommandSourceStack();
+		RaidState raid = RaidState.get(server);
+		for (String boss : new String[] {"siege_giant", "ender_dragon", "siege_giant"}) {
+			ServerPlayer hunter = rollRaid(helper, 1, true).get(1);
+			server.getCommands().performPrefixedCommand(source, "mayhem bot add RaidBot");
+			server.getCommands().performPrefixedCommand(source, "mayhem bot boss nobody");
+			server.getCommands().performPrefixedCommand(source, "mayhem bot boss " + boss);
+			ServerPlayer bot = server.getPlayerList().getPlayerByName("RaidBot");
+			check(helper, BossRaid.start(server, List.of(bot, hunter), bot.getUUID()), "started");
+			com.mayhem.command.TestBots.pickBoss(server);
+			check(helper, raid.boss().isEmpty(), "not before the choice");
+			tickRaid(helper, BossRaid.ROLL_SHOW_TICKS);
+			com.mayhem.command.TestBots.pickBoss(server);
+			check(helper, raid.boss().equals(java.util.Optional.of(com.mayhem.Mayhem.id(boss))), "the bot picks " + boss + ", " + raid.boss());
+			endRaid(helper);
+			server.getCommands().performPrefixedCommand(source, "mayhem bot remove RaidBot");
+		}
+		server.getCommands().performPrefixedCommand(source, "mayhem bot boss random");
+		helper.succeed();
+	}
+
 	@GameTest
 	public void pickTimeoutChoosesBoss(GameTestHelper helper) {
 		MinecraftServer server = helper.getLevel().getServer();
