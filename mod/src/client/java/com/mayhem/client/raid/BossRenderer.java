@@ -116,6 +116,7 @@ public class BossRenderer extends LivingEntityRenderer<AbstractClientPlayer, Bos
 		}
 		state.actionAge = state.action == null ? 0 : Math.max(0, player.level().getGameTime() - state.action.start() + partialTick);
 		state.trail = com.mayhem.raid.BossTrail.of(player, partialTick);
+		state.tail = com.mayhem.raid.TailSwipe.of(player, state.bodyRot, partialTick);
 		if (model instanceof RigModel rig) {
 			state.stage = rig.look(state);
 		}

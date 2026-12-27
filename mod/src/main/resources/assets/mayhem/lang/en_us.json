@@ -2431,7 +2431,8 @@
   "mayhem.raid.guide.dodge": "Dodge the floor markings",
   "mayhem.raid.guide.supply": "Loot the supply chests",
   "mayhem.raid.guide.stage": "1 augment pick per phase",
-  "mayhem.raid.pick.hint": "Hover over a card to see how it changes in each phase",
+  "mayhem.raid.pick.hint": "Click a card to become that boss. Hover to see how it changes in each phase",
+  "mayhem.raid.pick.timeout": "Time is up. The boss was chosen at random: %s",
   "mayhem.raid.card.weak": "Weak",
   "mayhem.raid.reveal.title": "This raid's boss",
   "mayhem.raid.reveal.line": "%s breaks its seal",
@@ -2480,7 +2481,7 @@
   "mayhem.result.raid.best": "Top damage",
   "mayhem.result.raid.support": "Healing & shields",
   "boss.mayhem.ender_dragon": "Ender Dragon",
-  "boss.mayhem.ender_dragon.pick": "A flyer that burns the ground away and strikes from the sky. Dragon's breath on the floor deals 2 damage a second through any armor.\n\nTail: sweeps 100 degrees behind every 10-20 s for 9.\n\n50% health: always flies low, +15% speed, two heads and two breaths, outer wind and reflected projectiles, rush once more, 3 crystals with beams, dive\n\nWeak: head (double while inhaling), water, falls when all End Crystals break\nImmune: stuns, poison, pushes",
+  "boss.mayhem.ender_dragon.pick": "A flyer that burns the ground away and strikes from the sky. Dragon's breath on the floor deals 2 damage a second through any armor.\n\nTail: sweeps 100 degrees behind every 10-20 s for 9, even while you attack.\n\nBreath: burns away blocks that take all of it. Nothing blocks the breath from the sky.\n\n50% health: always flies low, +15% speed, two heads and two breaths, outer wind and reflected projectiles, rush once more, 3 crystals with beams, dive\n\nWeak: head (double while inhaling), water, falls when all End Crystals break\nImmune: stuns, poison, pushes",
   "boss.mayhem.ender_dragon.type": "Flyer",
   "boss.mayhem.ender_dragon.card": "Takes the ground with its breath and burns the arena from above.",
   "boss.mayhem.ender_dragon.weak": "Head, water",
@@ -2510,5 +2511,5 @@
   "boss.skill.dragon_crystal.desc": "Drops 2 crystals for 10. They heal you until broken.",
   "boss.skill.dragon_crystal.phase2": "3 crystals joined by beams",
   "boss.skill.dragon_flight.desc": "Clears placed blocks, then crosses 3 times from random sides. 12 each.",
-  "boss.skill.dragon_flight.phase2": "Two breath lanes, dive for 14"
+  "boss.skill.dragon_flight.phase2": "5 passes, crossing breaths, dive for 14"
 }

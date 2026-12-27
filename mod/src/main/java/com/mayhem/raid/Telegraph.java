@@ -29,8 +29,6 @@ public record Telegraph(Shape shape, Vec3 at, float yaw, float length, float wid
 
 	/** 막혔는지 보는 높이(발에서). 한 칸을 쌓아서는 막히지 않고 두 칸이면 막힌다 */
 	private static final double COVER_HEIGHT = 1.5;
-	/** 위에서 비스듬히 쏘는 공격이 막은 것 뒤에서 닿지 않는 거리 */
-	private static final double SHADOW = 3;
 	/** 몸 밖에서 시작하는 공격: 이 높이에서 몸과 시작점 사이가 막혔으면(기둥) 나가지 않는다 */
 	private static final double NECK_HEIGHT = 5;
 	/** 머리 바로 밑에 놓은 블록은 막지 못한다 */
@@ -49,9 +47,9 @@ public record Telegraph(Shape shape, Vec3 at, float yaw, float length, float wid
 		private static final IntFunction<Kind> BY_ID = ByIdMap.continuous(Kind::ordinal, values(), ByIdMap.OutOfBoundsStrategy.ZERO);
 	}
 
-	/** 막히지 않음 / 시작한 곳에서 보여야 맞음 / 위에서 쏘므로 막은 것 바로 뒤만 안전 */
+	/** 막히지 않음 / 시작한 곳에서 보여야 맞음 */
 	public enum Cover {
-		NONE, SIGHT, SHADOW;
+		NONE, SIGHT;
 
 		private static final IntFunction<Cover> BY_ID = ByIdMap.continuous(Cover::ordinal, values(), ByIdMap.OutOfBoundsStrategy.ZERO);
 	}
@@ -98,8 +96,14 @@ public record Telegraph(Shape shape, Vec3 at, float yaw, float length, float wid
 		return switch (cover) {
 			case NONE -> true;
 			case SIGHT -> free(level) && open(level, sight(to), to);
-			case SHADOW -> open(level, to.subtract(Vec3.directionFromRotation(0, yaw).scale(SHADOW)), to);
 		};
+	}
+
+	/** 이 칸이 다른 블록에 가려지지 않고 직접 닿는지. 범위 안인지는 보지 않는다 */
+	public boolean touches(BlockGetter level, net.minecraft.core.BlockPos pos) {
+		Vec3 to = Vec3.atCenterOf(pos);
+		var hit = level.clip(new ClipContext(sight(to), to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty()));
+		return hit.getType() == HitResult.Type.MISS || hit.getBlockPos().equals(pos);
 	}
 
 	/** 몸에서 시작점까지 목을 뻗을 수 있는지 */

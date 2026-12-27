@@ -46,7 +46,7 @@ public class RigModel extends EntityModel<BossRenderState> {
 			part.part().visible = (part.mask() >> state.stage & 1) != 0;
 		}
 		for (BossRig.Joint joint : rig.pose(new BossRig.Pose(state.ageInTicks, state.stage, state.yRot, state.walkAnimationPos,
-				state.walkAnimationSpeed, state.deathTime, state.action, state.actionAge, state.trail))) {
+				state.walkAnimationSpeed, state.deathTime, state.action, state.actionAge, state.trail, state.tail))) {
 			ModelPart part = find(joint.path);
 			var at = joint.offset();
 			part.setPos((float) at.x, (float) at.y, (float) at.z);

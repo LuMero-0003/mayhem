@@ -1,5 +1,6 @@
 package com.mayhem.raid.boss;
 
+import com.mayhem.ServerMemory;
 import com.mayhem.combat.AugmentDamage;
 import com.mayhem.raid.Arena;
 import com.mayhem.raid.BossAction;
@@ -13,12 +14,15 @@ import com.mayhem.raid.BossSkills;
 import com.mayhem.raid.BreathPatches;
 import com.mayhem.raid.RaidState;
 import com.mayhem.raid.RaidTeams;
+import com.mayhem.raid.TailSwipe;
 import com.mayhem.raid.Telegraph;
 import com.mayhem.raid.Telegraphs;
 import com.mayhem.skill.DefenseSkills;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
@@ -37,7 +41,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * 엔더 드래곤({@code mayhem:ender_dragon}): 할퀴기와 브레스·저절로 나가는 꼬리치기·날갯짓·엔더 돌격·엔드 수정·종말의 비행. 브레스가 지나간 바닥에는
- * 고정 피해 장판이 남는다. 놓은 블록은 종말의 비행으로 떠오를 때만 부서진다. 수치는 모두 임시.
+ * 고정 피해 장판이 남는다. 놓은 블록은 종말의 비행으로 떠오를 때와, 기본 공격 브레스를 끝까지 맞았을 때만 부서진다. 수치는 모두 임시.
  */
 public final class EnderDragon {
 	static final String CLAW = "dragon_claw";
@@ -83,7 +87,7 @@ public final class EnderDragon {
 	/** 꼬리치기: 이 사이의 무작위 시간마다, 몸 뒤쪽 부채꼴 */
 	private static final int TAIL_EVERY = 200;
 	private static final int TAIL_VARIES = 200;
-	private static final int TAIL_TICKS = 18;
+	private static final int TAIL_TICKS = 15;
 	private static final float TAIL_REACH = 12;
 	public static final float TAIL_ANGLE = 100;
 	private static final float TAIL_DAMAGE = 9;
@@ -135,6 +139,10 @@ public final class EnderDragon {
 	private static int lastSwing;
 	/** 다음 꼬리치기. 0이면 아직 정하지 않았다 */
 	private static int nextTail;
+	/** 떠 있는 꼬리치기 예고 */
+	private static int swiping;
+	/** 이번 브레스에 닿은 놓은 블록 → 닿은 횟수. 두 머리가 함께 닿으면 두 번으로 센다 */
+	private static final Map<BlockPos, Integer> BURNT = ServerMemory.map();
 
 	private EnderDragon() {
 	}
@@ -153,6 +161,7 @@ public final class EnderDragon {
 		swings = 0;
 		lastSwing = 0;
 		nextTail = 0;
+		BURNT.clear();
 		EndCrystals.forget();
 		DragonSounds.forget();
 	}
@@ -199,6 +208,34 @@ public final class EnderDragon {
 		Vec3 at = retreat(boss, yaw, stage);
 		glide(boss, at, ticks);
 		breathe(boss, at, yaw, stage, 0);
+		heal(boss.level());
+		BossSkills.after(ticks + (BREATH_HITS + 1) * BREATH_BEAT, () -> heal(boss.level()));
+	}
+
+	/** 놓은 블록에 브레스가 한 번 닿았다. 한 갈래를 끝까지 맞은 만큼({@link #BREATH_HITS}) 닿으면 무너진다 */
+	private static void wear(ServerPlayer boss, List<Telegraph> flames) {
+		ServerLevel level = boss.level();
+		flames.stream().flatMap(flame -> Arena.exposed(level, flame).stream()).toList().forEach(pos -> {
+			int times = BURNT.merge(pos, 1, Integer::sum);
+			if (times >= BREATH_HITS) {
+				BURNT.remove(pos);
+				crack(level, pos, -1);
+				Arena.burnAway(level, pos);
+			} else {
+				crack(level, pos, times * 9 / BREATH_HITS);
+			}
+		});
+	}
+
+	/** 덜 닳은 블록의 금을 지운다 */
+	private static void heal(ServerLevel level) {
+		BURNT.keySet().forEach(pos -> crack(level, pos, -1));
+		BURNT.clear();
+	}
+
+	/** 금이 간 정도 0~9, -1이면 없앤다. 번호는 캐는 사람의 엔티티 번호와 겹치지 않게 음수 */
+	private static void crack(ServerLevel level, BlockPos pos, int stage) {
+		level.destroyBlockProgress(-1 - (pos.hashCode() & 0x3FFFFFFF), pos, stage);
 	}
 
 	/** 입이 서 있던 자리에 오도록 물러난 곳. 뒤가 막혔거나 맵 끝이면 그 앞까지만 */
@@ -296,13 +333,16 @@ public final class EnderDragon {
 					BossBody.act(boss, BREATH, BREATH_HITS * BREATH_BEAT, 0, WALK);
 				}
 				sound(boss, beat > 0 ? "breath_on" : stage == 0 ? "breath" : "breath_2");
+				List<Telegraph> flames = new ArrayList<>();
 				for (int each : sides) {
 					Telegraph flame = breathCone(boss.position(), yaw, stage, each);
 					if (!flame.free(boss.level())) {
 						continue;
 					}
 					DragonFx.spawn(boss, DragonFx.BREATH, flame.at(), flame.length(), BREATH_BEAT + DragonFx.LINGER, flame.yaw(), flame.width());
+					flames.add(flame);
 				}
+				wear(boss, flames);
 				hit.forEach(target -> burn(boss, target));
 				// 이번에 판이 끝났거나 쓰러졌으면 더 뿜지 않는다
 				if (RaidTeams.fighting(boss.level().getServer()) && !BossGuard.halted(boss)) {
@@ -322,25 +362,33 @@ public final class EnderDragon {
 			return;
 		}
 		int now = BossInput.now();
-		boolean due = nextTail > 0 && now >= nextTail;
-		if (due && BossInput.free(boss)) {
+		boolean strikes = nextTail > 0 && now >= nextTail && BossInput.free(boss);
+		if (strikes) {
 			swipe(boss);
 		}
-		if (nextTail == 0 || due && Telegraphs.casting(boss)) {
+		if (nextTail == 0 || strikes) {
 			nextTail = now + TAIL_EVERY + boss.getRandom().nextInt(TAIL_VARIES + 1);
 		}
 	}
 
-	/** 걸으면서 뒤를 휩쓴다 */
+	/** 떠오르며 끊긴다 */
+	static void dropTail(ServerPlayer boss) {
+		Telegraphs.cancel(swiping);
+		boss.removeAttached(TailSwipe.STATE);
+	}
+
+	/** 뒤를 휩쓴다. 그동안 몸을 돌리고 다른 공격을 해도 예고한 쪽을 친다 */
 	private static void swipe(ServerPlayer boss) {
 		float yaw = boss.getYRot() + 180;
-		BossBody.act(boss, TAIL, TAIL_TICKS, 0, 1);
-		// 꼬리가 지나가는 쪽. 모델과 같은 값에서 정한다
-		int side = DragonRig.whipSide(boss.getAttached(BossBody.ACTION));
+		TailSwipe swipe = new TailSwipe(TAIL_TICKS, boss.level().getGameTime(), yaw);
+		boss.setAttached(TailSwipe.STATE, swipe);
+		// 꼬리가 지나가는 쪽
+		int side = swipe.side();
 		sound(boss, "tail_ready");
 		int[] left = {TAIL_TICKS - TAIL_SWING};
 		BossSkills.start(boss, false, () -> {
-			if (BossGuard.halted(boss)) {
+			if (BossGuard.halted(boss) || !swipe.equals(boss.getAttached(TailSwipe.STATE))) {
+				boss.removeAttached(TailSwipe.STATE);
 				return true;
 			}
 			if (--left[0] > 0) {
@@ -352,7 +400,7 @@ public final class EnderDragon {
 		});
 		Telegraph cone = new Telegraph(Telegraph.Shape.CONE, boss.position(), yaw, TAIL_REACH, TAIL_ANGLE, TAIL_TICKS, Telegraph.Kind.DAMAGE);
 		Vec3 sweep = Vec3.directionFromRotation(0, yaw - side * 90);
-		Telegraphs.cast(boss, cone.following(boss), targets -> targets.forEach(target -> {
+		swiping = Telegraphs.release(boss, cone.following(boss), targets -> targets.forEach(target -> {
 			if (strike(boss, target, TAIL, TAIL_DAMAGE)) {
 				// 꼬리가 지나가는 쪽 바깥으로
 				Vec3 out = target.position().subtract(boss.position()).multiply(1, 0, 1).normalize();

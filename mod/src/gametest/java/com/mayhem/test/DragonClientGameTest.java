@@ -39,7 +39,18 @@ public class DragonClientGameTest implements FabricClientGameTest {
 			require(com.mayhem.command.MayhemCommand.doStartGame(s), "raid starts");
 		});
 		context.waitForScreen(com.mayhem.client.screen.BossPickScreen.class);
-		choose(context, "ender_dragon");
+		// 버튼이 아니라 카드 그림을 눌러도 그 보스가 된다
+		int[] card = context.computeOnClient(mc -> {
+			var offered = com.mayhem.client.raid.RaidHud.state().me().offered();
+			int step = com.mayhem.client.raid.RaidCards.BOSS_W + 20;
+			int scale = mc.getWindow().getWidth() / mc.gui.screen().width;
+			return new int[] {(mc.gui.screen().width - offered.size() * step + 20) / 2 * scale
+					+ (offered.indexOf(com.mayhem.Mayhem.id("ender_dragon")) * step + com.mayhem.client.raid.RaidCards.BOSS_W / 2) * scale, 150 * scale};
+		});
+		context.getInput().setCursorPos(card[0], card[1]);
+		context.waitTicks(2);
+		context.getInput().pressMouse(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT);
+		context.waitFor(mc -> com.mayhem.client.raid.RaidHud.state().boss().id().equals(java.util.Optional.of(com.mayhem.Mayhem.id("ender_dragon"))), 60);
 		context.waitForScreen(com.mayhem.client.screen.BossDetailScreen.class);
 		context.waitTicks(3);
 		require(orange(context.takeScreenshot(TestScreenshotOptions.of("raid_dragon_detail"))) == 0, "two phases, nothing in orange");

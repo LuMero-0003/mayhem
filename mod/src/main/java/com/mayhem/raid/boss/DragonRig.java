@@ -47,7 +47,10 @@ public final class DragonRig extends BossRig {
 	/** 이 빠르기(칸/tick)에서 가장 많이 기운다 */
 	private static final float FAST = 0.3F;
 	/** 꼬리가 감겼다가 휘둘러지는 시간(타격 직전) */
-	private static final float WHIP = 7;
+	private static final float WHIP = 6;
+	/** 몸을 돌린 만큼 꼬리를 되돌리는 정도(마디마다)와 그 한계(도) */
+	private static final float[] CURL = {0.4F, 0.25F, 0.15F, 0.1F, 0.1F};
+	private static final float CURL_MOST = 110;
 	/** 두 머리가 벌어진 목을 되돌려 앞을 보는 정도 */
 	private static final float LOOK_AHEAD = 0.45F;
 	/** 브레스를 뿜는 동안 두 목이 벌어진 각도와, 머리가 가운데로 돌아간 각도 */
@@ -210,6 +213,10 @@ public final class DragonRig extends BossRig {
 		hover(air, age);
 		if (action != null) {
 			act(action, t, age, pose.stage());
+		}
+		if (pose.tail() != null) {
+			// 다른 공격을 하는 중이면 몸과 목은 그 공격의 것이다
+			whip(pose.tail(), action == null || t > action.ticks() + RECOVER);
 		}
 		finish();
 	}
@@ -386,7 +393,6 @@ public final class DragonRig extends BossRig {
 			case BossAction.STUN -> lie(smooth(t / 5) * (1 - smooth((t - hit + 10) / 10)));
 			case CLAW_LEFT -> claw(leftArm, 1, windup(t, hit), strike(t, hit));
 			case CLAW_RIGHT -> claw(rightArm, -1, windup(t, hit), strike(t, hit));
-			case EnderDragon.TAIL -> whip(t, hit, whipSide(action));
 			case EnderDragon.WINGBEAT -> {
 				float up = windup(t, hit);
 				float down = strike(t, hit);
@@ -476,19 +482,21 @@ public final class DragonRig extends BossRig {
 		}
 	}
 
-	/** 꼬리를 먼저 감는 쪽: 왼쪽 1, 오른쪽 -1. 시작 시각에 따라 바뀐다 */
-	static int whipSide(BossAction action) {
-		return (action.start() & 1) == 0 ? 1 : -1;
-	}
-
-	/** 꼬리를 한쪽으로 감았다가 뒤를 휩쓴다. 끝마디일수록 늦게 따라온다 */
-	private void whip(float t, float hit, int side) {
+	/** 꼬리를 한쪽으로 감았다가 예고한 쪽을 휩쓴다. 끝마디일수록 늦게 따라온다. whole = 몸과 목도 함께 비튼다 */
+	private void whip(Tail swipe, boolean whole) {
+		float t = swipe.age();
+		float hit = swipe.ticks();
+		int side = swipe.side();
+		float curl = Math.clamp(swipe.yaw(), -CURL_MOST, CURL_MOST) * Mth.DEG_TO_RAD * smooth(t / 4) * (1 - smooth((t - hit - 3) / 8));
 		for (int i = 0; i < tail.length; i++) {
 			float late = t - i * 0.7F;
-			float coil = smooth(late / (hit - WHIP)) * (1 - 2 * smooth((late - hit + WHIP) / (WHIP + 2))) * (1 - smooth((late - hit - 4) / 9));
-			tail[i].yRot += side * (0.3F + 0.03F * i) * coil;
+			float coil = smooth(late / (hit - WHIP)) * (1 - 2 * smooth((late - hit + WHIP) / (WHIP + 2))) * (1 - smooth((late - hit - 3) / 8));
+			tail[i].yRot += side * (0.3F + 0.03F * i) * coil + CURL[i] * curl;
 			// 바닥을 쓸 만큼 낮춘다
-			tail[i].xRot -= (i < 2 ? 0.1F : -0.05F) * smooth(t / hit) * (1 - smooth((t - hit - 4) / 9));
+			tail[i].xRot -= (i < 2 ? 0.1F : -0.05F) * smooth(t / hit) * (1 - smooth((t - hit - 3) / 8));
+		}
+		if (!whole) {
+			return;
 		}
 		float turn = smooth(t / (hit - WHIP)) * (1 - 2 * smooth((t - hit + WHIP) / WHIP)) * (1 - smooth((t - hit - 3) / 8));
 		body.yRot += side * 0.13F * turn;

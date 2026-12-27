@@ -26,12 +26,16 @@ public abstract class BossRig {
 
 	/** 자세를 정하는 값. headYaw는 도, action이 없으면 null */
 	public record Pose(float age, int stage, float headYaw, float walkPos, float walkSpeed, float deathTime,
-			@org.jspecify.annotations.Nullable BossAction action, float actionAge, BossTrail.Sample trail) {
+			@org.jspecify.annotations.Nullable BossAction action, float actionAge, BossTrail.Sample trail, @org.jspecify.annotations.Nullable Tail tail) {
 		/** 서 있는 몸 */
 		public Pose(float age, int stage, float headYaw, float walkPos, float walkSpeed, float deathTime,
 				@org.jspecify.annotations.Nullable BossAction action, float actionAge) {
-			this(age, stage, headYaw, walkPos, walkSpeed, deathTime, action, actionAge, BossTrail.Sample.STILL);
+			this(age, stage, headYaw, walkPos, walkSpeed, deathTime, action, actionAge, BossTrail.Sample.STILL, null);
 		}
+	}
+
+	/** 꼬리치기({@link TailSwipe}). side = 먼저 감는 쪽, yaw = 치는 쪽이 몸의 바로 뒤에서 벗어난 각도 */
+	public record Tail(int side, int ticks, float age, float yaw) {
 	}
 
 	/** 관절 하나. x·y·z는 기본 위치에서 움직인 거리, 회전은 절대값(라디안, x → y → z 순서) */

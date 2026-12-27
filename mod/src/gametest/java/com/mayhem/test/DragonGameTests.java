@@ -126,20 +126,6 @@ public class DragonGameTests {
 		helper.succeed();
 	}
 
-	/** 위에서 쏘는 브레스는 막은 것 바로 뒤 3칸만 가려진다 */
-	@GameTest
-	public void shadowIsThreeBlocksLong(GameTestHelper helper) {
-		ServerPlayer boss = plainBoss(helper, fightRaid(helper, 1));
-		planks(boss, -2, 2, 0, 2, 4, 4);
-		Telegraph line = new Telegraph(Telegraph.Shape.LINE, boss.position(), 0, 12, 5, 5, Telegraph.Kind.DAMAGE).covered(Telegraph.Cover.SHADOW);
-		LivingEntity near = target(boss, 0, 6);
-		LivingEntity far = target(boss, 0, 9);
-		List<LivingEntity> hit = Telegraphs.targets(boss, line);
-		check(helper, !hit.contains(near) && hit.contains(far), "only the first three blocks are safe");
-		endRaid(helper);
-		helper.succeed();
-	}
-
 	/** 예고가 몸을 따라오고, 그동안 절반 속도로 걷되 다른 공격은 못 한다 */
 	@GameTest
 	public void walkingAttackFollowsTheBody(GameTestHelper helper) {
@@ -471,12 +457,36 @@ public class DragonGameTests {
 			Telegraph shape = RaidTestAccess.telegraphs().getFirst();
 			check(helper, shape.shape() == Telegraph.Shape.CONE && shape.width() == 100 && Math.abs(net.minecraft.util.Mth.wrapDegrees(shape.yaw() - 180)) < 0.1F,
 					"100 degrees behind, " + shape);
-			check(helper, shape.ticks() >= 15, "time to get away, " + shape.ticks());
+			check(helper, shape.ticks() == 15, "20% faster than 18 ticks, " + shape.ticks());
 			float[] lost = lost(helper, shape.ticks(), behind, corner, beside, front);
 			check(helper, lost[0] == 9 && lost[1] == 9 && lost[2] == 0 && lost[3] == 0, "only behind, " + java.util.Arrays.toString(lost));
 			since = shape.ticks();
 		}
 		com.mayhem.raid.boss.FlightTestAccess.tail(false);
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 꼬리를 휘두르는 동안에도 몸을 돌리고 다른 공격과 스킬을 쓴다. 꼬리는 예고한 쪽을 그대로 친다 */
+	@GameTest
+	public void tailLeavesTheBodyFree(GameTestHelper helper) {
+		ServerPlayer boss = longFight(helper, 1).getFirst();
+		com.mayhem.raid.boss.FlightTestAccess.tail(true);
+		boss.setYRot(0);
+		for (int i = 0; i < 402 && RaidTestAccess.telegraphs().isEmpty(); i++) {
+			tickRaid(helper, 1);
+		}
+		com.mayhem.raid.boss.FlightTestAccess.tail(false);
+		LivingEntity behind = target(boss, 0, -9);
+		LivingEntity front = target(boss, 0, 6);
+		var action = boss.getAttached(BossBody.ACTION);
+		check(helper, action == null || !action.holdsFacing(boss.level().getGameTime()), "free to turn");
+		boss.setYRot(90);
+		float[] lost = attack(helper, boss, 1, behind, front);
+		press(boss, 0, 0, 5);
+		check(helper, RaidTestAccess.telegraphs().size() == 2 && BossInput.cooldown(0) == 0, "claws meanwhile, one attack at a time");
+		lost = lost(helper, 14, behind, front);
+		check(helper, lost[0] == 9 && lost[1] == 8, "both land, " + lost[0] + " and " + lost[1]);
 		endRaid(helper);
 		helper.succeed();
 	}
@@ -491,16 +501,67 @@ public class DragonGameTests {
 		helper.succeed();
 	}
 
-	/** 두 칸 벽 뒤에는 브레스도 장판도 없고, 벽은 그대로다 */
+	/** 브레스를 끝까지 막은 벽은 닿은 칸만 무너진다. 그때까지 뒤는 안전하다 */
 	@GameTest
 	public void breathStopsAtWalls(GameTestHelper helper) {
 		ServerPlayer boss = dragon(helper, 1);
 		attack(helper, boss, UNTIL_BREATH);
 		var wall = planks(boss, -4, 4, 0, 1, 3, 3);
 		LivingEntity behind = target(boss, 0, 6);
-		check(helper, attack(helper, boss, 81, behind)[0] == 0 && BreathPatches.count() == 1, "the wall takes the breath");
-		check(helper, lost(helper, 40, behind)[0] == 0, "no patch behind it");
-		check(helper, wall.stream().noneMatch(pos -> boss.level().getBlockState(pos).isAir()), "the wall stands");
+		Telegraph cone = EnderDragon.breathCone(boss.position(), 0, 0, 0);
+		check(helper, attack(helper, boss, 68, behind)[0] == 0, "the wall takes the breath");
+		check(helper, wall.stream().noneMatch(pos -> boss.level().getBlockState(pos).isAir()), "it stands until the last hit");
+		check(helper, attack(helper, boss, 4, behind)[0] == 0, "safe to the end");
+		cone = EnderDragon.breathCone(boss.position(), 0, 0, 0);
+		int broken = 0;
+		for (BlockPos pos : wall) {
+			boolean burnt = cone.contains(Vec3.atBottomCenterOf(pos));
+			broken += burnt ? 1 : 0;
+			check(helper, boss.level().getBlockState(pos).isAir() == burnt, (burnt ? "burnt away " : "out of reach ") + pos);
+		}
+		check(helper, broken >= 6 && broken < wall.size(), "only where it breathed, " + broken);
+		check(helper, boss.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new AABB(boss.blockPosition()).inflate(20)).isEmpty(), "drops nothing");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 한 번이라도 덜 맞은 블록은 남는다 */
+	@GameTest
+	public void partOfABreathLeavesBlocks(GameTestHelper helper) {
+		ServerPlayer boss = dragon(helper, 1);
+		attack(helper, boss, UNTIL_BREATH + 25);
+		var wall = planks(boss, -1, 1, 0, 1, 12, 12);
+		attack(helper, boss, 60);
+		check(helper, wall.stream().noneMatch(pos -> boss.level().getBlockState(pos).isAir()), "five hits are not enough");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 두 갈래가 겹친 곳은 두 배로 닳아 절반 만에 무너진다 */
+	@GameTest
+	public void crossedBreathsBreakBlocksSooner(GameTestHelper helper) {
+		ServerPlayer boss = dragon(helper, 1);
+		secondPhase(helper, boss);
+		attack(helper, boss, 45);
+		var wall = planks(boss, -7, 7, 0, 1, 11, 11);
+		attack(helper, boss, 9);
+		Telegraph left = EnderDragon.breathCone(boss.position(), 0, 1, -1);
+		Telegraph right = EnderDragon.breathCone(boss.position(), 0, 1, 1);
+		// 53부터 10 tick마다 닿는다: 세 번째는 73, 여섯 번째는 103
+		attack(helper, boss, 16);
+		check(helper, wall.stream().noneMatch(pos -> boss.level().getBlockState(pos).isAir()), "two hits each are not enough");
+		int[] seen = new int[3];
+		for (int until : new int[] {75, 106}) {
+			attack(helper, boss, until == 75 ? 5 : 31);
+			for (BlockPos pos : wall) {
+				Vec3 at = Vec3.atBottomCenterOf(pos);
+				int heads = (left.contains(at) ? 1 : 0) + (right.contains(at) ? 1 : 0);
+				seen[heads]++;
+				boolean gone = heads == 2 || heads == 1 && until == 106;
+				check(helper, boss.level().getBlockState(pos).isAir() == gone, heads + " heads at " + until + ", " + pos.subtract(boss.blockPosition()));
+			}
+		}
+		check(helper, seen[0] > 0 && seen[1] > 0 && seen[2] > 0, "all three kinds, " + java.util.Arrays.toString(seen));
 		endRaid(helper);
 		helper.succeed();
 	}
@@ -1168,9 +1229,9 @@ public class DragonGameTests {
 		helper.succeed();
 	}
 
-	/** 폭풍 뒤에 쌓은 벽은 남아서 바로 뒤를 지켜 준다 */
+	/** 비행 브레스는 폭풍 뒤에 쌓은 벽으로도 막을 수 없다 */
 	@GameTest
-	public void blocksAfterTheStormStopTheBreath(GameTestHelper helper) {
+	public void nothingBlocksTheFlightBreath(GameTestHelper helper) {
 		List<ServerPlayer> players = longFight(helper, 1);
 		ServerPlayer boss = players.getFirst();
 		Vec3 centre = boss.position();
@@ -1183,7 +1244,7 @@ public class DragonGameTests {
 		LivingEntity further = target(boss, 0, 24);
 		var wall = planks(boss, -3, 3, 0, 1, 18, 18);
 		float[] lost = lost(helper, 41, behind, further);
-		check(helper, lost[0] == 0 && lost[1] == 12, "safe right behind the wall only, " + lost[0] + " and " + lost[1]);
+		check(helper, lost[0] == 12 && lost[1] == 12, "right behind the wall too, " + lost[0] + " and " + lost[1]);
 		check(helper, wall.stream().noneMatch(pos -> boss.level().getBlockState(pos).isAir()), "the wall stands");
 		endRaid(helper);
 		helper.succeed();
@@ -1204,7 +1265,7 @@ public class DragonGameTests {
 		tickRaid(helper, FIRST_LANE);
 		com.mayhem.raid.boss.FlightTestAccess.heading(null);
 		var lanes = RaidTestAccess.telegraphs();
-		check(helper, lanes.size() == 1 && off(lanes.getFirst(), at) < 0.01 && Math.abs(lanes.getFirst().yaw()) < 0.1 && lanes.getFirst().width() == 9.1F,
+		check(helper, lanes.size() == 1 && off(lanes.getFirst(), at) < 0.01 && Math.abs(lanes.getFirst().yaw()) < 0.1 && lanes.getFirst().width() == 10.92F,
 				"through its victim, wherever the cursor is, " + lanes);
 		check(helper, lanes.getFirst().contains(centre.add(0, 0, 58)) && lanes.getFirst().contains(centre.add(0, 0, -58)), "from edge to edge");
 		tickRaid(helper, 20);
@@ -1261,25 +1322,28 @@ public class DragonGameTests {
 		helper.succeed();
 	}
 
-	/** 2페이즈: 나란한 두 줄 사이는 안전하고, 끝에는 급강하 */
+	/** 2페이즈: 가운데가 겹치는 두 줄로 다섯 번 지나가고, 끝에는 급강하 */
 	@GameTest
-	public void twoLanesAndADive(GameTestHelper helper) {
+	public void fiveCrossedPassesAndADive(GameTestHelper helper) {
 		List<ServerPlayer> players = longFight(helper, 1);
 		ServerPlayer boss = players.getFirst();
 		secondPhase(helper, boss);
 		Vec3 centre = boss.position();
-		players.get(1).setPos(centre.add(0, 0, -30));
+		players.get(1).setPos(centre.add(-30, 0, 0));
+		LivingEntity middle = target(boss, -30, -5);
+		LivingEntity left = target(boss, -24, -5);
+		LivingEntity right = target(boss, -36, -5);
+		LivingEntity outside = target(boss, -21, -5);
 		LivingEntity near = target(boss, 0, 14);
 		LivingEntity far = target(boss, 0, 18);
-		LivingEntity left = target(boss, 4.5, -5);
-		LivingEntity right = target(boss, -4.5, -5);
 		fly(boss, 0, 0, 10);
-		float[] lost = lost(helper, 62, near, far, left, right);
-		check(helper, lost[0] == 0 && lost[1] == 0 && lost[2] == 12 && lost[3] == 12, "safe between the lanes, " + java.util.Arrays.toString(lost));
-		lost = lost(helper, 132, near, far);
+		float[] lost = lost(helper, 62, middle, left, right, outside, near, far);
+		check(helper, lost[0] == 12 && lost[1] == 12 && lost[2] == 12 && lost[3] == 0, "once each, the middle too, " + java.util.Arrays.toString(lost));
+		check(helper, lost[4] == 0 && lost[5] == 0, "nowhere else");
+		lost = lost(helper, 232, near, far);
 		com.mayhem.raid.boss.FlightTestAccess.heading(null);
 		check(helper, lost[0] == 0 && lost[1] == 0 && BossFlight.flying(boss), "time to leave before the dive, " + lost[0] + " and " + lost[1]);
-		check(helper, BreathPatches.count() == 6, "two patches a pass, " + BreathPatches.count());
+		check(helper, BreathPatches.count() == 10, "two patches a pass, five passes, " + BreathPatches.count());
 		lost = lost(helper, 1, near, far);
 		check(helper, lost[0] == 14 && lost[1] == 0, "14 within six blocks, " + lost[0] + " and " + lost[1]);
 		check(helper, !BossFlight.flying(boss) && boss.position().distanceTo(centre.add(0, 0, 10)) < 0.1, "lands with the hit");
@@ -1298,7 +1362,7 @@ public class DragonGameTests {
 		tickRaid(helper, FIRST_LANE);
 		boss.setPos(centre);
 		var wall = planks(boss, -2, 2, 0, 1, 9, 11);
-		tickRaid(helper, 175);
+		tickRaid(helper, 275);
 		double off = boss.position().distanceTo(centre.add(0, 0, 10));
 		check(helper, !BossFlight.flying(boss) && off > 2 && off < 6, "beside the blocks, " + off);
 		standsFree(helper, boss, centre.y);
@@ -1306,7 +1370,7 @@ public class DragonGameTests {
 		boss.setPos(centre);
 		tickRaid(helper, BossInput.cooldown(3));
 		press(boss, 3, 11, 11);
-		tickRaid(helper, 196);
+		tickRaid(helper, 296);
 		off = boss.position().distanceTo(centre.add(11, 0, 11));
 		check(helper, !BossFlight.flying(boss) && off > 3 && off < 7, "beside the pillar, " + off);
 		standsFree(helper, boss, centre.y);

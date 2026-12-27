@@ -484,7 +484,9 @@ public final class BossRaid {
 			}
 			case PICK -> {
 				if (ticks >= settings.pickSeconds() * 20L) {
-					decide(server, Util.getRandom(OFFERED, server.overworld().getRandom()));
+					Identifier id = Util.getRandom(OFFERED, server.overworld().getRandom());
+					announce(server, Component.translatable("mayhem.raid.pick.timeout", Component.translatable("boss." + id.getNamespace() + "." + id.getPath())), null);
+					decide(server, id);
 				}
 			}
 			case SEAL -> {

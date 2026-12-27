@@ -24,14 +24,15 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
- * 종말의 비행: 솟구치며 폭풍으로 놓은 블록을 모두 지우고, 무작위 방향에서 날아와 맵 끝에서 끝까지 세 번 브레스를 쏘며 지나간 뒤 커서에 내려온다.
- * 2페이즈에는 나란히 두 줄로 쏘고 마지막에 급강하한다. 몸은 서버가 매 tick 옮긴다. 수치는 모두 임시.
+ * 종말의 비행: 솟구치며 폭풍으로 놓은 블록을 모두 지우고, 무작위 방향에서 날아와 맵 끝에서 끝까지 브레스를 쏘며 세 번 지나간 뒤 커서에 내려온다.
+ * 2페이즈에는 가운데가 겹치는 두 줄로 다섯 번 쏘고 마지막에 급강하한다. 브레스는 블록에 막히지 않는다. 몸은 서버가 매 tick 옮긴다. 수치는 모두 임시.
  */
 final class FlightOfTheEnd {
 	/** 솟구치는 동안. 그 가운데 RISE 뒤에는 보이지 않는다 */
 	private static final int TAKEOFF = 20;
 	private static final int RISE = 10;
-	private static final int PASSES = 3;
+	/** 지나가는 횟수(페이즈마다) */
+	private static final int[] PASSES = {3, 5};
 	private static final int WARN = 26;
 	private static final int SWEEP = 16;
 	private static final int PASS = WARN + SWEEP + 8;
@@ -41,8 +42,8 @@ final class FlightOfTheEnd {
 	private static final float DIVE_DAMAGE = 14;
 	private static final float DAMAGE = 12;
 	/** 띠의 폭과, 가운데 줄에서 옆으로 떨어진 거리(페이즈마다) */
-	private static final float[] WIDTH = {9.1F, 6.5F};
-	private static final double[][] LANES = {{0}, {-5.85, 5.85}};
+	private static final float[] WIDTH = {10.92F, 7.8F};
+	private static final double[][] LANES = {{0}, {-3.4, 3.4}};
 	/** 지나갈 때의 높이와, 보이지 않는 동안 머무는 높이 */
 	private static final double HEIGHT = 9;
 	private static final double AWAY = 20;
@@ -80,6 +81,7 @@ final class FlightOfTheEnd {
 		if (focus == null) {
 			return false;
 		}
+		EnderDragon.dropTail(boss);
 		BossBody.act(boss, EnderDragon.FLIGHT, RISE, TAKEOFF - RISE);
 		Vec3 from = boss.position();
 		show(boss, focus, new BossFlight.Path(from, from.add(0, AWAY, 0), boss.getYRot(), RISE));
@@ -118,11 +120,11 @@ final class FlightOfTheEnd {
 			return false;
 		}
 		int flown = t - TAKEOFF;
-		if (flown < PASSES * PASS) {
+		if (flown < PASSES[stage] * PASS) {
 			pass(flown % PASS);
 			return false;
 		}
-		int descent = flown - PASSES * PASS;
+		int descent = flown - PASSES[stage] * PASS;
 		int length = stage == 0 ? LAND : DIVE;
 		if (descent == 0) {
 			to = ground(boss, aim(), focus);
@@ -204,7 +206,7 @@ final class FlightOfTheEnd {
 		lanes = new ArrayList<>();
 		for (double side : LANES[stage]) {
 			Telegraph lane = new Telegraph(Telegraph.Shape.LINE, middle.add(aside.scale(side)), yaw, (float) (half * 2), WIDTH[stage], WARN,
-					Telegraph.Kind.DAMAGE).covered(Telegraph.Cover.SHADOW);
+					Telegraph.Kind.DAMAGE);
 			lanes.add(lane);
 			Telegraphs.release(boss, lane, caught::addAll);
 		}
@@ -243,7 +245,7 @@ final class FlightOfTheEnd {
 			double pace = lane.length() / SWEEP;
 			Vec3 at = lane.at().add(forward.scale(pace * i));
 			Telegraph part = new Telegraph(Telegraph.Shape.LINE, at, lane.yaw(), (float) Math.min(lane.length() - pace * i, pace + 1), lane.width(), 0,
-					Telegraph.Kind.DAMAGE).covered(Telegraph.Cover.SHADOW);
+					Telegraph.Kind.DAMAGE);
 			for (LivingEntity target : Telegraphs.targets(boss, part)) {
 				if (caught.contains(target) && hit.add(target)) {
 					EnderDragon.hurt(boss, target, EnderDragon.FLIGHT, DAMAGE, boss.damageSources().thrown(boss, boss));

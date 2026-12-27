@@ -174,6 +174,7 @@ public final class BossBody {
 		}
 		player.removeAttached(STAGE);
 		player.removeAttached(ACTION);
+		player.removeAttached(TailSwipe.STATE);
 		for (Holder<Attribute> attribute : CHANGED) {
 			AttributeInstance instance = player.getAttribute(attribute);
 			instance.removeModifier(BODY);

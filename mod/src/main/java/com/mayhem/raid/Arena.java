@@ -526,21 +526,59 @@ public final class Arena {
 				for (int y = 0; y <= placed.def().buildHeight(); y++) {
 					BlockPos pos = placed.origin().offset(x, y, z);
 					BlockState state = level.getBlockState(pos);
-					if (state.isAir() || isProtected(level, pos) || isDecor(level, pos, state)) {
+					if (!isPlaced(level, pos, state)) {
 						continue;
 					}
 					if (swept++ % 4 == 0) {
 						level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, state), pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
 								8, 0.3, 0.3, 0.3, 0.15);
 					}
-					if (state.is(Engineer.LANDMINE)) {
-						Engineer.Mines.get(level).remove(pos);
-					}
-					level.setBlock(pos, Blocks.AIR.defaultBlockState(), QUIET);
+					wipe(level, pos, state);
 				}
 			}
 		}
 		return swept;
+	}
+
+	/** 맵의 것이 아니라 누가 놓은 것인지 */
+	private static boolean isPlaced(ServerLevel level, BlockPos pos, BlockState state) {
+		return !state.isAir() && !isProtected(level, pos) && !isDecor(level, pos, state);
+	}
+
+	/** 아이템 없이 지운다 */
+	private static void wipe(ServerLevel level, BlockPos pos, BlockState state) {
+		if (state.is(Engineer.LANDMINE)) {
+			Engineer.Mines.get(level).remove(pos);
+		}
+		level.setBlock(pos, Blocks.AIR.defaultBlockState(), QUIET);
+	}
+
+	/** shape에 직접 닿는, 놓은 블록 모두 */
+	public static List<BlockPos> exposed(ServerLevel level, Telegraph shape) {
+		Vec3 at = shape.at();
+		Placed placed = at(level, BlockPos.containing(at));
+		if (placed == null) {
+			return List.of();
+		}
+		List<BlockPos> found = new ArrayList<>();
+		int reach = Mth.ceil(shape.reach());
+		int top = placed.origin().getY() + placed.def().buildHeight();
+		for (BlockPos pos : BlockPos.betweenClosed(BlockPos.containing(at.x - reach, at.y - Telegraph.BELOW, at.z - reach),
+				BlockPos.containing(at.x + reach, Math.min(top, at.y + Telegraph.ABOVE), at.z + reach))) {
+			if (shape.progress(pos.getX() + 0.5, pos.getZ() + 0.5) >= 0 && isPlaced(level, pos, level.getBlockState(pos)) && shape.touches(level, pos)) {
+				found.add(pos.immutable());
+			}
+		}
+		return found;
+	}
+
+	/** 놓은 블록 하나가 타서 무너진다 */
+	public static void burnAway(ServerLevel level, BlockPos pos) {
+		BlockState state = level.getBlockState(pos);
+		if (isPlaced(level, pos, state)) {
+			level.levelEvent(2001, pos, Block.getId(state));
+			wipe(level, pos, state);
+		}
 	}
 
 	/** 그 칸 기둥에서 가장 위의 디딜 곳(발 위치). 없으면 받은 높이 그대로 */

@@ -2431,7 +2431,8 @@
   "mayhem.raid.guide.dodge": "바닥 표시를 피하세요",
   "mayhem.raid.guide.supply": "보급 상자를 챙기세요",
   "mayhem.raid.guide.stage": "페이즈마다 선택권 1장",
-  "mayhem.raid.pick.hint": "카드에 마우스를 올리면 페이즈별 변화를 볼 수 있습니다",
+  "mayhem.raid.pick.hint": "카드를 누르면 그 보스가 됩니다. 마우스를 올리면 페이즈별 변화를 볼 수 있습니다",
+  "mayhem.raid.pick.timeout": "고르는 시간이 끝나 보스가 무작위로 정해졌습니다: %s",
   "mayhem.raid.card.weak": "약점",
   "mayhem.raid.reveal.title": "이번 보스",
   "mayhem.raid.reveal.line": "%s, 봉인에서 깨어납니다",
@@ -2480,7 +2481,7 @@
   "mayhem.result.raid.best": "최고 피해",
   "mayhem.result.raid.support": "아군 회복 및 보호막",
   "boss.mayhem.ender_dragon": "엔더 드래곤",
-  "boss.mayhem.ender_dragon.pick": "비행형. 브레스로 바닥을 불태워 자리를 빼앗고 하늘에서 덮칩니다. 용의 숨결 장판은 방어구와 상관없이 초당 2의 피해를 줍니다.\n\n꼬리: 10~20초마다 저절로 뒤쪽 100도를 휩씁니다. 피해 9.\n\n체력 50%: 언제나 낮게 날고, 이동 속도 +15%, 머리가 둘로 갈라져 브레스 두 갈래, 바깥 바람과 투사체 반사, 돌격 한 번 더, 수정 셋과 광선, 급강하\n\n약점: 머리(숨을 머금은 동안 두 배), 물 피해, 엔드 수정을 모두 잃으면 추락\n면역: 기절, 독, 밀치기",
+  "boss.mayhem.ender_dragon.pick": "비행형. 브레스로 바닥을 불태워 자리를 빼앗고 하늘에서 덮칩니다. 용의 숨결 장판은 방어구와 상관없이 초당 2의 피해를 줍니다.\n\n꼬리: 10~20초마다 저절로 뒤쪽 100도를 휩씁니다. 피해 9. 그동안 다른 공격도 쓸 수 있습니다.\n\n브레스: 끝까지 막은 블록은 무너지고, 하늘에서 쏘는 브레스는 막을 수 없습니다.\n\n체력 50%: 언제나 낮게 날고, 이동 속도 +15%, 머리가 둘로 갈라져 브레스 두 갈래, 바깥 바람과 투사체 반사, 돌격 한 번 더, 수정 셋과 광선, 급강하\n\n약점: 머리(숨을 머금은 동안 두 배), 물 피해, 엔드 수정을 모두 잃으면 추락\n면역: 기절, 독, 밀치기",
   "boss.mayhem.ender_dragon.type": "비행형",
   "boss.mayhem.ender_dragon.card": "브레스로 자리를 빼앗고, 하늘에서 전장을 불태운다.",
   "boss.mayhem.ender_dragon.weak": "머리·물",
@@ -2510,5 +2511,5 @@
   "boss.skill.dragon_crystal.desc": "수정 둘을 떨어뜨립니다. 피해 10. 부서질 때까지 체력을 회복합니다.",
   "boss.skill.dragon_crystal.phase2": "수정 셋, 서로 광선으로 연결",
   "boss.skill.dragon_flight.desc": "떠오르며 놓은 블록을 모두 지우고 무작위 방향에서 세 번 가로지릅니다. 피해 12.",
-  "boss.skill.dragon_flight.phase2": "브레스 두 줄, 급강하 14"
+  "boss.skill.dragon_flight.phase2": "겹치는 브레스로 다섯 번, 급강하 14"
 }

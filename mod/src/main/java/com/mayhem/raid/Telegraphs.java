@@ -91,6 +91,11 @@ public final class Telegraphs {
 		cancelIf(cast -> cast.caster == caster);
 	}
 
+	/** 예고 하나만 지운다 */
+	public static void cancel(int id) {
+		cancelIf(cast -> cast.id == id);
+	}
+
 	static void cancelAll() {
 		cancelIf(cast -> true);
 	}
