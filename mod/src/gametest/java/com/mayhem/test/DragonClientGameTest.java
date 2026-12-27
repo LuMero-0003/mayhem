@@ -184,6 +184,8 @@ public class DragonClientGameTest implements FabricClientGameTest {
 		var screen = context.computeOnClient(mc -> com.mayhem.client.raid.TopView.onScreen(mc, centre.add(11, 15, -11)));
 		int[] size = context.computeOnClient(mc -> new int[] {mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight(), mc.getWindow().getWidth()});
 		context.takeScreenshot(TestScreenshotOptions.of("raid_hunter_crystal"));
+		float tilt = context.computeOnClient(mc -> mc.gameRenderer.mainCamera().xRot());
+		require(tilt < 50, "looks down at an angle, " + tilt);
 		require(screen != null && screen.x > 0 && screen.x < size[0] && screen.y > size[1] * 0.1 && screen.y < size[1] * 0.9, "the crystal is on the screen, " + screen.x + " " + screen.y);
 		world.getServer().runOnServer(s -> s.getPlayerList().getPlayers().stream().filter(p -> !p.getPlainTextName().equals("Dragon")).findFirst().orElseThrow()
 				.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(com.mayhem.item.ModItems.ELEMENTAL_STAFF)));
@@ -199,14 +201,27 @@ public class DragonClientGameTest implements FabricClientGameTest {
 		require(!context.computeOnClient(DragonClientGameTest::glowing), "no longer after the shot");
 		// 기둥의 북쪽에 붙어 선다
 		stand(context, world, centre.add(11, 0, -14.3));
-		require(context.computeOnClient(mc -> {
-			var camera = mc.gameRenderer.mainCamera().position();
-			return java.util.stream.DoubleStream.of(0.3, 1, 1.7).allMatch(y -> mc.level.clip(new net.minecraft.world.level.ClipContext(mc.player.position().add(0, y, 0), camera,
-					net.minecraft.world.level.ClipContext.Block.VISUAL, net.minecraft.world.level.ClipContext.Fluid.NONE, mc.player)).getType() == net.minecraft.world.phys.HitResult.Type.MISS)
-					&& camera.distanceTo(mc.player.position()) > 20;
-		}), "nothing hides me behind a pillar");
+		// 기둥이 앞을 막아도 카메라는 그대로이고, 막는 블록만 화면에서 빠진다(블록은 그대로 있다)
+		int[] walls = context.computeOnClient(mc -> {
+			var camera = mc.gameRenderer.mainCamera();
+			require(camera.xRot() < 50 && camera.position().distanceTo(mc.player.position()) > 20, "the camera stays put behind a pillar, " + camera.xRot());
+			var from = mc.player.position().add(0, 1.6, 0);
+			int[] count = new int[2];
+			for (double k = 0; k < 1; k += 0.01) {
+				var pos = net.minecraft.core.BlockPos.containing(from.lerp(camera.position(), k));
+				if (!mc.level.getBlockState(pos).getCollisionShape(mc.level, pos).isEmpty()) {
+					count[com.mayhem.client.raid.Cutaway.hides(pos) ? 0 : 1]++;
+				}
+			}
+			return count;
+		});
+		require(walls[0] > 0 && walls[1] == 0, "nothing hides me behind a pillar, " + walls[0] + " " + walls[1]);
 		context.takeScreenshot(TestScreenshotOptions.of("raid_hunter_pillar"));
+		var pillar = context.computeOnClient(mc -> net.minecraft.core.BlockPos.containing(centre.add(11, 6, -11)));
+		require(context.computeOnClient(mc -> com.mayhem.client.raid.Cutaway.hides(pillar)), "the pillar is cut away");
 		context.getInput().pressKey(options -> options.keyTogglePerspective);
+		context.waitTicks(2);
+		require(!context.computeOnClient(mc -> com.mayhem.client.raid.Cutaway.hides(pillar)), "and back in first person");
 		world.getServer().runOnServer(s -> {
 			com.mayhem.command.MayhemCommand.resetGame(s);
 			com.mayhem.game.GameState.get(s).setBossRaid(false);

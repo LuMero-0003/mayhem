@@ -454,6 +454,25 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		context.waitFor(mc -> !mc.player.hasEffect(com.mayhem.combat.Stun.EFFECT), 40);
 	}
 
+	/** 화면 가운데의 평균 밝기(0~255) */
+	private static double brightness(java.nio.file.Path shot) {
+		try {
+			var image = javax.imageio.ImageIO.read(shot.toFile());
+			long sum = 0;
+			int count = 0;
+			for (int x = image.getWidth() * 2 / 5; x < image.getWidth() * 3 / 5; x += 7) {
+				for (int y = image.getHeight() / 4; y < image.getHeight() * 2 / 3; y += 7) {
+					int rgb = image.getRGB(x, y);
+					sum += ((rgb >> 16 & 255) + (rgb >> 8 & 255) + (rgb & 255)) / 3;
+					count++;
+				}
+			}
+			return (double) sum / count;
+		} catch (java.io.IOException e) {
+			throw new java.io.UncheckedIOException(e);
+		}
+	}
+
 	/** F5 두 번: 정면 카메라 대신 가까운 탑뷰. 커서 쪽을 보고, 커서 방향의 적을 때리고, 화면 기준으로 달린다. 한 번 더 누르면 1인칭 */
 	private static void hunterView(ClientGameTestContext context, TestSingleplayerContext world) {
 		context.getInput().pressKey(options -> options.keyTogglePerspective);
@@ -463,7 +482,18 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		context.waitTicks(3);
 		require(context.computeOnClient(mc -> com.mayhem.client.raid.HunterView.on() && !mc.mouseHandler.isMouseGrabbed()), "top view with a free cursor");
 		var camera = context.computeOnClient(mc -> mc.gameRenderer.mainCamera().position().subtract(mc.player.getEyePosition()));
-		require(camera.y > 9 && camera.length() < 17, "above me, " + camera);
+		require(camera.y > 6 && camera.y < 10 && camera.length() < 14, "above me and near, " + camera);
+		float tilt = context.computeOnClient(mc -> mc.gameRenderer.mainCamera().xRot());
+		require(tilt < 50, "looks down at an angle, not from straight above, " + tilt);
+		// 시야각이 넓어 커서가 지평선 너머에 있어도 나 자신이 아니라 그 방향을 가리킨다
+		int fov = context.computeOnClient(mc -> mc.options.fov().get());
+		context.runOnClient(mc -> mc.options.fov().set(110));
+		context.getInput().setCursorPos(960, 4);
+		context.waitTicks(5);
+		var beyond = context.computeOnClient(mc -> com.mayhem.client.raid.TopView.cursor(mc).subtract(mc.player.position()));
+		require(beyond.z < -20, "the horizon is north of me, " + beyond);
+		context.runOnClient(mc -> mc.options.fov().set(fov));
+		context.waitTicks(5);
 		// 바로 오른쪽(동쪽)의 보스: 커서는 그 앞 바닥
 		float[] health = new float[1];
 		double[][] back = new double[2][];
@@ -485,7 +515,7 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		context.getInput().pressMouse(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT);
 		context.waitTicks(4);
 		require(world.getServer().computeOnServer(s -> s.getPlayerList().getPlayerByName("Giant").getHealth()) < health[0], "hits the enemy towards the cursor");
-		context.takeScreenshot(TestScreenshotOptions.of("raid_hunter_top"));
+		require(brightness(context.takeScreenshot(TestScreenshotOptions.of("raid_hunter_top"))) > 40, "no block covers the screen");
 		world.getServer().runOnServer(s -> s.getPlayerList().getPlayerByName("Giant").setPos(back[0][0], back[0][1], back[0][2]));
 		// 블록은 커서가 가리키는 바닥에
 		context.getInput().pressKey(options -> options.keyHotbarSlots[1]);

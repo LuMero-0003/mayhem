@@ -12,11 +12,11 @@ import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
-import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
 import org.joml.Vector3fc;
 import org.jspecify.annotations.Nullable;
 
@@ -33,6 +33,7 @@ public final class TopView {
 	private static final double START_HEIGHT = 30;
 	/** 커서 광선은 보스 머리 위 이 높이부터 살핀다(카메라가 절벽 속에 있을 때) */
 	private static final double RAY_TOP = 9;
+	private static final double FAR = 80;
 
 	/** 나는 동안 전장을 넓게 보는 높이 */
 	private static final double FLIGHT_HEIGHT = 60;
@@ -239,12 +240,18 @@ public final class TopView {
 		double floor = floor(player);
 		Vec3 plane = atHeight(from, ray, floor);
 		if (plane == null) {
-			return player.position();
+			// 시야각이 넓으면 화면 위쪽은 지평선 너머다: 그 방향의 먼 바닥
+			return new Vec3(from.x, floor, from.z).add(ray.multiply(1, 0, 1).normalize().scale(FAR));
 		}
 		Vec3 top = from.y > floor + RAY_TOP ? atHeight(from, ray, floor + RAY_TOP) : from;
 		Vec3 end = atHeight(from, ray, floor - RAY_TOP);
-		BlockHitResult hit = minecraft.level.clip(new ClipContext(top, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
-		return hit.getType() == HitResult.Type.BLOCK && !hit.isInside() ? hit.getLocation() : plane;
+		if (end == null) {
+			return plane;
+		}
+		// 화면에서 걷어 낸 기둥은 커서도 지나간다
+		BlockHitResult hit = BlockGetter.traverseBlocks(top, end, minecraft.level, (level, pos) -> Cutaway.hides(pos) ? null
+				: level.clipWithInteractionOverride(top, end, pos, level.getBlockState(pos).getCollisionShape(level, pos, CollisionContext.of(player)), level.getBlockState(pos)), level -> null);
+		return hit != null && !hit.isInside() ? hit.getLocation() : plane;
 	}
 
 	/** 월드의 한 점이 화면(GUI 좌표) 어디에 보이는지. 카메라 뒤면 null. {@link #cursor}의 반대 */

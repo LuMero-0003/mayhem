@@ -50,7 +50,7 @@ public abstract class CameraTopViewMixin {
 			setRotation(TopView.YAW, TopView.PITCH);
 			setPosition(TopView.cameraAt(entity.getPosition(partialTicks), partialTicks));
 		} else if (mayhem$hunterView()) {
-			setRotation(TopView.YAW, HunterView.cameraPitch(partialTicks));
+			setRotation(TopView.YAW, HunterView.PITCH);
 			setPosition(HunterView.cameraAt(entity.getPosition(partialTicks), partialTicks));
 		}
 		Cutscenes.View view = Cutscenes.view(position, yRot, xRot, partialTicks);

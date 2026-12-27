@@ -33,6 +33,7 @@ public class DragonCrystalRenderer extends EntityRenderer<DragonCrystal, DragonC
 
 	public static class State extends EndCrystalRenderState {
 		float size;
+		boolean hidden;
 		@Nullable Vec3 beam;
 	}
 
@@ -53,6 +54,9 @@ public class DragonCrystalRenderer extends EntityRenderer<DragonCrystal, DragonC
 	public void extractRenderState(DragonCrystal entity, State state, float partialTick) {
 		super.extractRenderState(entity, state, partialTick);
 		state.size = 0.75F + 0.35F * entity.hits() / DragonCrystal.MAX_HITS;
+		// 토벌자 탑뷰에서 기둥을 걷어 내면 받침도 빼고, 나를 가리는 수정은 그리지 않는다
+		state.showsBottom = !Cutaway.hides(entity.blockPosition().below(2));
+		state.hidden = !state.showsBottom && HunterView.inFront(entity.getBoundingBox());
 		Vec3 boss = healed(entity, partialTick);
 		// 바닐라 렌더러는 줄인 크기 안에서 광선을 그린다
 		state.beamOffset = boss == null ? null : boss.subtract(entity.getPosition(partialTick)).scale(1 / state.size);
@@ -83,6 +87,9 @@ public class DragonCrystalRenderer extends EntityRenderer<DragonCrystal, DragonC
 
 	@Override
 	public void submit(State state, PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState camera) {
+		if (state.hidden) {
+			return;
+		}
 		poseStack.pushPose();
 		poseStack.scale(state.size, state.size, state.size);
 		// 이름표 등 공통 부분까지 바닐라가 그린다

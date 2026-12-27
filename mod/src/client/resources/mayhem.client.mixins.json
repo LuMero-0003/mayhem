@@ -11,6 +11,8 @@
 		"MinecraftAttackMixin",
 		"MinecraftTopViewMixin",
 		"CameraTopViewMixin",
+		"LevelExtractorTopViewMixin",
+		"RenderSectionRegionCutawayMixin",
 		"FieldOfViewTopViewMixin",
 		"HudCutsceneMixin",
 		"OptionsCutsceneMixin",

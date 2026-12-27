@@ -61,17 +61,19 @@ import org.jspecify.annotations.Nullable;
 public final class HunterView {
 	private static final double MIN = 6;
 	private static final double MAX = 42;
-	private static final double START = 14;
+	private static final double START = 12;
+	/** 보스 탑뷰보다 비스듬하게: 바로 위에서 보면 캐릭터와 보스가 정수리만 보인다 */
+	public static final float PITCH = 42;
 	/** 드래곤의 기둥(높이 14) 꼭대기에 있는 수정까지 보이는 거리 */
-	private static final double START_CRYSTALS = 36;
-	/** 그 거리에서 화면 가운데를 나보다 북쪽으로 옮기는 칸 수: 높은 것은 화면 위로 밀려나므로 남북의 수정이 고르게 보이게 */
+	private static final double START_CRYSTALS = 28;
+	/** 그 거리에서 카메라를 북쪽과 위로 옮기는 칸 수: 높은 것은 화면 위로 밀려나므로 남북의 수정이 고르게 보이게 */
 	private static final double NORTH = 4;
+	private static final double UP = 3;
 	/** 화면 가운데에 두는 높이(발에서) */
 	private static final double MIDDLE = 1.2;
 	/** 커서 방향에서 이만큼 벗어난 적까지 때린다 */
 	private static final double ASSIST = Math.cos(Math.toRadians(45));
 	private static final int VEIL = 8;
-	private static final float STRAIGHT = 90;
 	/** 몇 tick 앞까지 미리 보는지 */
 	private static final double AHEAD = 6;
 
@@ -81,8 +83,7 @@ public final class HunterView {
 	private static double shown = START;
 	private static double shownBefore = START;
 	private static double north;
-	private static float pitch = TopView.PITCH;
-	private static float pitchBefore = TopView.PITCH;
+	private static double up;
 	private static boolean was;
 	private static int veiled;
 
@@ -108,6 +109,7 @@ public final class HunterView {
 			boss = Optional.empty();
 			distance = START;
 			north = 0;
+			up = 0;
 		}));
 	}
 
@@ -138,6 +140,7 @@ public final class HunterView {
 			if (was) {
 				was = false;
 				veiled = 0;
+				Cutaway.clear();
 				if (minecraft.player != null && minecraft.gui.screen() == null) {
 					minecraft.mouseHandler.grabMouse();
 				}
@@ -149,25 +152,21 @@ public final class HunterView {
 			boss = RaidHud.state().boss().id();
 			distance = boss.equals(Optional.of(DragonSounds.BOSS)) ? START_CRYSTALS : START;
 			north = distance == START_CRYSTALS ? NORTH / START_CRYSTALS : 0;
+			up = distance == START_CRYSTALS ? UP / START_CRYSTALS : 0;
 		}
 		Vec3 middle = player.position().add(0, MIDDLE, 0);
 		List<Vec3> body = body(player);
-		float free = freePitch(player, body);
-		double room = room(player, body, free, distance);
 		if (!was) {
 			was = true;
-			pitch = free;
-			shown = room;
+			shown = distance;
 			player.sendOverlayMessage(Component.translatable("mayhem.raid.view.zoom"));
 			if (minecraft.gui.screen() == null) {
 				minecraft.mouseHandler.releaseMouse();
 			}
 		}
-		pitchBefore = pitch;
 		shownBefore = shown;
-		// 가리면 빨리 올라가고, 트이면 천천히 내려온다
-		pitch += (free - pitch) * (free > pitch ? 0.45F : 0.12F);
-		shown += (room - shown) * 0.4;
+		shown += (distance - shown) * 0.4;
+		Cutaway.update(minecraft.level, body, away().scale(distance), player.getY());
 		veiled = covered(minecraft, middle) ? VEIL : Math.max(0, veiled - 1);
 		if (aiming()) {
 			minecraft.mouseHandler.releaseMouse();
@@ -178,12 +177,12 @@ public final class HunterView {
 	// ---- 카메라 ----
 
 	/** 나에게서 카메라까지, 거리 1당 */
-	private static Vec3 away(float pitch) {
-		double rad = Math.toRadians(pitch);
-		return new Vec3(0, Math.sin(rad), Math.cos(rad) - north);
+	private static Vec3 away() {
+		double rad = Math.toRadians(PITCH);
+		return new Vec3(0, Math.sin(rad) + up, Math.cos(rad) - north);
 	}
 
-	/** 가려지면 안 되는 곳: 머리·발·양옆과, 지금 움직이는 쪽으로 조금 앞(기둥 뒤로 들어가기 전에 미리 올라간다) */
+	/** 가려지면 안 되는 곳: 머리·발·양옆과, 지금 움직이는 쪽으로 조금 앞(기둥 뒤로 들어가기 전에 미리 걷어 낸다) */
 	private static List<Vec3> body(LocalPlayer player) {
 		Vec3 feet = player.position();
 		List<Vec3> points = new ArrayList<>(List.of(feet.add(0, player.getBbHeight() - 0.05, 0), feet.add(0, 0.25, 0), feet.add(0.5, 1, 0), feet.add(-0.5, 1, 0)));
@@ -202,48 +201,25 @@ public final class HunterView {
 		return player.level().clip(new ClipContext(from, to, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, player)).getType() != HitResult.Type.MISS;
 	}
 
-	/** 기둥이나 벽이 몸 어디든 가리면 안 가릴 때까지 위로, 끝내 가리면(지붕 아래) 가장 트인 각도 */
-	private static float freePitch(LocalPlayer player, List<Vec3> body) {
-		float best = TopView.PITCH;
-		double most = 0;
-		for (float angle = TopView.PITCH; angle <= STRAIGHT; angle += 3) {
-			double room = room(player, body, angle, distance);
-			if (room >= distance) {
-				return angle;
-			}
-			if (room > most + 0.5) {
-				most = room;
-				best = angle;
-			}
-		}
-		return best;
-	}
-
-	/** 몸의 모든 지점이 보이는 거리 */
-	private static double room(LocalPlayer player, List<Vec3> body, float angle, double wanted) {
-		double room = wanted;
-		for (Vec3 point : body) {
-			HitResult hit = player.level().clip(new ClipContext(point, point.add(away(angle).scale(wanted)), ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, player));
-			if (hit.getType() != HitResult.Type.MISS) {
-				room = Math.min(room, Math.max(2, hit.getLocation().distanceTo(point) - 0.3));
-			}
-		}
-		return room;
-	}
-
-	public static float cameraPitch(float partial) {
-		return Mth.lerp(partial, pitchBefore, pitch);
-	}
-
 	public static Vec3 cameraAt(Vec3 feet, float partial) {
-		return feet.add(0, MIDDLE, 0).add(away(cameraPitch(partial)).scale(Mth.lerp(partial, shownBefore, shown)));
+		return feet.add(0, MIDDLE, 0).add(away().scale(Mth.lerp(partial, shownBefore, shown)));
 	}
 
 	/** 보스가 카메라와 나 사이에 있는가 */
 	private static boolean covered(Minecraft minecraft, Vec3 middle) {
-		Vec3 from = middle.add(away(pitch).scale(shown));
+		Vec3 from = middle.add(away().scale(shown));
 		return minecraft.level.players().stream().filter(BossGuard::isBoss)
 				.anyMatch(boss -> BossParts.bounds(boss).contains(from) || BossParts.clip(boss, from, middle, 0.5) != null);
+	}
+
+	/** 걷어 낸 기둥 위에 남은 것이 카메라와 나 사이에 있는가 */
+	static boolean inFront(AABB box) {
+		Minecraft minecraft = Minecraft.getInstance();
+		if (!on()) {
+			return false;
+		}
+		Vec3 middle = minecraft.player.position().add(0, MIDDLE, 0);
+		return box.inflate(0.8).clip(middle.add(away().scale(shown)), middle).isPresent();
 	}
 
 	/** 나를 가린 보스는 비쳐 보이게 그린다 */
