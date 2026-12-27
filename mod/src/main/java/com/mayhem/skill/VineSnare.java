@@ -1,15 +1,12 @@
 package com.mayhem.skill;
 
 import com.mayhem.combat.Targets;
-import net.minecraft.core.particles.BlockParticleOption;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -38,18 +35,10 @@ public final class VineSnare {
 				e -> e.isAlive() && e.position().distanceToSqr(center.x, e.getY(), center.z) <= RADIUS * RADIUS
 						&& Targets.canHit(player, e))) {
 			target.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, ticks, 3), player);
-			level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.VINE.defaultBlockState()), target.getX(),
-					target.getY() + 0.3, target.getZ(), 20, 0.3, 0.4, 0.3, 0.05);
 			hit++;
 		}
-		// 판정 범위와 같은 크기의 고리 + 안쪽 채움
-		for (int i = 0; i < 48; i++) {
-			double angle = Math.PI * 2 * i / 48;
-			level.sendParticles(ParticleTypes.HAPPY_VILLAGER, center.x + Math.cos(angle) * RADIUS, center.y - 0.8,
-					center.z + Math.sin(angle) * RADIUS, 1, 0, 0.1, 0, 0);
-		}
-		level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.VINE.defaultBlockState()), center.x, center.y - 0.7,
-				center.z, 60, RADIUS * 0.5, 0.1, RADIUS * 0.5, 0.05);
+		// 판정 범위와 같은 크기: 발이 묶이는 동안 덩굴이 남는다
+		com.mayhem.fx.SkillFx.spawn(level, center.subtract(0, 1, 0), "vine_snare", (float) RADIUS, ticks, null);
 		level.playSound(null, center.x, center.y, center.z, ModSounds.SKILL_BAIT, SoundSource.PLAYERS, 1F, 0.7F);
 		if (hit > 0) {
 			level.playSound(null, center.x, center.y, center.z, ModSounds.SKILL_EARTHQUAKE, SoundSource.PLAYERS, 0.6F, 1.4F);

@@ -80,6 +80,13 @@ public final class Pyromancer {
 		return Targets.canHit(owner, entity);
 	}
 
+	/** 대상에게 불이 확 붙는 연출 */
+	public static void flameHit(LivingEntity target) {
+		if (target.level() instanceof ServerLevel level) {
+			com.mayhem.fx.SkillFx.spawn(level, target.getBoundingBox().getCenter(), "flame_hit", Math.clamp(target.getBbHeight() * 0.35F, 0.4F, 1.2F), 10, null);
+		}
+	}
+
 	public static boolean meleeIgnite(Skill.Context c) {
 		LivingEntity target = c.target();
 		if (target == null || !target.isAlive() || target.fireImmune() || c.source() == null
@@ -87,8 +94,7 @@ public final class Pyromancer {
 			return false;
 		}
 		DamageHooks.ignite(c.player(), target, 3F * c.power());
-		c.player().level().sendParticles(ParticleTypes.FLAME, target.getX(), target.getY() + 1, target.getZ(), 10, 0.3, 0.3,
-				0.3, 0.02);
+		flameHit(target);
 		return true;
 	}
 
@@ -100,8 +106,7 @@ public final class Pyromancer {
 			return false;
 		}
 		DamageHooks.ignite(c.player(), target, 1.5F * c.power());
-		c.player().level().sendParticles(ParticleTypes.FLAME, target.getX(), target.getY() + 1, target.getZ(), 6, 0.25, 0.3,
-				0.25, 0.02);
+		flameHit(target);
 		return true;
 	}
 
@@ -112,6 +117,7 @@ public final class Pyromancer {
 		ServerPlayer player = c.player();
 		ZONES.add(new Zone(player.getUUID(), player.level(), c.target().position(),
 				player.level().getServer().getTickCount() + ZONE_TICKS));
+		com.mayhem.fx.SkillFx.spawn(player.level(), c.target().position(), "fire_zone", (float) ZONE_RADIUS, ZONE_TICKS, null);
 		player.level().playSound(null, c.target().getX(), c.target().getY(), c.target().getZ(), ModSounds.SKILL_FIRE_ZONE,
 				SoundSource.PLAYERS, 1F, 0.8F);
 		return true;
@@ -143,8 +149,7 @@ public final class Pyromancer {
 			// 2026-12-14: 실명 대신 화면에 먹물이 튄다(후처리 ink, 2초 × power)
 			com.mayhem.skill.Skills.cue(target, "ink", Math.round(40 * c.power()));
 		}
-		player.level().sendParticles(ParticleTypes.SQUID_INK, player.getX(), player.getY() + 1, player.getZ(), 60,
-				INK_RADIUS / 3, 0.8, INK_RADIUS / 3, 0.05);
+		com.mayhem.fx.SkillFx.spawn(player.level(), player.position(), "ink_burst", (float) INK_RADIUS, 26, null);
 		player.level().playSound(null, player.getX(), player.getY(), player.getZ(), ModSounds.SKILL_INK, SoundSource.PLAYERS,
 				1F, 1F);
 		return true;
@@ -220,8 +225,7 @@ public final class Pyromancer {
 					target.setDeltaMovement(target.getDeltaMovement().add(push.normalize().scale(0.8)).add(0, 0.3, 0));
 					target.needsSync = true;
 				}
-				level.sendParticles(ParticleTypes.CLOUD, target.getX(), target.getY() + target.getBbHeight() / 2, target.getZ(), 14,
-						0.4, 0.3, 0.4, 0.08);
+				com.mayhem.fx.SkillFx.spawn(level, target.getBoundingBox().getCenter(), "body_slam", 1.2F, 12, null);
 				if (!slam.cast().hit) {
 					slam.cast().hit = true;
 					level.playSound(null, target.getX(), target.getY(), target.getZ(), ModSounds.SKILL_BODY_SLAM, SoundSource.PLAYERS,
@@ -264,8 +268,6 @@ public final class Pyromancer {
 		for (Zone zone : java.util.List.copyOf(ZONES)) {
 			ServerPlayer owner = server.getPlayerList().getPlayer(zone.owner());
 			ServerLevel level = zone.level();
-			level.sendParticles(ParticleTypes.FLAME, zone.center().x, zone.center().y + 0.2, zone.center().z, 8,
-					ZONE_RADIUS / 2, 0.1, ZONE_RADIUS / 2, 0.01);
 			if (owner == null || now % 10 != 0) {
 				continue;
 			}

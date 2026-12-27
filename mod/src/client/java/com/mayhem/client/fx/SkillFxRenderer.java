@@ -65,6 +65,10 @@ public class SkillFxRenderer extends EntityRenderer<SkillFx, SkillFxRenderer.Sta
 		state.bodyYaw = entity.getYRot();
 		state.swing = entity.getXRot();
 		Entity owner = entity.followed();
+		if (owner instanceof net.minecraft.world.entity.AreaEffectCloud cloud) {
+			// 잔류 물약 구름은 스스로 줄어든다
+			state.radius = cloud.getRadius();
+		}
 		state.hasMouth = owner != null;
 		if (owner != null && !SkillFx.anchored(state.kind)) {
 			// 따라가는 이펙트는 대상의 보간 위치에 그린다: 서버 위치 동기화와 클라이언트 tick 이동이 엇갈려 떨리던 문제(2026-12-13)

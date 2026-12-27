@@ -33,6 +33,10 @@ final class FxScene {
 		FxBlood.add(BOOK);
 		FxHoly.add(BOOK);
 		FxTime.add(BOOK);
+		FxStorm.add(BOOK);
+		FxShadow.add(BOOK);
+		FxNature.add(BOOK);
+		FxGuard.add(BOOK);
 	}
 
 	final SkillFxRenderer.State s;
@@ -142,7 +146,19 @@ final class FxScene {
 
 	/** 1인칭의 나를 감싸는 막은 시야를 가리지 않게 옅게 */
 	float own(float part) {
-		return s.ownView ? part : 1;
+		// 따라가지 않는 이펙트라도 카메라가 그 안에 서 있으면 시야를 가리지 않게
+		Vec3 eye = view.eye();
+		return s.ownView || eye.x * eye.x + eye.z * eye.z < 0.8 && eye.y > 0.5 && eye.y < 2.4 ? part : 1;
+	}
+
+	/** 위에서 내려다볼 때(보스전 탑뷰) 아래를 가리지 않게 옅어지는 정도 */
+	float above(double y, float part) {
+		return view.eye().y > y ? part : 1;
+	}
+
+	/** 두 자리를 잇는 이펙트의 방향(길이 = r) */
+	Vec3 aim() {
+		return Vec3.directionFromRotation(s.swing, s.bodyYaw);
 	}
 
 	/** 바닥 방향(쏠 때의 몸 방향) */

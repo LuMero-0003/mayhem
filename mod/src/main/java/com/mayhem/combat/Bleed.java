@@ -72,8 +72,8 @@ public final class Bleed {
 			OWNER.put(target, owner);
 		}
 		if (target.level() instanceof ServerLevel level2) {
-			level2.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.REDSTONE_BLOCK.defaultBlockState()),
-					target.getX(), target.getY() + target.getBbHeight() * 0.6, target.getZ(), 10, 0.25, 0.3, 0.25, 0.1);
+			com.mayhem.fx.SkillFx.spawn(level2, target.position().add(0, target.getBbHeight() * 0.6, 0), "bleed_hit",
+					Math.clamp(target.getBbWidth() * 0.8F, 0.4F, 1.2F), 10, null);
 		}
 		return true;
 	}

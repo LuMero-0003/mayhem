@@ -91,8 +91,7 @@ public final class DamageHooks {
 				|| player.getRandom().nextDouble() >= chance) {
 			return false;
 		}
-		player.level().sendParticles(net.minecraft.core.particles.ParticleTypes.CLOUD, player.getX(), player.getY() + 1,
-				player.getZ(), 8, 0.3, 0.5, 0.3, 0.02);
+		com.mayhem.fx.SkillFx.spawn(player.level(), player.position(), "dodge", 0.8F, 8, null);
 		player.level().playSound(null, player.getX(), player.getY(), player.getZ(), com.mayhem.skill.ModSounds.SKILL_DODGE,
 				net.minecraft.sounds.SoundSource.PLAYERS, 0.8F, 1F);
 		return true;

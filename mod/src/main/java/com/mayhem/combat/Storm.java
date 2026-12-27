@@ -9,7 +9,6 @@ import com.mayhem.skill.Skills;
 import java.util.Map;
 import java.util.UUID;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -97,6 +96,7 @@ public final class Storm {
 				bolt.snapTo(target.getX(), target.getY(), target.getZ());
 				bolt.setCause(player);
 				level.addFreshEntity(bolt);
+				struck(level, target.position());
 			}
 		}
 	}
@@ -125,6 +125,7 @@ public final class Storm {
 			bolt.snapTo(target.getX(), target.getY(), target.getZ());
 			bolt.setCause(owner);
 			owner.level().addFreshEntity(bolt);
+			struck(owner.level(), target.position());
 		}
 	}
 
@@ -151,12 +152,13 @@ public final class Storm {
 		}
 	}
 
+	/** 증강이 부른 낙뢰가 꽂힌 자리의 연출 */
+	public static void struck(ServerLevel level, Vec3 at) {
+		com.mayhem.fx.SkillFx.spawn(level, at, "lightning_hit", 2.5F, 14, null);
+	}
+
 	private static void spark(ServerLevel level, Vec3 from, Vec3 to) {
-		Vec3 step = to.subtract(from);
-		for (int i = 0; i <= 10; i++) {
-			Vec3 at = from.add(step.scale(i / 10.0));
-			level.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, 2, 0.08, 0.08, 0.08, 0);
-		}
+		com.mayhem.fx.SkillFx.link(level, from, to, "chain_bolt", 10);
 	}
 
 	/** 뇌신 중에는 자기 낙뢰 면역(Swordsman.immuneToLightning) */
@@ -167,8 +169,7 @@ public final class Storm {
 	public static boolean thunderGod(Skill.Context c) {
 		ServerPlayer player = c.player();
 		BuffTimers.mark(player, "thunder_god");
-		player.level().sendParticles(ParticleTypes.ELECTRIC_SPARK, player.getX(), player.getY() + 1, player.getZ(), 40, 0.5, 0.9, 0.5,
-				0.2);
+		com.mayhem.fx.SkillFx.spawn(player.level(), player.position(), "thunder_god", 1.4F, THUNDER_GOD_TICKS, player);
 		Skills.sound(player, ModSounds.SKILL_THUNDER_GOD, 1F);
 		Skills.cue(player, "lightning", 10);
 		return true;

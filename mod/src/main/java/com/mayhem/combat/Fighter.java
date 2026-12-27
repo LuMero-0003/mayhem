@@ -186,7 +186,7 @@ public final class Fighter {
 		if (chance <= 0 || hurt == null || now(player) - hurt > DODGE_TICKS || player.getRandom().nextDouble() >= chance) {
 			return false;
 		}
-		player.level().sendParticles(ParticleTypes.CLOUD, player.getX(), player.getY() + 1, player.getZ(), 8, 0.3, 0.5, 0.3, 0.02);
+		com.mayhem.fx.SkillFx.spawn(player.level(), player.position(), "dodge", 0.8F, 8, null);
 		player.level().playSound(null, player.getX(), player.getY(), player.getZ(), ModSounds.SKILL_DODGE, SoundSource.PLAYERS, 0.8F, 1.2F);
 		return true;
 	}
@@ -332,8 +332,7 @@ public final class Fighter {
 		sync(target);
 		LAUNCHED.put(target.getUUID(), new Launch(attacker, now));
 		ServerLevel level = attacker.level();
-		level.sendParticles(ParticleTypes.CLOUD, target.getX(), target.getY(), target.getZ(), 10, 0.3, 0.1, 0.3, 0.05);
-		level.sendParticles(ParticleTypes.CRIT, target.getX(), target.getY(0.3), target.getZ(), 10, 0.2, 0.6, 0.2, 0.2);
+		com.mayhem.fx.SkillFx.spawn(level, target.position(), "uppercut", 1.1F, 14, null);
 		level.playSound(null, target.getX(), target.getY(), target.getZ(), ModSounds.SKILL_UPPERCUT, SoundSource.PLAYERS, 1F, 1F);
 	}
 
@@ -364,10 +363,8 @@ public final class Fighter {
 		})) {
 			hitAny |= AugmentDamage.dealAs("inner_force", attacker, other, attacker.damageSources().playerAttack(attacker), amount, false);
 		}
-		for (int i = 1; i <= 5; i++) {
-			Vec3 p = target.position().add(forward.scale(INNER_FORCE_RANGE * i / 5)).add(0, target.getBbHeight() * 0.5, 0);
-			level.sendParticles(ParticleTypes.SONIC_BOOM, p.x, p.y, p.z, 0, 0, 0, 0, 0);
-		}
+		Vec3 chest = target.getBoundingBox().getCenter();
+		com.mayhem.fx.SkillFx.link(level, chest, chest.add(forward.scale(reach)), "inner_force", 12);
 		level.playSound(null, target.getX(), target.getY(), target.getZ(), ModSounds.SKILL_INNER_FORCE, SoundSource.PLAYERS,
 				hitAny ? 1F : 0.7F, 1F);
 	}

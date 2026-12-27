@@ -23,6 +23,17 @@ final class FxSteel {
 		book.put("hundred_fists", FxSteel::fists);
 		book.put("spear_flurry", FxSteel::flurry);
 		book.put("spear_pierce", FxSteel::pierce);
+		book.put("dash", FxSteel::dash);
+		book.put("war_drum", FxSteel::drum);
+		book.put("swift_order", FxSteel::order);
+		book.put("body_slam", FxSteel::slam);
+		book.put("air_jump", FxSteel::hop);
+		book.put("dodge", FxSteel::dodge);
+		book.put("uppercut", FxSteel::uppercut);
+		book.put("inner_force", FxSteel::force);
+		book.put("titan", FxSteel::titan);
+		book.put("trap_snap", FxSteel::trap);
+		book.put("quake_step", FxSteel::step);
 	}
 
 	/** 휘두른 자국 한 줄: head에서 arc만큼 뒤로 꼬리가 남는다. tilt = 기울기, lean = 기우는 쪽 */
@@ -184,5 +195,166 @@ final class FxSteel {
 				p.streak(at.x, at.y, at.z, v.x, v.y, v.z, 0.045F, 8, (float) Math.sin(age * Math.PI) * 0.8F * alpha * x.own(0.6F));
 			}
 		});
+	}
+
+	/** 돌진: 떠난 자리의 바람 고리와 앞으로 뻗는 속도선 */
+	private static void dash(FxScene x) {
+		Vec3 go = x.forward();
+		Vec3 side = new Vec3(-go.z, 0, go.x);
+		float gone = 1 - x.life;
+		for (int layer = 0; layer < 3; layer++) {
+			int k = layer;
+			x.paint(k == 0 ? "slash" : "wind", p -> p.flat().tint(k == 0 ? 0x9FD4FF : 0xFFFFFF).grid(36, 6, (u, t) -> {
+			double far = x.r * t * easeOut(x.time / 5);
+			double wide = (0.95 - 0.18 * k) * (1 - 0.6 * t) + 0.5 * x.life;
+			double a = u * TAU + far * 0.4;
+			Vec3 at = go.scale(far - 0.4).add(side.scale(Math.cos(a) * wide)).add(0, 0.95 + Math.sin(a) * wide, 0);
+			return new float[] {(float) at.x, (float) at.y, (float) at.z, u * 2 + x.time * 0.05F + k * 0.4F, 0.02F + 0.96F * t, (k == 0 ? 0.7F : 1) * gone * (1 - 0.5F * t) * x.own(0.4F)};
+			}));
+		}
+		x.paint("pressure", p -> p.tint(0xFFFFFF).grid(40, 2, (u, t) -> {
+			double far = (0.5 + 0.5 * t) * 1.7 * easeOut(x.time / 6);
+			Vec3 at = side.scale(Math.cos(u * TAU) * far).add(0, 0.95 + Math.sin(u * TAU) * far, 0);
+			return new float[] {(float) at.x, (float) at.y, (float) at.z, u * 2, t, gone};
+		}));
+		x.paint("spark", p -> {
+			p.tint(0xDDF1FF);
+			for (int i = 0; i < 22; i++) {
+				double d = x.r * ((hash(i, 1) + x.life * 0.6) % 1);
+				Vec3 at = go.scale(d).add(side.scale((hash(i, 2) - 0.5) * 1.5)).add(0, 0.2 + 1.6 * hash(i, 3), 0);
+				p.streak(at.x, at.y, at.z, go.x, 0, go.z, 0.045F, 11, 0.9F * gone);
+			}
+		});
+		x.dust(0xC9C2B4, 10, 1.4F, x.s.lifetime, 0.4F, 0.6F);
+	}
+
+	/** 전쟁의 북: 북소리처럼 끊어지는 물결 세 번과 음표 */
+	private static void drum(FxScene x) {
+		beat(x, 0xFF8A3C, 0xFFD27A);
+		x.paint("sigil_war", p -> p.tint(0xFF6A2A).floor(0, 0.07, 0, 2.4F, 2.4F * easeOut(x.time / 5), 0, x.fade(2, 8)));
+		x.paint("note", p -> {
+			for (int i = 0; i < 22; i++) {
+				float age = Math.clamp((x.time - 8 * hash(i, 1)) / 15, 0F, 1F);
+				double a = hash(i, 2) * TAU;
+				double far = 1 + (x.r * 0.6 - 1) * easeOut(age);
+				p.tint(i % 2 == 0 ? 0xFFB24A : 0xFF6A3A).cell(i & 3, Math.cos(a) * far, 0.7 + 1.7 * age, Math.sin(a) * far, 0.3F, 0.3F * (float) Math.sin(x.time * 0.4 + i), (float) Math.sin(age * Math.PI));
+			}
+		});
+	}
+
+	/** 신속 명령: 바깥으로 달려 나가는 바람 */
+	private static void order(FxScene x) {
+		beat(x, 0x8FE3FF, 0xE9FBFF);
+		x.sparks("spark", 0xBFF0FF, 40, 4, 0.6, 0.7, 0.02, 0, 0.06F, 9, 16);
+	}
+
+	/** 아군 범위까지 세 번 이어 퍼지는 물결 */
+	private static void beat(FxScene x, int first, int second) {
+		for (int k = 0; k < 3; k++) {
+			float age = (x.time - k * 4.5F) / 13;
+			if (age <= 0 || age >= 1) {
+				continue;
+			}
+			float out = x.r * easeOut(age);
+			int color = k == 1 ? second : first;
+			float gone = 1 - age;
+			x.paint("pressure", p -> {
+				p.tint(color).ring(Math.max(0, out - 2.4F), out, 0.1F + age * 0.05F, Math.max(3, Math.round(x.r * 0.5F)), 0, gone);
+				p.wall(out * 0.985F, 0.9F, out, 0.05F, Math.max(3, Math.round(x.r * 0.5F)), 0, 0.7F * gone);
+			});
+		}
+	}
+
+	/** 부딪힌 자리: 압력 고리와 먼지 */
+	private static void slam(FxScene x) {
+		float out = x.r * easeOut(x.time / 5);
+		float gone = 1 - x.life;
+		x.paint("pressure", p -> p.tint(0xFFE6C0).hoop(0, 0, 0, out * 0.5F, out, 2, gone));
+		x.paint("smoke", p -> p.tint(0xCDBFA8).cloud(12, i -> {
+			double a = i * 2.39996;
+			double up = hash(i, 1) - 0.4;
+			return new FxPen.Puff(Math.cos(a) * out * 0.7, up * out * 0.8, Math.sin(a) * out * 0.7, x.r * (0.25F + 0.25F * x.life), i + x.life, 0.75F * gone);
+		}));
+		x.rocks("dirt", 8, 5, 0.1F, 0.10F, 0.28F, 0.07F);
+	}
+
+	/** 공중 점프: 발밑을 박찬 바람 고리 */
+	private static void hop(FxScene x) {
+		float out = x.r * easeOut(x.time / 6);
+		float gone = 1 - x.life;
+		x.paint("wind", p -> p.tint(0xF0F8FF).wall(out, -0.05F, out * 0.55F, 0.32F, 1, x.time * 0.08F, 0.95F * gone));
+		x.paint("pressure", p -> p.tint(0xFFFFFF).ring(out * 0.55F, out, 0, 2, 0, 0.85F * gone));
+	}
+
+	/** 피하며 남긴 바람 */
+	private static void dodge(FxScene x) {
+		float gone = 1 - x.life;
+		x.paint("wind", p -> p.tint(0xE8F4FF).wall(x.r * (0.7F + 0.6F * x.life), 0.2F, x.r * (0.6F + 0.5F * x.life), 1.8F, 1, x.time * 0.12F, 0.85F * gone * x.own(0.5F)));
+	}
+
+	/** 올려치기: 아래에서 위로 솟는 궤적과 바람 기둥 */
+	private static void uppercut(FxScene x) {
+		float up = easeOut(x.time / 6);
+		float gone = Math.clamp((x.s.lifetime - x.time) / 7, 0F, 1F);
+		x.paint("wind", p -> p.tint(0xFFE9C4).wall(x.r * 0.75F, 0.05F, x.r * 0.4F, 3.4F * up, 1, x.time * 0.12F, 0.9F * gone));
+		for (int layer = 0; layer < 2; layer++) {
+			boolean edge = layer == 1;
+			x.paint(edge ? "slash_edge" : "slash", p -> p.flat().tint(edge ? 0xFFF0D0 : 0xFFA050).grid(30, 4, (u, t) -> {
+				double a = u * 4.2 + x.s.seed;
+				double far = x.r * (0.5 + 0.55 * t) * (1 - 0.3 * u);
+				return new float[] {(float) (Math.cos(a) * far), 0.1F + 2.6F * u * up, (float) (Math.sin(a) * far), u, t, gone};
+			}));
+		}
+		x.dust(0xC2B49C, 10, x.r * 1.3F, x.s.lifetime, 0.4F, 0.7F);
+	}
+
+	/** 내공: 몸을 꿰뚫고 나가는 기의 고리 */
+	private static void force(FxScene x) {
+		Vec3 aim = x.aim();
+		SkillFxSpear.Basis b = SkillFxSpear.Basis.of(aim);
+		x.paint("pressure", p -> {
+			for (int k = 0; k < 4; k++) {
+				float age = (x.time - k * 1.2F) / 7;
+				if (age <= 0 || age >= 1) {
+					continue;
+				}
+				double d = x.r * easeOut(age);
+				float wide = 0.45F + 0.75F * age;
+				p.tint(k % 2 == 0 ? 0x49E0C0 : 0xE6FFF6).grid(36, 2, (u, t) -> {
+					double far = wide * (0.45 + 0.55 * t);
+					Vec3 at = aim.scale(d + 0.15 * t).add(b.right().scale(Math.cos(u * TAU) * far)).add(b.up().scale(Math.sin(u * TAU) * far));
+					return new float[] {(float) at.x, (float) at.y, (float) at.z, u, t, 1 - age};
+				});
+			}
+		});
+	}
+
+	/** 거인화: 발밑이 갈라지며 솟는 흙먼지 */
+	private static void titan(FxScene x) {
+		FxEarth.slam(x, 0xFFB23C);
+		x.paint("wind", p -> p.tint(0xE9D9B8).wall(x.r * 0.6F, 0.1F, x.r * 0.75F, 4.5F * easeOut(x.time / 8), 2, x.time * 0.05F, 0.8F * Math.clamp(1 - x.time / 18, 0F, 1F) * x.own(0.4F)));
+	}
+
+	/** 덫이 닫히는 순간 */
+	private static void trap(FxScene x) {
+		float shut = easeOut(x.time / 3);
+		float fade = x.fade(1, 14);
+		x.paint("metal", p -> {
+			p.tint(0xD5DAE2);
+			for (int i = 0; i < 12; i++) {
+				double a = i / 12.0 * TAU;
+				Vec3 out = new Vec3(Math.cos(a), 0, Math.sin(a));
+				p.crystal(out.scale(x.r), out.scale(1 - 1.6 * shut).add(0, 0.35 + 0.8 * shut, 0), 0.6F, 0.08F, fade);
+			}
+		});
+		x.paint("rune_band", p -> p.tint(0x8A929E).wall(x.r, 0.02F, x.r, 0.14F, 1, 0, fade));
+		x.sparks("spark", 0xFFD27A, 14, 5, 0.3, 0.14, 0.2, 0.03, 0.045F, 3.5F, 10);
+	}
+
+	/** 바닥을 쓸고 가는 가벼운 충격 */
+	private static void step(FxScene x) {
+		float out = x.r * easeOut(x.time / 7);
+		x.paint("pressure", p -> p.tint(0xF0E2C8).ring(out * 0.65F, out, 0.1F, 3, 0, 1 - x.life));
+		x.dust(0xB9A58C, 20, x.r, x.s.lifetime, 0.5F, 0.7F);
 	}
 }

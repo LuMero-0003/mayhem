@@ -6,6 +6,7 @@ import static com.mayhem.client.fx.SkillFxWater.hash;
 
 import java.util.Map;
 import java.util.function.Consumer;
+import net.minecraft.world.phys.Vec3;
 
 /** 피: 끈적하게 솟았다 흩뿌려진다 */
 final class FxBlood {
@@ -14,6 +15,8 @@ final class FxBlood {
 
 	static void add(Map<String, Consumer<FxScene>> book) {
 		book.put("blood_ring", FxBlood::ring);
+		book.put("drain", FxBlood::drain);
+		book.put("bleed_hit", FxBlood::bleed);
 	}
 
 	/** 바닥의 문양에서 핏빛 물결이 판정 끝까지 밀려 나간다 */
@@ -41,5 +44,26 @@ final class FxBlood {
 				}
 			}
 		});
+	}
+
+	/** 흡혈: 대상에게서 뽑혀 나와 나에게 흘러드는 피 */
+	private static void drain(FxScene x) {
+		Vec3 to = x.aim().scale(x.r);
+		Vec3 side = to.cross(new Vec3(0, 1, 0)).normalize();
+		x.paint("blood_drop", p -> {
+			for (int i = 0; i < 16; i++) {
+				float age = Math.clamp((x.time - 5 * hash(i, 1)) / (x.s.lifetime - 5F), 0F, 1F);
+				double bow = Math.sin(age * Math.PI) * (hash(i, 2) - 0.5) * 1.3;
+				Vec3 at = to.scale(age * age * (3 - 2 * age)).add(side.scale(bow)).add(0, Math.sin(age * Math.PI) * 0.5 * hash(i, 3), 0);
+				p.streak(at.x, at.y, at.z, to.x, to.y, to.z, 0.08F + 0.05F * hash(i, 4), 2.2F, age <= 0 || age >= 1 ? 0 : 1);
+			}
+		});
+	}
+
+	/** 베여 흩뿌려지는 피 */
+	private static void bleed(FxScene x) {
+		float gone = 1 - x.life;
+		x.paint("blood_splat", p -> p.sprite(0, 0, 0, x.r * easeOut(x.time / 3), x.r * easeOut(x.time / 3), x.s.seed, 0.9F * gone));
+		x.sparks("blood_drop", 0xFFFFFF, 14, 4, 0.05, 0.14, 0.16, 0.035, 0.07F, 1.9F, x.s.lifetime);
 	}
 }

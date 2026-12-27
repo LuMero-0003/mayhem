@@ -130,6 +130,7 @@ public final class Builder {
 		if (placed == 0) {
 			return false;
 		}
+		com.mayhem.fx.SkillFx.spawn(player.level(), net.minecraft.world.phys.Vec3.atBottomCenterOf(base), "arrival", 1.8F, 16, null);
 		Skills.sound(player, ModSounds.SKILL_COVER, 1F);
 		Skills.cue(player, "shockwave", 6);
 		return true;
@@ -151,7 +152,6 @@ public final class Builder {
 					if (level.getBlockState(at).canBeReplaced() && level.getBlockState(at).getFluidState().isEmpty()
 							&& com.mayhem.raid.Arena.canPlace(level, at)) {
 						level.setBlock(at, FORT_WALL.defaultBlockState(), Block.UPDATE_ALL);
-						level.sendParticles(ParticleTypes.CLOUD, at.getX() + 0.5, at.getY() + 0.5, at.getZ() + 0.5, 1, 0.2, 0.2, 0.2, 0);
 						placed++;
 					}
 				}
@@ -160,6 +160,7 @@ public final class Builder {
 		if (placed == 0) {
 			return false;
 		}
+		com.mayhem.fx.SkillFx.spawn(level, net.minecraft.world.phys.Vec3.atBottomCenterOf(center), "arrival", FORT_HALF + 1, 20, null);
 		Skills.sound(player, ModSounds.SKILL_INSTANT_FORT, 1F);
 		return true;
 	}

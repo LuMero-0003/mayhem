@@ -24,7 +24,6 @@ import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -184,7 +183,7 @@ public final class Guards {
 		}
 		if (evades(player)) {
 			sansDodged(player, amount);
-			player.level().sendParticles(ParticleTypes.CLOUD, player.getX(), player.getY() + 1, player.getZ(), 6, 0.3, 0.5, 0.3, 0.02);
+			com.mayhem.fx.SkillFx.spawn(player.level(), player.position(), "dodge", 0.8F, 8, null);
 			Skills.sound(player, ModSounds.SKILL_DODGE, 0.7F);
 			return true;
 		}
@@ -199,8 +198,7 @@ public final class Guards {
 			return false;
 		}
 		ORBS.put(player.getUUID(), new Charges(orbs.count() - 1, Math.max(orbs.nextAt(), now(player) + 1)));
-		player.level().sendParticles(ParticleTypes.ENCHANTED_HIT, projectile.getX(), projectile.getY(), projectile.getZ(), 14, 0.15,
-				0.15, 0.15, 0.2);
+		com.mayhem.fx.SkillFx.spawn(player.level(), projectile.position(), "guard_spark", 0.8F, 10, null);
 		Skills.sound(player, ModSounds.SKILL_ORB_BLOCK, 1F);
 		player.sendSystemMessage(Component.translatable("mayhem.guard.orbs", orbs.count() - 1), true);
 		// 삼지창·던진 도끼는 실제 아이템이라 지우지 않는다(바닐라·ThrownAxe가 떨어뜨린다)
@@ -376,7 +374,7 @@ public final class Guards {
 			return amount;
 		}
 		PLATES.put(player.getUUID(), new Charges(plates.count() - 1, Math.max(plates.nextAt(), now(player) + 1)));
-		player.level().sendParticles(ParticleTypes.CRIT, player.getX(), player.getY() + 1, player.getZ(), 14, 0.35, 0.4, 0.35, 0.2);
+		com.mayhem.fx.SkillFx.spawn(player.level(), player.position().add(0, 1.1, 0), "plate_break", 0.8F, 14, null);
 		Skills.sound(player, ModSounds.SKILL_PLATE_BREAK, 1F);
 		player.sendSystemMessage(Component.translatable("mayhem.guard.plates", plates.count() - 1), true);
 		return amount * 0.5F;
@@ -399,11 +397,7 @@ public final class Guards {
 		float shared = amount * (float) value(holder, ModAttributes.GUARDIAN_CHAIN);
 		loseHealth(holder, shared * 0.5F, attacker);
 		Vec3 from = holder.position().add(0, 1, 0);
-		Vec3 step = victim.position().add(0, 1, 0).subtract(from);
-		for (int i = 0; i <= 8; i++) {
-			Vec3 at = from.add(step.scale(i / 8.0));
-			victim.level().sendParticles(ParticleTypes.WAX_ON, at.x, at.y, at.z, 1, 0.02, 0.02, 0.02, 0);
-		}
+		com.mayhem.fx.SkillFx.link(victim.level(), from, victim.position().add(0, 1, 0), "guard_chain", 14);
 		return amount - shared;
 	}
 
@@ -508,15 +502,23 @@ public final class Guards {
 		}
 	}
 
+	private static final Map<UUID, com.mayhem.fx.SkillFx> ORB_FX = ServerMemory.map();
+
 	private static void showOrbs(ServerPlayer player, int now) {
 		Charges orbs = ORBS.get(player.getUUID());
-		if (orbs == null || player.isSpectator() || Assassin.isVanished(player)) {
+		int count = orbs == null || !player.isAlive() || player.isSpectator() || Assassin.isVanished(player) ? 0 : orbs.count();
+		com.mayhem.fx.SkillFx shown = ORB_FX.get(player.getUUID());
+		if (shown != null && !shown.isRemoved() && Math.round(shown.radius()) == count && shown.level() == player.level()) {
 			return;
 		}
-		for (int i = 0; i < orbs.count(); i++) {
-			double angle = now * 0.12 + Math.PI * 2 * i / orbs.count();
-			player.level().sendParticles(ParticleTypes.GLOW, player.getX() + Math.cos(angle) * 1.1, player.getY() + 1.1,
-					player.getZ() + Math.sin(angle) * 1.1, 1, 0, 0, 0, 0);
+		if (shown != null) {
+			shown.discard();
+			ORB_FX.remove(player.getUUID());
+		}
+		if (count > 0) {
+			// 도는 각도를 이어받아 다시 띄워도 끊기지 않게 한다(반경 = 구슬 수, yRot = 처음 각도)
+			ORB_FX.put(player.getUUID(), com.mayhem.fx.SkillFx.spawn(player.level(), player.position(), "guard_orbs", count, 200, player,
+					(float) Math.toDegrees(now * 0.12 % (Math.PI * 2)), 0));
 		}
 	}
 
@@ -632,8 +634,7 @@ public final class Guards {
 			}
 			attacker.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 30, 2), player);
 			attacker.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 30, 0), player);
-			player.level().sendParticles(ParticleTypes.ENCHANTED_HIT, player.getX() + push.x, player.getY() + 1.2, player.getZ() + push.z, 20,
-					0.2, 0.2, 0.2, 0.3);
+			com.mayhem.fx.SkillFx.spawn(player.level(), player.position().add(push.x, 1.2, push.z), "parry", 1.1F, 10, null);
 			Skills.sound(player, ModSounds.SKILL_PARRY, 1.2F);
 			Skills.cue(player, "dash", 6);
 		}
@@ -675,8 +676,7 @@ public final class Guards {
 	public static boolean nimbleRetreat(Skill.Context c) {
 		TimedModifiers.apply(c.player(), Attributes.MOVEMENT_SPEED, Mayhem.id("nimble_retreat"), 0.2 * c.power(),
 				AttributeModifier.Operation.ADD_MULTIPLIED_BASE, 40);
-		c.player().level().sendParticles(ParticleTypes.CLOUD, c.player().getX(), c.player().getY() + 0.1, c.player().getZ(), 6, 0.2, 0.05,
-				0.2, 0.03);
+		com.mayhem.fx.SkillFx.spawn(c.player().level(), c.player().position(), "air_jump", 0.7F, 10, null);
 		return true;
 	}
 }

@@ -122,8 +122,7 @@ public final class Survivor {
 				invulnerable(player, LAST_STAND_TICKS);
 				LAST_STAND_END.put(player.getUUID(), now(player) + LAST_STAND_TICKS);
 				BuffTimers.mark(player, "last_stand");
-				player.level().sendParticles(ParticleTypes.TOTEM_OF_UNDYING, player.getX(), player.getY() + 1, player.getZ(), 40, 0.5, 0.8,
-						0.5, 0.3);
+				com.mayhem.fx.SkillFx.spawn(player.level(), player.position(), "last_stand", 1, LAST_STAND_TICKS, player);
 				Skills.sound(player, ModSounds.SKILL_LAST_STAND, 1F);
 				Skills.cue(player, "rage", 40);
 				player.sendSystemMessage(Component.translatable("mayhem.survivor.last_stand"), true);
@@ -134,8 +133,7 @@ public final class Survivor {
 				COOLDOWN_UNTIL.put(key, now(player) + DEATH_GUARD_COOLDOWN);
 				player.setHealth(1);
 				invulnerable(player, DEATH_GUARD_TICKS);
-				player.level().sendParticles(ParticleTypes.ENCHANTED_HIT, player.getX(), player.getY() + 1, player.getZ(), 20, 0.4, 0.6, 0.4,
-						0.2);
+				com.mayhem.fx.SkillFx.spawn(player.level(), player.position(), "emergency_barrier", 1.2F, DEATH_GUARD_TICKS + 4, player);
 				Skills.sound(player, ModSounds.SKILL_SECOND_WIND, 1F);
 				player.sendSystemMessage(Component.translatable("mayhem.survivor.death_guard"), true);
 				return false;
@@ -218,7 +216,7 @@ public final class Survivor {
 			player.level().sendParticles(ParticleTypes.END_ROD, ally.getX(), ally.getY() + ally.getBbHeight() + 0.3, ally.getZ(), 6, 0.3,
 					0.2, 0.3, 0.02);
 		}
-		com.mayhem.fx.SkillFx.spawn(player.level(), player.position(), "heal_bell", (float) radius, 20, null);
+		com.mayhem.fx.SkillFx.spawn(player.level(), player.position(), "blessing", (float) radius, 26, null);
 		Skills.sound(player, ModSounds.SKILL_BLESSING, 1F);
 		return true;
 	}

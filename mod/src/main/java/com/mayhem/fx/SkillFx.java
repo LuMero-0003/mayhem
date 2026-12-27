@@ -64,6 +64,19 @@ public class SkillFx extends Entity {
 		return fx;
 	}
 
+	/** 한 자리에서 다른 자리로 이어지는 이펙트(번개·사슬·피): 길이 = 반경, 방향 = 회전값 */
+	public static SkillFx link(ServerLevel level, Vec3 from, Vec3 to, String kind, int lifetime) {
+		Vec3 way = to.subtract(from);
+		float yaw = (float) Math.toDegrees(Math.atan2(-way.x, way.z));
+		float pitch = (float) Math.toDegrees(-Math.atan2(way.y, way.horizontalDistance()));
+		return spawn(level, from, kind, (float) Math.max(0.1, way.length()), lifetime, null, yaw, pitch);
+	}
+
+	/** 지금부터 ticks 뒤에 끝나게 줄인다(사라지는 모습은 그대로 나온다) */
+	public void finish(int ticks) {
+		entityData.set(LIFETIME, Math.min(lifetime(), tickCount + ticks));
+	}
+
 	/** 클라이언트 전용 미리보기(조준 범위 등): 서버에 없는 엔티티를 만든다. 레벨에 넣고 빼는 건 호출한 쪽이 한다. */
 	public static SkillFx preview(Level level, String kind, float radius) {
 		SkillFx fx = new SkillFx(TYPE, level);

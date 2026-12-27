@@ -16,6 +16,9 @@ final class FxFrost {
 	static void add(Map<String, Consumer<FxScene>> book) {
 		book.put("frost_zone", FxFrost::zone);
 		book.put("blizzard", FxFrost::blizzard);
+		book.put("ice_shell", FxFrost::shell);
+		book.put("ice_break", FxFrost::shatter);
+		book.put("freeze_hit", FxFrost::hit);
 	}
 
 	/** 둘레를 따라 바깥으로 기운 결정 무리 */
@@ -91,5 +94,57 @@ final class FxFrost {
 			});
 		});
 		flakes(x, 60, 0, r, 4, fade);
+	}
+
+	/** 얼음 껍질: 몸을 가둔 결정 덩어리 */
+	private static void shell(FxScene x) {
+		float fade = x.fade(1, 2);
+		float grow = easeOut(x.time / 5);
+		x.paint("frost", p -> p.floor(0, 0.06, 0, x.r * 1.7F, x.r * 1.7F * grow, x.s.seed, fade));
+		x.paint("ice", p -> {
+			for (int i = 0; i < 13; i++) {
+				double a = i * 2.39996;
+				boolean tall = i < 7;
+				double far = x.r * (tall ? 0.5 : 0.75);
+				Vec3 lean = new Vec3(Math.cos(a) * (tall ? 0.10 : 0.55), 1, Math.sin(a) * (tall ? 0.10 : 0.55));
+				float high = (tall ? 2.0F + 0.5F * hash(i, 1) : 0.8F + 0.5F * hash(i, 2)) * grow;
+				p.crystal(new Vec3(Math.cos(a) * far, -0.05, Math.sin(a) * far), lean, high, tall ? 0.34F : 0.2F, 0.78F * fade * x.own(0.35F));
+			}
+		});
+		x.paint("smoke", p -> p.tint(0xDDF3FF).cloud(10, i -> {
+			double a = i / 10.0 * TAU + x.time * 0.02;
+			return new FxPen.Puff(Math.cos(a) * x.r * 1.2, 0.2, Math.sin(a) * x.r * 1.2, 0.5F, i, 0.4F * fade);
+		}));
+	}
+
+	/** 얼음이 깨지며 판정 범위로 파편이 튄다 */
+	private static void shatter(FxScene x) {
+		float out = x.r * easeOut(x.time / 6);
+		float gone = Math.clamp((x.s.lifetime - x.time) / 8, 0F, 1F);
+		x.paint("frost", p -> p.floor(0, 0.05, 0, x.r, out, x.s.seed, gone));
+		x.paint("frost_edge", p -> p.ring(Math.max(0, out - 1), out, 0.08F, 3, 0, gone));
+		x.paint("ice", p -> {
+			for (int i = 0; i < 30; i++) {
+				double a = i * 2.39996;
+				double push = x.r * (0.05 + 0.07 * hash(i, 1));
+				double up = 0.15 + 0.25 * hash(i, 2);
+				double y = 0.8 + up * x.time - 0.03 * x.time * x.time;
+				if (y > -0.2) {
+					Vec3 dir = new Vec3(Math.cos(a + x.time * 0.3), Math.sin(x.time * 0.5 + i), Math.sin(a + x.time * 0.3));
+					p.crystal(new Vec3(Math.cos(a) * push * x.time, y, Math.sin(a) * push * x.time), dir, 0.35F + 0.3F * hash(i, 3), 0.09F, gone);
+				}
+			}
+		});
+		spikes(x, 20, out, 0.7F * gone, gone);
+		x.dust(0xE6F6FF, 22, x.r, x.s.lifetime, 0.6F, 0.8F);
+	}
+
+	/** 빙결: 맞은 대상의 발을 붙잡는 얼음 */
+	private static void hit(FxScene x) {
+		float fade = x.fade(2, 6);
+		float grow = easeOut(x.time / 4);
+		x.paint("frost", p -> p.floor(0, 0.05, 0, x.r * 1.4F, x.r * 1.4F * grow, x.s.seed, 0.9F * fade));
+		spikes(x, 9, x.r * 0.75F, 0.85F * grow, fade);
+		x.sparks("flake", 0xFFFFFF, 10, 3, 0.8, 0.06, 0.06, 0, 0.09F, 1, 16);
 	}
 }

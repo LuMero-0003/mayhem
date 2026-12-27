@@ -21,6 +21,10 @@ final class FxHoly {
 	static void add(Map<String, Consumer<FxScene>> book) {
 		book.put("divine", FxHoly::divine);
 		book.put("heal_bell", FxHoly::bell);
+		book.put("blessing", FxHoly::blessing);
+		book.put("mending_mist", FxHoly::mist);
+		book.put("second_wind", FxHoly::revive);
+		book.put("heal_touch", FxHoly::touch);
 	}
 
 	/** 발밑의 문양, 위로 사라지는 빛기둥 */
@@ -97,5 +101,72 @@ final class FxHoly {
 				p.tint(i % 3 == 0 ? 0xFFF0B0 : 0x6BE36A).sprite(Math.cos(a) * far, 0.3 + 1.7 * age, Math.sin(a) * far, size2, size2, 0, (float) Math.sin(age * Math.PI));
 			}
 		});
+	}
+
+	/** 축복: 하늘에서 내려온 빛기둥과 깃털 */
+	private static void blessing(FxScene x) {
+		float fade = x.fade(3, 9);
+		circle(x, "sigil_holy", GOLD, x.r * 0.98F, 0, 0.9F * fade);
+		float down = 1 - easeOut(x.time / 8);
+		x.paint("shaft", p -> {
+			for (int i = 0; i < 9; i++) {
+				double a = i * 2.39996;
+				double far = i == 0 ? 0 : x.r * (0.35 + 0.5 * hash(i, 1));
+				float wide = (i == 0 ? 0.8F : 0.4F) * fade;
+				double cx = Math.cos(a) * far;
+				double cz = Math.sin(a) * far;
+				float low = 6 * down;
+				p.tint(i % 2 == 0 ? GOLD : PALE).grid(20, 3, (u, t) -> new float[] {(float) (cx + Math.cos(u * TAU) * wide), low + 6 * t, (float) (cz + Math.sin(u * TAU) * wide), u * 2 + x.time * 0.01F, 0.01F + 0.96F * t, 0.8F * fade});
+			}
+		});
+		feathers(x, 44, 1, x.r, 4.2F, fade);
+	}
+
+	/** 치유의 안개: 판정 범위에 낮게 깔린 초록빛 안개 */
+	private static void mist(FxScene x) {
+		float fade = x.fade(8, 16);
+		float r = x.r * easeOut(x.time / 10);
+		x.paint("sigil_holy", p -> p.tint(0x7FE08A).floor(0, 0.06, 0, x.r, r, x.time * 0.004F, 0.55F * fade));
+		x.paint("shaft", p -> p.tint(0x8BE79A).wall(r, 0.03F, r, 0.7F, Math.round(x.r), x.time * 0.002F, 0.8F * fade));
+		x.paint("smoke", p -> p.tint(0xC9F5CF).cloud(40, i -> {
+			double part = Math.sqrt((i + 0.5) / 40);
+			double a = i * 2.39996 + x.time * 0.008;
+			return new FxPen.Puff(Math.cos(a) * r * 0.92 * part, 0.3 + 0.35 * hash(i, 1), Math.sin(a) * r * 0.92 * part, 0.9F + 0.5F * hash(i, 2), i + x.time * 0.01F, 0.30F * fade);
+		}));
+		x.paint("plus", p -> {
+			for (int i = 0; i < 26; i++) {
+				float age = (x.time / (26 + 12 * hash(i, 3)) + hash(i, 4)) % 1;
+				double a = hash(i, 5) * TAU;
+				double far = r * 0.92 * Math.sqrt(hash(i, 6));
+				float size = 0.09F + 0.07F * hash(i, 7);
+				p.tint(i % 3 == 0 ? 0xF4FFE0 : 0x54D66A).sprite(Math.cos(a) * far, 0.2 + 1.8 * age, Math.sin(a) * far, size, size, 0, (float) Math.sin(age * Math.PI) * fade);
+			}
+		});
+	}
+
+	/** 기사회생: 아래에서 차오르는 금빛과 초록 십자 */
+	private static void revive(FxScene x) {
+		float fade = x.fade(2, 10);
+		circle(x, "sigil_holy", GOLD, x.r * 1.2F, 0, fade);
+		x.paint("rune_band", p -> {
+			for (int k = 0; k < 3; k++) {
+				float age = (x.time / 16 + k / 3F) % 1;
+				p.tint(k == 1 ? 0x8CF09A : GOLD).wall(x.r * (1 - 0.25F * age), 2.1F * age, x.r * (1 - 0.25F * age), 2.1F * age + 0.3F, 1, x.time * 0.03F, (float) Math.sin(age * Math.PI) * fade * x.own(0.45F));
+			}
+		});
+		x.sparks("plus", 0x6BE36A, 16, 3, 0.4, 0.07, 0.10, 0, 0.12F, 1, 20);
+		x.sparks("glint", PALE, 12, 6, 1, 0.09, 0.08, 0, 0.12F, 1, 16);
+	}
+
+	/** 회복이 닿은 순간 */
+	private static void touch(FxScene x) {
+		x.paint("plus", p -> {
+			for (int i = 0; i < 6; i++) {
+				float age = Math.clamp((x.time - 4 * hash(i, 1)) / 10, 0F, 1F);
+				double a = i / 6.0 * TAU + hash(i, 2);
+				p.tint(i % 3 == 0 ? 0xF0FFD8 : 0x58DB6A).sprite(Math.cos(a) * x.r * 0.7, 0.5 + 1.3 * age, Math.sin(a) * x.r * 0.7, 0.12F, 0.12F, 0, (float) Math.sin(age * Math.PI) * x.own(0.6F));
+			}
+		});
+		x.paint("rune_band", p -> p.tint(0x7FE88C).wall(x.r * 0.8F, 1.8F * x.life, x.r * 0.8F, 1.8F * x.life + 0.22F, 1, x.time * 0.02F, (float) Math.sin(x.life * Math.PI) * x.own(0.4F)));
 	}
 }

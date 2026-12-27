@@ -234,8 +234,7 @@ public final class Crusher {
 			e.push(dir.x * 0.9, 0.35, dir.z * 0.9);
 			e.needsSync = true;
 		}
-		level.sendParticles(ParticleTypes.DUST_PLUME, player.getX(), player.getY() + 0.1, player.getZ(), 24, QUAKE_RADIUS * 0.4, 0.05,
-				QUAKE_RADIUS * 0.4, 0);
+		SkillFx.spawn(level, player.position(), "quake_step", (float) QUAKE_RADIUS, 14, null);
 		level.playSound(null, player.getX(), player.getY(), player.getZ(), ModSounds.SKILL_LANDING, SoundSource.PLAYERS, 0.7F, 1.2F);
 	}
 
@@ -267,7 +266,6 @@ public final class Crusher {
 			e.push(away.x * 0.7, 0.5, away.z * 0.7);
 			e.needsSync = true;
 		}
-		player.level().sendParticles(ParticleTypes.DUST_PLUME, target.getX(), target.getY(), target.getZ(), 30, outer * 0.4, 0.1,
-				outer * 0.4, 0);
+		SkillFx.spawn(player.level(), target.position(), "quake_step", (float) outer, 14, null);
 	}
 }

@@ -73,7 +73,7 @@ public final class ExtraSkills {
 		if (player.getAbsorptionAmount() <= before) {
 			return false;
 		}
-		player.level().sendParticles(ParticleTypes.SOUL, player.getX(), player.getY() + 1, player.getZ(), 8, 0.3, 0.5, 0.3, 0.02);
+		com.mayhem.fx.SkillFx.spawn(player.level(), player.position(), "soul", 1.2F, 18, player);
 		player.level().playSound(null, player.getX(), player.getY(), player.getZ(), ModSounds.SKILL_SOUL_ABSORB, SoundSource.PLAYERS,
 				0.7F, 1F);
 		return true;
@@ -116,8 +116,9 @@ public final class ExtraSkills {
 			return false;
 		}
 		player.heal(3F * c.power());
-		player.level().sendParticles(ParticleTypes.DAMAGE_INDICATOR, player.getX(), player.getY() + 1.2, player.getZ(), 4, 0.3, 0.3, 0.3,
-				0.05);
+		if (c.target() != null) {
+			com.mayhem.fx.SkillFx.link(player.level(), c.target().getBoundingBox().getCenter(), player.getBoundingBox().getCenter(), "drain", 14);
+		}
 		return true;
 	}
 

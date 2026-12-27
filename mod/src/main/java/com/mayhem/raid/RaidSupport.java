@@ -20,7 +20,6 @@ import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.core.Holder;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -66,6 +65,7 @@ public final class RaidSupport {
 		private final Vec3 center;
 		private final Kind kind;
 		private final float power;
+		private final SkillFx fx;
 		private int age;
 
 		private Zone(ServerPlayer owner, Kind kind, float power) {
@@ -74,6 +74,13 @@ public final class RaidSupport {
 			this.center = owner.position();
 			this.kind = kind;
 			this.power = power;
+			this.fx = SkillFx.spawn(level, center, kind == Kind.MIST ? "mending_mist" : "shield_beacon", (float) kind.radius, kind.ticks + 12, null);
+		}
+
+		/** 연출을 거둔다. @return 항상 true */
+		private boolean clear() {
+			fx.finish(12);
+			return true;
 		}
 	}
 
@@ -202,9 +209,11 @@ public final class RaidSupport {
 		ServerPlayer player = c.player();
 		weakest(player, AID_RADIUS).ifPresent(ally -> {
 			shield(player, ally, "aid_shield", 6 * c.power(), 200);
+			SkillFx.spawn(player.level(), ally.position(), "aid_shield", 1.2F, 24, ally);
 			Skills.sound(ally, ModSounds.SKILL_SHIELD_CHARGE, 1);
 		});
 		shield(player, player, "aid_shield", 3 * c.power(), 200);
+		SkillFx.spawn(player.level(), player.position(), "aid_shield", 1.1F, 24, player);
 		Skills.sound(player, ModSounds.SKILL_SHIELD_CHARGE, 1);
 		Skills.cue(player, "second_wind", 12);
 		return true;
@@ -219,7 +228,7 @@ public final class RaidSupport {
 			player.level().sendParticles(ParticleTypes.CLOUD, ally.getX(), ally.getY() + 0.2, ally.getZ(), 8, 0.3, 0.1, 0.3, 0.03);
 			SkillFx.spawn(player.level(), ally.position(), "icon:swift_order", 0.3F, 120, ally);
 		}
-		ring(player.level(), player.position(), AID_RADIUS, ParticleTypes.CLOUD);
+		SkillFx.spawn(player.level(), player.position(), "swift_order", (float) AID_RADIUS, 24, null);
 		Skills.sound(player, ModSounds.SKILL_WAR_DRUM, 1.2F);
 		return true;
 	}
@@ -234,13 +243,12 @@ public final class RaidSupport {
 	/** 보호막 발생 장치: 제자리 반경 6칸, 10초 동안 2초마다 흡수 체력 2(최대 8) */
 	public static boolean shieldBeacon(Skill.Context c) {
 		place(c, Kind.BEACON);
-		SkillFx.spawn(c.player().level(), c.player().position(), "divine", 0.8F, Kind.BEACON.ticks, null);
 		Skills.sound(c.player(), ModSounds.SKILL_DOME, 1);
 		return true;
 	}
 
 	private static void place(Skill.Context c, Kind kind) {
-		ZONES.removeIf(zone -> zone.owner.equals(c.player().getUUID()) && zone.kind == kind);
+		ZONES.removeIf(zone -> zone.owner.equals(c.player().getUUID()) && zone.kind == kind && zone.clear());
 		ZONES.add(new Zone(c.player(), kind, c.power()));
 		Skills.cue(c.player(), "second_wind", 12);
 	}
@@ -254,13 +262,7 @@ public final class RaidSupport {
 		ZONES.removeIf(zone -> {
 			ServerPlayer owner = server.getPlayerList().getPlayer(zone.owner);
 			if (owner == null || ++zone.age > zone.kind.ticks) {
-				return true;
-			}
-			if (zone.age % 40 == 1 && zone.kind == Kind.MIST) {
-				SkillFx.spawn(zone.level, zone.center, "heal_bell", (float) zone.kind.radius, 30, null);
-			}
-			if (zone.age % 10 == 0) {
-				ring(zone.level, zone.center, zone.kind.radius, zone.kind == Kind.MIST ? ParticleTypes.HAPPY_VILLAGER : ParticleTypes.END_ROD);
+				return zone.clear();
 			}
 			if (zone.age % zone.kind.interval == 0) {
 				pulse(owner, zone);
@@ -350,11 +352,4 @@ public final class RaidSupport {
 		});
 	}
 
-	private static void ring(ServerLevel level, Vec3 center, double radius, SimpleParticleType particle) {
-		int points = (int) Math.ceil(radius * 4);
-		for (int i = 0; i < points; i++) {
-			double angle = Math.PI * 2 * i / points;
-			level.sendParticles(particle, center.x + Math.cos(angle) * radius, center.y + 0.2, center.z + Math.sin(angle) * radius, 1, 0, 0.05, 0, 0.01);
-		}
-	}
 }

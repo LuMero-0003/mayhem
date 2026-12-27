@@ -155,6 +155,7 @@ public final class Swordsman {
 		bolt.snapTo(target.getX(), target.getY(), target.getZ());
 		bolt.setCause(player);
 		level.addFreshEntity(bolt);
+		Storm.struck(level, target.position());
 		com.mayhem.skill.Skills.cue(player, "lightning", 8);
 		player.addEffect(new MobEffectInstance(MobEffects.SPEED, Math.round(80 * c.power()), 1));
 		return true;

@@ -15,7 +15,6 @@ import java.util.UUID;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.protocol.game.ClientboundSetEquipmentPacket;
 import net.minecraft.server.MinecraftServer;
@@ -204,8 +203,7 @@ public final class Assassin {
 		player.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, ticks, 0, false, false, true));
 		VANISHED.put(player.getUUID(), player.level().getServer().getTickCount() + ticks);
 		sendEquipment(player, true);
-		player.level().sendParticles(ParticleTypes.LARGE_SMOKE, player.getX(), player.getY() + 1, player.getZ(), 20,
-				0.4, 0.6, 0.4, 0.02);
+		com.mayhem.fx.SkillFx.spawn(player.level(), player.position(), "shadow_puff", 1.3F, 18, null);
 		Skills.sound(player, ModSounds.SKILL_TELEPORT, 0.6F);
 		return true;
 	}
@@ -232,13 +230,13 @@ public final class Assassin {
 				back.yRot((float) Math.toRadians(90)), back.yRot((float) Math.toRadians(-90)))) {
 			Vec3 at = target.position().add(offset.scale(distance));
 			if (level.noCollision(player, player.getBoundingBox().move(at.subtract(from)))) {
-				level.sendParticles(ParticleTypes.LARGE_SMOKE, from.x, from.y + 1, from.z, 20, 0.3, 0.5, 0.3, 0.02);
+				com.mayhem.fx.SkillFx.spawn(level, from, "shadow_puff", 1.2F, 18, null);
 				Vec3 face = target.position().subtract(at);
 				float yaw = (float) (Math.atan2(face.z, face.x) * 180 / Math.PI) - 90F;
 				player.teleportTo(level, at.x, at.y, at.z, java.util.Set.of(), yaw, player.getXRot(), true);
 				com.mayhem.skill.Voidwalker.onTeleport(player);
 				player.resetFallDistance();
-				level.sendParticles(ParticleTypes.LARGE_SMOKE, at.x, at.y + 1, at.z, 20, 0.3, 0.5, 0.3, 0.02);
+				com.mayhem.fx.SkillFx.spawn(level, at, "shadow_puff", 1.2F, 18, null);
 				Skills.sound(player, ModSounds.SKILL_TELEPORT, 0.8F);
 				Skills.cue(player, "shadow_step", 10);
 				return true;

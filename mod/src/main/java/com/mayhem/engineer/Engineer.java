@@ -187,8 +187,7 @@ public final class Engineer {
 		try {
 			level.explode(player, pos.getX() + 0.5, pos.getY() + 0.1, pos.getZ() + 0.5, MINE_POWER, false,
 					Level.ExplosionInteraction.NONE);
-			level.sendParticles(ParticleTypes.LAVA, pos.getX() + 0.5, pos.getY() + 0.3, pos.getZ() + 0.5, 12, 0.6, 0.2, 0.6, 0);
-			level.sendParticles(ParticleTypes.LARGE_SMOKE, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 16, 0.8, 0.4, 0.8, 0.02);
+			com.mayhem.fx.SkillFx.spawn(level, Vec3.atBottomCenterOf(pos), "mine_blast", MINE_POWER, 26, null);
 		} finally {
 			DEVICE.remove();
 		}
@@ -212,7 +211,7 @@ public final class Engineer {
 		for (int i = 0; i < count; i++) {
 			Vec3 spot = at.add(side.scale((i - (count - 1) / 2.0) * 1.2));
 			turrets.add(Turret.place(player, spot, (int) Math.round(Turret.LIFETIME * Math.max(1, c.power()))));
-			player.level().sendParticles(ParticleTypes.CLOUD, spot.x, spot.y + 0.4, spot.z, 8, 0.3, 0.2, 0.3, 0.02);
+			com.mayhem.fx.SkillFx.spawn(player.level(), spot, "arrival", 1, 16, null);
 		}
 		Skills.sound(player, ModSounds.SKILL_TURRET, 1F);
 		return true;

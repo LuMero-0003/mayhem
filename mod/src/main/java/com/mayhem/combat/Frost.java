@@ -82,6 +82,7 @@ public final class Frost {
 			return false;
 		}
 		int level = amplifier + (source == null ? 0 : (int) Math.round(ModAttributes.value(source, ModAttributes.FREEZE_BOOST)));
+		boolean fresh = !target.hasEffect(MobEffects.FREEZING);
 		if (!target.addEffect(new MobEffectInstance(MobEffects.FREEZING, ticks, level), source)) {
 			return false;
 		}
@@ -97,8 +98,9 @@ public final class Frost {
 			target.setLastHurtByPlayer(player, ticks + 20);
 		}
 		if (target.level() instanceof ServerLevel serverLevel) {
-			serverLevel.sendParticles(ParticleTypes.SNOWFLAKE, target.getX(), target.getY() + target.getBbHeight() / 2,
-					target.getZ(), 12, 0.3, 0.4, 0.3, 0.02);
+			if (fresh) {
+				com.mayhem.fx.SkillFx.spawn(serverLevel, target.position(), "freeze_hit", Math.clamp(target.getBbWidth() * 1.1F, 0.5F, 2F), 20, target);
+			}
 		}
 		return true;
 	}

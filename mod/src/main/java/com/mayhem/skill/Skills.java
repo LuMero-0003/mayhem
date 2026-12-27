@@ -144,11 +144,7 @@ public final class Skills {
 		player.connection.send(new ClientboundSetEntityMotionPacket(player));
 		player.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 12, 0, false, false, false));
 		ServerLevel level = player.level();
-		for (int i = 0; i < 6; i++) {
-			Vec3 at = player.position().subtract(push.scale(i * 0.35));
-			particles(level, ParticleTypes.GUST, at.x, at.y + 0.9, at.z, 1, 0.1);
-			particles(level, ParticleTypes.CLOUD, at.x, at.y + 0.4, at.z, 4, 0.25);
-		}
+		com.mayhem.fx.SkillFx.spawn(level, player.position(), "dash", 5 * c.power(), 12, null, player.getYRot(), 0);
 		sound(player, ModSounds.SKILL_DASH, 1F);
 		cue(player, "dash", 10);
 		return true;
@@ -223,8 +219,7 @@ public final class Skills {
 		int duration = Math.round(160 * c.power());
 		player.addEffect(new MobEffectInstance(MobEffects.STRENGTH, duration, 1));
 		player.addEffect(new MobEffectInstance(MobEffects.SPEED, duration, 0));
-		particles(player.level(), ParticleTypes.ANGRY_VILLAGER, player.getX(), player.getY() + 1.2, player.getZ(), 6, 0.5);
-		particles(player.level(), ParticleTypes.FLAME, player.getX(), player.getY() + 0.8, player.getZ(), 30, 0.6);
+		com.mayhem.fx.SkillFx.spawn(player.level(), player.position(), "berserk", 1.4F, duration, player);
 		sound(player, ModSounds.SKILL_BERSERK, 1F);
 		cue(player, "rage", duration);
 		return true;
@@ -244,7 +239,7 @@ public final class Skills {
 		player.heal(heal);
 		LivingEntity target = c.target();
 		if (target != null) {
-			particles(player.level(), ParticleTypes.DAMAGE_INDICATOR, target.getX(), target.getY() + 1, target.getZ(), 6, 0.3);
+			com.mayhem.fx.SkillFx.link(player.level(), target.getBoundingBox().getCenter(), player.getBoundingBox().getCenter(), "drain", 12);
 		}
 		particles(player.level(), ParticleTypes.HEART, player.getX(), player.getY() + 1.8, player.getZ(), 2, 0.3);
 		sound(player, ModSounds.SKILL_LIFESTEAL, 0.8F);
@@ -257,7 +252,7 @@ public final class Skills {
 		ServerPlayer player = c.player();
 		player.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, Math.round(200 * c.power()), 1));
 		player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, Math.round(100 * c.power()), 1));
-		particles(player.level(), ParticleTypes.TOTEM_OF_UNDYING, player.getX(), player.getY() + 1, player.getZ(), 40, 0.6);
+		com.mayhem.fx.SkillFx.spawn(player.level(), player.position(), "second_wind", 1.1F, 36, player);
 		sound(player, ModSounds.SKILL_SECOND_WIND, 1F);
 		cue(player, "second_wind", 30);
 		return true;
@@ -271,7 +266,7 @@ public final class Skills {
 		ServerPlayer player = c.player();
 		player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, Math.round(120 * c.power()), 1));
 		com.mayhem.augment.BuffTimers.mark(player, "rampage");
-		particles(player.level(), ParticleTypes.ELECTRIC_SPARK, player.getX(), player.getY() + 1, player.getZ(), 20, 0.5);
+		com.mayhem.fx.SkillFx.spawn(player.level(), player.position(), "frenzy", 1.4F, 16, player);
 		sound(player, ModSounds.SKILL_FRENZY, 0.9F);
 		cue(player, "frenzy", 16);
 		return true;
@@ -283,7 +278,7 @@ public final class Skills {
 		int duration = Math.round(120 * c.power());
 		player.addEffect(new MobEffectInstance(MobEffects.SPEED, duration, 1));
 		player.addEffect(new MobEffectInstance(MobEffects.HASTE, duration, 1));
-		particles(player.level(), ParticleTypes.ELECTRIC_SPARK, player.getX(), player.getY() + 1, player.getZ(), 20, 0.5);
+		com.mayhem.fx.SkillFx.spawn(player.level(), player.position(), "frenzy", 1.4F, 16, player);
 		sound(player, ModSounds.SKILL_FRENZY, 0.9F);
 		cue(player, "frenzy", 16);
 		return true;
@@ -309,11 +304,11 @@ public final class Skills {
 					return false;
 				}
 				if (level.noCollision(player, player.getBoundingBox().move(at.subtract(from)))) {
-					particles(level, ParticleTypes.PORTAL, from.x, from.y + 1, from.z, 40, 0.5);
+					com.mayhem.fx.SkillFx.spawn(level, from, "void_gate", 1.4F, 16, null);
 					player.teleportTo(at.x, at.y, at.z);
 					player.resetFallDistance();
 					Voidwalker.onTeleport(player);
-					particles(level, ParticleTypes.REVERSE_PORTAL, at.x, at.y + 1, at.z, 40, 0.5);
+					com.mayhem.fx.SkillFx.spawn(level, at, "void_gate", 1.4F, 16, player);
 					sound(player, ModSounds.SKILL_TELEPORT, 1F);
 					cue(player, "teleport", 8);
 					return true;
@@ -339,15 +334,7 @@ public final class Skills {
 		for (LivingEntity target : targets) {
 			com.mayhem.combat.AugmentDamage.deal(player, target, player.damageSources().thorns(player), 4F * c.power(), false);
 		}
-		// 판정 반경(3칸)을 그리는 가시 고리
-		for (int i = 0; i < 20; i++) {
-			double angle = Math.PI * 2 * i / 20;
-			double x = player.getX() + Math.cos(angle) * radius;
-			double z = player.getZ() + Math.sin(angle) * radius;
-			level.sendParticles(ParticleTypes.CRIT, x, player.getY() + 0.8, z, 2, 0.05, 0.4, 0.05, 0.0);
-			level.sendParticles(ParticleTypes.ENCHANTED_HIT, player.getX() + Math.cos(angle) * radius * 0.5,
-					player.getY() + 1, player.getZ() + Math.sin(angle) * radius * 0.5, 1, 0, 0, 0, 0.3);
-		}
+		com.mayhem.fx.SkillFx.spawn(level, player.position(), "thorns_burst", (float) radius, 12, player);
 		sound(player, ModSounds.SKILL_THORNS, 1F);
 		cue(player, "thorns", 8);
 		return true;
@@ -360,7 +347,7 @@ public final class Skills {
 			return false;
 		}
 		com.mayhem.combat.DamageHooks.ignite(c.player(), target, 3F * c.power());
-		particles(c.player().level(), ParticleTypes.FLAME, target.getX(), target.getY() + 1, target.getZ(), 10, 0.3);
+		com.mayhem.combat.Pyromancer.flameHit(target);
 		return true;
 	}
 

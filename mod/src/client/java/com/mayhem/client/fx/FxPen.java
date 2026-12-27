@@ -140,7 +140,7 @@ final class FxPen {
 
 	/** 둘레의 벽. v 0 = 아래. 위쪽 반지름과 높이가 다르면 기운다 */
 	void wall(float low, float y0, float high, float y1, float repeat, float spin, float alpha) {
-		grid(Math.clamp((int) (high * 14), 32, 128), 4, (u, t) -> round(u, low + (high - low) * t, y0 + (y1 - y0) * t, u * repeat + spin, t, alpha));
+		grid(Math.clamp((int) (high * 14), 32, 128), 4, (u, t) -> round(u, low + (high - low) * t, y0 + (y1 - y0) * t, u * repeat + spin, 0.01F + 0.97F * t, alpha));
 	}
 
 	static float[] round(float turn, float radius, float y, float u, float v, float alpha) {
@@ -193,6 +193,16 @@ final class FxPen {
 		sprite(x, y, z, w, h, turn, alpha, 0, 0, 1);
 	}
 
+	/** 카메라를 향한 고리. v 0 = 안쪽 → 1 = 바깥 */
+	void hoop(double x, double y, double z, float inner, float outer, float repeat, float alpha) {
+		grid(40, 2, (u, t) -> {
+			float far = inner + (outer - inner) * t;
+			float c = (float) Math.cos(u * TAU) * far;
+			float n = (float) Math.sin(u * TAU) * far;
+			return new float[] {(float) x + view.right.x * c + view.up.x * n, (float) y + view.right.y * c + view.up.y * n, (float) z + view.right.z * c + view.up.z * n, u * repeat, t, alpha};
+		});
+	}
+
 	/** 네 칸 그림 가운데 하나 */
 	void cell(int which, double x, double y, double z, float size, float turn, float alpha) {
 		sprite(x, y, z, size, size, turn, alpha, (which & 1) * 0.5F, (which >> 1 & 1) * 0.5F, 0.5F);
@@ -236,6 +246,15 @@ final class FxPen {
 
 	/** 점들을 잇는, 카메라를 향한 띠. u = 길이를 따라, v = 폭 */
 	void ribbon(Vec3[] points, Along width, float repeat, float flow, Along alpha) {
+		ribbon(points, width, repeat, flow, alpha, false);
+	}
+
+	/** 세로로 이어지는 그림(사슬·덩굴)을 길이를 따라 까는 띠 */
+	void strand(Vec3[] points, Along width, float repeat, float flow, Along alpha) {
+		ribbon(points, width, repeat, flow, alpha, true);
+	}
+
+	private void ribbon(Vec3[] points, Along width, float repeat, float flow, Along alpha, boolean upright) {
 		int n = points.length;
 		float[][] left = new float[n][];
 		float[][] right = new float[n][];
@@ -247,8 +266,8 @@ final class FxPen {
 			side = side.scale(width.at(t));
 			Vec3 a = points[i].subtract(side);
 			Vec3 b = points[i].add(side);
-			left[i] = new float[] {(float) a.x, (float) a.y, (float) a.z, t * repeat + flow, 0, alpha.at(t)};
-			right[i] = new float[] {(float) b.x, (float) b.y, (float) b.z, t * repeat + flow, 1, alpha.at(t)};
+			left[i] = new float[] {(float) a.x, (float) a.y, (float) a.z, upright ? 0 : t * repeat + flow, upright ? t * repeat + flow : 0, alpha.at(t)};
+			right[i] = new float[] {(float) b.x, (float) b.y, (float) b.z, upright ? 1 : t * repeat + flow, upright ? t * repeat + flow : 1, alpha.at(t)};
 		}
 		for (int i = 0; i + 1 < n; i++) {
 			face(left[i], left[i + 1], right[i + 1], right[i]);

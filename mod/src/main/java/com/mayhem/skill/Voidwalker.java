@@ -177,9 +177,7 @@ public final class Voidwalker {
 					BURST_DAMAGE, false);
 			e.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.BLINDNESS, 20, 0), player);
 		}
-		level.sendParticles(ParticleTypes.REVERSE_PORTAL, center.x, center.y, center.z, 60, BURST_RADIUS * 0.4, 0.6, BURST_RADIUS * 0.4,
-				0.15);
-		level.sendParticles(ParticleTypes.SQUID_INK, center.x, center.y, center.z, 20, BURST_RADIUS * 0.3, 0.4, BURST_RADIUS * 0.3, 0.05);
+		com.mayhem.fx.SkillFx.spawn(level, player.position(), "void_burst", (float) BURST_RADIUS, 16, null);
 		level.playSound(null, center.x, center.y, center.z, ModSounds.SKILL_GRAVITY_PULL, SoundSource.PLAYERS, 1F, 0.8F);
 	}
 

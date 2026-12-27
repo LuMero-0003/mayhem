@@ -27,9 +27,6 @@ import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
-import net.minecraft.core.particles.BlockParticleOption;
-import net.minecraft.core.particles.ParticleOptions;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -57,7 +54,6 @@ import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnder
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ResolvableProfile;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -199,13 +195,6 @@ public final class DefenseSkills {
 		return active(LOCKED, player) || player.hasEffect(com.mayhem.combat.Stun.EFFECT);
 	}
 
-	private static void ring(ServerLevel level, ParticleOptions particle, Vec3 center, double radius, int points) {
-		for (int i = 0; i < points; i++) {
-			double angle = Math.PI * 2 * i / points;
-			level.sendParticles(particle, center.x + Math.cos(angle) * radius, center.y + 0.15, center.z + Math.sin(angle) * radius, 1, 0.05,
-					0.1, 0.05, 0);
-		}
-	}
 
 	private static List<LivingEntity> enemies(ServerPlayer player, Vec3 center, double radius) {
 		return player.level().getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(radius, 3, radius),
@@ -215,7 +204,7 @@ public final class DefenseSkills {
 	/** 비상 방벽: 5초 동안 흡수 체력 8 × power */
 	public static boolean emergencyBarrier(Skill.Context c) {
 		Guards.addAbsorption(c.player(), "emergency_barrier", BARRIER_AMOUNT * c.power(), BARRIER_TICKS);
-		SkillFx.spawn(c.player().level(), c.player().position(), "divine", 1.2F, 24, c.player());
+		SkillFx.spawn(c.player().level(), c.player().position(), "emergency_barrier", 1.2F, 24, c.player());
 		Skills.sound(c.player(), ModSounds.SKILL_BARRIER, 1F);
 		Skills.cue(c.player(), "second_wind", 12);
 		return true;
@@ -229,7 +218,7 @@ public final class DefenseSkills {
 				.map(MobEffectInstance::getEffect).toList().forEach(player::removeEffect);
 		IRON_WILL.put(player.getUUID(), now(player) + ticks);
 		TimedModifiers.apply(player, Attributes.KNOCKBACK_RESISTANCE, Mayhem.id("iron_will"), 1, AttributeModifier.Operation.ADD_VALUE, ticks);
-		player.level().sendParticles(ParticleTypes.CRIT, player.getX(), player.getY() + 1, player.getZ(), 30, 0.4, 0.7, 0.4, 0.3);
+		SkillFx.spawn(player.level(), player.position(), "iron_will", 1, ticks, player);
 		Skills.sound(player, ModSounds.SKILL_IRON_WILL, 1F);
 		Skills.cue(player, "rage", 12);
 		return true;
@@ -246,7 +235,9 @@ public final class DefenseSkills {
 			player.sendSystemMessage(Component.translatable("mayhem.guard.need_blade"), true);
 			return false;
 		}
-		WARD.put(player.getUUID(), now(player) + Math.round(WARD_TICKS * c.power()));
+		int ticks = Math.round(WARD_TICKS * c.power());
+		WARD.put(player.getUUID(), now(player) + ticks);
+		SkillFx.spawn(player.level(), player.position(), "blade_ward", 1.2F, ticks, player);
 		Skills.sound(player, ModSounds.SKILL_BLADE_WARD, 1F);
 		Skills.cue(player, "dash", 8);
 		return true;
@@ -296,7 +287,9 @@ public final class DefenseSkills {
 	/** 반사 장막: 3초 × power 동안 모든 방향 투사체를 되돌린다(무기 무관) */
 	public static boolean reflectVeil(Skill.Context c) {
 		ServerPlayer player = c.player();
-		VEIL.put(player.getUUID(), now(player) + Math.round(VEIL_TICKS * c.power()));
+		int ticks = Math.round(VEIL_TICKS * c.power());
+		VEIL.put(player.getUUID(), now(player) + ticks);
+		SkillFx.spawn(player.level(), player.position(), "reflect_veil", 1.2F, ticks, player);
 		Skills.sound(player, ModSounds.SKILL_BLADE_WARD, 0.8F);
 		Skills.cue(player, "teleport", 8);
 		return true;
@@ -337,7 +330,7 @@ public final class DefenseSkills {
 	}
 
 	private static void bladeEffect(ServerPlayer player, Projectile projectile) {
-		player.level().sendParticles(ParticleTypes.SWEEP_ATTACK, projectile.getX(), projectile.getY(), projectile.getZ(), 1, 0, 0, 0, 0);
+		SkillFx.spawn(player.level(), projectile.position(), "guard_spark", 0.7F, 10, null);
 		Skills.sound(player, ModSounds.SKILL_DEFLECT, 1F);
 	}
 
@@ -350,16 +343,6 @@ public final class DefenseSkills {
 					&& motion.dot(player.getEyePosition().subtract(projectile.position())) > 0) {
 				turnBack(player, projectile);
 			}
-		}
-		if (veil) {
-			if (now(player) % 2 == 0) {
-				player.level().sendParticles(ParticleTypes.END_ROD, player.getX(), player.getY() + 1, player.getZ(), 6, 0.9, 0.9, 0.9, 0);
-			}
-			return;
-		}
-		if (now(player) % 4 == 0) {
-			Vec3 at = player.getEyePosition().add(player.getLookAngle().scale(1.3));
-			player.level().sendParticles(ParticleTypes.SWEEP_ATTACK, at.x, at.y - 0.3, at.z, 1, 0.3, 0.2, 0.3, 0);
 		}
 	}
 
@@ -392,6 +375,7 @@ public final class DefenseSkills {
 		DECOYS.put(body.getUUID(), new Decoy(body, Vec3.directionFromRotation(0, player.getYRot()), now(player) + DECOY_TICKS));
 		level.addFreshEntity(body);
 		Assassin.hideForDecoy(player, DECOY_VANISH_TICKS);
+		SkillFx.spawn(level, player.position(), "shadow_puff", 1.3F, 18, null);
 		Skills.sound(player, ModSounds.SKILL_DECOY, 0.7F);
 		Skills.cue(player, "shadow_step", 10);
 		return true;
@@ -402,7 +386,7 @@ public final class DefenseSkills {
 			body.setItemSlot(slot, ItemStack.EMPTY);
 		}
 		if (body.level() instanceof ServerLevel level) {
-			level.sendParticles(ParticleTypes.POOF, body.getX(), body.getY() + 1, body.getZ(), 20, 0.3, 0.6, 0.3, 0.03);
+			SkillFx.spawn(level, body.position(), "shadow_puff", 1.2F, 16, null);
 		}
 		DECOYS.remove(body.getUUID());
 		body.discard();
@@ -411,19 +395,13 @@ public final class DefenseSkills {
 	/** 가시덤불 방벽: 5초 동안 주변 3칸, 1초마다 2 × power 피해 + 구속 II */
 	public static boolean brambleWall(Skill.Context c) {
 		BRAMBLE.put(c.player().getUUID(), new Bramble(now(c.player()), c.power()));
+		SkillFx.spawn(c.player().level(), c.player().position(), "bramble", (float) BRAMBLE_RADIUS, BRAMBLE_TICKS, c.player());
 		Skills.sound(c.player(), ModSounds.SKILL_BRAMBLE, 1F);
 		Skills.cue(c.player(), "thorns", 10);
 		return true;
 	}
 
 	private static void tickBramble(ServerPlayer player, Bramble bramble, int age) {
-		ServerLevel level = player.level();
-		if (age % 5 == 0) {
-			ParticleOptions leaves = new BlockParticleOption(ParticleTypes.BLOCK, Blocks.SWEET_BERRY_BUSH.defaultBlockState());
-			ring(level, leaves, player.position(), BRAMBLE_RADIUS, 36);
-			level.sendParticles(leaves, player.getX(), player.getY() + 0.2, player.getZ(), 14, BRAMBLE_RADIUS * 0.45, 0.1,
-					BRAMBLE_RADIUS * 0.45, 0);
-		}
 		if (age % 20 != 0) {
 			return;
 		}
@@ -452,6 +430,7 @@ public final class DefenseSkills {
 		TimedModifiers.apply(player, Attributes.JUMP_STRENGTH, Mayhem.id("ice_shell"), -1, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL,
 				ICE_TICKS);
 		TimedModifiers.apply(player, Attributes.KNOCKBACK_RESISTANCE, Mayhem.id("ice_shell"), 1, AttributeModifier.Operation.ADD_VALUE, ICE_TICKS);
+		SkillFx.spawn(player.level(), player.position(), "ice_shell", 0.8F, ICE_TICKS, player);
 		Skills.sound(player, ModSounds.SKILL_ICE_SHELL, 1F);
 		Skills.cue(player, "second_wind", ICE_TICKS);
 		return true;
@@ -459,10 +438,7 @@ public final class DefenseSkills {
 
 	private static void breakIce(ServerPlayer player) {
 		ServerLevel level = player.level();
-		level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.BLUE_ICE.defaultBlockState()), player.getX(),
-				player.getY() + 1, player.getZ(), 60, 0.5, 0.8, 0.5, 0.2);
-		ring(level, ParticleTypes.SNOWFLAKE, player.position(), ICE_RADIUS, 48);
-		SkillFx.spawn(level, player.position(), "frost_zone", (float) ICE_RADIUS, 16, null);
+		SkillFx.spawn(level, player.position(), "ice_break", (float) ICE_RADIUS, 20, null);
 		level.playSound(null, player.getX(), player.getY(), player.getZ(), ModSounds.SKILL_ICE_BREAK, SoundSource.PLAYERS, 1.2F, 1F);
 		for (LivingEntity target : enemies(player, player.position(), ICE_RADIUS)) {
 			Frost.freeze(target, 60, 1, player);
@@ -477,7 +453,7 @@ public final class DefenseSkills {
 		LOCKED.put(player.getUUID(), now(player) + ticks);
 		player.stopUsingItem();
 		Assassin.hide(player, ticks);
-		player.level().sendParticles(ParticleTypes.REVERSE_PORTAL, player.getX(), player.getY() + 1, player.getZ(), 50, 0.3, 0.7, 0.3, 0.1);
+		SkillFx.spawn(player.level(), player.position(), "phase_shift", 1.3F, 24, null);
 		Skills.sound(player, ModSounds.SKILL_PHASE, 1F);
 		Skills.cue(player, "teleport", ticks);
 		return true;
@@ -489,7 +465,7 @@ public final class DefenseSkills {
 		int ticks = Math.round(DOME_TICKS * c.power());
 		double radius = com.mayhem.raid.RaidSupport.radius(player, DOME_RADIUS);
 		DOMES.add(new Dome(player.getUUID(), player.level(), player.position(), radius, com.mayhem.raid.RaidSupport.value(player, DOME_SCALE, 0.6F), now(player) + ticks));
-		SkillFx.spawn(player.level(), player.position(), "divine", (float) radius, ticks, null);
+		SkillFx.spawn(player.level(), player.position(), "guardian_dome", (float) radius, ticks, null);
 		Skills.sound(player, ModSounds.SKILL_DOME, 1.2F);
 		Skills.cue(player, "second_wind", 16);
 		return true;
@@ -531,7 +507,7 @@ public final class DefenseSkills {
 			if (!dome.contains(from.add(motion.scale(along)))) {
 				continue;
 			}
-			dome.level().sendParticles(ParticleTypes.ENCHANTED_HIT, from.x, from.y, from.z, 10, 0.1, 0.1, 0.1, 0.2);
+			SkillFx.spawn(dome.level(), from, "guard_spark", 0.8F, 10, null);
 			dome.level().playSound(null, from.x, from.y, from.z, ModSounds.SKILL_ORB_BLOCK, SoundSource.PLAYERS, 0.8F, 1F);
 			if (projectile instanceof AbstractArrow) {
 				projectile.setDeltaMovement(motion.normalize().scale(-0.1));
@@ -542,15 +518,12 @@ public final class DefenseSkills {
 				projectile.discard();
 			}
 		}
-		if (now % 5 == 0) {
-			ring(dome.level(), ParticleTypes.END_ROD, dome.center(), dome.radius(), 32);
-		}
 	}
 
 	/** 인과응보: 4초 동안 받는 피해 −40%, 끝나면 줄인 피해의 2배를 5칸 적에게 */
 	public static boolean karma(Skill.Context c) {
 		KARMA.put(c.player().getUUID(), new Karma(now(c.player()) + KARMA_TICKS, 0, c.power()));
-		SkillFx.spawn(c.player().level(), c.player().position(), "divine", 1.15F, KARMA_TICKS, c.player());
+		SkillFx.spawn(c.player().level(), c.player().position(), "karma", 1.15F, KARMA_TICKS, c.player());
 		Skills.sound(c.player(), ModSounds.SKILL_KARMA, 1F);
 		Skills.cue(c.player(), "rage", 16);
 		return true;
@@ -573,7 +546,6 @@ public final class DefenseSkills {
 			return;
 		}
 		SkillFx.spawn(player.level(), player.position(), "shockwave", (float) KARMA_RADIUS, 34, null);
-		ring(player.level(), ParticleTypes.CRIT, player.position(), KARMA_RADIUS, 48);
 		Skills.sound(player, ModSounds.SKILL_KARMA_RELEASE, 1.2F);
 		for (LivingEntity target : enemies(player, player.position(), KARMA_RADIUS)) {
 			SkillService.runGuarded(() -> AugmentDamage.dealAs("karma", player, target, player.damageSources().indirectMagic(player, player), damage, false));
@@ -627,9 +599,6 @@ public final class DefenseSkills {
 					if (player.isAlive()) {
 						breakIce(player);
 					}
-				} else {
-					player.level().sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.ICE.defaultBlockState()), player.getX(),
-							player.getY() + 1, player.getZ(), 10, 0.45, 0.7, 0.45, 0);
 				}
 			}
 			Karma karma = KARMA.get(id);

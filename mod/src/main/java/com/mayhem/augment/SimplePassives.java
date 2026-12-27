@@ -331,7 +331,7 @@ public final class SimplePassives {
 		double seconds = ModAttributes.value(player, ModAttributes.QUICK_RECOVERY);
 		if (!combat && was && seconds > 0) {
 			player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, (int) Math.round(seconds * 20), 2));
-			player.level().sendParticles(ParticleTypes.HEART, player.getX(), player.getY() + 1.8, player.getZ(), 3, 0.3, 0.2, 0.3, 0);
+			com.mayhem.fx.SkillFx.spawn(player.level(), player.position(), "heal_touch", 0.8F, 18, player);
 		}
 	}
 
@@ -349,8 +349,7 @@ public final class SimplePassives {
 		player.setAbsorptionAmount(Math.min((float) cap, current + SHIELD_CHARGE));
 		if (player.getAbsorptionAmount() > current) {
 			LAST_CHARGE.put(player.getUUID(), now);
-			player.level().sendParticles(ParticleTypes.ELECTRIC_SPARK, player.getX(), player.getY() + 1, player.getZ(), 12, 0.4, 0.6,
-					0.4, 0.05);
+			com.mayhem.fx.SkillFx.spawn(player.level(), player.position(), "shield_charge", 1.1F, 14, player);
 			player.level().playSound(null, player.getX(), player.getY(), player.getZ(), ModSounds.SKILL_SHIELD_CHARGE,
 					SoundSource.PLAYERS, 0.6F, 1F);
 		}
@@ -367,8 +366,7 @@ public final class SimplePassives {
 			return;
 		}
 		SkillService.runGuarded(() -> AugmentDamage.dealAs("shield_counter", player, attacker, player.damageSources().thorns(player), damage, false));
-		player.level().sendParticles(ParticleTypes.CRIT, attacker.getX(), attacker.getY() + attacker.getBbHeight() * 0.6,
-				attacker.getZ(), 8, 0.3, 0.3, 0.3, 0.2);
+		com.mayhem.fx.SkillFx.spawn(player.level(), attacker.getBoundingBox().getCenter(), "guard_spark", 0.9F, 10, null);
 		player.level().playSound(null, player.getX(), player.getY(), player.getZ(), ModSounds.SKILL_SHIELD_COUNTER,
 				SoundSource.PLAYERS, 0.8F, 1F);
 	}

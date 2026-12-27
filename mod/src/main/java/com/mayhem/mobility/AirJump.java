@@ -13,7 +13,6 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.ai.attributes.Attribute;
@@ -98,8 +97,7 @@ public final class AirJump {
 		}
 		USED.put(player.getUUID(), used + 1);
 		player.resetFallDistance();
-		player.level().sendParticles(ParticleTypes.CLOUD, player.getX(), player.getY(), player.getZ(), 8, 0.3, 0.05, 0.3,
-				0.02);
+		com.mayhem.fx.SkillFx.spawn(player.level(), player.position(), "air_jump", 0.9F, 10, null);
 		Skills.sound(player, ModSounds.SKILL_AIR_JUMP, 0.6F);
 		return true;
 	}

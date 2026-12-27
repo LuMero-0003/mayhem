@@ -19,6 +19,12 @@ final class FxFire {
 	static void add(Map<String, Consumer<FxScene>> book) {
 		book.put("dragon_breath", FxFire::breath);
 		book.put("meteor", FxFire::meteor);
+		book.put("flame_dash", FxFire::dash);
+		book.put("berserk", FxFire::berserk);
+		book.put("fire_zone", FxFire::zone);
+		book.put("flame_hit", FxFire::hit);
+		book.put("phoenix_rise", FxFire::phoenix);
+		book.put("mine_blast", FxFire::mine);
 	}
 
 	/** 입에서 뿜어져 나가며 부푸는 보랏빛 불꽃 덩이 */
@@ -133,5 +139,132 @@ final class FxFire {
 				}
 			}
 		});
+	}
+
+	/** 화염 돌진: 떠난 자리에서 앞으로 뻗는 불길 */
+	private static void dash(FxScene x) {
+		Vec3 go = x.forward();
+		float front = x.r * easeOut(x.time / 6);
+		x.paint("scorch", p -> {
+			for (int i = 0; i < 5; i++) {
+				float d = 0.4F + i * x.r / 5;
+				p.floor(go.x * d, 0.04 + i * 0.002, go.z * d, 0.9F, d < front ? 0.9F : 0, i, 0.8F * x.fade(1, 8));
+			}
+		});
+		Vec3 side = new Vec3(-go.z, 0, go.x);
+		float gone = 1 - x.life * x.life;
+		x.paint("flame_sheet", p -> {
+			for (int k = 0; k < 3; k++) {
+				double off = (k - 1) * 0.38;
+				float shift = k * 0.37F + x.time * 0.03F;
+				float high = 1.6F - 0.3F * Math.abs(k - 1);
+				p.flat().grid(16, 3, (u, t) -> {
+					Vec3 at = go.scale(u * front - 0.3).add(side.scale(off * (1 - 0.3 * t)));
+					float swell = (float) Math.sin(Math.PI * Math.min(1, 0.12 + u * 0.95));
+					return new float[] {(float) at.x, high * t * (0.35F + 0.65F * swell) * gone, (float) at.z, u * 2 + shift, 0.01F + 0.96F * t, gone};
+				});
+			}
+		});
+		trail(x, "flame", 0xFFFFFF, go, front, 46, 0.55F);
+		burstRing(x, 0xFFB060, 1.6F);
+	}
+
+	/** 지나간 길에 남는 덩이들: 앞쪽일수록 늦게 피어난다 */
+	private static void trail(FxScene x, String texture, int color, Vec3 go, float front, int count, float size) {
+		Vec3 side = new Vec3(-go.z, 0, go.x);
+		x.paint(texture, p -> p.tint(color).cloud(count, i -> {
+			float d = (i + hash(i, 1)) / count * x.r;
+			float age = Math.clamp((x.time - d / x.r * 5) / (7 + 5 * hash(i, 2)), 0F, 1F);
+			Vec3 at = go.scale(d).add(side.scale((hash(i, 3) - 0.5) * 0.9));
+			return new FxPen.Puff(at.x, 0.3 + 0.9 * hash(i, 4) + age * 0.9, at.z, size * (0.4F + 0.7F * age) * (0.7F + 0.6F * hash(i, 5)), i + age, d > front || age <= 0 ? 0 : 1 - age * age);
+		}));
+	}
+
+	private static void burstRing(FxScene x, int color, float r) {
+		float out = r * easeOut(x.time / 6);
+		x.paint("pressure", p -> p.tint(color).ring(out * 0.5F, out, 0.1F, 3, 0, Math.clamp(1 - x.time / 9, 0F, 1F)));
+	}
+
+	/** 광폭화: 붉은 불기둥이 한 번 솟고 불티가 남는다 */
+	private static void berserk(FxScene x) {
+		float burst = Math.clamp(1 - (x.time - 6) / 14, 0F, 1F);
+		float fade = x.fade(2, 16);
+		if (burst > 0) {
+			float out = x.r * (0.6F + 0.7F * easeOut(x.time / 7));
+			x.paint("flame_sheet", p -> {
+				p.tint(0xFF6A5A).wall(out * 0.8F, 0.02F, out, 2.6F * easeOut(x.time / 5), 2, x.time * 0.04F, burst * x.own(0.22F));
+				p.tint(0xFFB09A).wall(out * 0.45F, 0.02F, out * 0.5F, 3.2F * easeOut(x.time / 5), 1, -x.time * 0.05F, 0.9F * burst * x.own(0.2F));
+			});
+			burstRing(x, 0xFF6A50, x.r * 2.6F);
+		}
+		x.paint("sigil_war", p -> p.tint(0xFF3020).floor(0, 0.07, 0, x.r * 1.3F, x.r * 1.3F * easeOut(x.time / 5), x.time * 0.05F, (0.35F + 0.6F * burst) * fade));
+		x.paint("spark", p -> {
+			for (int i = 0; i < 18; i++) {
+				float age = (x.time / 18 + hash(i, 1)) % 1;
+				double a = hash(i, 2) * TAU + age * 1.5;
+				p.tint(i % 3 == 0 ? 0xFFC070 : 0xFF4A30).streak(Math.cos(a) * x.r * 0.75, 0.1 + 2 * age, Math.sin(a) * x.r * 0.75, 0, 1, 0, 0.05F, 3.5F, (float) Math.sin(age * Math.PI) * fade * x.own(0.45F));
+			}
+		});
+	}
+
+	/** 불길 지대: 판정 범위 가득 타오른다 */
+	private static void zone(FxScene x) {
+		float fade = x.fade(4, 12);
+		float r = x.r * easeOut(x.time / 7);
+		x.paint("scorch", p -> p.floor(0, 0.04, 0, x.r * 1.05F, r * 1.05F, x.s.seed, 0.95F * fade));
+		x.shine("shatter_glow", p -> p.tint(0xFF5A14).floor(0, 0.06, 0, x.r, r, x.s.seed, (0.75F + 0.2F * (float) Math.sin(x.time * 0.5)) * fade));
+		x.paint("flame_sheet", p -> {
+			p.wall(r * 0.93F, 0, r, 1.1F, Math.round(x.r * 1.5F), x.time * 0.012F, 0.95F * fade);
+			p.wall(r * 0.55F, 0, r * 0.6F, 0.8F, Math.round(x.r), -x.time * 0.016F, 0.85F * fade);
+		});
+		x.paint("flame", p -> p.cloud(26, i -> {
+			float age = (x.time / 15 + hash(i, 1)) % 1;
+			double a = hash(i, 2) * TAU;
+			double far = r * 0.9 * Math.sqrt(hash(i, 3));
+			return new FxPen.Puff(Math.cos(a) * far, 0.15 + age * 1.1, Math.sin(a) * far, 0.45F * (1.2F - age), i + age, fade * (1 - age * age));
+		}));
+	}
+
+	/** 작은 불꽃이 확 붙는 순간 */
+	private static void hit(FxScene x) {
+		x.paint("flame", p -> p.cloud(9, i -> {
+			float age = Math.clamp(x.time / (6 + 4 * hash(i, 1)), 0F, 1F);
+			double a = hash(i, 2) * TAU;
+			double far = x.r * (0.2 + 0.7 * easeOut(age)) * hash(i, 3);
+			return new FxPen.Puff(Math.cos(a) * far, (hash(i, 4) - 0.5) * x.r + age * 0.5, Math.sin(a) * far, x.r * 0.6F * (0.5F + 0.6F * age), i + age, 1 - age * age);
+		}));
+		x.sparks("spark", 0xFFC24A, 8, 6, 0.1, 0.10, 0.14, 0.01, 0.04F, 3.5F, 10);
+	}
+
+	/** 날개깃 길이: 위에서 셋째가 가장 길고 아래로 갈수록 짧다 */
+	private static final float[] LONG = {1.7F, 2.2F, 2.4F, 2.3F, 2.1F, 1.85F, 1.6F, 1.35F, 1.1F, 0.9F, 0.7F};
+
+	/** 불사조: 불기둥에서 날개가 펼쳐진다 */
+	private static void phoenix(FxScene x) {
+		float rise = easeOut(x.time / 9);
+		float gone = Math.clamp((x.s.lifetime - x.time) / 12, 0F, 1F);
+		float seen = gone * x.own(0.3F);
+		x.paint("flame_sheet", p -> {
+			p.wall(x.r * 0.7F, 0, x.r * 0.95F, 3.4F * rise, 2, x.time * 0.04F, seen);
+			p.wall(x.r * 0.35F, 0, x.r * 0.4F, 4.2F * rise, 1, -x.time * 0.05F, seen);
+		});
+		Vec3 side = new Vec3(x.view.right()).multiply(1, 0, 1).normalize();
+		x.paint("feather", p -> {
+			for (int w = -1; w <= 1; w += 2) {
+				for (int i = 0; i < 11; i++) {
+					double open = 0.35 + (0.35 + 0.125 * i) * easeOut((x.time - 2) / 8);
+					Vec3 dir = side.scale(w * Math.sin(open)).add(0, Math.cos(open), 0);
+					Vec3 at = new Vec3(0, 1.2, 0).add(dir.scale(0.45 + LONG[i] * 0.5));
+					p.tint(i % 2 == 0 ? 0xFFB038 : 0xFF6A1E).streak(at.x, at.y, at.z, -dir.x, -dir.y, -dir.z, 0.27F, LONG[i] * 1.9F, seen);
+				}
+			}
+		});
+		x.sparks("spark", 0xFFC24A, 40, 6, 0.8, 0.2, 0.4, 0.015, 0.06F, 4, 24);
+		burstRing(x, 0xFFB050, x.r * 2.4F);
+	}
+
+	/** 지뢰·폭발: 운석의 착지와 같은 불 */
+	private static void mine(FxScene x) {
+		blast(x, x.time, x.s.lifetime);
 	}
 }

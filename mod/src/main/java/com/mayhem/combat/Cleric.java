@@ -115,8 +115,12 @@ public final class Cleric {
 				target.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 600, 0), healer);
 			}
 		});
-		healer.level().sendParticles(ParticleTypes.HEART, target.getX(), target.getY() + target.getBbHeight() + 0.3, target.getZ(),
-				2, 0.3, 0.1, 0.3, 0);
+		if (amount >= 1) {
+			com.mayhem.fx.SkillFx.spawn(healer.level(), target.position(), "heal_touch", Math.clamp(target.getBbWidth() * 1.2F, 0.6F, 2F), 16, target);
+		} else {
+			healer.level().sendParticles(ParticleTypes.HEART, target.getX(), target.getY() + target.getBbHeight() + 0.3, target.getZ(),
+					1, 0.3, 0.1, 0.3, 0);
+		}
 		return true;
 	}
 
@@ -164,8 +168,6 @@ public final class Cleric {
 		}
 		DIVINE_READY.put(player.getUUID(), now + DIVINE_COOLDOWN);
 		SHIELD_UNTIL.put(player.getUUID(), now + DIVINE_TICKS);
-		player.level().sendParticles(ParticleTypes.TOTEM_OF_UNDYING, player.getX(), player.getY() + 1, player.getZ(), 30, 0.5, 0.8,
-				0.5, 0.2);
 		Skills.sound(player, ModSounds.SKILL_DIVINE, 1.2F);
 		Skills.cue(player, "second_wind", 20);
 		com.mayhem.fx.SkillFx.spawn(player.level(), player.position(), "divine", 1.15F, 20, player);

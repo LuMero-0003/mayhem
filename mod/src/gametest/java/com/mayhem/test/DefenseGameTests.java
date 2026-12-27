@@ -97,9 +97,13 @@ public class DefenseGameTests {
 		});
 		helper.runAfterDelay(260, () -> {
 			near(helper, Guards.finalDamage(player, melee, 8), 4, "a plate came back");
+			check(helper, effects(player, "guard_orbs").size() == 1, "the orb is shown once " + effects(player, "guard_orbs").size());
 			check(helper, DamageHooks.immune(player, arrowHit(helper, zombie)), "an orb blocks a projectile");
 			check(helper, !DamageHooks.immune(player, arrowHit(helper, zombie)), "only once");
 			check(helper, !DamageHooks.immune(player, melee), "orbs ignore melee");
+		});
+		helper.runAfterDelay(262, () -> {
+			check(helper, effects(player, "guard_orbs").isEmpty(), "a used orb is no longer shown");
 			helper.succeed();
 		});
 	}
@@ -365,6 +369,31 @@ public class DefenseGameTests {
 				.forEach(h -> AugmentService.giveAugment(player, h.key().identifier(), 1));
 		check(helper, AugmentService.tagCounts(server, AugmentService.data(player)).getOrDefault("guardian", 0) >= 10, "10 guardians");
 		helper.succeed();
+	}
+
+	/** 스킬마다 제 연출이 뜨고, 다시 쓴 폭풍의 앞 구름은 걷힌다 */
+	@GameTest
+	public void skillsShowTheirOwnEffect(GameTestHelper helper) {
+		ServerPlayer player = player(helper, "iron_will");
+		java.util.Map.ofEntries(java.util.Map.entry("dash", "dash"), java.util.Map.entry("flame_dash", "flame_dash"), java.util.Map.entry("berserk", "berserk"),
+				java.util.Map.entry("second_wind", "second_wind"), java.util.Map.entry("war_drum", "war_drum"), java.util.Map.entry("smoke_bomb", "smoke_bomb"),
+				java.util.Map.entry("thunder_god", "thunder_god"), java.util.Map.entry("vanish", "shadow_puff"), java.util.Map.entry("blessing", "blessing"),
+				java.util.Map.entry("iron_will", "iron_will"), java.util.Map.entry("reflect_veil", "reflect_veil"), java.util.Map.entry("bramble_wall", "bramble"),
+				java.util.Map.entry("guardian_dome", "guardian_dome"), java.util.Map.entry("karma", "karma"), java.util.Map.entry("emergency_barrier", "emergency_barrier"),
+				java.util.Map.entry("vine_snare", "vine_snare"), java.util.Map.entry("summon_storm", "storm_cloud")).forEach((id, kind) -> {
+					var skill = com.mayhem.skill.Skills.get(id);
+					check(helper, skill != null, "no skill " + id);
+					check(helper, skill.run(new com.mayhem.skill.Skill.Context(player, 1, null, 0, null, player.blockPosition().below(), null)), id + " worked");
+					check(helper, !effects(player, kind).isEmpty(), id + " shows " + kind);
+				});
+		com.mayhem.skill.Skills.get("summon_storm").run(new com.mayhem.skill.Skill.Context(player, 1, null, 0));
+		check(helper, effects(player, "storm_cloud").stream().filter(fx -> fx.lifetime() - fx.tickCount > 20).count() == 1, "one storm cloud stays");
+		helper.succeed();
+	}
+
+	private static List<com.mayhem.fx.SkillFx> effects(ServerPlayer player, String kind) {
+		return player.level().getEntitiesOfClass(com.mayhem.fx.SkillFx.class, player.getBoundingBox().inflate(1.5),
+				fx -> !fx.isRemoved() && fx.kind().equals(kind));
 	}
 
 	private static ServerPlayer player(GameTestHelper helper, String augment) {

@@ -118,7 +118,7 @@ public final class Phoenix {
 		// 푸는 것은 hatch·eggBroken이 한다(시간은 안전장치)
 		SpectatorHold.start(player, egg.position(), HATCH_TICKS + 20, p -> {
 		});
-		level.sendParticles(ParticleTypes.FLAME, player.getX(), player.getY() + 1, player.getZ(), 40, 0.5, 0.8, 0.5, 0.05);
+		com.mayhem.fx.SkillFx.spawn(level, egg.position(), "fire_zone", (float) BURN_RADIUS, HATCH_TICKS, egg);
 		level.playSound(null, player.getX(), player.getY(), player.getZ(), ModSounds.SKILL_PHOENIX, SoundSource.PLAYERS, 1F, 0.8F);
 		player.sendSystemMessage(Component.translatable("mayhem.phoenix.egg"), true);
 		Mayhem.LOGGER.info("{} became a phoenix egg", player.getPlainTextName());
@@ -175,8 +175,6 @@ public final class Phoenix {
 
 	private static void burn(ServerPlayer owner, PhoenixEgg egg, boolean battleRoyale) {
 		ServerLevel level = (ServerLevel) egg.level();
-		level.sendParticles(ParticleTypes.FLAME, egg.getX(), egg.getY() + 0.5, egg.getZ(), 12, BURN_RADIUS / 2, 0.3,
-				BURN_RADIUS / 2, 0.02);
 		for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, new AABB(egg.blockPosition()).inflate(BURN_RADIUS),
 				e -> e != owner && e != egg && e.isAlive() && e.distanceToSqr(egg) <= BURN_RADIUS * BURN_RADIUS
 						&& !(e instanceof PhoenixEgg) && Targets.canHit(owner, e))) {
@@ -190,8 +188,7 @@ public final class Phoenix {
 		player.setHealth(Math.max(1, player.getMaxHealth() * REVIVE_HEALTH));
 		player.clearFire();
 		ServerLevel level = player.level();
-		level.sendParticles(ParticleTypes.FLAME, player.getX(), player.getY() + 1, player.getZ(), 60, 0.6, 1, 0.6, 0.1);
-		level.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, player.getX(), player.getY() + 1, player.getZ(), 30, 0.5, 0.8, 0.5, 0.3);
+		com.mayhem.fx.SkillFx.spawn(level, player.position(), "phoenix_rise", 1.5F, 40, player);
 		level.playSound(null, player.getX(), player.getY(), player.getZ(), ModSounds.SKILL_PHOENIX, SoundSource.PLAYERS, 1.2F, 1.3F);
 		player.sendSystemMessage(Component.translatable("mayhem.phoenix.revived"), true);
 		com.mayhem.augment.SimplePassives.revived(player);

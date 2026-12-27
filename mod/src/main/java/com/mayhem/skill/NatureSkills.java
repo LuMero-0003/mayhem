@@ -94,6 +94,7 @@ public final class NatureSkills {
 		BAITS.add(new Bait(player.getUUID(), level, end, level.getServer().getTickCount() + Math.round(BAIT_TICKS * c.power())));
 		level.sendParticles(new ItemParticleOption(ParticleTypes.ITEM, Items.COOKED_BEEF), end.x, end.y + 0.3, end.z, 16,
 				0.2, 0.2, 0.2, 0.1);
+		com.mayhem.fx.SkillFx.spawn(level, end, "bait", 1.2F, Math.round(BAIT_TICKS * c.power()), null);
 		Skills.sound(player, ModSounds.SKILL_BAIT, 1F);
 		return true;
 	}

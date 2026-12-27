@@ -89,6 +89,15 @@ public final class Alchemy {
 				Cauldrons.get(serverLevel).remove(pos);
 			}
 		});
+		// 독 병: 잔류 구름이 있는 동안 독 안개(크기는 줄어드는 구름을 따라간다)
+		net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
+			if (entity instanceof net.minecraft.world.entity.AreaEffectCloud cloud && cloud.getOwner() instanceof ServerPlayer) {
+				PotionContents contents = cloud.get(net.minecraft.core.component.DataComponents.POTION_CONTENTS);
+				if (contents != null && contents.is(Potions.STRONG_POISON)) {
+					com.mayhem.fx.SkillFx.spawn(level, cloud.position(), "poison_cloud", cloud.getRadius(), 600, cloud);
+				}
+			}
+		});
 		UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
 			if (level instanceof ServerLevel serverLevel && player instanceof ServerPlayer serverPlayer) {
 				return useCauldron(serverLevel, serverPlayer, hand, hit.getBlockPos());
