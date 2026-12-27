@@ -82,6 +82,8 @@ public final class RaidSupport {
 	/** 생명 공유로 다시 회복할 수 있는 때 */
 	private static final Map<UUID, Integer> LINK_READY = ServerMemory.map();
 	private static final Map<UUID, Pool> POOLS = ServerMemory.map();
+	/** 리라의 보호막이 쌓이기 시작한 때 */
+	private static final Map<UUID, Integer> LYRE = ServerMemory.map();
 	private static int clock;
 	private static boolean linking;
 
@@ -97,6 +99,7 @@ public final class RaidSupport {
 		BOND_READY.clear();
 		LINK_READY.clear();
 		POOLS.clear();
+		LYRE.clear();
 		clock = 0;
 	}
 
@@ -133,6 +136,23 @@ public final class RaidSupport {
 		float full = Math.min(left, amount);
 		POOLS.put(player.getUUID(), new Pool(left - Math.min(full, player.getMaxHealth() - player.getHealth()), clock));
 		return full + (amount - full) * OVER_LIMIT;
+	}
+
+	/** 리라의 보호막이 쌓이는 시간과 그 뒤 쉬는 시간(2026-12-27, 임시) */
+	public static final int LYRE_TICKS = 160;
+	public static final int LYRE_REST = 400;
+
+	/** 지금 연주로 보호막이 쌓이는가. 보스전에서만 쉰다. 멈춰도 시간은 흐르므로 끊어 쳐도 이득이 없다 */
+	public static boolean lyreShields(ServerPlayer player) {
+		if (!BossRaid.participating(player)) {
+			return true;
+		}
+		Integer since = LYRE.get(player.getUUID());
+		if (since == null || clock - since >= LYRE_TICKS + LYRE_REST) {
+			LYRE.put(player.getUUID(), clock);
+			return true;
+		}
+		return clock - since < LYRE_TICKS;
 	}
 
 	private static void regenerate(ServerPlayer player) {

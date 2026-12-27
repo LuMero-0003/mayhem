@@ -431,6 +431,29 @@ public class RaidSupportGameTests {
 		done(helper);
 	}
 
+	/** 리라: 보호막은 연주를 시작하고 8초 동안만 쌓이고 20초 쉰다. 재생은 계속된다. 끊어 쳐도 시간은 흐른다 */
+	@GameTest
+	public void lyreShieldRests(GameTestHelper helper) {
+		List<ServerPlayer> players = pair(helper, 5, "wandering_bard");
+		ServerPlayer bard = players.get(1);
+		ServerPlayer ally = players.get(2);
+		var lyre = new net.minecraft.world.item.ItemStack(com.mayhem.item.ModItems.BARD_LYRE);
+		for (int second = 1; second <= 12; second++) {
+			lyre.getItem().onUseTick(bard.level(), bard, lyre, 72000 - 20 * second);
+			tickRaid(helper, 20);
+		}
+		near(helper, ally.getAbsorptionAmount(), 8, "eight seconds of shield");
+		ally.removeAllEffects();
+		tickRaid(helper, 15 * 20);
+		lyre.getItem().onUseTick(bard.level(), bard, lyre, 72000 - 20);
+		near(helper, ally.getAbsorptionAmount(), 8, "still resting after 27s");
+		check(helper, ally.hasEffect(MobEffects.REGENERATION), "regeneration goes on");
+		tickRaid(helper, 20);
+		lyre.getItem().onUseTick(bard.level(), bard, lyre, 72000 - 20);
+		near(helper, ally.getAbsorptionAmount(), 9, "again after 28s");
+		done(helper);
+	}
+
 	/** 정령의 유대: 내 소환수가 보스를 때리면 1초에 한 번 가장 약한 아군이 1 회복 */
 	@GameTest
 	public void spiritBondHealsOnSummonHits(GameTestHelper helper) {

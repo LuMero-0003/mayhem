@@ -67,12 +67,13 @@ public class BardLyreItem extends Item {
 			return;
 		}
 		float cap = com.mayhem.raid.RaidSupport.value(player, MAX_ABSORPTION, MAX_ABSORPTION * 2);
+		boolean shields = com.mayhem.raid.RaidSupport.lyreShields(player);
 		for (LivingEntity ally : Cleric.allies(player, com.mayhem.raid.RaidSupport.radius(player, RADIUS))) {
 			ally.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 60, 0), player);
 			TimedModifiers.apply(ally, Attributes.MAX_ABSORPTION, Mayhem.id("bard_lyre"), cap,
 					AttributeModifier.Operation.ADD_VALUE, 60);
 			// 다른 효과로 이미 더 많으면 깎지 않는다
-			if (ally.getAbsorptionAmount() < cap) {
+			if (shields && ally.getAbsorptionAmount() < cap) {
 				com.mayhem.combat.Support.give(player, ally, () -> ally.setAbsorptionAmount(Math.min(cap, ally.getAbsorptionAmount() + 1)));
 			}
 			player.level().sendParticles(ParticleTypes.NOTE, ally.getX(), ally.getY() + ally.getBbHeight() + 0.4, ally.getZ(), 2, 0.3,

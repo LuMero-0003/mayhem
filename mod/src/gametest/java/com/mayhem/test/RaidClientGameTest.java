@@ -236,7 +236,9 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		context.waitFor(mc -> com.mayhem.client.raid.TopView.active() && mc.player.getScale() > 6, 200);
 		context.waitTicks(20);
 		require(guide(context, com.mayhem.client.raid.RaidGuide::showsMove), "the boss is told how to move");
-		require(context.computeOnClient(mc -> mc.level.players().stream().filter(com.mayhem.client.raid.HunterBars::shows).count()) == 1, "a health bar over the hunter");
+		require(context.computeOnClient(mc -> mc.level.players().stream().filter(p -> com.mayhem.client.raid.HunterBars.visible(mc, p)).count()) == 1, "a health bar over the hunter");
+		require(context.computeOnClient(mc -> mc.level.players().stream().filter(p -> p != mc.player)
+				.allMatch(p -> mc.getEntityRenderDispatcher().extractEntity(p, 1).nameTag == null)), "the bar replaces the name tag");
 		context.takeScreenshot(TestScreenshotOptions.of("raid_boss_move"));
 		// 주먹: 걷다가 때려도 휘두르는 동안 제자리이고 화면이 당겨지지 않는다
 		context.getInput().setCursorPos(960, 300);
@@ -504,6 +506,7 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		require(context.computeOnClient(mc -> !com.mayhem.client.raid.TopView.boss()), "a hunter keeps the normal view");
 		require(guide(context, com.mayhem.client.raid.RaidGuide::showsTips), "a hunter sees the short tips");
 		context.takeScreenshot(TestScreenshotOptions.of("raid_seal_hunter"));
+		allies(context, world);
 		music(context, "seal music", 10, mc -> com.mayhem.client.raid.RaidMusic.audible(mc) && com.mayhem.client.raid.RaidMusic.phase() == -1);
 		context.getInput().pressKey(com.mayhem.client.AugmentKeys.RAID_READY);
 		phase(context, world, com.mayhem.raid.RaidPhase.FIGHT);
@@ -901,6 +904,38 @@ public class RaidClientGameTest implements FabricClientGameTest {
 			require(System.nanoTime() - start < seconds * 1_000_000_000L, what + " within " + seconds + " s");
 			context.waitTicks(1);
 		}
+	}
+
+	/** 토벌자 화면: 아군 머리 위에 이름표 대신 체력바. 멀수록 작다 */
+	private static void allies(ClientGameTestContext context, TestSingleplayerContext world) {
+		world.getServer().runOnServer(s -> {
+			ServerPlayer me = s.getPlayerList().getPlayers().stream().filter(p -> !p.getPlainTextName().equals("Giant")).findFirst().orElseThrow();
+			int i = 0;
+			for (String name : new String[] {"AllyNear", "AllyFar"}) {
+				s.getCommands().performPrefixedCommand(s.createCommandSourceStack(), "mayhem bot add " + name);
+				ServerPlayer ally = s.getPlayerList().getPlayerByName(name);
+				ally.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+				ally.setAttached(com.mayhem.raid.RaidJobs.JOB, com.mayhem.Mayhem.id(i == 0 ? "priest" : "lancer"));
+				net.minecraft.world.phys.Vec3 look = net.minecraft.world.phys.Vec3.directionFromRotation(0, me.getYRot() + (i == 0 ? -12 : 10));
+				net.minecraft.world.phys.Vec3 at = me.position().add(look.scale(i == 0 ? 3 : 14));
+				ally.teleportTo(me.level(), at.x, at.y, at.z, java.util.Set.of(), me.getYRot() + 180, 0, true);
+				ally.setHealth(i == 0 ? 13 : 5);
+				i++;
+			}
+		});
+		context.waitFor(mc -> mc.level.players().stream().filter(p -> p.getPlainTextName().startsWith("Ally") && p.hasAttached(com.mayhem.raid.RaidJobs.JOB)
+				&& p.getHealth() < 20).count() == 2, 40);
+		context.waitTicks(2);
+		context.takeScreenshot(TestScreenshotOptions.of("raid_ally_bars"));
+		require(context.computeOnClient(mc -> mc.level.players().stream().filter(p -> p.getPlainTextName().startsWith("Ally"))
+				.allMatch(p -> com.mayhem.client.raid.HunterBars.visible(mc, p) && mc.getEntityRenderDispatcher().extractEntity(p, 1).nameTag == null)),
+				"a hunter sees a bar over each ally, and no name tag");
+		world.getServer().runOnServer(s -> {
+			for (String name : new String[] {"AllyNear", "AllyFar"}) {
+				s.getCommands().performPrefixedCommand(s.createCommandSourceStack(), "mayhem bot remove " + name);
+			}
+		});
+		context.waitFor(mc -> mc.level.players().size() == 2, 40);
 	}
 
 	/** 바닐라 디코더로 풀어도 곡의 길이가 마디에 딱 맞는지(반복 이음새) */
