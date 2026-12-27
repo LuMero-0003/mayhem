@@ -54,16 +54,19 @@ final class BossBar {
 		}
 		int left = x + WINDOW_X;
 		int top = y + WINDOW_Y;
-		g.fill(left, top, left + WINDOW_W, top + WINDOW_H, 0xFF14181A);
+		// 토벌자 탑뷰에서 기둥 위 수정이 뒤에 있으면 비쳐 보이게
+		int alpha = HunterView.behind(x, y, WIDTH, HEIGHT) ? 0x50000000 : 0xFF000000;
+		int white = alpha | 0xFFFFFF;
+		g.fill(left, top, left + WINDOW_W, top + WINDOW_H, alpha | 0x14181A);
 		int filled = Math.round(WINDOW_W * ratio(boss));
-		g.fill(left + filled, top, left + Math.max(filled, Math.round(WINDOW_W * trail)), top + WINDOW_H, 0xFFE8FFE9);
+		g.fill(left + filled, top, left + Math.max(filled, Math.round(WINDOW_W * trail)), top + WINDOW_H, alpha | 0xE8FFE9);
 		if (filled > 0) {
-			g.blitSprite(GuiPipeline.TEXTURED, sprite(id, "fill"), WINDOW_W, WINDOW_H, 0, 0, left, top, filled, WINDOW_H);
+			g.blitSprite(GuiPipeline.TEXTURED, sprite(id, "fill"), WINDOW_W, WINDOW_H, 0, 0, left, top, filled, WINDOW_H, white);
 		}
-		g.blitSprite(GuiPipeline.TEXTURED, sprite(id, "frame_" + Math.clamp(boss.stage(), 0, boss.marks().size())), x, y, WIDTH, HEIGHT);
+		g.blitSprite(GuiPipeline.TEXTURED, sprite(id, "frame_" + Math.clamp(boss.stage(), 0, boss.marks().size())), x, y, WIDTH, HEIGHT, white);
 		for (int i = 0; i < boss.marks().size(); i++) {
 			g.blitSprite(GuiPipeline.TEXTURED, sprite(id, boss.stage() > i ? "mark_broken" : "mark"),
-					left + Math.round(WINDOW_W * boss.marks().get(i)) - MARK_W / 2, top - 6, MARK_W, MARK_H);
+					left + Math.round(WINDOW_W * boss.marks().get(i)) - MARK_W / 2, top - 6, MARK_W, MARK_H, white);
 		}
 		g.centeredText(font, Math.round(boss.health()) + " / " + Math.round(boss.maxHealth()), left + WINDOW_W / 2, top + 1, MayhemUi.TEXT);
 		// 바위 갑옷 겹

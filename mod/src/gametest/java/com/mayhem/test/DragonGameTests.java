@@ -1179,7 +1179,7 @@ public class DragonGameTests {
 		Vec3 out = centre.add(45, -0.5, 52);
 		check(helper, blocks(hunter, edge) && blocks(boss, edge), "closed while preparing");
 		var pillar = EndCrystals.pillars();
-		check(helper, pillar.size() == 12 && pillar.stream().allMatch(c -> c.getY() == centre.y + 14), "one crystal on every pillar, " + pillar.size());
+		check(helper, pillar.size() == 12 && pillar.stream().allMatch(c -> c.getY() == centre.y + 15), "one crystal on every pillar, " + pillar.size());
 		check(helper, !hit(pillar.getFirst(), hunter), "not to be broken yet");
 		tickRaid(helper, 1);
 		check(helper, !hunter.hasEffect(MobEffects.LEVITATION), "no floating yet");
@@ -1212,7 +1212,7 @@ public class DragonGameTests {
 		check(helper, !hunter.hasEffect(MobEffects.LEVITATION), "not before");
 		tickRaid(helper, 3);
 		var effect = hunter.getEffect(MobEffects.LEVITATION);
-		check(helper, effect != null && effect.getAmplifier() == 1 && effect.getDuration() == 20, "one second of Levitation II, " + effect);
+		check(helper, effect != null && effect.getAmplifier() == 1 && effect.getDuration() == 40, "two seconds of Levitation II, " + effect);
 		check(helper, !players.getFirst().hasEffect(MobEffects.LEVITATION), "not the boss");
 		endRaid(helper);
 		helper.succeed();

@@ -248,7 +248,7 @@ public final class TopView {
 	}
 
 	/** 월드의 한 점이 화면(GUI 좌표) 어디에 보이는지. 카메라 뒤면 null. {@link #cursor}의 반대 */
-	static @Nullable Vec2 onScreen(Minecraft minecraft, Vec3 at) {
+	public static @Nullable Vec2 onScreen(Minecraft minecraft, Vec3 at) {
 		Camera camera = minecraft.gameRenderer.mainCamera();
 		Vec3 to = at.subtract(camera.position());
 		double depth = to.dot(vec(camera.forwardVector()));

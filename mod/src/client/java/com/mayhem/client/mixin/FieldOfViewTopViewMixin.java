@@ -1,7 +1,9 @@
 package com.mayhem.client.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import com.mayhem.client.raid.HunterView;
 import com.mayhem.raid.BossGuard;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -11,6 +13,6 @@ import org.spongepowered.asm.mixin.injection.At;
 public abstract class FieldOfViewTopViewMixin {
 	@ModifyReturnValue(method = "getFieldOfViewModifier", at = @At("RETURN"))
 	private float mayhem$steady(float modifier) {
-		return BossGuard.isBoss((AbstractClientPlayer) (Object) this) ? 1 : modifier;
+		return BossGuard.isBoss((AbstractClientPlayer) (Object) this) || HunterView.on() && (Object) this == Minecraft.getInstance().player ? 1 : modifier;
 	}
 }

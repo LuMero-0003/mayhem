@@ -67,6 +67,9 @@ public final class EndCrystals {
 	private static final List<UUID> OWED = ServerMemory.list();
 	private static int now;
 
+	/** 기둥 윗면에서 떠 있는 높이: 붙어 있으면 바닥에서 쏜 것이 모두 윗면 모서리에 막힌다 */
+	private static final double FLOAT = 1;
+
 	private EndCrystals() {
 	}
 
@@ -97,7 +100,7 @@ public final class EndCrystals {
 			return;
 		}
 		for (Vec3 top : Arena.openPillars(RaidState.get(server).slot())) {
-			add(level, top).pillar = true;
+			add(level, top.add(0, FLOAT, 0)).pillar = true;
 		}
 	}
 
@@ -246,7 +249,7 @@ public final class EndCrystals {
 		DragonSounds.tick();
 		// 바닥이 무너진 자리의 수정은 깨진 것이 아니라 없어진 것이다
 		CRYSTALS.removeIf(crystal -> {
-			if (!crystal.isRemoved() && standing((ServerLevel) crystal.level(), crystal.position())) {
+			if (!crystal.isRemoved() && standing((ServerLevel) crystal.level(), crystal.position().subtract(0, crystal.pillar ? FLOAT : 0, 0))) {
 				return false;
 			}
 			crystal.discard();

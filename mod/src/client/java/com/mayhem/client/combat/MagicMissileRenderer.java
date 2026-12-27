@@ -88,13 +88,21 @@ public class MagicMissileRenderer extends EntityRenderer<MagicMissile, MagicMiss
 
 	/** 카메라를 향한 네모(앞뒤 모두 보임) */
 	public static void square(PoseStack.Pose pose, VertexConsumer buffer, float r, int color, float bright) {
-		for (int face = 1; face >= -1; face -= 2) {
-			float x = r * face;
-			vertex(pose, buffer, new Vec3(-x, -r, 0), 0, 1, color, bright);
-			vertex(pose, buffer, new Vec3(x, -r, 0), 1, 1, color, bright);
-			vertex(pose, buffer, new Vec3(x, r, 0), 1, 0, color, bright);
-			vertex(pose, buffer, new Vec3(-x, r, 0), 0, 0, color, bright);
-		}
+		front(pose, buffer, r, color, bright);
+		front(pose, buffer, r, -1, color, bright);
+	}
+
+	/** 앞면만: 알파 혼합에서는 뒤집힌 면이 어둡게 겹친다 */
+	public static void front(PoseStack.Pose pose, VertexConsumer buffer, float r, int color, float bright) {
+		front(pose, buffer, r, 1, color, bright);
+	}
+
+	private static void front(PoseStack.Pose pose, VertexConsumer buffer, float r, int face, int color, float bright) {
+		float x = r * face;
+		vertex(pose, buffer, new Vec3(-x, -r, 0), 0, 1, color, bright);
+		vertex(pose, buffer, new Vec3(x, -r, 0), 1, 1, color, bright);
+		vertex(pose, buffer, new Vec3(x, r, 0), 1, 0, color, bright);
+		vertex(pose, buffer, new Vec3(-x, r, 0), 0, 0, color, bright);
 	}
 
 	private static void vertex(PoseStack.Pose pose, VertexConsumer buffer, Vec3 p, float u, float v, int color, float bright) {

@@ -23,6 +23,7 @@ public class DragonClientGameTest implements FabricClientGameTest {
 		context.runOnClient(DragonClientGameTest::sounds);
 		try (TestSingleplayerContext world = context.worldBuilder().create()) {
 			dragon(context, world);
+			crystals(context, world);
 		}
 	}
 
@@ -151,6 +152,81 @@ public class DragonClientGameTest implements FabricClientGameTest {
 			s.getCommands().performPrefixedCommand(s.createCommandSourceStack(), "mayhem bot remove Hunter");
 		});
 		context.waitFor(mc -> !com.mayhem.client.raid.TopView.boss() && mc.player.getScale() == 1, 100);
+	}
+
+	/** 토벌자 탑뷰: 기둥 꼭대기의 수정이 화면에 들어오고, 기둥 바로 뒤에 서도 가리지 않는다 */
+	private static void crystals(ClientGameTestContext context, TestSingleplayerContext world) {
+		world.getServer().runOnServer(s -> {
+			var source = s.createCommandSourceStack();
+			s.getCommands().performPrefixedCommand(source, "mayhem bot add Dragon");
+			s.getCommands().performPrefixedCommand(source, "mayhem bot boss ender_dragon");
+			com.mayhem.game.GameState.get(s).setBossRaid(true);
+			var d = com.mayhem.raid.RaidSettings.DEFAULT;
+			com.mayhem.raid.RaidState.get(s).setSettings(new com.mayhem.raid.RaidSettings(d.pickSeconds(), 5, d.fightSeconds(), d.collapseSeconds(), d.lives(),
+					d.respawnSeconds(), d.startTokens(), d.startFragments(), d.healthPercent(), d.damagePercent()));
+			com.mayhem.raid.RaidState.get(s).setChosenBoss(java.util.Optional.of(s.getPlayerList().getPlayerByName("Dragon").getUUID()));
+			require(com.mayhem.command.MayhemCommand.doStartGame(s), "raid starts");
+		});
+		context.waitForScreen(com.mayhem.client.screen.RaidJobScreen.class);
+		world.getServer().runOnServer(s -> {
+			ServerPlayer me = s.getPlayerList().getPlayers().stream().filter(p -> !p.getPlainTextName().equals("Dragon")).findFirst().orElseThrow();
+			require(com.mayhem.raid.RaidJobs.pick(me, com.mayhem.raid.RaidJobs.offered(me).getFirst()), "takes a job");
+		});
+		phase(context, world, com.mayhem.raid.RaidPhase.SEAL);
+		phase(context, world, com.mayhem.raid.RaidPhase.FIGHT);
+		RaidClientGameTest.sceneOver(context);
+		context.waitTicks(3);
+		context.getInput().pressKey(options -> options.keyTogglePerspective);
+		context.getInput().pressKey(options -> options.keyTogglePerspective);
+		var centre = world.getServer().computeOnServer(com.mayhem.raid.BossRaid::centre);
+		// 기둥(11, -11)에서 남쪽으로 13칸
+		stand(context, world, centre.add(11, 0, 2));
+		var screen = context.computeOnClient(mc -> com.mayhem.client.raid.TopView.onScreen(mc, centre.add(11, 15, -11)));
+		int[] size = context.computeOnClient(mc -> new int[] {mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight(), mc.getWindow().getWidth()});
+		context.takeScreenshot(TestScreenshotOptions.of("raid_hunter_crystal"));
+		require(screen != null && screen.x > 0 && screen.x < size[0] && screen.y > size[1] * 0.1 && screen.y < size[1] * 0.9, "the crystal is on the screen, " + screen.x + " " + screen.y);
+		world.getServer().runOnServer(s -> s.getPlayerList().getPlayers().stream().filter(p -> !p.getPlainTextName().equals("Dragon")).findFirst().orElseThrow()
+				.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(com.mayhem.item.ModItems.ELEMENTAL_STAFF)));
+		context.getInput().setCursorPos(screen.x * size[2] / size[0], screen.y * size[2] / size[0]);
+		context.waitTicks(4);
+		context.getInput().holdKeyFor(options -> options.keyUse, 27);
+		context.takeScreenshot(TestScreenshotOptions.of("raid_hunter_staff"));
+		require(context.computeOnClient(mc -> mc.player.getXRot()) < -40, "looks up at the crystal");
+		require(context.computeOnClient(DragonClientGameTest::glowing), "a charged staff glows");
+		// 아래에서 쏜 것이 기둥 윗면의 테두리에 막히지 않는다
+		context.waitFor(mc -> !mc.level.getEntitiesOfClass(com.mayhem.raid.boss.DragonCrystal.class, mc.player.getBoundingBox().inflate(24),
+				crystal -> crystal.hits() < com.mayhem.raid.boss.DragonCrystal.MAX_HITS).isEmpty(), 40);
+		require(!context.computeOnClient(DragonClientGameTest::glowing), "no longer after the shot");
+		// 기둥의 북쪽에 붙어 선다
+		stand(context, world, centre.add(11, 0, -14.3));
+		require(context.computeOnClient(mc -> {
+			var camera = mc.gameRenderer.mainCamera().position();
+			return java.util.stream.DoubleStream.of(0.3, 1, 1.7).allMatch(y -> mc.level.clip(new net.minecraft.world.level.ClipContext(mc.player.position().add(0, y, 0), camera,
+					net.minecraft.world.level.ClipContext.Block.VISUAL, net.minecraft.world.level.ClipContext.Fluid.NONE, mc.player)).getType() == net.minecraft.world.phys.HitResult.Type.MISS)
+					&& camera.distanceTo(mc.player.position()) > 20;
+		}), "nothing hides me behind a pillar");
+		context.takeScreenshot(TestScreenshotOptions.of("raid_hunter_pillar"));
+		context.getInput().pressKey(options -> options.keyTogglePerspective);
+		world.getServer().runOnServer(s -> {
+			com.mayhem.command.MayhemCommand.resetGame(s);
+			com.mayhem.game.GameState.get(s).setBossRaid(false);
+			com.mayhem.raid.RaidState.get(s).setSettings(com.mayhem.raid.RaidSettings.DEFAULT);
+			s.getCommands().performPrefixedCommand(s.createCommandSourceStack(), "mayhem bot remove Dragon");
+		});
+		context.waitTicks(5);
+	}
+
+	private static boolean glowing(net.minecraft.client.Minecraft minecraft) {
+		return !minecraft.level.getEntitiesOfClass(com.mayhem.fx.SkillFx.class, minecraft.player.getBoundingBox().inflate(4),
+				fx -> fx.kind().startsWith(com.mayhem.item.StaffItem.READY)).isEmpty();
+	}
+
+	private static void stand(ClientGameTestContext context, TestSingleplayerContext world, net.minecraft.world.phys.Vec3 at) {
+		world.getServer().runOnServer(s -> {
+			var me = s.getPlayerList().getPlayers().stream().filter(p -> !p.getPlainTextName().equals("Dragon")).findFirst().orElseThrow();
+			me.connection.teleport(at.x, at.y, at.z, 180, 0);
+		});
+		context.waitTicks(40);
 	}
 
 	/** 두 번 할퀸 뒤 자기 화면에서도 뒤로 떠올라 물러나고, 입에서 뿜은 숨결이 서 있던 자리부터 깔린다 */

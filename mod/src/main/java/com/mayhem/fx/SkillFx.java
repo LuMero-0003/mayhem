@@ -123,6 +123,8 @@ public class SkillFx extends Entity {
 		if (!level().isClientSide() && entityData.get(FOLLOW) >= 0 && (follow == null || !follow.isAlive()
 				|| com.mayhem.combat.WaterPrison.FX.equals(kind()) && follow instanceof net.minecraft.world.entity.LivingEntity living
 						&& !com.mayhem.combat.WaterPrison.active(living)
+				|| kind().startsWith(com.mayhem.item.StaffItem.READY)
+						&& !(follow instanceof net.minecraft.world.entity.LivingEntity holder && holder.getUseItem().getItem() instanceof com.mayhem.item.StaffItem)
 				|| (RespawnGuard.SHELL.equals(kind()) || RespawnGuard.ZONE.equals(kind())) && !RespawnGuard.active(follow))) {
 			discard();
 			return;

@@ -56,7 +56,7 @@ public final class BossRaid {
 	/** 붕괴는 가장자리 배리어 바깥에서 시작한다 */
 	private static final double COLLAPSE_FROM = 7;
 	private static final float FALL_DAMAGE = 6F;
-	private static final int LEVITATE_TICKS = 20;
+	private static final int LEVITATE_TICKS = 40;
 	/** 결전 동안 보급이 다시 채워지는 간격(페이즈가 바뀔 때와 따로) */
 	private static final int RESUPPLY_TICKS = 20 * 60 * 5;
 	private static final int FULL_FOOD = 20;

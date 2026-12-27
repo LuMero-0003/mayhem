@@ -463,7 +463,7 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		context.waitTicks(3);
 		require(context.computeOnClient(mc -> com.mayhem.client.raid.HunterView.on() && !mc.mouseHandler.isMouseGrabbed()), "top view with a free cursor");
 		var camera = context.computeOnClient(mc -> mc.gameRenderer.mainCamera().position().subtract(mc.player.getEyePosition()));
-		require(camera.y > 5 && camera.length() < 13, "close above me, " + camera);
+		require(camera.y > 9 && camera.length() < 17, "above me, " + camera);
 		// 바로 오른쪽(동쪽)의 보스: 커서는 그 앞 바닥
 		float[] health = new float[1];
 		double[][] back = new double[2][];
@@ -489,7 +489,7 @@ public class RaidClientGameTest implements FabricClientGameTest {
 		world.getServer().runOnServer(s -> s.getPlayerList().getPlayerByName("Giant").setPos(back[0][0], back[0][1], back[0][2]));
 		// 블록은 커서가 가리키는 바닥에
 		context.getInput().pressKey(options -> options.keyHotbarSlots[1]);
-		context.getInput().setCursorPos(700, 640);
+		context.getInput().setCursorPos(775, 611);
 		context.waitTicks(4);
 		context.getInput().pressMouse(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT);
 		context.waitTicks(4);
@@ -850,7 +850,7 @@ public class RaidClientGameTest implements FabricClientGameTest {
 	}
 
 	/** 시작이 늦은 컷씬까지 모두 끝날 때까지 */
-	private static void sceneOver(ClientGameTestContext context) {
+	static void sceneOver(ClientGameTestContext context) {
 		context.waitTicks(3);
 		context.waitFor(mc -> !com.mayhem.client.raid.Cutscenes.busy(), 300);
 	}

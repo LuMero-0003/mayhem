@@ -111,7 +111,7 @@ public final class RaidSupport {
 	/** 허기로 저절로 회복하는 양에 곱하는 값: 회복 효과와 허기 관리가 중요해지게(2026-12-27, 임시) */
 	public static final float NATURAL_HEAL = 0.35F;
 	/** 허기가 닳는 속도에 곱하는 값 */
-	public static final float HUNGER = 0.5F;
+	public static final float HUNGER = 0.4F;
 	/** 힐링 팩터({@code mayhem:raid_regeneration})가 회복시키는 간격. 전투 밖에서는 두 배로 회복한다 */
 	public static final int REGENERATION_TICKS = 100;
 

@@ -2709,7 +2709,7 @@ public class RaidGameTests {
 		check(helper, Math.abs(hunter.getHealth() - 10.35F) < 0.001, "35%, " + hunter.getHealth());
 		hunter.heal(1);
 		check(helper, Math.abs(hunter.getHealth() - 11.35F) < 0.001, "other healing is untouched, " + hunter.getHealth());
-		check(helper, com.mayhem.farm.Appetite.scale(hunter, 1) == 0.5F, "half the hunger, " + com.mayhem.farm.Appetite.scale(hunter, 1));
+		check(helper, com.mayhem.farm.Appetite.scale(hunter, 1) == 0.4F, "less hunger, " + com.mayhem.farm.Appetite.scale(hunter, 1));
 		endRaid(helper);
 		check(helper, com.mayhem.farm.Appetite.scale(hunter, 1) == 1, "normal hunger outside");
 		check(helper, level.getDifficulty() == before, "back to " + before);

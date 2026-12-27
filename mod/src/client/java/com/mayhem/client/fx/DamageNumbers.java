@@ -37,8 +37,6 @@ public final class DamageNumbers {
 	private static final double BOSS_NEAR = 7;
 	/** 보스가 보는 숫자: 탑뷰 카메라가 34칸 떨어져 있어 5배로(두 배는 1080p에서 8픽셀이라 읽기 어려웠다) */
 	private static final float BOSS_VIEW = 5;
-	/** 토벌자의 가까운 탑뷰 */
-	private static final float HUNTER_VIEW = 2;
 
 	private record Entry(Vec3 at, String text, float multiplier, boolean crit, float part, boolean boss, double drift) {
 		int color() {
@@ -101,7 +99,7 @@ public final class DamageNumbers {
 			return BOSS_VIEW;
 		}
 		if (com.mayhem.client.raid.HunterView.on()) {
-			return HUNTER_VIEW;
+			return com.mayhem.client.raid.HunterView.numbers();
 		}
 		var player = Minecraft.getInstance().player;
 		return atBoss && player != null ? (float) Math.max(1, player.getEyePosition().distanceTo(at) / BOSS_NEAR) : 1F;

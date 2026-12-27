@@ -35,6 +35,35 @@ public class RaidBallisticsGameTests {
 		reaches(helper, new ThrownSplashPotion(helper.getLevel(), 0, 0, 0, new ItemStack(Items.SPLASH_POTION)), Ballistics.POTION, true, 0.5, new Vec3(0, -1.5, 5), 0.15);
 	}
 
+	/** 높은 기둥 위의 수정: 가운데는 윗면 테두리에 막히므로 보이는 부분을 겨눈다. 다 보이면 가운데 그대로 */
+	@GameTest
+	public void aimsAtTheVisiblePart(GameTestHelper helper) {
+		var level = helper.getLevel();
+		for (int x = 2; x <= 6; x++) {
+			for (int z = 5; z <= 7; z++) {
+				helper.setBlock(x, 4, z, net.minecraft.world.level.block.Blocks.OBSIDIAN);
+			}
+		}
+		var target = helper.spawn(net.minecraft.world.entity.EntityTypes.COW, new net.minecraft.core.BlockPos(4, 5, 6));
+		target.setNoAi(true);
+		var box = net.minecraft.world.phys.AABB.ofSize(helper.absoluteVec(new Vec3(4.5, 6.1, 6.5)), 1.6, 2.2, 1.6);
+		Vec3 low = helper.absoluteVec(new Vec3(4.5, 1.2, 1.2));
+		Vec3 aim = Ballistics.visible(level, target, low, box, box.getCenter(), 2, 0, false);
+		check(helper, !Ballistics.open(level, target, low, box.getCenter(), 2, 0, false), "the middle is behind the rim");
+		check(helper, box.contains(aim) && Ballistics.open(level, target, low, aim, 2, 0, false), "a visible part, " + aim.subtract(box.getCenter()));
+		Vec3 arc = Ballistics.visible(level, target, low, box, box.getCenter(), 3, Ballistics.ARROW, false);
+		check(helper, Ballistics.open(level, target, low, arc, 3, Ballistics.ARROW, false), "arrows too, " + arc.subtract(box.getCenter()));
+		Vec3 high = helper.absoluteVec(new Vec3(4.5, 7.5, 1.2));
+		check(helper, Ballistics.visible(level, target, high, box, box.getCenter(), 2, 0, false).equals(box.getCenter()), "the middle from above");
+		helper.succeed();
+	}
+
+	private static void check(GameTestHelper helper, boolean ok, String message) {
+		if (!ok) {
+			helper.fail(message);
+		}
+	}
+
 	/** 하늘에서 던져 지나간 길과 목표의 거리를 잰다. 시험 구역 밖은 서버가 돌리지 않으므로 직접 움직인다 */
 	private static void reaches(GameTestHelper helper, Projectile shot, double gravity, boolean thrown, double speed, Vec3 aim, double miss) {
 		Vec3 last = helper.absoluteVec(new Vec3(3.5, 60, 3.5));
