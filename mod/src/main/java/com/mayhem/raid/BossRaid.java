@@ -671,6 +671,11 @@ public final class BossRaid {
 		return Math.min(edge(server), radiusAt(server, (int) Math.min(total, raid.phaseTicks() / 20), total));
 	}
 
+	/** 토벌대가 지금 서 있을 수 있는 반지름(붕괴하면 줄어든다) */
+	public static double ground(MinecraftServer server) {
+		return radius(server, RaidState.get(server));
+	}
+
 	/** 맵 밖으로 나가거나 떨어진 참가자를 가장 가까운 안쪽 바닥으로 되돌린다. 떨어졌으면 피해. 공허가 열린 맵에서는 싸우는 동안 떨어진 토벌자가 죽는다 */
 	private static void keepInside(MinecraftServer server, RaidState raid) {
 		ServerLevel level = Arena.level(server);

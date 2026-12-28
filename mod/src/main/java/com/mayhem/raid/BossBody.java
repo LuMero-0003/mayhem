@@ -137,7 +137,7 @@ public final class BossBody {
 	}
 
 	/** 판 기록용: 지금 강화 단계 */
-	static int currentStage() {
+	public static int currentStage() {
 		return stage;
 	}
 

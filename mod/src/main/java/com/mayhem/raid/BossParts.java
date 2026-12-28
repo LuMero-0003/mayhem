@@ -92,6 +92,44 @@ public final class BossParts {
 				new Vec3(-Math.sin(yaw), 0, Math.cos(yaw)), rig.pixel());
 	}
 
+	/** 지금 자세를 한 번만 계산해 여러 번 묻는다(봇의 조준) */
+	public static final class Snapshot {
+		private final Posed posed;
+
+		private Snapshot(Posed posed) {
+			this.posed = posed;
+		}
+
+		public @Nullable Hit clip(Vec3 from, Vec3 to) {
+			return posed.clip(from, to, 0);
+		}
+
+		/** 등이 따로 있는 보스인지 */
+		public boolean hasBack() {
+			return posed.rig().hasBack();
+		}
+
+		/** 부위 상자마다 가운데(월드 좌표) */
+		public java.util.List<Vec3> middles() {
+			return posed.rig().middles(posed.stage()).stream().map(posed::toWorld).toList();
+		}
+	}
+
+	public static @Nullable Snapshot snapshot(Player boss) {
+		Posed posed = posed(boss);
+		return posed == null ? null : new Snapshot(posed);
+	}
+
+	/** 이 부위에 맞으면 받는 배율. projectile = 화살처럼 감소를 받는 투사체인지 */
+	public static float taken(Part part, boolean projectile) {
+		BossDefinition def = BossBody.definition();
+		if (def == null) {
+			return 1;
+		}
+		float own = part == exposed && BossGuard.now() < exposedUntil ? exposedTaken : def.parts().getOrDefault(part.id(), 1F);
+		return projectile && !def.projectiles().weak().contains(part.id()) ? own * def.projectiles().taken() : own;
+	}
+
 	/** 보스의 입(머리마다 하나, 월드 좌표). 없으면 빈 목록 */
 	public static java.util.List<Vec3> mouths(Player boss) {
 		Posed posed = posed(boss);
@@ -161,8 +199,7 @@ public final class BossParts {
 		if (hit == null) {
 			return projectile;
 		}
-		float part = hit.part() == exposed && BossGuard.now() < exposedUntil ? exposedTaken : def.parts().getOrDefault(hit.part().id(), 1F);
-		float multiplier = part * projectile;
+		float multiplier = taken(hit.part(), resisted);
 		last = new Impact(hit, multiplier);
 		return multiplier;
 	}

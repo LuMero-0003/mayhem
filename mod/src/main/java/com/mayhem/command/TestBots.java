@@ -7,29 +7,23 @@ import com.mayhem.raid.BossRegistry;
 import com.mayhem.raid.RaidPhase;
 import com.mayhem.raid.RaidState;
 import com.mayhem.raid.RaidTeams;
-import com.mojang.authlib.GameProfile;
+import com.mayhem.raid.bot.BotBody;
+import com.mayhem.raid.bot.BotLevel;
+import com.mayhem.raid.bot.RaidBots;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.context.CommandContext;
-import io.netty.channel.ChannelHandler;
-import io.netty.channel.embedded.EmbeddedChannel;
+import java.util.Arrays;
+import java.util.Locale;
 import java.util.Set;
-import java.util.UUID;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.IntegerArgument;
 import net.minecraft.commands.arguments.StringArgument;
-import net.minecraft.core.UUIDUtil;
-import net.minecraft.network.Connection;
-import net.minecraft.network.DisconnectionDetails;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.protocol.PacketFlow;
-import net.minecraft.network.protocol.game.ServerboundClientCommandPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ClientInformation;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.permissions.PermissionCheck;
 import net.minecraft.server.permissions.PermissionProviderCheck;
 import net.minecraft.server.permissions.Permissions;
@@ -37,12 +31,13 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * 개발 환경 전용 테스트 봇(2026-12-20): 서버 안에서 연결을 흉내 낸 오프라인 플레이어(바닐라 GameTest 가짜 플레이어와 같은 방식).
- * 움직이지 않고 서 있기만 하며, 죽으면 바로 부활한다. 배포 JAR에서는 명령이 등록되지 않는다.
+ * 보스전에서는 정한 실력으로 싸우고({@link RaidBots}), 실력이 off면 서 있기만 한다. 죽으면 바로 부활한다. 배포 JAR에서는 명령이 등록되지 않는다.
  */
 public final class TestBots {
 	private static final PermissionProviderCheck<CommandSourceStack> GAME_MASTER =
 			Commands.hasPermission(new PermissionCheck.Require(Permissions.COMMANDS_GAMEMASTER));
-	private static final Set<UUID> BOTS = ServerMemory.set();
+	/** fill로 한 번에 넣는 수 */
+	private static final int MOST = 15;
 	/** 보스가 된 봇이 고를 보스. null이면 무작위 */
 	private static @Nullable Identifier boss;
 
@@ -66,6 +61,10 @@ public final class TestBots {
 						.requires(GAME_MASTER)
 						.then(Commands.literal("add")
 								.then(Commands.argument("name", StringArgument.word()).executes(TestBots::add)))
+						.then(Commands.literal("fill")
+								.then(Commands.argument("count", IntegerArgument.integer(1, MOST)).executes(TestBots::fill)))
+						.then(Commands.literal("level")
+								.then(Commands.argument("level", StringArgument.word()).executes(TestBots::level)))
 						.then(Commands.literal("remove")
 								.then(Commands.argument("name", StringArgument.word()).executes(TestBots::remove)))
 						.then(Commands.literal("boss")
@@ -85,28 +84,52 @@ public final class TestBots {
 			source.sendFailure(Component.literal(name + "은(는) 이미 접속 중"));
 			return 0;
 		}
-		GameProfile profile = UUIDUtil.createOfflineProfile(name);
-		CommonListenerCookie cookie = CommonListenerCookie.createInitial(profile, false);
-		ServerPlayer bot = new ServerPlayer(server, source.getLevel(), profile, ClientInformation.createDefault());
-		Connection connection = new Connection(PacketFlow.SERVERBOUND);
-		new EmbeddedChannel(new ChannelHandler[] {connection});
-		server.getPlayerList().placeNewPlayer(connection, bot, cookie);
-		BOTS.add(bot.getUUID());
-		bot.teleportTo(source.getLevel(), source.getPosition().x, source.getPosition().y, source.getPosition().z,
+		join(source, name);
+		source.sendSuccess(() -> Component.literal("테스트 봇 " + name + " 추가"), true);
+		return 1;
+	}
+
+	private static void join(CommandSourceStack source, String name) {
+		BotBody bot = RaidBots.add(name, source.getLevel());
+		bot.player().teleportTo(source.getLevel(), source.getPosition().x, source.getPosition().y, source.getPosition().z,
 				Set.of(), source.getRotation().y, 0, true);
 		Mayhem.LOGGER.info("[TestBots] {} added by {}", name, source.getTextName());
-		source.sendSuccess(() -> Component.literal("테스트 봇 " + name + " 추가"), true);
+	}
+
+	/** 봇이 count명이 될 때까지 Bot1, Bot2…를 넣는다 */
+	private static int fill(CommandContext<CommandSourceStack> ctx) {
+		int count = IntegerArgument.getInteger(ctx, "count");
+		CommandSourceStack source = ctx.getSource();
+		int added = 0;
+		for (int i = 1; RaidBots.all().size() < count; i++) {
+			if (source.getServer().getPlayerList().getPlayerByName("Bot" + i) == null) {
+				join(source, "Bot" + i);
+				added++;
+			}
+		}
+		int total = added;
+		source.sendSuccess(() -> Component.literal("테스트 봇 " + total + "명 추가, 모두 " + RaidBots.all().size() + "명"), true);
+		return added;
+	}
+
+	private static int level(CommandContext<CommandSourceStack> ctx) {
+		String name = StringArgument.getString(ctx, "level");
+		BotLevel level = Arrays.stream(BotLevel.values()).filter(each -> each.name().equalsIgnoreCase(name)).findFirst().orElse(null);
+		if (level == null) {
+			ctx.getSource().sendFailure(Component.literal("봇 실력: off, rookie, normal, expert"));
+			return 0;
+		}
+		RaidBots.level(level);
+		ctx.getSource().sendSuccess(() -> Component.literal("봇 실력: " + level.name().toLowerCase(Locale.ROOT)), true);
 		return 1;
 	}
 
 	private static int remove(CommandContext<CommandSourceStack> ctx) {
 		String name = StringArgument.getString(ctx, "name");
-		ServerPlayer bot = ctx.getSource().getServer().getPlayerList().getPlayerByName(name);
-		if (bot == null || !BOTS.remove(bot.getUUID())) {
+		if (!RaidBots.remove(name)) {
 			ctx.getSource().sendFailure(Component.literal(name + "은(는) 테스트 봇이 아님"));
 			return 0;
 		}
-		bot.connection.onDisconnect(new DisconnectionDetails(Component.literal("테스트 봇 제거")));
 		ctx.getSource().sendSuccess(() -> Component.literal("테스트 봇 " + name + " 제거"), true);
 		return 1;
 	}
@@ -114,7 +137,7 @@ public final class TestBots {
 	/** 보스전에서 보스가 된 봇이 정해 둔 보스를 고른다 */
 	public static void pickBoss(MinecraftServer server) {
 		if (boss != null && RaidState.get(server).phase() == RaidPhase.PICK) {
-			RaidTeams.boss(server).filter(player -> BOTS.contains(player.getUUID())).ifPresent(player -> BossRaid.pickBoss(player, boss));
+			RaidTeams.boss(server).filter(player -> RaidBots.find(player.getScoreboardName()) != null).ifPresent(player -> BossRaid.pickBoss(player, boss));
 		}
 	}
 
@@ -132,33 +155,16 @@ public final class TestBots {
 	}
 
 	private static int list(CommandContext<CommandSourceStack> ctx) {
-		StringBuilder names = new StringBuilder();
-		for (UUID id : BOTS) {
-			ServerPlayer bot = ctx.getSource().getServer().getPlayerList().getPlayer(id);
-			if (bot != null) names.append(names.isEmpty() ? "" : ", ").append(bot.getScoreboardName());
-		}
-		String text = names.isEmpty() ? "테스트 봇 없음" : "테스트 봇: " + names;
+		String names = String.join(", ", RaidBots.all().stream().map(BotBody::name).toList());
+		String text = names.isEmpty() ? "테스트 봇 없음" : "테스트 봇(" + RaidBots.level().name().toLowerCase(Locale.ROOT) + "): " + names;
 		ctx.getSource().sendSuccess(() -> Component.literal(text), false);
-		return BOTS.size();
+		return RaidBots.all().size();
 	}
 
-	/** 실제 클라이언트가 이동 패킷마다 부르는 tick을 대신 부르고, 죽으면 클라이언트처럼 부활을 요청한다. */
 	private static void tick(MinecraftServer server) {
-		if (BOTS.isEmpty()) return;
-		BOTS.removeIf(id -> server.getPlayerList().getPlayer(id) == null);
-		pickBoss(server);
-		for (UUID id : BOTS) {
-			ServerPlayer bot = server.getPlayerList().getPlayer(id);
-			if (bot == null) continue;
-			if (bot.isDeadOrDying()) {
-				bot.connection.handleClientCommand(
-						new ServerboundClientCommandPacket(ServerboundClientCommandPacket.Action.PERFORM_RESPAWN));
-				continue;
-			}
-			if (server.getTickCount() % 10 == 0) bot.level().getChunkSource().move(bot);
-			// 클라이언트의 차원 이동 완료 응답을 대신한다. 없으면 다른 차원에서 계속 무적이다
-			if (bot.isChangingDimension()) bot.hasChangedDimension();
-			bot.doTick();
+		if (!RaidBots.all().isEmpty()) {
+			pickBoss(server);
+			RaidBots.tick(server);
 		}
 	}
 }

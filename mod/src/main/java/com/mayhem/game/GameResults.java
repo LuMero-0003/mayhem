@@ -56,8 +56,10 @@ public final class GameResults {
 		// 받은 피해: Fabric이 방어력·인챈트·저항 적용 뒤 값(damageTaken)과 처음 값(baseDamageTaken)을 준다. 방패로 막으면 실제 0
 		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseDamageTaken, damageTaken, blocked) -> {
 			if (entity instanceof ServerPlayer player && baseDamageTaken > 0F) {
-				float taken = Math.max(0F, damageTaken);
-				record(player, s -> s.addTaken(taken, Math.max(0F, baseDamageTaken - taken)));
+				// 공허에서 살아남으면 피해량이 무한에 가깝다: 잃을 수 있는 체력까지만 센다
+				float most = player.getMaxHealth() + player.getMaxAbsorption();
+				float taken = Math.clamp(damageTaken, 0F, most);
+				record(player, s -> s.addTaken(taken, baseDamageTaken >= Float.MAX_VALUE / 2 ? 0F : Math.max(0F, baseDamageTaken - Math.max(0F, damageTaken))));
 			}
 		});
 	}

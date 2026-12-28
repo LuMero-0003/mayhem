@@ -82,7 +82,8 @@ public final class Targeting {
 		send(player, new SkillAimPayload(true, shape[0] * (TARGETED.containsKey(effect.skill()) ? 1 : scale), shape[1], AIM_TICKS));
 	}
 
-	private static void confirm(ServerPlayer player) {
+	/** 지금 보는 지점에 시전한다. 조준 중이 아니면 아무 일도 없다 */
+	public static void confirm(ServerPlayer player) {
 		Aim aim = AIMS.remove(player.getUUID());
 		if (aim == null) {
 			return;

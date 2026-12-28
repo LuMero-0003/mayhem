@@ -56,7 +56,8 @@
 			"com.mayhem.test.RaidBallisticsGameTests",
 			"com.mayhem.test.DragonGameTests",
       "com.mayhem.test.RaidJobGameTests",
-      "com.mayhem.test.RaidSupportGameTests"
+      "com.mayhem.test.RaidSupportGameTests",
+      "com.mayhem.test.RaidBotGameTests"
 		]
 	},
 	"depends": {

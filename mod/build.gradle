@@ -94,9 +94,12 @@ loom {
 			server()
 			source sourceSets.gametest
 			runDir "run/server"
-			programArgs "--world", "raid_soak", "--port", "25599"
+			// 여러 설정을 동시에: -PsoakSide=1 이면 월드와 포트를 따로 쓴다
+			def side = (project.findProperty("soakSide") ?: "0") as int
+			programArgs "--world", side == 0 ? "raid_soak" : "raid_soak_" + side, "--port", "" + (25599 - side)
 			vmArgs "-Dmayhem.raidSoak=true", "-Xmx4G"
 			// 예: gradlew runRaidSoak -Psoak="quick=true,real=0,rounds=1"
+			// 자동 대전: -Psoak="match=true,rounds=10,hunters=4,boss=ender_dragon,level=expert,bossLevel=normal"
 			(project.findProperty("soak") ?: "").toString().tokenize(",").each { vmArgs "-Dmayhem.raidSoak." + it }
 		}
 	}

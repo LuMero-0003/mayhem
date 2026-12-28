@@ -1,12 +1,8 @@
 package com.mayhem.client.raid;
 
-import com.mayhem.augment.ModAttributes;
 import com.mayhem.client.SkillAimClient;
-import com.mayhem.combat.Archery;
 import com.mayhem.combat.Ballistics;
-import com.mayhem.combat.MagicMissile;
-import com.mayhem.item.KeraunosItem;
-import com.mayhem.item.StaffItem;
+import com.mayhem.combat.Shot;
 import com.mayhem.network.RaidStatePayload;
 import com.mayhem.raid.BossFlight;
 import com.mayhem.raid.BossGuard;
@@ -30,18 +26,8 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
-import net.minecraft.world.item.BowItem;
 import net.minecraft.world.item.BucketItem;
-import net.minecraft.world.item.CrossbowItem;
-import net.minecraft.world.item.EggItem;
-import net.minecraft.world.item.EnderpearlItem;
-import net.minecraft.world.item.ExperienceBottleItem;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.SnowballItem;
-import net.minecraft.world.item.ThrowablePotionItem;
-import net.minecraft.world.item.TridentItem;
-import net.minecraft.world.item.WindChargeItem;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
@@ -86,14 +72,6 @@ public final class HunterView {
 	private static double up;
 	private static boolean was;
 	private static int veiled;
-
-	/** 던지는 힘·중력·바닐라가 위로 들어 던지는 각도 */
-	private record Shot(double speed, double gravity, boolean thrown, float lift) {
-		/** 눈보다 이만큼 아래에서 나간다 */
-		double below() {
-			return gravity == 0 && !thrown ? 0.15 : 0.1;
-		}
-	}
 
 	/** 커서가 가리킨 대상: 겨눌 곳과 몸(보스는 부위를 겨누므로 null) */
 	private record Target(Vec3 aim, @Nullable AABB body) {
@@ -276,7 +254,7 @@ public final class HunterView {
 		}
 		Target target = under(minecraft, player, cursor);
 		Vec3 enemy = target == null ? null : target.aim();
-		Shot shot = skill ? null : shot(player);
+		Shot shot = skill ? null : Shot.of(player);
 		if (enemy != null && shot == null && !skill && enemy.distanceTo(eye) > player.entityInteractionRange() + BossParts.CORE_REACH) {
 			enemy = null;
 		}
@@ -394,39 +372,6 @@ public final class HunterView {
 		return hittable(entity) && entity.isAttackable()
 				&& (entity instanceof Player player ? BossGuard.isBoss(player) : !(entity instanceof OwnableEntity pet && pet.getOwnerReference() != null)
 						&& !entity.hasAttached(com.mayhem.pet.Companion.ATTACHMENT));
-	}
-
-	/** 지금 든 것이 날아가는 무기면 그 힘. 근접 무기로도 쓰는 삼지창·케라우노스는 당기는 동안만 */
-	private static @Nullable Shot shot(LocalPlayer player) {
-		ItemStack stack = player.isUsingItem() ? player.getUseItem() : player.getMainHandItem();
-		Item item = stack.getItem();
-		if (item instanceof StaffItem) {
-			return new Shot(MagicMissile.SPEED, 0, false, 0);
-		}
-		if (item instanceof BowItem || item instanceof CrossbowItem) {
-			boolean applies = Archery.appliesTo(player, stack);
-			double speed = (item instanceof BowItem ? 3 * draw(player, stack) : 3.15) * (1 + (applies ? player.getAttributeValue(Archery.SPEED) : 0));
-			return new Shot(speed, Ballistics.ARROW * (1 - (applies ? player.getAttributeValue(Archery.GRAVITY) : 0)), false, 0);
-		}
-		if (player.isUsingItem() && (item instanceof TridentItem || item instanceof KeraunosItem)) {
-			return new Shot(TridentItem.PROJECTILE_SHOOT_POWER * (1 + ModAttributes.value(player, ModAttributes.TRIDENT_SPEED)), Ballistics.ARROW, false, 0);
-		}
-		if (item instanceof SnowballItem || item instanceof EggItem || item instanceof EnderpearlItem) {
-			return new Shot(SnowballItem.PROJECTILE_SHOOT_POWER, Ballistics.THROWN, true, 0);
-		}
-		if (item instanceof ThrowablePotionItem) {
-			return new Shot(ThrowablePotionItem.PROJECTILE_SHOOT_POWER, Ballistics.POTION, true, -20);
-		}
-		if (item instanceof ExperienceBottleItem) {
-			return new Shot(0.7, 0.07, true, -20);
-		}
-		return item instanceof WindChargeItem ? new Shot(WindChargeItem.PROJECTILE_SHOOT_POWER, 0, true, 0) : null;
-	}
-
-	/** 지금까지 당긴 정도. 당기고 있지 않으면 끝까지 당긴 것으로 본다 */
-	private static double draw(LocalPlayer player, ItemStack bow) {
-		float power = player.isUsingItem() ? BowItem.getPowerForTime((int) (player.getTicksUsingItem() / Archery.drawScale(player, bow))) : 1;
-		return power < 0.1F ? 1 : power;
 	}
 
 	/** 달리며 뛸 때 밀리는 방향: 보는 쪽이 아니라 가는 쪽 */

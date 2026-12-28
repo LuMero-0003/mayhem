@@ -209,6 +209,11 @@ public abstract class BossRig {
 		return z > 0 && z * z >= 0.25 * (x * x + z * z);
 	}
 
+	/** 모든 상자의 가운데(모델 좌표) */
+	List<Vec3> middles(int stage) {
+		return boxes.stream().filter(box -> (box.stages() >> stage & 1) != 0).map(box -> box.joint().pose(box.box().getCenter())).toList();
+	}
+
 	/** 모든 상자의 꼭짓점(모델 좌표) */
 	List<Vec3> corners(int stage) {
 		List<Vec3> out = new ArrayList<>();

@@ -56,10 +56,14 @@ public final class BreathPatches {
 		}
 
 		boolean under(LivingEntity target) {
+			return under(target.position());
+		}
+
+		boolean under(Vec3 feet) {
 			// 발밑 칸의 윗면에서 HEIGHT까지
-			int x = Mth.floor(target.getX());
-			int z = Mth.floor(target.getZ());
-			for (int y = Mth.floor(target.getY() - 0.001); y + 1 + HEIGHT >= target.getY(); y--) {
+			int x = Mth.floor(feet.x);
+			int z = Mth.floor(feet.z);
+			for (int y = Mth.floor(feet.y - 0.001); y + 1 + HEIGHT >= feet.y; y--) {
 				if (floor.contains(BlockPos.asLong(x, y, z))) {
 					return true;
 				}
@@ -94,6 +98,11 @@ public final class BreathPatches {
 	/** 남겨 둔 장판을 모두 {@link #LASTS} 뒤 한꺼번에 지운다 */
 	public static void release() {
 		PATCHES.stream().filter(patch -> patch.until == Integer.MAX_VALUE).forEach(patch -> patch.until = now + LASTS);
+	}
+
+	/** 이 자리에 서면 장판을 밟는지 */
+	public static boolean at(Vec3 feet) {
+		return PATCHES.stream().anyMatch(patch -> patch.box.contains(feet) && patch.under(feet));
 	}
 
 	public static int count() {

@@ -51,6 +51,14 @@ public final class Telegraphs {
 		return List.copyOf(CASTS);
 	}
 
+	/** 떠 있는 예고 하나(봇이 본다). left = 들어갈 때까지 남은 tick */
+	public record Pending(int id, ServerPlayer caster, Telegraph shape, int left) {
+	}
+
+	public static List<Pending> pending() {
+		return CASTS.stream().map(cast -> new Pending(cast.id, cast.caster, cast.shape, cast.left)).toList();
+	}
+
 	public static void register() {
 		PayloadTypeRegistry.clientboundPlay().register(TelegraphPayload.TYPE, TelegraphPayload.CODEC);
 	}
