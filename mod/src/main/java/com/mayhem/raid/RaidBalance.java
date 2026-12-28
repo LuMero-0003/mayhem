@@ -27,6 +27,8 @@ public final class RaidBalance {
 	public static final float BLEED = 0.5F;
 	/** 액티브 스킬이 직접 주는 피해 */
 	public static final float ACTIVE = 3;
+	/** 몸통박치기는 액티브지만 소환수가 때린다(2026-12-28: 3배일 때 소환사 피해의 절반을 넘었다) */
+	public static final float BODY_SLAM = 1.5F;
 	/**
 	 * 걸어 둔 디버프(불·독·위더·익사)가 주는 피해. 대신 무적 시간에 막히지 않는다. 증강이 직접 주는 지속 피해는 해당 없음.
 	 * 이어지는 시간은 {@link BossGuard#LASTING}이 막는다
@@ -39,7 +41,6 @@ public final class RaidBalance {
 
 	/** 포탑 화살: 주인이 직접 때리는 공격의 무적 시간에 막히지 않는다 */
 	public static final String TURRET_ARROW_TAG = "mayhem_turret_arrow";
-	public static final float TURRET = 1.5F;
 
 	/** 맨손 증강 피해의 출처 이름 */
 	private static final Set<String> FIST_LABELS = Set.of("twin_fists", "inner_force", "finishing_blow", "hundred_fists");
@@ -81,6 +82,9 @@ public final class RaidBalance {
 		if (hit != null) {
 			if (FIST_LABELS.contains(hit.label())) {
 				return FIST;
+			}
+			if ("body_slam".equals(hit.label())) {
+				return BODY_SLAM;
 			}
 			if (active(hit.attacker(), hit.label())) {
 				return ACTIVE;

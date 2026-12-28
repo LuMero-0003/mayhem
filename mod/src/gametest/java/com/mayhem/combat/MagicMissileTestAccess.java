@@ -8,6 +8,11 @@ public final class MagicMissileTestAccess {
 	private MagicMissileTestAccess() {
 	}
 
+	/** ticks 뒤가 된 것처럼 메아리를 친다 */
+	public static void echo(net.minecraft.server.MinecraftServer server, int ticks) {
+		MagicMissile.echo(server.getTickCount() + ticks);
+	}
+
 	/** 보스의 몸 앞까지 날아가 맞힌다. 닿지 않으면 false */
 	public static boolean strike(MagicMissile missile, Player target) {
 		for (int i = 0; i < 20 && missile.isAlive(); i++) {

@@ -1343,6 +1343,29 @@ public class RaidGameTests {
 		helper.succeed();
 	}
 
+	/** 시간의 메아리: 지팡이 적중이 1초 뒤 60%로 한 번만 되풀이된다 */
+	@GameTest
+	public void staffHitsEchoForTheChronomancer(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 1);
+		ServerPlayer hunter = players.get(1);
+		ServerPlayer boss = standingGiant(helper, players, 0);
+		var server = helper.getLevel().getServer();
+		hunter.getAttribute(com.mayhem.augment.ModAttributes.TIME_ECHO).setBaseValue(0.6);
+		aim(hunter, boss, new Vec3(0, 7, 12), new Vec3(0, 7, 0));
+		boss.setHealth(3100F);
+		var missile = cast(hunter, "chrono_staff", 20);
+		check(helper, com.mayhem.combat.MagicMissileTestAccess.strike((com.mayhem.combat.MagicMissile) missile, boss), "reaches the boss");
+		check(helper, Math.abs(3092F - boss.getHealth()) < 0.02, "the hit itself, health " + boss.getHealth());
+		com.mayhem.combat.MagicMissileTestAccess.echo(server, 19);
+		check(helper, Math.abs(3092F - boss.getHealth()) < 0.02, "not yet, health " + boss.getHealth());
+		com.mayhem.combat.MagicMissileTestAccess.echo(server, 20);
+		check(helper, Math.abs(3087.2F - boss.getHealth()) < 0.02, "60% more, health " + boss.getHealth());
+		com.mayhem.combat.MagicMissileTestAccess.echo(server, 100);
+		check(helper, Math.abs(3087.2F - boss.getHealth()) < 0.02, "only once, health " + boss.getHealth());
+		endRaid(helper);
+		helper.succeed();
+	}
+
 	/** at = 보스 발밑 기준. 눈이 from에 오도록 서서 at을 본다 */
 	private static void aim(ServerPlayer hunter, ServerPlayer boss, Vec3 from, Vec3 at) {
 		Vec3 eye = boss.position().add(from);
@@ -1419,6 +1442,8 @@ public class RaidGameTests {
 		float twin = augment(boss, hunter, hunter.damageSources().playerAttack(hunter), "twin_fists");
 		float cerberus = augment(boss, hunter, boss.damageSources().mobAttack(wolf), "hades");
 		check(helper, before == 10F && active == 30F && passive == 10F, "not owned " + before + ", active " + active + ", passive " + passive);
+		float slam = augment(boss, hunter, magic, "body_slam");
+		check(helper, slam == 15F, "body slam is not a full active, got " + slam);
 		check(helper, twin == 8F && cerberus == 3.5F, "off hand fist " + twin + ", cerberus " + cerberus);
 
 		boss.setHealth(3100F);

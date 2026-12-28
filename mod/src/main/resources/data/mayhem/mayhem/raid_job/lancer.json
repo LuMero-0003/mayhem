@@ -18,7 +18,7 @@
     {
       "type": "scaled_attribute",
       "attribute": "minecraft:attack_damage",
-      "amount": 3,
+      "amount": 5,
       "source": "always",
       "held": "#minecraft:spears",
       "operation": "add_value"

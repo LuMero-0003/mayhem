@@ -45,13 +45,14 @@ public record RaidJob(List<String> tags, Avoid avoid, Identifier augment, List<A
 			Codec.intRange(1, 100).optionalFieldOf("min_hunters", 1).forGetter(RaidJob::minHunters)
 	).apply(i, RaidJob::new));
 
-	public boolean suits(AugmentDefinition augment) {
-		return augment.tags().stream().anyMatch(tags::contains);
+	/** 태그가 맞아도 {@code avoid.augments}에 적은 증강은 어울리지 않는다(단검을 쓰는 암살자에게 활 전용 약점 증강 등) */
+	public boolean suits(Identifier id, AugmentDefinition augment) {
+		return !avoid.augments().contains(id) && augment.tags().stream().anyMatch(tags::contains);
 	}
 
 	/** 직업과 반대되는 증강인지. 어울리는 시너지도 있으면 아니고, 보스전 전용(아군 보조)도 아니다 */
 	public boolean clashes(Identifier id, AugmentDefinition augment) {
-		return !suits(augment) && augment.mode() != AugmentDefinition.Mode.BOSS_RAID
+		return !suits(id, augment) && augment.mode() != AugmentDefinition.Mode.BOSS_RAID
 				&& (avoid.augments().contains(id) || augment.tags().stream().anyMatch(avoid.tags()::contains));
 	}
 }

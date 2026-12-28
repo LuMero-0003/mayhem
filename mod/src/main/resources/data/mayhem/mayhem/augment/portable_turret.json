@@ -10,7 +10,7 @@
       "skill": "turret",
       "cooldown": 1800,
       "raid": {
-        "cooldown": 900
+        "cooldown": 1200
       }
     }
   ]

@@ -4,7 +4,6 @@ import com.mayhem.Mayhem;
 import com.mayhem.augment.ModAttributes;
 import com.mayhem.combat.Frost;
 import com.mayhem.raid.RaidBalance;
-import com.mayhem.raid.RaidSupport;
 import com.mayhem.skill.ModSounds;
 import java.util.Comparator;
 import java.util.UUID;
@@ -112,9 +111,9 @@ public class Turret extends Entity {
 		level.sendParticles(ParticleTypes.SMOKE, start.x, start.y, start.z, 3, 0.05, 0.05, 0.05, 0.01);
 	}
 
-	/** 화살 한 발의 기본 피해. 보스전에서는 {@link RaidBalance#TURRET}배 */
+	/** 화살 한 발의 기본 피해 */
 	public static double arrowDamage(ServerPlayer owner) {
-		return ARROW_DAMAGE * (1 + ModAttributes.value(owner, ModAttributes.DEVICE_DAMAGE)) * RaidSupport.value(owner, 1, RaidBalance.TURRET);
+		return ARROW_DAMAGE * (1 + ModAttributes.value(owner, ModAttributes.DEVICE_DAMAGE));
 	}
 
 	private boolean hasLineOfSight(LivingEntity target, Vec3 from) {

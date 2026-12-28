@@ -56,11 +56,11 @@ public final class JobChestplates {
 	public static void init() {
 		register("knight", 17, 2, Bonus.add(Attributes.KNOCKBACK_RESISTANCE, 0.2));
 		register("gladiator", 13, 1, Bonus.add(ModAttributes.CRIT_DAMAGE, 0.1));
-		register("assassin", 7, 0, Bonus.add(ModAttributes.DODGE, 0.12));
+		register("assassin", 10, 0, Bonus.add(ModAttributes.DODGE, 0.2));
 		register("blood_knight", 12, 0, Bonus.add(ModAttributes.HEAL_RECEIVED, 0.15));
 		weightless = register("brawler", 9, 0);
 		register("destroyer", 15, 1, new Bonus(Attributes.FALL_DAMAGE_MULTIPLIER, -0.5, Operation.ADD_MULTIPLIED_TOTAL));
-		register("lancer", 13, 1, Bonus.add(ModAttributes.SPEAR_REACH, 0.5));
+		register("lancer", 15, 1, Bonus.add(ModAttributes.SPEAR_REACH, 0.5));
 		register("captain", 11, 0, Bonus.add(ModAttributes.LOYALTY_SPEED, 0.5));
 		register("marksman", 9, 0, Bonus.add(com.mayhem.combat.Archery.DRAW_TIME, -0.1));
 		register("elementalist", 9, 0, Bonus.add(ModAttributes.COOLDOWN_REDUCTION, 0.08));

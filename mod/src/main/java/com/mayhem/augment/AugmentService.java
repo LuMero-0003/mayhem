@@ -1113,7 +1113,7 @@ public final class AugmentService {
 	}
 
 	private static List<Identifier> suiting(MinecraftServer server, RaidJob job, List<Identifier> pool) {
-		return pool.stream().filter(id -> AugmentRegistry.get(server, id).map(job::suits).orElse(false)).toList();
+		return pool.stream().filter(id -> AugmentRegistry.get(server, id).map(def -> job.suits(id, def)).orElse(false)).toList();
 	}
 
 	/** 보스전 직업: 바꿀 카드를 뺀 나머지에 직업 증강이 없으면 바꿔 넣을 것을 직업 증강으로 좁힌다. 남은 직업 증강이 없으면 그대로 */

@@ -12,6 +12,11 @@
       "type": "attribute",
       "attribute": "minecraft:max_health",
       "amount": 4
+    },
+    {
+      "type": "attribute",
+      "attribute": "mayhem:all_resist",
+      "amount": 0.17
     }
   ],
   "kit": [

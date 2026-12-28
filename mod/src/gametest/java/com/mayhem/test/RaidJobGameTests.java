@@ -277,11 +277,11 @@ public class RaidJobGameTests {
 		List<Outfit> outfits = List.of(
 				new Outfit("knight", "juggernaut", 17, 2, Items.IRON_SWORD, Items.SHIELD),
 				new Outfit("gladiator", "warlord", 13, 1, Items.IRON_SWORD, Items.SHIELD),
-				new Outfit("assassin", "dual_blades", 7, 0, item("iron_dagger"), item("iron_dagger")),
+				new Outfit("assassin", "dual_blades", 10, 0, item("iron_dagger"), item("iron_dagger")),
 				new Outfit("blood_knight", "blood_pact", 12, 0, Items.IRON_SWORD, air),
 				new Outfit("brawler", "hundred_fists", 9, 0, Items.GOLDEN_APPLE, air),
 				new Outfit("destroyer", "earthquake", 15, 1, Items.IRON_AXE, Items.SHIELD),
-				new Outfit("lancer", "knight_lance", 13, 1, Items.DIAMOND_SPEAR, air),
+				new Outfit("lancer", "knight_lance", 15, 1, Items.DIAMOND_SPEAR, air),
 				new Outfit("captain", "poseidon", 11, 0, Items.TRIDENT, air),
 				new Outfit("marksman", "elf_bow", 9, 0, item("elf_bow"), air),
 				new Outfit("elementalist", "meteor", 9, 0, item("elemental_staff"), Items.SHIELD),
@@ -326,6 +326,37 @@ public class RaidJobGameTests {
 
 	private static Item item(String name) {
 		return net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(Mayhem.id(name));
+	}
+
+	/** 기사: 직업 효과가 보스의 공격을 약 1.2배 더 버티게 한다 */
+	@GameTest
+	public void knightLastsAFifthLonger(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 1);
+		ServerPlayer boss = players.getFirst();
+		ServerPlayer hunter = players.get(1);
+		RaidGameTests.vulnerable(hunter);
+		boss.getAttribute(com.mayhem.augment.ModAttributes.CRIT_CHANCE).setBaseValue(0);
+		RaidTestAccess.take(hunter, Mayhem.id("knight"));
+		var resist = hunter.getAttribute(com.mayhem.augment.ModAttributes.ALL_RESIST);
+		check(helper, Math.abs(resist.getValue() - 0.17) < 1.0E-6, "resist " + resist.getValue());
+		double with = taken(boss, hunter);
+		resist.removeModifiers();
+		double ratio = taken(boss, hunter) / with;
+		check(helper, ratio > 1.17 && ratio < 1.25, "lasts " + ratio + " times as long");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 파성거인의 공격 피해(9·13·16)를 한 번씩 맞았을 때 잃는 체력 */
+	private static float taken(ServerPlayer boss, ServerPlayer hunter) {
+		float lost = 0;
+		for (int amount : new int[] {9, 13, 16}) {
+			hunter.setHealth(hunter.getMaxHealth());
+			hunter.damageCooldownTime = 0;
+			hunter.hurtServer(hunter.level(), boss.damageSources().playerAttack(boss), amount);
+			lost += hunter.getMaxHealth() - hunter.getHealth();
+		}
+		return lost;
 	}
 
 	/** 고유 흉갑은 벗을 수 없고 죽어도 입은 채이며, 판이 끝나면 사라진다 */
@@ -449,10 +480,10 @@ public class RaidJobGameTests {
 		List<ServerPlayer> players = jobRaid(helper, 2);
 		ServerPlayer assassin = players.get(1);
 		RaidTestAccess.take(assassin, Mayhem.id("assassin"));
-		for (String name : List.of("iron_skin", "elf_bow", "trident_master", "mace_mastery")) {
+		for (String name : List.of("iron_skin", "elf_bow", "trident_master", "mace_mastery", "serrated_arrow")) {
 			check(helper, AugmentRegistry.get(server, Mayhem.id(name)).isPresent() && AugmentService.clashing(assassin, Mayhem.id(name)), name + " clashes");
 		}
-		for (String name : List.of("serrated_arrow", "excalibur", "acrobat", "battle_standard", "aid_shield")) {
+		for (String name : List.of("excalibur", "acrobat", "battle_standard", "aid_shield")) {
 			check(helper, AugmentRegistry.get(server, Mayhem.id(name)).isPresent() && !AugmentService.clashing(assassin, Mayhem.id(name)), name + " is fine");
 		}
 		AugmentService.giveAugment(assassin, Mayhem.id("iron_skin"), 1);
@@ -496,7 +527,7 @@ public class RaidJobGameTests {
 
 	private static long suits(net.minecraft.server.MinecraftServer server, com.mayhem.raid.RaidJob job, ServerPlayer hunter) {
 		return AugmentService.data(hunter).offer().orElseThrow().slots().stream()
-				.filter(slot -> job.suits(AugmentRegistry.get(server, slot.augment()).orElseThrow())).count();
+				.filter(slot -> job.suits(slot.augment(), AugmentRegistry.get(server, slot.augment()).orElseThrow())).count();
 	}
 
 	/** 선장은 항해사 3단계가 켜져도 삼지창을 또 받지 않는다 */

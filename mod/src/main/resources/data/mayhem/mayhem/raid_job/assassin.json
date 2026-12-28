@@ -5,7 +5,7 @@
   ],
   "avoid": {
     "tags": ["guardian", "crusher", "archer", "fighter", "spearman"],
-    "augments": ["mayhem:poseidon", "mayhem:trident_master"]
+    "augments": ["mayhem:poseidon", "mayhem:trident_master", "mayhem:serrated_arrow"]
   },
   "augment": "mayhem:dual_blades",
   "effects": [
@@ -24,6 +24,14 @@
       "attribute": "minecraft:movement_speed",
       "amount": 0.05,
       "operation": "add_multiplied_total"
+    },
+    {
+      "type": "scaled_attribute",
+      "attribute": "minecraft:attack_damage",
+      "amount": 2,
+      "source": "always",
+      "held": "#mayhem:daggers",
+      "operation": "add_value"
     }
   ],
   "kit": [

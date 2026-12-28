@@ -266,7 +266,11 @@ public final class DamageCredit {
 				key = "mayhem:water_prison";
 			} else {
 				Entity direct = source.getDirectEntity();
-				if (direct == attacker) {
+				if (com.mayhem.engineer.Engineer.mineBlast(source)) {
+					// 폭발의 직접 원인이 설치자라 손에 든 아이템으로 적히던 것
+					category = Source.AUGMENT;
+					key = AugmentDamage.of(com.mayhem.augment.ModAttributes.LANDMINE_RECIPE);
+				} else if (direct == attacker) {
 					category = Source.WEAPON;
 					key = itemKey(attacker.getMainHandItem());
 				} else if (direct instanceof net.minecraft.world.entity.projectile.Projectile projectile) {

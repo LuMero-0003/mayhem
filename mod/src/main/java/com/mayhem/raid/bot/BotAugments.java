@@ -107,7 +107,7 @@ final class BotAugments {
 		RaidJob job = RaidJobs.of(player).orElse(null);
 		double score = 1;
 		if (job != null) {
-			score += job.suits(def) ? 3 : 0;
+			score += job.suits(id, def) ? 3 : 0;
 			score -= job.clashes(id, def) ? 4 : 0;
 		}
 		if (def.effects().stream().anyMatch(e -> e instanceof AttributeEffect own && own.attribute().is(ModAttributes.PRIMITIVE)) && BotItems.needsMetal(player)) {

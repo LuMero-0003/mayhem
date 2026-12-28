@@ -201,13 +201,13 @@ public class RaidSupportGameTests {
 		done(helper);
 	}
 
-	/** 포탑 화살: 주인이 방금 때렸어도 들어가고, 보스전에서는 1.5배. 쿨다운 45초 */
+	/** 포탑 화살: 주인이 방금 때렸어도 들어가고, 피해는 야생과 같다. 쿨다운 60초 */
 	@GameTest
 	public void turretIsNotBlockedByItsOwner(GameTestHelper helper) {
 		List<ServerPlayer> players = pair(helper, 5, "portable_turret");
 		ServerPlayer boss = plainBoss(helper, players);
 		ServerPlayer owner = players.get(1);
-		near(helper, com.mayhem.engineer.Turret.arrowDamage(owner), 4.5, "arrow damage");
+		near(helper, com.mayhem.engineer.Turret.arrowDamage(owner), 3, "arrow damage");
 		check(helper, dealt(boss, owner) == 10, "first hit");
 		boss.setHealth(3000);
 		var arrow = new net.minecraft.world.entity.projectile.arrow.Arrow(boss.level(), 0, 0, 0, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ARROW), null);
@@ -216,7 +216,7 @@ public class RaidSupportGameTests {
 		boss.hurtServer(boss.level(), boss.damageSources().arrow(arrow, owner), 5);
 		check(helper, boss.getHealth() < 3000, "the arrow counts too");
 		use(helper, owner);
-		near(helper, SkillService.view(owner).slots().getFirst().cooldown(), 900, "cooldown");
+		near(helper, SkillService.view(owner).slots().getFirst().cooldown(), 1200, "cooldown");
 		done(helper);
 	}
 
@@ -534,6 +534,26 @@ public class RaidSupportGameTests {
 		step(level, pos, boss);
 		check(helper, BossGuard.stunned(boss), "again after 15 seconds");
 		level.setBlockAndUpdate(pos.below(), Blocks.AIR.defaultBlockState());
+		done(helper);
+	}
+
+	/** 지뢰: 보스전이라고 더 아프지 않고, 피해 로그에는 손에 든 아이템이 아니라 지뢰로 남는다 */
+	@GameTest
+	public void landmineIsLoggedAsALandmine(GameTestHelper helper) {
+		List<ServerPlayer> players = pair(helper, 5, "landmine");
+		ServerPlayer boss = plainBoss(helper, players);
+		ServerPlayer owner = players.get(1);
+		owner.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COOKED_BEEF));
+		String[] logged = new String[1];
+		com.mayhem.combat.DamageCredit.CREDITED.register(credit -> {
+			if (credit.attacker() == owner) {
+				logged[0] = com.mayhem.game.GameResults.logKey(credit);
+			}
+		});
+		Engineer.detonate(boss.level(), boss.blockPosition(), owner.getUUID());
+		float lost = 3100F - boss.getHealth();
+		check(helper, lost > 20 && lost <= 43, "one mine took " + lost);
+		check(helper, "a|mayhem:landmine".equals(logged[0]), "logged as " + logged[0]);
 		done(helper);
 	}
 

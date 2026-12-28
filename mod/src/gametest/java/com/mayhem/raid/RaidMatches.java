@@ -24,6 +24,9 @@ final class RaidMatches {
 		private double taken;
 		private double support;
 		private int deaths;
+		/** 무엇으로 피해를 줬는지 */
+		private final Map<String, Double> dealt = new TreeMap<>();
+		private final Map<String, Integer> hits = new TreeMap<>();
 	}
 
 	private final Map<String, Job> jobs = new TreeMap<>();
@@ -41,7 +44,10 @@ final class RaidMatches {
 	/** 이번 판에 죽은 원인 */
 	private final java.util.List<String> fell = new java.util.ArrayList<>();
 
+	private final RaidBossRecord boss = new RaidBossRecord();
+
 	void listen() {
+		boss.listen();
 		ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
 			if (entity instanceof ServerPlayer player && fighting(player)) {
 				DamageCredit.Credit credit = DamageCredit.describe(player, source);
@@ -51,6 +57,11 @@ final class RaidMatches {
 			}
 		});
 		DamageCredit.CREDITED.register(credit -> {
+			MinecraftServer server = credit.attacker().level().getServer();
+			if (fighting(credit.attacker()) && RaidTeams.isBoss(server, credit.target().getUUID())) {
+				RaidState.get(server).job(credit.attacker().getUUID()).ifPresent(job -> jobs.computeIfAbsent(job.getPath(), name -> new Job())
+						.hits.merge(GameResults.logKey(credit), 1, Integer::sum));
+			}
 			if (credit.target() instanceof ServerPlayer player && fighting(player) && credit.attacker() != player) {
 				hurts.merge(GameResults.logKey(credit), (double) credit.amount(), Double::sum);
 			}
@@ -86,6 +97,7 @@ final class RaidMatches {
 			job.damage += own.damageDealt();
 			job.taken += own.damageTaken();
 			job.support += own.support();
+			own.dealtLog().forEach((what, amount) -> job.dealt.merge(what, (double) amount, Double::sum));
 			job.deaths += own.deaths();
 			// 한 판씩: 1대1로 직업을 견줄 때 본다
 			say("round %d | %s | %s | %s | boss left %.1f%% phase %d | %d:%02d | damage %.0f taken %.0f support %.0f deaths %d %s | reach %.0f%% dodge %.0f%% down %d", rounds,
@@ -93,6 +105,7 @@ final class RaidMatches {
 					100 * share, stage + 1, ticks / 1200, ticks / 20 % 60, own.damageDealt(), own.damageTaken(), own.support(), own.deaths(), fell,
 					100.0 * near / Math.max(1, near + away), 100 * now.getOrDefault("~dodge", 0) / moving, now.getOrDefault("brought down", 0));
 		}
+		say("boss %d | %s", rounds, boss.take());
 		fell.clear();
 	}
 
@@ -108,6 +121,12 @@ final class RaidMatches {
 			Job job = e.getValue();
 			say("%-15s %6d %4.0f%% %7.0f %7.0f %7.0f %7.1f", e.getKey(), job.rounds, 100.0 * job.wins / job.rounds, job.damage / job.rounds, job.taken / job.rounds,
 					job.support / job.rounds, (double) job.deaths / job.rounds);
+		});
+		jobs.forEach((name, job) -> {
+			StringBuilder line = new StringBuilder("dealt by ").append(name).append(':');
+			job.dealt.entrySet().stream().sorted(Map.Entry.<String, Double>comparingByValue().reversed()).limit(8)
+					.forEach(e -> line.append(String.format(Locale.ROOT, " %s %.0f%% (%dx)", e.getKey(), 100 * e.getValue() / Math.max(1, job.damage), job.hits.getOrDefault(e.getKey(), 0))));
+			say("%s", line);
 		});
 		double ticks = Math.max(1, notes.entrySet().stream().filter(e -> e.getKey().startsWith("~")).mapToInt(Map.Entry::getValue).sum());
 		StringBuilder time = new StringBuilder("time:");

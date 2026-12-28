@@ -1,10 +1,14 @@
 package com.mayhem.combat;
 
 import com.mayhem.Mayhem;
+import com.mayhem.augment.ModAttributes;
 import com.mayhem.fx.SkillFx;
 import com.mayhem.item.ModItems;
 import com.mayhem.item.StaffItem;
+import com.mayhem.ServerMemory;
 import com.mayhem.skill.ModSounds;
+import java.util.List;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.Registry;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
@@ -50,6 +54,14 @@ public class MagicMissile extends Projectile {
 	private static final EntityDataAccessor<Boolean> CHRONO = SynchedEntityData.defineId(MagicMissile.class, EntityDataSerializers.BOOLEAN);
 	private static final EntityDataAccessor<Float> POWER = SynchedEntityData.defineId(MagicMissile.class, EntityDataSerializers.FLOAT);
 
+	/** 시간의 메아리: 적중한 뒤 되풀이될 때까지 */
+	public static final int ECHO_DELAY = 20;
+
+	private record Echo(MagicMissile missile, ServerPlayer owner, LivingEntity target, Vec3 offset, float amount, int at) {
+	}
+
+	private static final List<Echo> ECHOES = ServerMemory.list();
+
 	private ItemStack staff = ItemStack.EMPTY;
 	private double travelled;
 
@@ -58,6 +70,7 @@ public class MagicMissile extends Projectile {
 	}
 
 	public static void register() {
+		ServerTickEvents.END_SERVER_TICK.register(server -> echo(server.getTickCount()));
 	}
 
 	/** @param power 모은 정도 0~1 */
@@ -140,7 +153,30 @@ public class MagicMissile extends Projectile {
 	protected void onHitEntity(EntityHitResult hit) {
 		super.onHitEntity(hit);
 		if (getOwner() instanceof ServerPlayer owner && hit.getEntity() instanceof LivingEntity target) {
-			AugmentDamage.dealAs("magic_missile", owner, target, damageSources().thrown(this, owner), DAMAGE * power(), true);
+			boolean hurt = AugmentDamage.dealAs("magic_missile", owner, target, damageSources().thrown(this, owner), DAMAGE * power(), true);
+			float echo = (float) ModAttributes.value(owner, ModAttributes.TIME_ECHO);
+			if (hurt && echo > 0) {
+				ECHOES.add(new Echo(this, owner, target, position().subtract(target.position()), DAMAGE * power() * echo,
+						owner.level().getServer().getTickCount() + ECHO_DELAY));
+			}
+		}
+	}
+
+	/** 때가 된 메아리를 같은 자리에 되풀이한다. 메아리는 다시 메아리치지 않는다 */
+	static void echo(int now) {
+		List<Echo> due = ECHOES.stream().filter(echo -> echo.at() <= now).toList();
+		ECHOES.removeAll(due);
+		for (Echo echo : due) {
+			LivingEntity target = echo.target();
+			ServerPlayer owner = echo.owner();
+			if (owner.isRemoved() || !target.isAlive() || target.isRemoved() || target.level() != owner.level()) {
+				continue;
+			}
+			Vec3 at = target.position().add(echo.offset());
+			echo.missile().setPos(at);
+			AugmentDamage.dealAs("magic_missile", owner, target, target.damageSources().thrown(echo.missile(), owner), echo.amount(), true);
+			SkillFx.spawn(owner.level(), at, BURST + 1, 0.8F, 9, null);
+			owner.level().playSound(null, at.x, at.y, at.z, ModSounds.SKILL_STAFF_HIT, SoundSource.PLAYERS, 0.6F, 1.4F);
 		}
 	}
 

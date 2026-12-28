@@ -220,6 +220,8 @@ public final class ModAttributes {
 	public static final Holder<Attribute> COOLDOWN_REDUCTION = server("cooldown_reduction", 0.9);
 	public static final Holder<Attribute> COOLDOWN_RESET_CHANCE = server("cooldown_reset_chance", 1);
 	public static final Holder<Attribute> TIME_DURATION = server("time_duration", 5);
+	/** 시간의 메아리(보스전 시공술사): 지팡이 적중이 1초 뒤 이 비율로 되풀이된다(combat/MagicMissile) */
+	public static final Holder<Attribute> TIME_ECHO = server("time_echo", 2);
 	public static final Holder<Attribute> TIME_THIEF = server("time_thief", 60);
 	public static final Holder<Attribute> EXTRA_ACTIVE_SLOT = server("extra_active_slot", 1);
 	// 공허술사(skill/Voidwalker)
