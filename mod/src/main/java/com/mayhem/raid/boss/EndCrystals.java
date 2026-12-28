@@ -42,8 +42,8 @@ public final class EndCrystals {
 	private static final double AROUND = 6;
 	private static final int MAX = 6;
 	/** 수정 하나당 초당 회복(최대 체력 대비)과 몇 개가 있어도 넘지 않는 한도 */
-	private static final float HEAL = 0.0005F;
-	private static final float HEAL_CAP = 0.0015F;
+	private static final float HEAL = 0.0002F;
+	private static final float HEAL_CAP = 0.0006F;
 	/** 한도까지 회복시키는 개수: 가까운 것부터 이만큼이 회복 광선을 쏜다 */
 	private static final int HEALERS = Math.round(HEAL_CAP / HEAL);
 	/** 한 사람이 다시 한 대로 세기까지 */

@@ -339,6 +339,9 @@ final class BotItems {
 		if (stack.has(DataComponents.POTION_CONTENTS)) {
 			return Math.max(0, Math.min((stack.getCount() + share - 1) / share, 6 - have));
 		}
+		if (BotClimb.block(stack)) {
+			return style.ranged ? 0 : Math.max(0, Math.min((stack.getCount() + share - 1) / share, 64 - have));
+		}
 		if (stack.is(ItemTags.ARROWS)) {
 			return style == Style.BOW ? Math.max(0, 128 - have) : 0;
 		}

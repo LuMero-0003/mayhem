@@ -23,7 +23,7 @@ final class BotDodge {
 	/** 가장자리에서 이만큼 안쪽까지만 */
 	private static final double RIM = 2.5;
 	/** 달리며 뛰어서 한 tick에 가는 거리와 출발에 걸리는 시간 */
-	private static final double PACE = 0.31;
+	private static final double PACE = 0.32;
 	private static final double START = 2;
 
 	private record Seen(int at, boolean missed) {

@@ -50,7 +50,7 @@ public final class HunterView {
 	private static final double START = 12;
 	/** 보스 탑뷰보다 비스듬하게: 바로 위에서 보면 캐릭터와 보스가 정수리만 보인다 */
 	public static final float PITCH = 42;
-	/** 드래곤의 기둥(높이 14) 꼭대기에 있는 수정까지 보이는 거리 */
+	/** 드래곤의 기둥(높이 10) 꼭대기에 있는 수정까지 보이는 거리 */
 	private static final double START_CRYSTALS = 28;
 	/** 그 거리에서 카메라를 북쪽과 위로 옮기는 칸 수: 높은 것은 화면 위로 밀려나므로 남북의 수정이 고르게 보이게 */
 	private static final double NORTH = 4;

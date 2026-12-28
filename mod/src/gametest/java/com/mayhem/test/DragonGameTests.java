@@ -725,7 +725,7 @@ public class DragonGameTests {
 		tickRaid(helper, 1);
 		check(helper, early.getDeltaMovement().z < 0, "not while the warning fills");
 		early.discard();
-		tickRaid(helper, 16);
+		tickRaid(helper, 24);
 		Arrow turned = arrowAt(boss, hunter);
 		tickRaid(helper, 1);
 		check(helper, turned.getDeltaMovement().z > 0 && turned.getOwner() == boss && turned.entityTags().contains(EnderDragon.REFLECTED), "sent back");
@@ -766,12 +766,15 @@ public class DragonGameTests {
 		float[] lost = lost(helper, 2, near, far);
 		check(helper, lost[0] == 10 && lost[1] == 0, "12 blocks, " + lost[0] + " and " + lost[1]);
 		near.discard();
+		far.discard();
 		secondPhase(helper, boss);
-		LivingEntity wind = target(boss, 0, 20);
+		LivingEntity inner = target(boss, 0, 12);
+		LivingEntity wind = target(boss, 0, 15);
 		LivingEntity outside = target(boss, 0, 23);
 		press(boss, 0, 0, 5);
-		lost = lost(helper, 27, far, wind, outside);
-		check(helper, lost[0] == 10 && lost[1] == 5 && lost[2] == 0, "17 and 22 blocks, " + lost[0] + ", " + lost[1] + ", " + lost[2]);
+		check(helper, lost(helper, 33, inner)[0] == 0, "longer to get away from the wider one");
+		lost = lost(helper, 2, inner, wind, outside);
+		check(helper, lost[0] == 10 && lost[1] == 5 && lost[2] == 0, "13 and 22 blocks, " + lost[0] + ", " + lost[1] + ", " + lost[2]);
 		endRaid(helper);
 		helper.succeed();
 	}
@@ -970,8 +973,8 @@ public class DragonGameTests {
 		float health = boss.getHealth();
 		tickRaid(helper, 400);
 		check(helper, EndCrystals.alive().size() == 2, "still there after 20 seconds");
-		// 2700 x 0.05% x 2개 x 20초
-		check(helper, Math.abs(boss.getHealth() - health - 54) < 4, "healed " + (boss.getHealth() - health));
+		// 2700 x 0.02% x 2개 x 20초
+		check(helper, Math.abs(boss.getHealth() - health - 21.6) < 2, "healed " + (boss.getHealth() - health));
 		health = boss.getHealth();
 		breakCrystals(helper, hunter, crystals.get(0));
 		check(helper, !BossGuard.stunned(boss) && health - boss.getHealth() > 20, "1% each, less what they heal meanwhile, no fall yet, " + (health - boss.getHealth()));
@@ -1018,8 +1021,8 @@ public class DragonGameTests {
 		check(helper, drop(helper, boss, 0, -14).size() == 6, "six crystals");
 		boss.setHealth(2000);
 		tickRaid(helper, 100);
-		// 여섯이어도 셋의 몫: 2700 x 0.15% x 5초
-		check(helper, Math.abs(boss.getHealth() - 2020.25) < 0.1, "0.15% a second, " + boss.getHealth());
+		// 여섯이어도 셋의 몫: 2700 x 0.06% x 5초
+		check(helper, Math.abs(boss.getHealth() - 2008.1) < 0.1, "0.06% a second, " + boss.getHealth());
 		secondPhase(helper, boss);
 		boss.setHealth(boss.getMaxHealth() * 0.4995F);
 		tickRaid(helper, 60);
@@ -1179,7 +1182,7 @@ public class DragonGameTests {
 		Vec3 out = centre.add(45, -0.5, 52);
 		check(helper, blocks(hunter, edge) && blocks(boss, edge), "closed while preparing");
 		var pillar = EndCrystals.pillars();
-		check(helper, pillar.size() == 12 && pillar.stream().allMatch(c -> c.getY() == centre.y + 15), "one crystal on every pillar, " + pillar.size());
+		check(helper, pillar.size() == 12 && pillar.stream().allMatch(c -> c.getY() == centre.y + 11), "one crystal on every pillar, " + pillar.size());
 		check(helper, !hit(pillar.getFirst(), hunter), "not to be broken yet");
 		tickRaid(helper, 1);
 		check(helper, !hunter.hasEffect(MobEffects.LEVITATION), "no floating yet");
@@ -1447,10 +1450,10 @@ public class DragonGameTests {
 		LivingEntity near = target(boss, 0, -7);
 		LivingEntity far = target(boss, 0, -9);
 		fly(boss, 0, 0, 10);
-		float[] lost = lost(helper, 62, middle, left, right, outside, near, far);
+		float[] lost = lost(helper, 70, middle, left, right, outside, near, far);
 		check(helper, lost[0] == 12 && lost[1] == 12 && lost[2] == 12 && lost[3] == 0, "once each, the middle too, " + java.util.Arrays.toString(lost));
 		check(helper, lost[4] == 0 && lost[5] == 0, "nowhere else");
-		lost = lost(helper, 228, near, far);
+		lost = lost(helper, 252, near, far);
 		com.mayhem.raid.boss.FlightTestAccess.heading(null);
 		check(helper, lost[0] == 0 && lost[1] == 0 && BossFlight.flying(boss), "time to leave before the dive, " + lost[0] + " and " + lost[1]);
 		check(helper, BreathPatches.count() == 8, "two patches a pass, four passes, " + BreathPatches.count());
@@ -1472,7 +1475,7 @@ public class DragonGameTests {
 		tickRaid(helper, FIRST_LANE);
 		boss.setPos(centre);
 		var wall = planks(boss, -2, 2, 0, 1, 9, 11);
-		tickRaid(helper, 271);
+		tickRaid(helper, 303);
 		double off = boss.position().distanceTo(centre.add(0, 0, 10));
 		check(helper, !BossFlight.flying(boss) && off > 2 && off < 6, "beside the blocks, " + off);
 		standsFree(helper, boss, centre.y);
@@ -1480,7 +1483,7 @@ public class DragonGameTests {
 		boss.setPos(centre);
 		tickRaid(helper, BossInput.cooldown(3));
 		press(boss, 3, 11, 11);
-		tickRaid(helper, 292);
+		tickRaid(helper, 324);
 		off = boss.position().distanceTo(centre.add(11, 0, 11));
 		check(helper, !BossFlight.flying(boss) && off > 3 && off < 7, "beside the pillar, " + off);
 		standsFree(helper, boss, centre.y);
@@ -1872,7 +1875,7 @@ public class DragonGameTests {
 		fly(boss, 0, 0, 0);
 		tickRaid(helper, 2);
 		check(helper, shown(boss, DragonFx.STORM).size() == 1, "storm");
-		tickRaid(helper, FIRST_LANE + 26);
+		tickRaid(helper, FIRST_LANE + 34);
 		check(helper, shown(boss, DragonFx.LANE).size() == 2, "a stream for each lane " + shown(boss, DragonFx.LANE));
 		com.mayhem.raid.boss.FlightTestAccess.heading(null);
 		endRaid(helper);

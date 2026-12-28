@@ -33,9 +33,10 @@ final class FlightOfTheEnd {
 	private static final int RISE = 10;
 	/** 지나가는 횟수(페이즈마다) */
 	private static final int[] PASSES = {3, 4};
-	private static final int WARN = 26;
+	/** 예고(페이즈마다): 2페이즈는 두 줄이라 벗어날 거리가 6칸이다 */
+	private static final int[] WARN = {26, 34};
 	private static final int SWEEP = 16;
-	private static final int PASS = WARN + SWEEP + 8;
+	private static final int REST = 8;
 	private static final int LAND = 10;
 	/** 급강하의 예고: 가운데에서도 달려서 벗어날 시간. 내려오는 소리와 자세는 마지막 SWOOP 동안 */
 	private static final int DIVE = 70;
@@ -63,6 +64,9 @@ final class FlightOfTheEnd {
 	private final Vec3 focus;
 	private final Vec3 from;
 	private final double stormReach;
+	private final int warn;
+	/** 한 번 지나가는 데 걸리는 시간 */
+	private final int pass;
 	private final Set<UUID> chosen = new HashSet<>();
 	private final Set<LivingEntity> caught = new HashSet<>();
 	private final Set<LivingEntity> hit = new HashSet<>();
@@ -74,6 +78,8 @@ final class FlightOfTheEnd {
 	private FlightOfTheEnd(ServerPlayer boss, int stage, Vec3 focus) {
 		this.boss = boss;
 		this.stage = stage;
+		this.warn = WARN[stage];
+		this.pass = warn + SWEEP + REST;
 		this.focus = focus;
 		this.from = boss.position();
 		this.stormReach = Math.hypot(from.x - focus.x, from.z - focus.z) + BossRaid.edge(boss.level().getServer()) + 4;
@@ -123,11 +129,11 @@ final class FlightOfTheEnd {
 			return false;
 		}
 		int flown = t - TAKEOFF;
-		if (flown < PASSES[stage] * PASS) {
-			pass(flown % PASS);
+		if (flown < PASSES[stage] * pass) {
+			pass(flown % pass);
 			return false;
 		}
-		int descent = flown - PASSES[stage] * PASS;
+		int descent = flown - PASSES[stage] * pass;
 		int length = stage == 0 ? LAND : DIVE;
 		if (descent == 0) {
 			to = ground(boss, aim(), focus);
@@ -188,9 +194,9 @@ final class FlightOfTheEnd {
 	private void pass(int p) {
 		if (p == 0) {
 			aimLanes();
-		} else if (p >= WARN && p < WARN + SWEEP) {
-			sweep(p - WARN);
-		} else if (p == WARN + SWEEP) {
+		} else if (p >= warn && p < warn + SWEEP) {
+			sweep(p - warn);
+		} else if (p == warn + SWEEP) {
 			lanes.forEach(lane -> BreathPatches.hold(boss, lane));
 			hide();
 		}
@@ -214,10 +220,10 @@ final class FlightOfTheEnd {
 		double along = off.dot(forward);
 		double half = Math.sqrt(Math.max(1, edge * edge - off.lengthSqr() + along * along));
 		middle = new Vec3(victim.x, focus.y, victim.z).add(forward.scale(-along - half));
-		BossBody.act(boss, DragonRig.FLY, PASS);
+		BossBody.act(boss, DragonRig.FLY, pass);
 		lanes = new ArrayList<>();
 		for (double side : LANES[stage]) {
-			Telegraph lane = new Telegraph(Telegraph.Shape.LINE, middle.add(aside.scale(side)), yaw, (float) (half * 2), WIDTH[stage], WARN,
+			Telegraph lane = new Telegraph(Telegraph.Shape.LINE, middle.add(aside.scale(side)), yaw, (float) (half * 2), WIDTH[stage], warn,
 					Telegraph.Kind.DAMAGE);
 			lanes.add(lane);
 			Telegraphs.release(boss, lane, caught::addAll);

@@ -51,7 +51,7 @@ final class HunterBrain {
 	private static final int REST = 240;
 	private static final int FIGHT_ON = 500;
 	/** 보스에게 맞으면 이만큼 날아간다: 그 끝이 공허면 서지 않는다 */
-	private static final double THROWN = 15;
+	private static final double THROWN = 10;
 	private static final double[] ANGLES = {180, 150, -150, 120, -120, 90, -90, 60, -60, 30, -30, 0};
 
 	private final BotBody bot;
@@ -59,6 +59,7 @@ final class HunterBrain {
 	private final RandomSource random = RandomSource.create();
 	private final BotDodge dodge = new BotDodge();
 	private final BotPath path = new BotPath();
+	private final BotClimb climb = new BotClimb();
 	private final List<Float> health = new ArrayList<>();
 	private Hold hold = Hold.NOTHING;
 	private BotItems.Style style = BotItems.Style.MELEE;
@@ -177,6 +178,12 @@ final class HunterBrain {
 			circling = -circling;
 		}
 		LivingEntity crystal = crystal(player, boss);
+		DragonCrystal tower = !style.ranged && crystal instanceof DragonCrystal c && EndCrystals.pillars().contains(c) ? c : null;
+		if (tower == null) {
+			climb.stop();
+		} else {
+			climb.aim(tower);
+		}
 		Vec3 desired = desired(player, boss, crystal, now);
 		BotDodge.Escape escape = dodge.escape(player, desired, now);
 		boolean free = !DefenseSkills.locked(player);
@@ -215,6 +222,9 @@ final class HunterBrain {
 			}
 		}
 		if (!free) {
+			return;
+		}
+		if (tower != null && escape == null && hold == Hold.NOTHING && climb.rise(bot, tower, now)) {
 			return;
 		}
 		if (now >= nextThought && hold != Hold.CONSUME && hold != Hold.BLOCK) {
@@ -371,7 +381,7 @@ final class HunterBrain {
 			return;
 		}
 		// 섬 밖으로는 걸어 나가지 않는다
-		if (!player.onGround() || BotPath.footing(player.level(), player.position().add(way.normalize().scale(1.3)), 6)) {
+		if (!player.onGround() || BotPath.footing(player.level(), player.position().add(way.normalize().scale(1.3)), 12)) {
 			bot.walk(way, run);
 		}
 	}
@@ -395,6 +405,10 @@ final class HunterBrain {
 		spotAt = now;
 		if (boss == null && crystal == null) {
 			return spot = inside(player, feet);
+		}
+		if (!style.ranged && crystal instanceof DragonCrystal c && EndCrystals.pillars().contains(c)) {
+			BlockPos foot = BotClimb.foot(player, c);
+			return spot = foot == null ? inside(player, near(player, crystal)) : Vec3.atBottomCenterOf(foot);
 		}
 		if (crystal != null) {
 			return spot = style.ranged ? view(player, crystal) : inside(player, near(player, crystal));
@@ -553,16 +567,20 @@ final class HunterBrain {
 
 	// ---- 공격 ----
 
-	/** 먼저 깰 엔드 수정: 떨어뜨린 것은 모두가, 손이 닿지 않는 기둥 위의 것은 쏘는 사람이. 추락해 있는 동안은 보스를 친다 */
+	/** 먼저 깰 엔드 수정: 떨어뜨린 것은 모두가, 기둥 위의 것은 쏘는 사람과 블록을 쌓아 오를 수 있는 사람이. 추락해 있는 동안은 보스를 친다 */
 	@Nullable LivingEntity crystal(ServerPlayer player, @Nullable ServerPlayer boss) {
 		if (boss != null && BossGuard.stunned(boss)) {
 			return null;
 		}
 		// 서툰 봇은 눈앞의 것만 본다
 		double reach = level == BotLevel.ROOKIE ? 22 : 120;
-		Stream<DragonCrystal> all = style.ranged ? Stream.concat(EndCrystals.alive().stream(), EndCrystals.pillars().stream()) : EndCrystals.alive().stream();
+		boolean climbs = !style.ranged && level != BotLevel.ROOKIE && climb.ready(player, bot.age());
+		if (climbs && climb.target() != null) {
+			return climb.target();
+		}
+		Stream<DragonCrystal> all = style.ranged || climbs ? Stream.concat(EndCrystals.alive().stream(), EndCrystals.pillars().stream()) : EndCrystals.alive().stream();
 		return all.filter(c -> c.isAlive() && c.level() == player.level() && c.distanceTo(player) < reach)
-				.min(Comparator.comparingDouble(c -> c.distanceTo(player) - (c.healing() ? 10 : 0) - (DragonCrystal.MAX_HITS - c.hits()) * 6)).orElse(null);
+				.min(Comparator.comparingDouble(c -> c.distanceTo(player) - (c.healing() ? 10 : 0) + (climbs && EndCrystals.pillars().contains(c) ? BotClimb.EFFORT : 0) - (DragonCrystal.MAX_HITS - c.hits()) * 6)).orElse(null);
 	}
 
 	/** 용이 날개로 투사체를 튕겨 내는 동안인지 */

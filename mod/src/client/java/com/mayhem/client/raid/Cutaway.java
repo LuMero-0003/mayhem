@@ -145,7 +145,8 @@ public final class Cutaway {
 
 	/** 그 덩어리가 걸친 청크 조각을 다시 그리게 한다. 이웃 블록의 가려진 면도 새로 나와야 하므로 한 칸 넓게 */
 	private static void dirty(Part part) {
-		if (level != null) {
+		// 월드를 나간 뒤에는 다시 그릴 화면이 없다(부르면 게임이 멈춘다)
+		if (level != null && net.minecraft.client.Minecraft.getInstance().level == level) {
 			level.setSectionRangeDirty(section(part.low.getX() - 1), section(part.low.getY() - 1), section(part.low.getZ() - 1),
 					section(part.high.getX() + 1), section(part.high.getY() + 1), section(part.high.getZ() + 1));
 		}

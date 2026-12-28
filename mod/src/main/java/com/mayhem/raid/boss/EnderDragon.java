@@ -119,8 +119,9 @@ public final class EnderDragon {
 	private static final int LANDING_REACH = 16;
 
 	/** 날갯짓: 안쪽 반경(페이즈마다)과 2페이즈의 바깥 바람 */
-	private static final int WINGBEAT_TICKS = 26;
-	private static final float[] WINGBEAT_RADIUS = {12, 17};
+	/** 2페이즈는 더 넓어 달려서 벗어날 시간을 더 준다 */
+	private static final int[] WINGBEAT_TICKS = {26, 34};
+	private static final float[] WINGBEAT_RADIUS = {12, 13};
 	private static final float WINGBEAT_DAMAGE = 10;
 	private static final double[] WINGBEAT_PUSH = {1.4, 1.6};
 	private static final double[] WINGBEAT_LIFT = {0.7, 0.8};
@@ -416,9 +417,9 @@ public final class EnderDragon {
 	private static boolean wingbeat(ServerPlayer boss, Vec3 aim, int stage) {
 		Vec3 at = boss.position();
 		float radius = WINGBEAT_RADIUS[stage];
-		BossBody.act(boss, WINGBEAT, WINGBEAT_TICKS);
+		BossBody.act(boss, WINGBEAT, WINGBEAT_TICKS[stage]);
 		sound(boss, "wingbeat_ready");
-		Telegraphs.cast(boss, new Telegraph(Telegraph.Shape.CIRCLE, at, 0, radius, 0, WINGBEAT_TICKS, Telegraph.Kind.DAMAGE), targets -> {
+		Telegraphs.cast(boss, new Telegraph(Telegraph.Shape.CIRCLE, at, 0, radius, 0, WINGBEAT_TICKS[stage], Telegraph.Kind.DAMAGE), targets -> {
 			sound(boss, "wingbeat");
 			DragonFx.spawn(boss, DragonFx.GUST, at, radius, 22, 0, 0);
 			if (stage >= 1) {
@@ -430,7 +431,7 @@ public final class EnderDragon {
 			}
 		});
 		if (stage >= 1) {
-			Telegraphs.cast(boss, new Telegraph(Telegraph.Shape.RING, at, 0, WIND_RADIUS, radius, WINGBEAT_TICKS, Telegraph.Kind.DAMAGE),
+			Telegraphs.cast(boss, new Telegraph(Telegraph.Shape.RING, at, 0, WIND_RADIUS, radius, WINGBEAT_TICKS[stage], Telegraph.Kind.DAMAGE),
 					targets -> blow(boss, at, targets, WIND_DAMAGE, WINGBEAT_PUSH[stage] / 2, WINGBEAT_LIFT[stage] / 2));
 		}
 		return true;

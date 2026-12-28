@@ -236,6 +236,20 @@ public class RaidBotGameTests {
 		helper.succeed();
 	}
 
+	/** 봇은 사람만큼 뛰고 달리고 날아간다(서버가 제 속도로 한 번 더 옮기지 않는다) */
+	@GameTest(maxTicks = 400)
+	public void botsMoveLikePlayers(GameTestHelper helper) {
+		ServerPlayer boss = fightRaid(helper, 1, Mayhem.id("ender_dragon")).getFirst();
+		double[] moved = BotTestAccess.motion(boss.level(), BossRaid.centre(boss.level().getServer()).add(0, 0, -40));
+		String all = java.util.Arrays.toString(moved);
+		System.out.println("BOT MOTION " + all);
+		check(helper, Math.abs(moved[0] - 1.25) < 0.02, "a jump is 1.25 blocks high, " + all);
+		check(helper, moved[1] > 12 && moved[1] < 15.5, "sprint jumping, " + all);
+		check(helper, Math.abs(moved[2] - 3.12) < 0.1, "thrown once, not twice, " + all);
+		endRaid(helper);
+		helper.succeed();
+	}
+
 	/** 용: 쏘는 봇은 기둥 위 수정을, 근접 봇은 떨어뜨린 수정을 깨러 가고, 추락하면 보스를 친다. 보스는 수정을 멀리 두고 깨려는 사람을 먼저 쫓는다 */
 	@GameTest(maxTicks = 400)
 	public void bothSidesKnowTheCrystals(GameTestHelper helper) {
@@ -245,7 +259,17 @@ public class RaidBotGameTests {
 		ServerPlayer far = players.get(2);
 		Vec3 centre = BossRaid.centre(boss.level().getServer());
 		check(helper, BotTestAccess.crystal(near, boss, true) instanceof DragonCrystal c && EndCrystals.pillars().contains(c), "bows go for the pillars");
+		near.getInventory().clearContent();
 		check(helper, BotTestAccess.crystal(near, boss, false) == null, "swords cannot reach them");
+		near.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COBBLESTONE, 32));
+		check(helper, BotTestAccess.crystal(near, boss, false) instanceof DragonCrystal c && EndCrystals.pillars().contains(c), "unless they have blocks to climb");
+		DragonCrystal top = EndCrystals.pillars().getFirst();
+		double floor = BossRaid.centre(boss.level().getServer()).y;
+		int built = BotTestAccess.climb(near, top);
+		check(helper, built == 8 && near.getY() == floor + 8, "eight blocks beside the pillar, " + built + " at " + (near.getY() - floor));
+		check(helper, top.getBoundingBox().distanceToSqr(near.getEyePosition()) < 9, "in reach of a sword");
+		check(helper, BotTestAccess.breaking(near), "and the boss sees it");
+		near.getInventory().clearContent();
 		near.teleportTo(centre.x + 10, centre.y, centre.z);
 		far.teleportTo(centre.x + 10, centre.y, centre.z + 3);
 		Vec3 hideout = BotTestAccess.hideout(boss, List.of(near.position(), far.position()));

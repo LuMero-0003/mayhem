@@ -87,6 +87,79 @@ public final class BotTestAccess {
 		return brain.crystal(hunter, boss);
 	}
 
+	/** 봇이 실제로 움직이는 정도: 제자리 뛰기 높이, 달리며 뛰어 40 tick에 간 거리, (1.4, 0.7)로 맞아 날아간 높이와 거리 */
+	public static double[] motion(net.minecraft.server.level.ServerLevel level, Vec3 at) {
+		BotBody bot = new BotBody("Runner");
+		bot.join(level);
+		try {
+			ServerPlayer player = bot.player();
+			player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+			player.teleportTo(level, at.x, at.y, at.z, java.util.Set.of(), 0, 0, false);
+			settle(bot);
+			double y = player.getY();
+			double high = 0;
+			bot.jump();
+			for (int i = 0; i < 14; i++) {
+				bot.tick(true);
+				high = Math.max(high, player.getY() - y);
+			}
+			settle(bot);
+			Vec3 from = player.position();
+			for (int i = 0; i < 40; i++) {
+				bot.walk(new Vec3(0, 0, 1), true);
+				bot.jump();
+				bot.tick(true);
+			}
+			double ran = player.position().subtract(from).horizontalDistance();
+			player.teleportTo(level, at.x, at.y, at.z, java.util.Set.of(), 0, 0, false);
+			settle(bot);
+			player.setDeltaMovement(0, 0.7, 1.4);
+			player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket(player));
+			double up = 0;
+			for (int i = 0; i < 40; i++) {
+				bot.tick(true);
+				up = Math.max(up, player.getY() - y);
+			}
+			return new double[] {high, ran, up, player.position().subtract(at).horizontalDistance()};
+		} finally {
+			bot.leave("measured");
+		}
+	}
+
+	private static void settle(BotBody bot) {
+		for (int i = 0; i < 20; i++) {
+			bot.tick(true);
+		}
+	}
+
+	/** 기둥 옆에 서서 닿을 때까지 쌓는다. 걷고 뛰는 것은 흉내만 낸다. 놓은 블록 수 */
+	public static int climb(ServerPlayer hunter, com.mayhem.raid.boss.DragonCrystal crystal) {
+		BotBody bot = new BotBody("climb");
+		bot.bind(hunter);
+		BotClimb climb = new BotClimb();
+		Vec3 foot = Vec3.atBottomCenterOf(BotClimb.foot(hunter, crystal));
+		hunter.teleportTo(foot.x, foot.y, foot.z);
+		hunter.setOnGround(true);
+		int built = 0;
+		while (built < 20 && climb.rise(bot, crystal, 0)) {
+			double y = hunter.getY();
+			hunter.setPos(foot.x, y + 1.2, foot.z);
+			hunter.setOnGround(false);
+			climb.rise(bot, crystal, 0);
+			if (hunter.level().getBlockState(BlockPos.containing(foot.x, y, foot.z)).isAir()) {
+				break;
+			}
+			built++;
+			hunter.setPos(foot.x, y + 1, foot.z);
+			hunter.setOnGround(true);
+		}
+		return built;
+	}
+
+	public static boolean breaking(ServerPlayer hunter) {
+		return BotMechanics.breaking(hunter);
+	}
+
 	/** 돌진을 유인할 자리와 숨을 자리 */
 	public static @Nullable Vec3 bait(ServerPlayer hunter, ServerPlayer boss) {
 		return BotMechanics.bait(hunter, boss, 10, 23);

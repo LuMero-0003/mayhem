@@ -81,9 +81,13 @@ final class BotMechanics {
 		return best;
 	}
 
-	/** 수정을 깨려는 토벌자인지: 떨어뜨린 수정 곁에 있거나 수정을 겨누고 당기는 중 */
+	/** 수정을 깨려는 토벌자인지: 떨어뜨린 수정 곁에 있거나, 기둥 옆에 탑을 쌓고 있거나, 수정을 겨누고 당기는 중 */
 	static boolean breaking(ServerPlayer hunter) {
 		if (EndCrystals.alive().stream().anyMatch(crystal -> crystal.position().distanceTo(hunter.position()) < NEAR_CRYSTAL)) {
+			return true;
+		}
+		if (EndCrystals.pillars().stream().anyMatch(crystal -> crystal.position().subtract(hunter.position()).horizontalDistance() < 4
+				&& hunter.getY() > BossRaid.centre(hunter.level().getServer()).y + 1.5)) {
 			return true;
 		}
 		return hunter.isUsingItem() && Stream.concat(EndCrystals.alive().stream(), EndCrystals.pillars().stream())

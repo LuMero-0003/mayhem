@@ -181,7 +181,7 @@ public class DragonClientGameTest implements FabricClientGameTest {
 		var centre = world.getServer().computeOnServer(com.mayhem.raid.BossRaid::centre);
 		// 기둥(11, -11)에서 남쪽으로 13칸
 		stand(context, world, centre.add(11, 0, 2));
-		var screen = context.computeOnClient(mc -> com.mayhem.client.raid.TopView.onScreen(mc, centre.add(11, 15, -11)));
+		var screen = context.computeOnClient(mc -> com.mayhem.client.raid.TopView.onScreen(mc, centre.add(11, 11, -11)));
 		int[] size = context.computeOnClient(mc -> new int[] {mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight(), mc.getWindow().getWidth()});
 		context.takeScreenshot(TestScreenshotOptions.of("raid_hunter_crystal"));
 		float tilt = context.computeOnClient(mc -> mc.gameRenderer.mainCamera().xRot());
@@ -193,7 +193,7 @@ public class DragonClientGameTest implements FabricClientGameTest {
 		context.waitTicks(4);
 		context.getInput().holdKeyFor(options -> options.keyUse, 27);
 		context.takeScreenshot(TestScreenshotOptions.of("raid_hunter_staff"));
-		require(context.computeOnClient(mc -> mc.player.getXRot()) < -40, "looks up at the crystal");
+		require(context.computeOnClient(mc -> mc.player.getXRot()) < -30, "looks up at the crystal");
 		require(context.computeOnClient(DragonClientGameTest::glowing), "a charged staff glows");
 		// 아래에서 쏜 것이 기둥 윗면의 테두리에 막히지 않는다
 		context.waitFor(mc -> !mc.level.getEntitiesOfClass(com.mayhem.raid.boss.DragonCrystal.class, mc.player.getBoundingBox().inflate(24),

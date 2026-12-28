@@ -150,8 +150,16 @@ public final class BotBody {
 		if (++age % 10 == 0) {
 			player.level().getChunkSource().move(player);
 		}
+		Vec3 before = player.position();
+		boolean ground = player.onGround();
+		double push = player.getDeltaMovement().length() + 0.2;
 		player.doTick();
 		if (moves && !player.isSpectator() && !player.isPassenger()) {
+			// 서버가 제 속도와 중력으로 옮긴 만큼은 되돌린다: 바닐라도 접속한 플레이어의 자리를 이렇게 돌려놓는다
+			if (player.position().distanceTo(before) <= push) {
+				player.setPos(before);
+				player.setOnGround(ground);
+			}
 			move();
 		} else {
 			velocity = Vec3.ZERO;
@@ -163,6 +171,8 @@ public final class BotBody {
 	/** 바닐라 걷기와 같게: 입력을 더하고, 옮기고, 마찰과 중력 */
 	private void move() {
 		boolean ground = player.onGround();
+		// 마찰은 옮기기 전의 땅으로: 뛰거나 날려진 첫 tick은 땅에서 느려진다
+		boolean stood = ground;
 		boolean boss = BossGuard.isBoss(player);
 		boolean moving = way.lengthSqr() > 1.0E-4;
 		boolean run = moving && sprint && !boss && ground && !player.isUsingItem() && player.getFoodData().getFoodLevel() > 6;
@@ -187,7 +197,7 @@ public final class BotBody {
 		player.checkMovementStatistics(moved.x, moved.y, moved.z);
 		ground = player.onGround();
 		player.updateFallDistanceAndCheckFallDamageForClientControlledEntity(moved, ground);
-		double friction = ground ? 0.546 : 0.91;
+		double friction = stood ? 0.546 : 0.91;
 		var floating = player.getEffect(MobEffects.LEVITATION);
 		double fall = floating != null ? velocity.y + (0.05 * (floating.getAmplifier() + 1) - velocity.y) * 0.2
 				: ground && velocity.y < 0 ? 0 : velocity.y;

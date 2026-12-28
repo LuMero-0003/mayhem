@@ -637,6 +637,7 @@ def end_isle():
 
     # 기둥: 안쪽 넷은 대각선, 바깥쪽 여덟은 진지를 피해 엇갈리게. 판정이 되는 지름 5칸을 벗어나지 않는다
     pillars = []
+    tall = 10  # 블록을 쌓아 위의 수정에 닿을 수 있는 높이(놓을 수 있는 높이는 바닥 위 8칸)
     for i in range(12):
         a = math.pi / 4 + math.pi / 2 * i if i < 4 else math.pi / 8 + math.pi / 4 * i
         r = 16 if i < 4 else 38
@@ -648,30 +649,30 @@ def end_isle():
                 d = math.hypot(dx, dz)
                 if d < 2.6:
                     face = max(dx, dz) == 2 and min(dx, dz) == 0  # 네 면의 가운데 줄
-                    for h in range(14):
+                    for h in range(tall):
                         block = "obsidian"
-                        if h in (0, 12):
+                        if h in (0, tall - 2):
                             block = "polished_blackstone_bricks" if (x + z + h) % 4 else "cracked_polished_blackstone_bricks"
-                        elif h in (1, 11, 13):
+                        elif h in (1, tall - 3, tall - 1):
                             block = "chiseled_polished_blackstone" if face else "polished_blackstone"
-                        elif face and h in (3, 4, 6, 7, 8, 10):  # 룬
+                        elif face and h in (3, 4, 6):  # 룬
                             block = "crying_obsidian"
-                        elif max(dx, dz) == 2 and min(dx, dz) == 1 and h in (5, 9):
-                            block = "gilded_blackstone" if h == 5 else "crying_obsidian"
+                        elif max(dx, dz) == 2 and min(dx, dz) == 1 and h == 5:
+                            block = "gilded_blackstone"
                         elif noise.noise(Vector((x * 0.7, h * 0.5 + i, z * 0.7))) > 0.34:
                             block = "blackstone"
                         grid.set(x, floor + h, z, block)
                     # 관: 모서리 여덟 곳에 솟은 발톱, 가운데 수정
                     if min(dx, dz) == 1 and max(dx, dz) == 2:
-                        grid.set(x, floor + 14, z, "polished_blackstone_brick_wall[up=true]")
+                        grid.set(x, floor + tall, z, "polished_blackstone_brick_wall[up=true]")
                         if (dx == 2) == (i % 2 == 0):
-                            grid.set(x, floor + 15, z, "polished_blackstone_brick_wall[up=true]")
+                            grid.set(x, floor + tall + 1, z, "polished_blackstone_brick_wall[up=true]")
                 elif d < 3.7:
                     grid.set(x, floor - 1, z, "polished_deepslate" if (x + z) % 2 else "polished_tuff")
                 elif d < 4.4:
                     grid.set(x, floor - 1, z, "calcite")
-        grid.set(px, floor + 14, pz, "amethyst_block")
-        grid.set(px, floor + 15, pz, "amethyst_cluster[facing=up]")
+        grid.set(px, floor + tall, pz, "amethyst_block")
+        grid.set(px, floor + tall + 1, pz, "amethyst_cluster[facing=up]")
 
     # 진지: 부러진 기둥이 둘러선 옛 제실. 뒤가 막힌 낮은 담, 등불, 짐
     camps, chests = [], []
