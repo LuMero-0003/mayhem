@@ -2,8 +2,6 @@ package com.mayhem.raid.bot;
 
 import com.mayhem.network.BossInputPayload;
 import com.mayhem.network.BossSkillPayload;
-import com.mayhem.raid.Arena;
-import com.mayhem.raid.ArenaDefinition;
 import com.mayhem.raid.BossAction;
 import com.mayhem.raid.BossBody;
 import com.mayhem.raid.BossDefinition;
@@ -12,16 +10,15 @@ import com.mayhem.raid.BossGuard;
 import com.mayhem.raid.BossInput;
 import com.mayhem.raid.BossRaid;
 import com.mayhem.raid.RaidCutscenes;
-import com.mayhem.raid.RaidState;
 import com.mayhem.raid.RaidTeams;
 import com.mayhem.raid.RespawnGuard;
+import com.mayhem.raid.boss.EndCrystals;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
@@ -49,10 +46,11 @@ final class BossBrain {
 	}
 
 	private static final Map<String, Move> MOVES = new HashMap<>();
-	/** 기둥에 부딪히면 기절하는 스킬 */
-	private static final String CHARGE = "giant_charge";
-	/** 돌진하는 몸과 기둥이 스치지 않는 거리 */
-	private static final double CLEAR = 6;
+	private static final String WINGBEAT = "dragon_wingbeat";
+	/** 기둥이 막으면 이만큼 비껴 돌진한다(도) */
+	private static final float[] ASIDE = {8, -8, 16, -16};
+	/** 수정을 깨려는 토벌자는 이만큼 가까이 있는 것처럼 먼저 쫓는다 */
+	private static final double GUARD = 18;
 
 	static {
 		MOVES.put("giant_fist", new Move(Form.CONE, 9.5, 84, 1));
@@ -67,7 +65,8 @@ final class BossBrain {
 		MOVES.put("dragon_flight", new Move(Form.SPOT, 60, 16, 1));
 	}
 
-	private record Plan(Vec3 aim, int hits) {
+	/** guarded = 맞는 토벌자 가운데 수정을 깨려는 사람 */
+	record Plan(Vec3 aim, int hits, int guarded) {
 	}
 
 	private final BotBody bot;
@@ -76,6 +75,7 @@ final class BossBrain {
 	private final Map<UUID, Vec3> drift = new HashMap<>();
 	private @Nullable Vec3 aim;
 	private int nextThought;
+	private boolean down;
 
 	BossBrain(BotBody bot) {
 		this.bot = bot;
@@ -87,12 +87,18 @@ final class BossBrain {
 		if (def == null || !BossGuard.isBoss(boss) || boss.isDeadOrDying() || RaidCutscenes.running()) {
 			return;
 		}
+		if (down != BossGuard.stunned(boss)) {
+			down = !down;
+			if (down) {
+				bot.note("brought down");
+			}
+		}
 		List<ServerPlayer> prey = prey(server, boss);
 		if (prey.isEmpty()) {
 			return;
 		}
 		int now = bot.age();
-		ServerPlayer target = prey.stream().min(Comparator.comparingDouble(h -> value(boss, h))).orElseThrow();
+		ServerPlayer target = prey.stream().min(Comparator.comparingDouble(h -> value(boss, h, level))).orElseThrow();
 		Vec3 to = ahead(target, level, 10);
 		if (now >= nextThought && BossInput.free(boss)) {
 			nextThought = now + Math.max(4, level.think / 2);
@@ -117,7 +123,7 @@ final class BossBrain {
 		}
 		// 맨 앞의 토벌자가 팔 길이보다 조금 안에 오도록
 		if (to.subtract(boss.position()).horizontalDistance() > basic.reach * 0.6) {
-			bot.walk(around(server, boss, to), false);
+			bot.walk(around(boss, to), false);
 		}
 	}
 
@@ -139,9 +145,9 @@ final class BossBrain {
 		return prey;
 	}
 
-	/** 낮을수록 먼저 쫓는다: 가깝고 약한 토벌자 */
-	private static double value(ServerPlayer boss, ServerPlayer hunter) {
-		return hunter.distanceTo(boss) + 12 * hunter.getHealth() / hunter.getMaxHealth();
+	/** 낮을수록 먼저 쫓는다: 가깝고 약한 토벌자, 수정을 깨려는 토벌자 */
+	static double value(ServerPlayer boss, ServerPlayer hunter, BotLevel level) {
+		return hunter.distanceTo(boss) + 12 * hunter.getHealth() / hunter.getMaxHealth() - (level != BotLevel.ROOKIE && BotMechanics.breaking(hunter) ? GUARD : 0);
 	}
 
 	/** ticks 뒤에 있을 자리. 실력이 좋을수록 앞을 본다 */
@@ -164,11 +170,16 @@ final class BossBrain {
 			Plan plan = best(boss, skill, move, prey, level);
 			double score;
 			if (move.form == Form.SELF) {
-				// 다쳤을 때, 토벌대에게서 먼 쪽에
-				score = boss.getHealth() < boss.getMaxHealth() * 0.97 ? 1.6 : 0;
+				// 다쳤을 때, 토벌대에게서 먼 쪽에. 이미 여럿 남아 있으면 아낀다
+				score = boss.getHealth() < boss.getMaxHealth() * 0.97 ? EndCrystals.alive().size() < 4 ? 1.6 : 0.5 : 0;
 			} else {
 				boolean lonely = prey.size() < move.need;
-				score = plan.hits >= move.need || lonely && plan.hits > 0 ? plan.hits : 0;
+				score = plan.hits >= move.need || plan.guarded > 0 || lonely && plan.hits > 0 ? plan.hits + plan.guarded * 0.75 : 0;
+				// 두 번째 단계의 날갯짓은 쏘려는 사람이 여럿일 때 화살을 튕겨 낸다
+				if (skill.equals(WINGBEAT) && level != BotLevel.ROOKIE && BossBody.currentStage() >= 1) {
+					long drawing = prey.stream().filter(h -> h.isUsingItem() && BotMechanics.facing(h, boss.position().add(0, boss.getBbHeight() / 2, 0))).count();
+					score += drawing >= 2 ? drawing * 0.6 : 0;
+				}
 				// 점프 스킬은 오래 기다려야 하니 둘 이상일 때 더 아낀다. 이어 쓰기는 놓치지 않는다
 				score += score > 0 && BossInput.chaining(skill) ? 2 : 0;
 			}
@@ -183,6 +194,10 @@ final class BossBrain {
 		}
 		double off = level.spread * 0.25;
 		aim = at.add(random.nextGaussian() * off, 0, random.nextGaussian() * off);
+		String skill = def.skills().get(chosen).skill();
+		if (skill.equals(BotMechanics.CHARGE) && level != BotLevel.ROOKIE && BotMechanics.blocked(boss, aim)) {
+			aim = at;
+		}
 		BossInput.input(boss, new BossInputPayload(aim.x, aim.y, aim.z, false));
 		Vec3 face = aim.subtract(boss.position());
 		if (face.horizontalDistanceSqr() > 0.25) {
@@ -193,13 +208,11 @@ final class BossBrain {
 	}
 
 	/** 가장 많이 맞는 곳 */
-	private Plan best(ServerPlayer boss, String skill, Move move, List<ServerPlayer> prey, BotLevel level) {
+	Plan best(ServerPlayer boss, String skill, Move move, List<ServerPlayer> prey, BotLevel level) {
 		Vec3 from = boss.position();
 		List<Vec3> spots = prey.stream().map(hunter -> ahead(hunter, level, 16)).toList();
 		if (move.form == Form.SELF) {
-			Vec3 middle = spots.stream().reduce(Vec3.ZERO, Vec3::add).scale(1.0 / spots.size());
-			Vec3 away = from.subtract(middle).multiply(1, 0, 1);
-			return new Plan(from.add((away.lengthSqr() < 0.01 ? new Vec3(1, 0, 0) : away.normalize()).scale(12)), 0);
+			return new Plan(hideout(boss, spots), 0, 0);
 		}
 		List<Vec3> aims = new ArrayList<>(spots);
 		for (int i = 0; i < spots.size(); i++) {
@@ -207,14 +220,56 @@ final class BossBrain {
 				aims.add(spots.get(i).lerp(spots.get(j), 0.5));
 			}
 		}
-		Plan best = new Plan(spots.getFirst(), 0);
+		boolean charge = skill.equals(BotMechanics.CHARGE);
+		if (charge) {
+			for (Vec3 spot : spots) {
+				for (float turn : ASIDE) {
+					aims.add(from.add(spot.subtract(from).yRot((float) Math.toRadians(turn))));
+				}
+			}
+		}
+		List<Boolean> guarded = prey.stream().map(hunter -> level != BotLevel.ROOKIE && BotMechanics.breaking(hunter)).toList();
+		// 서툰 보스는 가끔 기둥을 보지 못한다
+		boolean careful = level != BotLevel.ROOKIE || random.nextDouble() >= level.miss;
+		Plan best = new Plan(spots.getFirst(), 0, 0);
 		for (Vec3 at : aims) {
-			if (skill.equals(CHARGE) && blocked(boss, at, move.reach)) {
+			if (charge && careful && BotMechanics.blocked(boss, at)) {
 				continue;
 			}
-			int hits = (int) spots.stream().filter(spot -> hits(move, from, at, spot)).count();
-			if (hits > best.hits) {
-				best = new Plan(at, hits);
+			int hits = 0;
+			int guards = 0;
+			for (int i = 0; i < spots.size(); i++) {
+				if (hits(move, from, at, spots.get(i))) {
+					hits++;
+					guards += guarded.get(i) ? 1 : 0;
+				}
+			}
+			if (hits + guards * 0.75 > best.hits + best.guarded * 0.75) {
+				best = new Plan(at, hits, guards);
+			}
+		}
+		return best;
+	}
+
+	/** 수정을 떨어뜨릴 곳: 토벌대에게서 멀고, 내가 지킬 수 있게 너무 멀지 않은 자리 */
+	static Vec3 hideout(ServerPlayer boss, List<Vec3> hunters) {
+		MinecraftServer server = boss.level().getServer();
+		Vec3 centre = BossRaid.centre(server);
+		double rim = BossRaid.ground(server) - 10;
+		Vec3 best = boss.position();
+		double most = Double.NEGATIVE_INFINITY;
+		for (int i = 0; i < 16; i++) {
+			Vec3 way = Vec3.directionFromRotation(0, i * 22.5F);
+			for (double far = 8; far <= 24; far += 4) {
+				Vec3 at = boss.position().add(way.scale(far));
+				if (at.subtract(centre).horizontalDistance() > rim) {
+					break;
+				}
+				double score = hunters.stream().mapToDouble(hunter -> hunter.subtract(at).horizontalDistance()).min().orElse(0) - far * 0.5;
+				if (score > most) {
+					most = score;
+					best = at;
+				}
 			}
 		}
 		return best;
@@ -245,30 +300,12 @@ final class BossBrain {
 
 	// ---- 기둥 ----
 
-	private static List<Vec3> pillars(ServerPlayer boss) {
-		MinecraftServer server = boss.level().getServer();
-		BlockPos origin = Arena.origin(RaidState.get(server).slot());
-		// 무너진 기둥은 빼고
-		return BossRaid.definition(server).flatMap(def -> ArenaDefinition.get(server, def.arena())).map(ArenaDefinition::pillars).orElse(List.of()).stream()
-				.map(origin::offset).filter(at -> !boss.level().getBlockState(at.above(3)).isAir()).map(Vec3::atBottomCenterOf).toList();
-	}
-
-	/** 이쪽으로 달리면 기둥에 부딪히는지 */
-	static boolean blocked(ServerPlayer boss, Vec3 aim, double length) {
-		Vec3 way = aim.subtract(boss.position()).multiply(1, 0, 1).normalize();
-		return pillars(boss).stream().anyMatch(pillar -> {
-			Vec3 to = pillar.subtract(boss.position()).multiply(1, 0, 1);
-			double along = to.dot(way);
-			return along > 0 && along < length + 2 && Math.sqrt(Math.max(0, to.lengthSqr() - along * along)) < CLEAR;
-		});
-	}
-
 	/** 기둥을 돌아서 to로 가는 방향 */
-	private static Vec3 around(MinecraftServer server, ServerPlayer boss, Vec3 to) {
+	private static Vec3 around(ServerPlayer boss, Vec3 to) {
 		Vec3 way = to.subtract(boss.position()).multiply(1, 0, 1);
 		double far = way.length();
 		Vec3 front = way.normalize();
-		for (Vec3 pillar : pillars(boss)) {
+		for (Vec3 pillar : BotMechanics.pillars(boss)) {
 			Vec3 at = pillar.subtract(boss.position()).multiply(1, 0, 1);
 			double along = at.dot(front);
 			Vec3 side = at.subtract(front.scale(along));

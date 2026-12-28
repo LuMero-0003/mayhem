@@ -19,6 +19,8 @@ import com.mayhem.raid.RaidState;
 import com.mayhem.raid.RaidTestAccess;
 import com.mayhem.raid.Telegraph;
 import com.mayhem.raid.Telegraphs;
+import com.mayhem.raid.boss.DragonCrystal;
+import com.mayhem.raid.boss.EndCrystals;
 import com.mayhem.raid.bot.BotLevel;
 import com.mayhem.raid.bot.BotTestAccess;
 import com.mayhem.raid.bot.RaidBots;
@@ -187,7 +189,59 @@ public class RaidBotGameTests {
 		Vec3 before = pillar.subtract(out.scale(12));
 		boss.teleportTo(before.x, boss.getY(), before.z);
 		check(helper, BotTestAccess.blocked(boss, pillar), "a pillar ahead");
-		check(helper, !BotTestAccess.blocked(boss, before.subtract(out.scale(5))), "free the other way");
+		check(helper, !BotTestAccess.blocked(boss, pillar.subtract(out.scale(12)).add(new Vec3(-out.z, 0, out.x).scale(5)).add(out.scale(-3))), "free to the side");
+		Vec3 far = pillar.subtract(out.scale(28));
+		boss.teleportTo(far.x, boss.getY(), far.z);
+		check(helper, BotTestAccess.blocked(boss, pillar), "one it would just touch at the end of the charge");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 거인: 토벌대는 기둥을 등지고 유인하거나 기둥 뒤에 숨고, 보스는 그 유인에 걸리지 않게 비껴 돌진하거나 참는다 */
+	@GameTest(maxTicks = 400)
+	public void bothSidesKnowThePillars(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 1);
+		ServerPlayer boss = players.getFirst();
+		ServerPlayer hunter = players.get(1);
+		Vec3 bait = BotTestAccess.bait(hunter, boss);
+		check(helper, bait != null && BotTestAccess.blocked(boss, bait), "a charge at the bait ends in a pillar, " + bait);
+		Vec3 cover = BotTestAccess.cover(hunter, boss);
+		check(helper, cover != null && BotTestAccess.blocked(boss, cover) && cover.distanceTo(boss.position()) > bait.distanceTo(boss.position()), "cover is behind one, " + cover);
+		hunter.teleportTo(bait.x, bait.y, bait.z);
+		Vec3 aim = BotTestAccess.charge(boss, List.of(hunter));
+		check(helper, aim == null || !BotTestAccess.blocked(boss, aim), "the boss does not fall for it, " + aim);
+		Vec3 pillar = boss.position().add(bait.subtract(boss.position()).yRot((float) Math.toRadians(30)));
+		check(helper, !BotTestAccess.blocked(boss, pillar), "free between two pillars");
+		hunter.teleportTo(pillar.x, bait.y, pillar.z);
+		check(helper, BotTestAccess.charge(boss, List.of(hunter)) != null, "and charges where it is free");
+		endRaid(helper);
+		helper.succeed();
+	}
+
+	/** 용: 쏘는 봇은 기둥 위 수정을, 근접 봇은 떨어뜨린 수정을 깨러 가고, 추락하면 보스를 친다. 보스는 수정을 멀리 두고 깨려는 사람을 먼저 쫓는다 */
+	@GameTest(maxTicks = 400)
+	public void bothSidesKnowTheCrystals(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 2, Mayhem.id("ender_dragon"));
+		ServerPlayer boss = players.getFirst();
+		ServerPlayer near = players.get(1);
+		ServerPlayer far = players.get(2);
+		Vec3 centre = BossRaid.centre(boss.level().getServer());
+		check(helper, BotTestAccess.crystal(near, boss, true) instanceof DragonCrystal c && EndCrystals.pillars().contains(c), "bows go for the pillars");
+		check(helper, BotTestAccess.crystal(near, boss, false) == null, "swords cannot reach them");
+		near.teleportTo(centre.x + 10, centre.y, centre.z);
+		far.teleportTo(centre.x + 10, centre.y, centre.z + 3);
+		Vec3 hideout = BotTestAccess.hideout(boss, List.of(near.position(), far.position()));
+		check(helper, hideout.distanceTo(near.position()) > 18, "crystals drop away from the hunters, " + hideout.subtract(centre));
+		EndCrystals.drop(boss, hideout, 0);
+		RaidGameTests.tickRaid(helper, 60);
+		check(helper, EndCrystals.alive().size() == 2, "two crystals, " + EndCrystals.alive().size());
+		check(helper, BotTestAccess.crystal(near, boss, false) instanceof DragonCrystal c && EndCrystals.alive().contains(c), "swords go for those");
+		Vec3 at = EndCrystals.alive().getFirst().position();
+		double before = BotTestAccess.value(boss, near);
+		near.teleportTo(at.x + 2, at.y, at.z);
+		check(helper, BotTestAccess.value(boss, near) < BotTestAccess.value(boss, far), "the boss turns on the one at the crystal, " + before + " -> " + BotTestAccess.value(boss, near));
+		com.mayhem.raid.BossGuard.topple(boss, 80);
+		check(helper, BotTestAccess.crystal(near, boss, false) == null && BotTestAccess.crystal(far, boss, true) == null, "everyone on the boss while it is down");
 		endRaid(helper);
 		helper.succeed();
 	}

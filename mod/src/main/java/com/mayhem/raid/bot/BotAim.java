@@ -53,7 +53,7 @@ final class BotAim {
 		return to.lengthSqr() > 0.01 && to.normalize().dot(front) <= -0.5;
 	}
 
-	private static boolean free(ServerPlayer player, Vec3 from, Vec3 to) {
+	static boolean free(ServerPlayer player, Vec3 from, Vec3 to) {
 		return player.level().clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player)).getType() == HitResult.Type.MISS;
 	}
 

@@ -2,10 +2,12 @@ package com.mayhem.raid.bot;
 
 import com.mayhem.combat.Shot;
 import com.mayhem.raid.BossParts;
+import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
@@ -68,11 +70,46 @@ public final class BotTestAccess {
 
 	/** 보스가 이 자리들의 토벌자에게 돌진할 때 기둥에 막히는지 */
 	public static boolean blocked(ServerPlayer boss, Vec3 aim) {
-		return BossBrain.blocked(boss, aim, 23);
+		return BotMechanics.blocked(boss, aim);
 	}
 
 	/** 부채꼴·띠·둘레에 맞는지 */
 	public static boolean hits(String form, double reach, double size, Vec3 aim, Vec3 spot) {
 		return BossBrain.hits(new BossBrain.Move(BossBrain.Form.valueOf(form), reach, size, 1), Vec3.ZERO, aim, spot);
+	}
+
+	/** 이 무기를 든 토벌자가 먼저 깨러 갈 수정. 없으면 null */
+	public static @Nullable LivingEntity crystal(ServerPlayer hunter, ServerPlayer boss, boolean ranged) {
+		BotBody bot = new BotBody("crystal");
+		bot.bind(hunter);
+		HunterBrain brain = new HunterBrain(bot, new BotSupply());
+		brain.set(ranged ? BotItems.Style.BOW : BotItems.Style.MELEE, BotLevel.EXPERT);
+		return brain.crystal(hunter, boss);
+	}
+
+	/** 돌진을 유인할 자리와 숨을 자리 */
+	public static @Nullable Vec3 bait(ServerPlayer hunter, ServerPlayer boss) {
+		return BotMechanics.bait(hunter, boss, 10, 23);
+	}
+
+	public static @Nullable Vec3 cover(ServerPlayer hunter, ServerPlayer boss) {
+		return BotMechanics.cover(hunter, boss, 12);
+	}
+
+	/** 보스 봇이 돌진할 방향. 돌진하지 않으면 null */
+	public static @Nullable Vec3 charge(ServerPlayer boss, List<ServerPlayer> hunters) {
+		BotBody bot = new BotBody("charge");
+		bot.bind(boss);
+		BossBrain.Plan plan = new BossBrain(bot).best(boss, BotMechanics.CHARGE, new BossBrain.Move(BossBrain.Form.LINE, 23, 7.6, 1), hunters, BotLevel.EXPERT);
+		return plan.hits() == 0 ? null : plan.aim();
+	}
+
+	/** 보스 봇이 먼저 쫓는 순서(낮을수록 먼저) */
+	public static double value(ServerPlayer boss, ServerPlayer hunter) {
+		return BossBrain.value(boss, hunter, BotLevel.EXPERT);
+	}
+
+	public static Vec3 hideout(ServerPlayer boss, List<Vec3> hunters) {
+		return BossBrain.hideout(boss, hunters);
 	}
 }

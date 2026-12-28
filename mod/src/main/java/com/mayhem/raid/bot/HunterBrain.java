@@ -3,8 +3,7 @@ package com.mayhem.raid.bot;
 import com.mayhem.combat.Archery;
 import com.mayhem.combat.Shot;
 import com.mayhem.combat.Targets;
-import com.mayhem.raid.Arena;
-import com.mayhem.raid.ArenaDefinition;
+import com.mayhem.raid.BossAction;
 import com.mayhem.raid.BossBody;
 import com.mayhem.raid.BossFlight;
 import com.mayhem.raid.BossGuard;
@@ -77,6 +76,7 @@ final class HunterBrain {
 	private double offYaw;
 	private double offPitch;
 	private boolean ready;
+	private BotLevel level = BotLevel.NORMAL;
 	/** 물러나 회복하는 중이면 끝나는 때, 그 뒤 다시 물러날 수 있는 때 */
 	private int restUntil;
 	private int restAgain;
@@ -89,6 +89,7 @@ final class HunterBrain {
 	void tick(MinecraftServer server, RaidPhase phase, BotLevel level) {
 		ServerPlayer player = bot.player();
 		int now = bot.age();
+		this.level = level;
 		if (RaidJobs.choosing(player)) {
 			if (now % 30 == 0) {
 				BotAugments.job(player, random);
@@ -118,6 +119,12 @@ final class HunterBrain {
 				returnToLand(player, centre);
 			}
 		}
+	}
+
+	/** 테스트: 무기와 실력을 정한다 */
+	void set(BotItems.Style style, BotLevel level) {
+		this.style = style;
+		this.level = level;
 	}
 
 	// ---- 준비 ----
@@ -169,7 +176,7 @@ final class HunterBrain {
 		if (now % 100 == 0 && random.nextInt(3) == 0) {
 			circling = -circling;
 		}
-		LivingEntity crystal = boss != null && BossFlight.flying(boss) ? null : crystal(player);
+		LivingEntity crystal = crystal(player, boss);
 		Vec3 desired = desired(player, boss, crystal, now);
 		BotDodge.Escape escape = dodge.escape(player, desired, now);
 		boolean free = !DefenseSkills.locked(player);
@@ -390,10 +397,17 @@ final class HunterBrain {
 			return spot = inside(player, feet);
 		}
 		if (crystal != null) {
-			return spot = inside(player, style.ranged ? around(player, crystal.position(), 12, 5) : near(player, crystal));
+			return spot = style.ranged ? view(player, crystal) : inside(player, near(player, crystal));
 		}
 		double away = Math.sqrt(boss.getBoundingBox().distanceToSqr(feet));
-		if (now < restUntil || hold == Hold.CONSUME || hold == Hold.PLAY) {
+		boolean down = BossGuard.stunned(boss) && player.getHealth() > player.getMaxHealth() * 0.2;
+		if (now < restUntil && !down || hold == Hold.CONSUME || hold == Hold.PLAY) {
+			// 기둥 뒤로: 돌진은 기둥이 막고(거인은 기절한다) 바닥에서 뿜는 브레스도 막힌다
+			Vec3 cover = level == BotLevel.ROOKIE ? null : BotMechanics.cover(player, boss, 12);
+			if (cover != null && cover.distanceTo(feet) < 25 && inside(player, cover) == cover && dodge.hits(player, cover) == 0) {
+				bot.note("behind pillar");
+				return spot = cover;
+			}
 			return spot = away > SAFE ? inside(player, feet) : around(player, boss.position(), SAFE + 4, 0);
 		}
 		BlockPos chest = away > 18 && (BotItems.food(player) < 0 || BotItems.remedy(player) < 0) ? supply.claim(player) : null;
@@ -409,6 +423,14 @@ final class HunterBrain {
 		}
 		if (style.ranged) {
 			double wanted = style == BotItems.Style.TRIDENT ? 9 : 14;
+			// 기둥을 등지고 싸운다: 이쪽으로 돌진하면 기둥에 부딪힌다
+			if (level != BotLevel.ROOKIE && !BossGuard.stunned(boss) && BotMechanics.rams(player.level().getServer())) {
+				Vec3 bait = BotMechanics.bait(player, boss, wanted, wanted + 9);
+				if (bait != null && dodge.hits(player, bait) == 0 && !com.mayhem.raid.BreathPatches.at(bait)) {
+					bot.note("before pillar");
+					return spot = bait;
+				}
+			}
 			return spot = away < wanted - 4 || away > wanted + 3 ? around(player, boss.position(), wanted + boss.getBbWidth() / 2, 0)
 					: around(player, boss.position(), away + boss.getBbWidth() / 2, 3);
 		}
@@ -432,6 +454,33 @@ final class HunterBrain {
 			}
 		}
 		return second != null ? second : inside(player, player.position());
+	}
+
+	/** 수정이 보이는 가장 가까운 자리. 기둥 위의 것은 조금 물러나야 모서리에 가리지 않는다 */
+	private Vec3 view(ServerPlayer player, LivingEntity crystal) {
+		double most = style == BotItems.Style.STAFF ? com.mayhem.combat.MagicMissile.RANGE - 1.5 : style == BotItems.Style.TRIDENT ? 24 : 32;
+		double up = player.getEyeHeight();
+		if (sees(player, player.getEyePosition(), crystal, most) && dodge.hits(player, player.position()) == 0) {
+			return inside(player, player.position());
+		}
+		Vec3 best = null;
+		for (int i = 0; i < 16; i++) {
+			Vec3 way = Vec3.directionFromRotation(0, i * 22.5F);
+			for (double far : new double[] {10, 12, 16, 20, 25}) {
+				Vec3 at = crystal.position().add(way.scale(far));
+				Vec3 stand = BotPath.stand(player.level(), at.x, BossRaid.centre(player.level().getServer()).y, at.z);
+				if (stand != null && (best == null || stand.distanceToSqr(player.position()) < best.distanceToSqr(player.position()))
+						&& inside(player, stand) == stand && dodge.hits(player, stand) == 0 && sees(player, stand.add(0, up, 0), crystal, most)) {
+					best = stand;
+				}
+			}
+		}
+		return best != null ? best : inside(player, around(player, crystal.position(), 12, 5));
+	}
+
+	private static boolean sees(ServerPlayer player, Vec3 eye, LivingEntity crystal, double most) {
+		Vec3 at = crystal.position().add(0, crystal.getBbHeight() * 0.7, 0);
+		return eye.distanceTo(at) <= most && BotAim.free(player, eye, at);
 	}
 
 	/** 이 자리에서 보스에게 맞아 날아가면 공허에 떨어지는지 */
@@ -504,12 +553,23 @@ final class HunterBrain {
 
 	// ---- 공격 ----
 
-	/** 먼저 깰 엔드 수정: 스킬 수정은 가까운 사람이, 기둥 수정은 쏘는 사람이 */
-	private @Nullable LivingEntity crystal(ServerPlayer player) {
-		double reach = style.ranged ? style == BotItems.Style.STAFF ? 19 : 34 : 22;
+	/** 먼저 깰 엔드 수정: 떨어뜨린 것은 모두가, 손이 닿지 않는 기둥 위의 것은 쏘는 사람이. 추락해 있는 동안은 보스를 친다 */
+	@Nullable LivingEntity crystal(ServerPlayer player, @Nullable ServerPlayer boss) {
+		if (boss != null && BossGuard.stunned(boss)) {
+			return null;
+		}
+		// 서툰 봇은 눈앞의 것만 본다
+		double reach = level == BotLevel.ROOKIE ? 22 : 120;
 		Stream<DragonCrystal> all = style.ranged ? Stream.concat(EndCrystals.alive().stream(), EndCrystals.pillars().stream()) : EndCrystals.alive().stream();
 		return all.filter(c -> c.isAlive() && c.level() == player.level() && c.distanceTo(player) < reach)
-				.min(Comparator.comparingDouble(c -> c.distanceTo(player) + (c.healing() ? -10 : 0))).orElse(null);
+				.min(Comparator.comparingDouble(c -> c.distanceTo(player) - (c.healing() ? 10 : 0) - (DragonCrystal.MAX_HITS - c.hits()) * 6)).orElse(null);
+	}
+
+	/** 용이 날개로 투사체를 튕겨 내는 동안인지 */
+	private boolean reflecting(@Nullable ServerPlayer boss) {
+		BossAction action = boss == null ? null : boss.getAttached(BossBody.ACTION);
+		return action != null && level != BotLevel.ROOKIE && action.name().equals("dragon_wingbeat") && BossBody.currentStage() >= 1
+				&& boss.level().getGameTime() - action.start() < action.ticks() + 12;
 	}
 
 	private void attack(ServerPlayer player, @Nullable ServerPlayer boss, @Nullable LivingEntity crystal, BotLevel level, boolean dodging) {
@@ -568,7 +628,7 @@ final class HunterBrain {
 			double away = crystal != null ? 0 : Math.sqrt(boss.getBoundingBox().distanceToSqr(player.position()));
 			double most = style == BotItems.Style.STAFF ? com.mayhem.combat.MagicMissile.RANGE - 1 : style == BotItems.Style.TRIDENT ? 18 : 30;
 			// 가까이 붙은 보스에게서는 먼저 벗어난다(당기는 동안은 느리다)
-			if (dodging || away > most || away < 5 && spot != null && spot.distanceTo(player.position()) > 2) {
+			if (dodging || crystal == null && reflecting(boss) || away > most || away < 5 && spot != null && spot.distanceTo(player.position()) > 2) {
 				return;
 			}
 			offYaw = random.nextGaussian() * level.spread;
@@ -588,7 +648,7 @@ final class HunterBrain {
 			case TRIDENT -> com.mayhem.wild.Sailor.chargeTicks(player, 10);
 			default -> (int) Math.ceil(20 * Archery.drawScale(player, player.getUseItem()));
 		};
-		if (player.getTicksUsingItem() >= full && (clear || player.getTicksUsingItem() > full + 40)) {
+		if (player.getTicksUsingItem() >= full && (clear || player.getTicksUsingItem() > full + 40) && !(crystal == null && reflecting(boss))) {
 			bot.note(crystal != null ? "shot crystal" : String.format(java.util.Locale.ROOT, "shot x%.2f", aimed));
 			release(player);
 		}
