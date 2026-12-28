@@ -38,12 +38,16 @@ final class RaidMatches {
 	private final Map<String, Integer> notes = new TreeMap<>();
 	/** 끝났을 때 보스의 단계와 남은 체력 */
 	private final Map<Integer, Integer> phases = new TreeMap<>();
+	/** 이번 판에 죽은 원인 */
+	private final java.util.List<String> fell = new java.util.ArrayList<>();
 
 	void listen() {
 		ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
 			if (entity instanceof ServerPlayer player && fighting(player)) {
 				DamageCredit.Credit credit = DamageCredit.describe(player, source);
-				deaths.merge(credit != null && credit.attacker() != player ? GameResults.logKey(credit) : source.getMsgId(), 1, Integer::sum);
+				String by = credit != null && credit.attacker() != player ? GameResults.logKey(credit) : source.getMsgId();
+				deaths.merge(by, 1, Integer::sum);
+				fell.add(by.replaceFirst("^b\\|", ""));
 			}
 		});
 		DamageCredit.CREDITED.register(credit -> {
@@ -68,7 +72,12 @@ final class RaidMatches {
 		seconds += ticks / 20;
 		left += share;
 		phases.merge(stage + 1, 1, Integer::sum);
-		RaidBots.all().forEach(bot -> bot.notes().forEach((what, times) -> notes.merge(what, times, Integer::sum)));
+		Map<String, Integer> now = new TreeMap<>();
+		RaidBots.all().forEach(bot -> bot.notes().forEach((what, times) -> now.merge(what, times, Integer::sum)));
+		now.forEach((what, times) -> notes.merge(what, times, Integer::sum));
+		int near = now.getOrDefault("^in reach", 0);
+		int away = now.getOrDefault("^out of reach", 0);
+		double moving = Math.max(1, now.entrySet().stream().filter(e -> e.getKey().startsWith("~")).mapToInt(Map.Entry::getValue).sum());
 		for (UUID id : raid.lives().keySet()) {
 			PlayerStats own = state.stats().getOrDefault(id.toString(), PlayerStats.empty(raid.name(id)));
 			Job job = jobs.computeIfAbsent(raid.job(id).map(each -> each.getPath()).orElse("none"), name -> new Job());
@@ -78,7 +87,13 @@ final class RaidMatches {
 			job.taken += own.damageTaken();
 			job.support += own.support();
 			job.deaths += own.deaths();
+			// 한 판씩: 1대1로 직업을 견줄 때 본다
+			say("round %d | %s | %s | %s | boss left %.1f%% phase %d | %d:%02d | damage %.0f taken %.0f support %.0f deaths %d %s | reach %.0f%% dodge %.0f%% down %d", rounds,
+					BossRaid.definition(server).map(def -> def.basic().split("_")[0]).orElse("?"), raid.job(id).map(each -> each.getPath()).orElse("none"), won ? "WON" : "lost",
+					100 * share, stage + 1, ticks / 1200, ticks / 20 % 60, own.damageDealt(), own.damageTaken(), own.support(), own.deaths(), fell,
+					100.0 * near / Math.max(1, near + away), 100 * now.getOrDefault("~dodge", 0) / moving, now.getOrDefault("brought down", 0));
 		}
+		fell.clear();
 	}
 
 	void print(String title) {

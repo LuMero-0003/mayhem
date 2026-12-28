@@ -5,6 +5,8 @@ import com.mayhem.augment.AugmentDefinition;
 import com.mayhem.augment.AugmentOffer;
 import com.mayhem.augment.AugmentRegistry;
 import com.mayhem.augment.AugmentService;
+import com.mayhem.augment.ModAttributes;
+import com.mayhem.augment.effect.AttributeEffect;
 import com.mayhem.raid.RaidJob;
 import com.mayhem.raid.RaidJobs;
 import com.mayhem.raid.RaidState;
@@ -107,6 +109,9 @@ final class BotAugments {
 		if (job != null) {
 			score += job.suits(def) ? 3 : 0;
 			score -= job.clashes(id, def) ? 4 : 0;
+		}
+		if (def.effects().stream().anyMatch(e -> e instanceof AttributeEffect own && own.attribute().is(ModAttributes.PRIMITIVE)) && BotItems.needsMetal(player)) {
+			score -= 6;
 		}
 		Map<String, Integer> counts = AugmentService.tagCounts(server, AugmentService.data(player));
 		for (String tag : def.tags()) {

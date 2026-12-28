@@ -38,6 +38,8 @@ public final class RaidSoak implements ModInitializer {
 	private static final boolean MATCH = Boolean.getBoolean("mayhem.raidSoak.match");
 	/** 싸울 보스 */
 	private static final String BOSS = System.getProperty("mayhem.raidSoak.boss", "siege_giant");
+	/** 토벌대에게 줄 직업을 +로 이어 적는다(판마다 차례로, 예: knight+captain). 비우면 뽑힌 카드에서 스스로 고른다 */
+	private static final String JOBS = System.getProperty("mayhem.raidSoak.jobs", "");
 	private static final int REAL_ROUNDS = Integer.getInteger("mayhem.raidSoak.real", Boolean.getBoolean("mayhem.raidSoak.match") ? 0 : 1);
 
 	/** 단계별 tick 시간(ms) */
@@ -222,6 +224,7 @@ public final class RaidSoak implements ModInitializer {
 		switch (phase) {
 			case NONE -> finish(server);
 			case PICK -> RaidTeams.boss(server).ifPresent(boss -> BossRaid.pickBoss(boss, Mayhem.id(BOSS)));
+			case JOBS -> assign(server);
 			case SEAL -> sealTicks++;
 			case FIGHT, COLLAPSE -> {
 				if (++fightTicks == 1 && MATCH) {
@@ -232,6 +235,23 @@ public final class RaidSoak implements ModInitializer {
 				leaveAndReturn(server);
 			}
 			default -> {
+			}
+		}
+	}
+
+	/** 이번 판의 직업 카드만 내민다 */
+	private void assign(MinecraftServer server) {
+		if (JOBS.isEmpty()) {
+			return;
+		}
+		String[] all = JOBS.split("\\+");
+		var job = Mayhem.id(all[(round - 1) % all.length]);
+		for (ServerPlayer hunter : RaidTeams.hunters(server)) {
+			if (RaidJobs.choosing(hunter) && !RaidJobs.offered(hunter).equals(List.of(job))) {
+				RaidJobs.offerOnly(hunter, job);
+			} else if (!RaidJobs.choosing(hunter)) {
+				// 봇이 바꾸기 전에 골랐다
+				RaidState.get(server).setJob(hunter.getUUID(), job);
 			}
 		}
 	}

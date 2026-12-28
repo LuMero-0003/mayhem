@@ -138,6 +138,24 @@ public class RaidBotGameTests {
 		helper.succeed();
 	}
 
+	/** 원시인: 검을 쓰는 직업은 피하고, 그래도 얻었으면 막힌 검 대신 돌도끼로 싸운다 */
+	@GameTest(maxTicks = 400)
+	public void cavemanDoesNotDisarmABot(GameTestHelper helper) {
+		List<ServerPlayer> players = fightRaid(helper, 1);
+		ServerPlayer hunter = players.get(1);
+		RaidTestAccess.jobs(true);
+		check(helper, RaidTestAccess.take(hunter, Mayhem.id("gladiator")), "becomes a gladiator");
+		check(helper, BotTestAccess.score(hunter, Mayhem.id("caveman")) < 0, "not wanted, " + BotTestAccess.score(hunter, Mayhem.id("caveman")));
+		BotTestAccess.arm(hunter);
+		check(helper, hunter.getMainHandItem().is(Items.IRON_SWORD), "a sword before, " + hunter.getMainHandItem());
+		AugmentService.giveAugment(hunter, Mayhem.id("caveman"), 1);
+		BotTestAccess.arm(hunter);
+		check(helper, hunter.getMainHandItem().is(Items.STONE_AXE), "the stone axe after, " + hunter.getMainHandItem());
+		RaidTestAccess.jobs(false);
+		endRaid(helper);
+		helper.succeed();
+	}
+
 	/** 상자에서 더 좋은 장비를 갈아입고 쓸 것을 챙긴다. 다치면 치유 물약을 먼저 찾는다 */
 	@GameTest(maxTicks = 400)
 	public void takesWhatItNeedsFromSupplies(GameTestHelper helper) {

@@ -69,10 +69,10 @@ final class BotItems {
 		if (shoots && has(player, stack -> stack.getItem() instanceof BowItem) && (has(player, stack -> stack.is(ItemTags.ARROWS)) || has(player, stack -> stack.is(ModItems.ELF_BOW)))) {
 			return Style.BOW;
 		}
-		if (tags.contains("spearman") && has(player, stack -> stack.has(DataComponents.PIERCING_WEAPON))) {
+		if (tags.contains("spearman") && has(player, stack -> stack.has(DataComponents.PIERCING_WEAPON) && !banned(player, stack))) {
 			return Style.SPEAR;
 		}
-		return tags.contains("crusher") && has(player, stack -> stack.is(Items.MACE)) ? Style.MACE : Style.MELEE;
+		return tags.contains("crusher") && has(player, stack -> stack.is(Items.MACE) && !banned(player, stack)) ? Style.MACE : Style.MELEE;
 	}
 
 	/** 무기를 손에 든다. 던진 삼지창이 아직 돌아오지 않았으면 false */
@@ -115,15 +115,27 @@ final class BotItems {
 		return true;
 	}
 
+	/** 원시인 증강이 막는 무기인지 */
+	private static boolean banned(ServerPlayer player, ItemStack stack) {
+		return ModAttributes.value(player, ModAttributes.PRIMITIVE) > 0 && stack.is(Primitive.BANNED_WEAPONS);
+	}
+
+	/** 원시인 증강을 얻으면 쓰던 무기를 못 쓰게 되는지(도끼를 쓰는 직업은 받은 돌도끼로 싸운다) */
+	static boolean needsMetal(ServerPlayer player) {
+		List<String> tags = RaidJobs.of(player).map(job -> job.tags()).orElse(List.of());
+		Style style = style(player);
+		return style == Style.SPEAR || style == Style.TRIDENT || style == Style.MACE || style == Style.MELEE && !tags.contains("crusher");
+	}
+
 	private static boolean fits(ServerPlayer player, Style style, ItemStack stack) {
-		return switch (style) {
+		return !banned(player, stack) && switch (style) {
 			case STAFF -> stack.getItem() instanceof StaffItem;
 			case BOW -> stack.getItem() instanceof BowItem;
 			case TRIDENT -> stack.is(Items.TRIDENT);
 			case SPEAR -> stack.has(DataComponents.PIERCING_WEAPON);
 			case MACE -> stack.is(Items.MACE);
 			case MELEE -> stack.has(DataComponents.WEAPON) && !stack.is(Items.TRIDENT) && !stack.has(DataComponents.PIERCING_WEAPON)
-					&& !(ModAttributes.value(player, ModAttributes.PRIMITIVE) > 0 && stack.is(Primitive.BANNED_WEAPONS)) && kind(player, stack);
+					&& (kind(player, stack) || ModAttributes.value(player, ModAttributes.PRIMITIVE) > 0);
 			case FIST -> false;
 		};
 	}
